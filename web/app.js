@@ -627,7 +627,7 @@ function renderUpgradeChainHtml(chain) {
 function renderOfferCardHtml(o) {
   const vInfo = VERDICT_LABELS[o.verdict] || VERDICT_LABELS.CONSIDER;
   const isItem = o.matched_id && ["antique", "item", "component"].includes(o.kind);
-  const isSouv = o.matched_id && o.kind === "souvenir";
+  const isSouv = (o.matched_id && o.kind === "souvenir") || o.kind === "augment" || (o.cdn_image && o.cdn_image.includes("/icons/events/"));
   const badges = [`<span class="badge ${vInfo.cls}">${vInfo.text}</span>`];
   if (o.is_wishlist_direct) badges.push(`<span class="badge badge-gold">★ WISHLIST</span>`);
 
@@ -686,6 +686,30 @@ function renderActiveChoiceHtml(scan) {
   const mainOffers = allOffers.filter((o) => o.verdict !== "SKIP");
   const skipOffers = allOffers.filter((o) => o.verdict === "SKIP");
 
+  const pinList = scan.screen_type === "shop" ? (scan.pin_advice || []) : [];
+  const pinHtml = pinList.length
+    ? `<div class="pin-advice-list">${pinList
+        .map((p) => {
+          const isUnpin = p.action === "UNPIN";
+          const isKeep = p.action === "KEEP_PIN";
+          const cls = isUnpin ? "unpin" : isKeep ? "keep" : "pin";
+          const tag = isUnpin ? "🔓 ОТКРЕПИТЬ" : isKeep ? "📌 ДЕРЖИ" : "📌 ЗАКРЕПИТЬ";
+          const tap = p.item_id ? `onclick="openItemSheet('${esc(p.item_id)}')"` : "";
+          return `
+            <div class="pin-advice-card ${cls}" ${tap}>
+              ${p.cdn_image ? `<img src="${esc(p.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
+              <div class="pin-advice-body">
+                <div class="pin-advice-top">
+                  <span class="pin-advice-tag">${tag}</span>
+                  <span class="pin-advice-name">${p.is_antique ? "✦ " : ""}${esc(p.name)}</span>
+                </div>
+                <div class="pin-advice-reason">${esc(p.reason || "")}</div>
+              </div>
+            </div>`;
+        })
+        .join("")}</div>`
+    : "";
+
   const rerollHtml =
     scan.screen_type === "shop" && scan.reroll_reason
       ? `<div class="reroll-box ${scan.should_reroll ? "yes" : "no"}">
@@ -719,6 +743,7 @@ function renderActiveChoiceHtml(scan) {
       <div class="verdict-body">
         <div class="verdict-headline">${esc(scan.headline || "Выбери лучший вариант")}</div>
         ${scan.summary ? `<p class="verdict-summary">${esc(scan.summary)}</p>` : ""}
+        ${pinHtml}
         ${rerollHtml}
         ${npcHint}
       </div>

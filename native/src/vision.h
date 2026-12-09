@@ -25,12 +25,13 @@ struct DetectedShopColumn {
     int col_index = 0;
     std::string target_id;
     float score = 0.0f;
+    bool is_pinned = false;
     std::vector<DetectedShopComponent> components;
 };
 
 struct DetectedSouvenirCard {
     int slot_index = 0;
-    std::string kind;  // souvenir | random_souvenir_augment_rare | random_souvenir_augment_legendary | unknown
+    std::string kind;  // souvenir | random_souvenir_augment | random_souvenir_augment_rare | random_souvenir_augment_legendary | unknown
     std::string souvenir_id;
     float score = 0.0f;
     bool has_curse = false;
@@ -98,6 +99,9 @@ private:
     TemplateBank souv_30_;
     TemplateBank event_full_;
     TemplateBank event_inner_;
+    TemplateBank rand_aug_52_;
+    TemplateBank rand_aug_62_;
+    TemplateBank rand_aug_38_;
     std::unordered_map<std::string, std::vector<float>> item_44_norm_;  // normalized 44x32 BGR float vectors for shop columns
     std::vector<float> gold_atlas_;  // 10 * 192 normalized floats
 

@@ -495,7 +495,7 @@ std::string AppCore::ModalSignature(const LocalDetection& det) const {
     std::ostringstream ss;
     ss << det.screen_type << "|" << det.shop_lto_id << "|";
     for (const auto& c : det.shop_columns) {
-        ss << c.target_id << "(";
+        ss << c.target_id << (c.is_pinned ? "P(" : "(");
         for (const auto& cp : c.components)
             ss << cp.item_id << cp.owned_dimmed << cp.has_discount << cp.has_curse << cp.augment_tier << ",";
         ss << ")";

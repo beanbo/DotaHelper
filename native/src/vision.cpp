@@ -641,6 +641,7 @@ void LocalBitmapVision::Reload() {
     static const std::unordered_set<std::string> kEmpty;
 
     TemplateBank itemInv, item44, item56, hero68, hero52, souv40, souv30, evFull, evInner;
+    TemplateBank randAug52, randAug62, randAug38;
     InitBankMeta(itemInv, 44, 32, "inv");
     InitBankMeta(item44, 44, 32, "full");
     InitBankMeta(item56, 56, 41, "full");
@@ -648,8 +649,11 @@ void LocalBitmapVision::Reload() {
     InitBankMeta(hero52, 52, 29, "full");
     InitBankMeta(souv40, 40, 40, "circle");
     InitBankMeta(souv30, 30, 30, "circle");
+    InitBankMeta(randAug52, 52, 52, "full");
+    InitBankMeta(randAug62, 62, 62, "full");
+    InitBankMeta(randAug38, 38, 38, "full");
 
-    std::vector<float> tmp(10000);
+    std::vector<float> tmp(14000);
     // Decode each PNG ONCE (cuts startup WIC decode by 3x!)
     for (const auto& p : SortedPngs(dir / "items")) {
         std::string stem = WideToUtf8(p.stem().wstring());
@@ -719,6 +723,11 @@ void LocalBitmapVision::Reload() {
             evFull.mat.insert(evFull.mat.end(), vf.begin(), vf.end());
             evInner.ids.push_back(stem);
             evInner.mat.insert(evInner.mat.end(), vi.begin(), vi.end());
+            if (stem.rfind("evt_random_augment", 0) == 0) {
+                AppendBankEntry(im, stem, randAug52, tmp);
+                AppendBankEntry(im, stem, randAug62, tmp);
+                AppendBankEntry(im, stem, randAug38, tmp);
+            }
         }
     }
 
@@ -746,6 +755,9 @@ void LocalBitmapVision::Reload() {
         souv_30_ = std::move(souv30);
         event_full_ = std::move(evFull);
         event_inner_ = std::move(evInner);
+        rand_aug_52_ = std::move(randAug52);
+        rand_aug_62_ = std::move(randAug62);
+        rand_aug_38_ = std::move(randAug38);
         item_44_norm_ = std::move(norm44);
         gold_atlas_ = std::move(goldAtlas);
         ready_.store(true, std::memory_order_release);
@@ -893,6 +905,19 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             col.target_id = tid;
             col.score = tsc;
 
+            // Detect .ItemLockButton.Locked (purple circle + white border/pin right above header icon)
+            int pinPurp = 0, pinBright = 0;
+            for (int y = 106; y < 126; y++) {
+                const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+                for (int x = kColHeaderX[ci] + 14; x < std::min(img.w, kColHeaderX[ci] + 42); x++) {
+                    int H, S, V;
+                    BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                    if (H >= 115 && H <= 150 && S >= 55 && V >= 105) pinPurp++;
+                    if (V >= 185) pinBright++;
+                }
+            }
+            col.is_pinned = (pinPurp >= 90 && pinBright >= 30);
+
             // Search target's official recipe components in this column ROI [y=198..605, x=colX-14..colX+58]
             std::vector<std::string> candIds;
             if (const auto* to = db.FindItem(tid); to && to->contains("recipe") && (*to)["recipe"].is_object() &&
@@ -1032,6 +1057,18 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                     if (!bestS.empty() && bestSsc >= 0.72f) {
                         MatchPatch(img, sx, sy, souv_30_, 2, 1, det.shop_lto_id, det.shop_lto_score, bx, by);
                         det.shop_lto_kind = "souvenir";
+                    } else if (!rand_aug_38_.ids.empty()) {
+                        std::string bestA; float bestAsc = 0.0f;
+                        for (int y = 242; y <= 316; y += 4) {
+                            std::string aid; float sc = 0.0f; int px = 0, py = 0;
+                            MatchPatchXY(img, 830, y, rand_aug_38_, 6, 0, 2, aid, sc, px, py);
+                            if (sc > bestAsc) { bestAsc = sc; bestA = aid; }
+                        }
+                        if (!bestA.empty() && bestAsc >= 0.72f) {
+                            det.shop_lto_id = bestA;
+                            det.shop_lto_score = bestAsc;
+                            det.shop_lto_kind = "augment";
+                        }
                     }
                 }
             }
@@ -1040,23 +1077,13 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             if (slv >= 0) det.lives = slv;
         }
     } else if (greenCard >= 0.50f) {
-        // Test souvenir cards first
+        // Test souvenir cards first (supports all 178 souvenirs + ALL 3 Valve random augment cog icons!)
         static const int kSouvX[3] = {453, 682, 912};
         std::vector<DetectedSouvenirCard> cards;
         int knownCnt = 0, highConf = 0;
         for (int idx = 0; idx < 3; idx++) {
             int cx = kSouvX[idx];
-            int pinkPx = 0, goldPx = 0, cyanPx = 0, redCurse = 0;
-            for (int y = 226; y < 284; y++) {
-                const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
-                for (int x = cx - 8; x < cx + 48; x++) {
-                    int H, S, V;
-                    BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
-                    if (H >= 135 && H <= 175 && S > 90 && V > 120) pinkPx++;
-                    if (H >= 16 && H <= 34 && S > 130 && V > 160) goldPx++;
-                    if (y >= 240 && y < 270 && x >= cx + 6 && x < cx + 34 && H >= 90 && H <= 122 && S > 100 && V > 150) cyanPx++;
-                }
-            }
+            int redCurse = 0;
             for (int y = 465; y < 525; y++) {
                 const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
                 for (int x = cx - 55; x < cx + 95; x++) {
@@ -1068,27 +1095,67 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             DetectedSouvenirCard c;
             c.slot_index = idx;
             c.has_curse = (redCurse > 900);
-            if (pinkPx >= 450) {
-                c.kind = "random_souvenir_augment_rare"; c.score = 0.98f;
-                knownCnt++; highConf++;
-            } else if (goldPx >= 650 && cyanPx >= 12) {
-                c.kind = "random_souvenir_augment_legendary"; c.score = 0.98f;
+
+            // 1. Official Valve template match for cog_random / cog_random_rare / cog_random_legendary (52x52 + 62x62)
+            std::string bestAugId;
+            float bestAugSc = -1.0f;
+            if (!rand_aug_52_.ids.empty()) {
+                std::string aid52; float sc52 = -1.0f;
+                MatchPatch(img, cx + 20 - 26, 260 - 26, rand_aug_52_, 12, 2, aid52, sc52, bx, by);
+                if (sc52 > bestAugSc) { bestAugSc = sc52; bestAugId = aid52; }
+            }
+            if (!rand_aug_62_.ids.empty()) {
+                std::string aid62; float sc62 = -1.0f;
+                MatchPatch(img, cx + 20 - 31, 260 - 31, rand_aug_62_, 10, 2, aid62, sc62, bx, by);
+                if (sc62 > bestAugSc) { bestAugSc = sc62; bestAugId = aid62; }
+            }
+
+            if (!bestAugId.empty() && bestAugSc >= 0.72f) {
+                if (bestAugId == "evt_random_augment_legendary") c.kind = "random_souvenir_augment_legendary";
+                else if (bestAugId == "evt_random_augment_rare") c.kind = "random_souvenir_augment_rare";
+                else c.kind = "random_souvenir_augment";
+                c.score = bestAugSc;
                 knownCnt++; highConf++;
             } else {
-                std::string sid; float sc = 0.0f;
-                MatchPatch(img, cx, 238, souv_40_, 12, 2, sid, sc, bx, by);
-                if (!sid.empty() && sc >= 0.65f) {
-                    c.kind = "souvenir"; c.souvenir_id = sid; c.score = sc;
-                    knownCnt++;
-                    if (sc >= 0.78f) highConf++;
+                // 2. HSV fallback for random augment cogs (covers rainbow / pink / gold + cyan '?' even without PNGs)
+                int pinkPx = 0, goldPx = 0, greenPx = 0, redPx = 0, cyanPx = 0;
+                for (int y = 226; y < 288; y++) {
+                    const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+                    for (int x = cx - 8; x < cx + 48; x++) {
+                        int H, S, V;
+                        BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                        if (H >= 135 && H <= 175 && S > 90 && V > 120) pinkPx++;
+                        if (H >= 16 && H <= 34 && S > 130 && V > 160) goldPx++;
+                        if (H >= 42 && H <= 78 && S > 120 && V > 130) greenPx++;
+                        if ((H <= 12 || H >= 170) && S > 130 && V > 140) redPx++;
+                        if (y >= 238 && y < 276 && x >= cx + 4 && x < cx + 38 && H >= 90 && H <= 125 && S > 95 && V > 140) cyanPx++;
+                    }
+                }
+                if (pinkPx >= 450 && cyanPx >= 10) {
+                    c.kind = "random_souvenir_augment_rare"; c.score = 0.96f;
+                    knownCnt++; highConf++;
+                } else if (goldPx >= 650 && cyanPx >= 12) {
+                    c.kind = "random_souvenir_augment_legendary"; c.score = 0.96f;
+                    knownCnt++; highConf++;
+                } else if (greenPx >= 180 && redPx >= 180 && cyanPx >= 12) {
+                    c.kind = "random_souvenir_augment"; c.score = 0.94f;
+                    knownCnt++; highConf++;
                 } else {
-                    c.kind = "unknown"; c.score = sc;
+                    std::string sid; float sc = 0.0f;
+                    MatchPatch(img, cx, 238, souv_40_, 12, 2, sid, sc, bx, by);
+                    if (!sid.empty() && sc >= 0.65f) {
+                        c.kind = "souvenir"; c.souvenir_id = sid; c.score = sc;
+                        knownCnt++;
+                        if (sc >= 0.78f) highConf++;
+                    } else {
+                        c.kind = "unknown"; c.score = sc;
+                    }
                 }
             }
             cards.push_back(std::move(c));
         }
 
-        if (leftGreen >= 0.65f && knownCnt == 3 && highConf >= 2) {
+        if (leftGreen >= 0.65f && knownCnt >= 2 && highConf >= 2) {
             det.screen_type = "souvenir_choice";
             det.souvenir_cards = std::move(cards);
         } else {
@@ -1122,6 +1189,12 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                             if (sc > bestSc) { bestSc = sc; bestId = event_full_.ids[t]; }
                         }
                     }
+                }
+                // Also test 62x62 random augment cogs (#EventOptionAugmentImage renders at 85x85 @ 1080p!)
+                if (!rand_aug_62_.ids.empty()) {
+                    std::string aid62; float sc62 = -1.0f;
+                    MatchPatch(img, cx - 31, 253, rand_aug_62_, 10, 2, aid62, sc62, bx, by);
+                    if (sc62 > bestSc && sc62 >= 0.72f) { bestSc = sc62; bestId = aid62; }
                 }
                 DetectedEventCard ec;
                 ec.slot_index = (int)idx;

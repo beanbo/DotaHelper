@@ -1,7 +1,7 @@
 ; Inno Setup 6 Russian Installer for DotaHelper v2.0 (Pure C++20 Native Edition)
 #define MyAppName "DotaHelper"
 #define MyAppTitle "DotaHelper — Балаган безумия"
-#define MyAppVersion "2.1.1"
+#define MyAppVersion "2.2.0"
 #define MyAppPublisher "beanbo"
 #define MyAppURL "https://github.com/beanbo/DotaHelper"
 #define MyAppExeName "DotaHelper.exe"

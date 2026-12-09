@@ -670,6 +670,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
     bool shouldReroll = false;
     json offers = json::array();
     json nextSteps = json::array();
+    json pinAdvice = json::array();
 
     if (det.screen_type == "shop") {
         bool invFull = inventory.size() >= 6;
@@ -970,12 +971,49 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     {"cdn_image", s.contains("cdn_image") ? s["cdn_image"] : json(nullptr)},
                     {"is_wishlist_direct", inWish}, {"builds_into_wishlist", json::array()},
                 }});
+            } else if (det.shop_lto_kind == "augment") {
+                bool isLeg = (det.shop_lto_id == "evt_random_augment_legendary");
+                bool isRare = (det.shop_lto_id == "evt_random_augment_rare");
+                std::string nm = isLeg ? "Легендарная случайная примочка" : (isRare ? "Редкая случайная примочка" : "Случайная примочка");
+                int pts = isLeg ? 92 : (isRare ? 76 : 58);
+                std::string rsn = "🏷️ Скидка 22% (ограниченное предложение) — " +
+                                  std::string(isLeg ? "легендарная случайная примочка, бери если хватает на кор!"
+                                                    : (isRare ? "редкая случайная примочка со скидкой 22%."
+                                                              : "случайная примочка со скидкой 22%."));
+                scored.push_back({pts, {
+                    {"name", nm}, {"kind", "augment"},
+                    {"verdict", pts >= 75 ? "MUST_BUY" : (pts >= 55 ? "BUY" : "CONSIDER")},
+                    {"priority_rank", 1}, {"price", nullptr}, {"reason", rsn},
+                    {"builds_into", json::array()}, {"upgrade_chain", json::array()},
+                    {"benefit_short", "Случайная примочка со скидкой"}, {"matched_id", nullptr},
+                    {"cdn_image", "/icons/events/" + det.shop_lto_id + ".png"},
+                    {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
+                }});
             } else {
                 scoreItem(det.shop_lto_id, "item", true, nullptr, "", 0, 99, false, true);
             }
         }
 
         // 3. Shop columns (with full recipe-tree inventory check for each column target!)
+        struct ColMeta {
+            int col_index = 0;
+            std::string target_id;
+            bool is_pinned = false;
+            bool col_owned = false;
+            bool is_banned = false;
+            bool is_antique = false;
+            bool is_boot_dup = false;
+            bool in_wish = false;
+            bool in_tb = false;
+            bool in_pool = false;
+            int owned_c = 0;
+            int miss_c = 0;
+            int min_miss_price = 1 << 30;
+            bool has_great_deal = false;
+            std::vector<std::string> missing_comp_ids;
+        };
+        std::vector<ColMeta> colMetas;
+
         for (const auto& col : det.shop_columns) {
             const json* ti = db.FindItem(col.target_id);
             bool colOwned = invSet.count(col.target_id) > 0;
@@ -985,11 +1023,38 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 colOwned = colOwned || colPlan["targets"][0].value("owned", false);
             }
 
+            ColMeta cm;
+            cm.col_index = col.col_index;
+            cm.target_id = col.target_id;
+            cm.is_pinned = col.is_pinned;
+            cm.col_owned = colOwned;
+            cm.is_banned = banned.count(col.target_id) > 0;
+            cm.is_antique = ti ? ti->value("is_antique", false) : false;
+            cm.is_boot_dup = hasCompletedBoot && db.boot_items.count(col.target_id) > 0 && !colOwned && !unownedWishSet.count(col.target_id);
+            cm.in_wish = unownedWishSet.count(col.target_id) > 0 || wishWatch.contains(col.target_id);
+            cm.in_tb = unownedTargetSet.count(col.target_id) > 0 || tbWatch.contains(col.target_id);
+            cm.in_pool = heroPoolSet.count(col.target_id) > 0 || db.survival_core_items.count(col.target_id) > 0;
+
             int ownedC = 0, missC = 0;
             for (const auto& c : col.components) {
                 bool sat = c.owned_dimmed || colOwned || (!colWatch.empty() && !colWatch.contains(c.item_id));
-                if (sat) ownedC++; else missC++;
+                if (sat) {
+                    ownedC++;
+                } else {
+                    missC++;
+                    cm.missing_comp_ids.push_back(c.item_id);
+                    const json* ci = db.FindItem(c.item_id);
+                    int p = ci ? ci->value("total_cost", 0) : 0;
+                    if (c.has_discount) p = (int)(p * 0.78);
+                    if (c.price_markup) p = (int)(p * 1.35);
+                    if (p > 0 && p < cm.min_miss_price) cm.min_miss_price = p;
+                    if (!c.has_curse && (c.has_discount || (c.has_augment && c.augment_tier == "rare"))) cm.has_great_deal = true;
+                }
             }
+            cm.owned_c = ownedC;
+            cm.miss_c = missC;
+            colMetas.push_back(std::move(cm));
+
             if (ti && !colOwned && (banned.count(col.target_id) || (col.components.empty() && (unownedWishSet.count(col.target_id) || unownedTargetSet.count(col.target_id))))) {
                 scoreItem(col.target_id, ti->value("is_antique", false) ? "antique" : "item", false, nullptr, "", ownedC, missC, false, true);
             }
@@ -1001,14 +1066,107 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
 
         std::sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
         std::vector<json> buyable, considerable;
+        std::unordered_set<std::string> boughtIdsNow;
+        int spendNow = 0;
         for (size_t i = 0; i < scored.size() && i < 6; i++) {
             auto obj = scored[i].second;
             obj["priority_rank"] = (int)(i + 1);
             std::string v = obj.value("verdict", "SKIP");
-            if (v == "MUST_BUY" || v == "BUY") buyable.push_back(obj);
-            else if (v == "CONSIDER") considerable.push_back(obj);
+            if (v == "MUST_BUY" || v == "BUY") {
+                buyable.push_back(obj);
+                if (obj.contains("matched_id") && obj["matched_id"].is_string()) {
+                    int pr = obj["price"].is_number_integer() ? obj["price"].get<int>() : 0;
+                    if (gold < 0 || spendNow + pr <= gold) {
+                        boughtIdsNow.insert(obj["matched_id"].get<std::string>());
+                        spendNow += pr;
+                    }
+                }
+            } else if (v == "CONSIDER") {
+                considerable.push_back(obj);
+            }
             offers.push_back(std::move(obj));
         }
+
+        // 4. Smart Pin / Lock (📌 Закреп) Advisor per shop column!
+        int goldAfterBuys = (gold >= 0) ? std::max(0, gold - spendNow) : -1;
+        bool willReroll = buyable.empty() && gold >= 850;
+        std::vector<std::pair<int, json>> pinScored;
+        for (const auto& cm : colMetas) {
+            const json* ti = db.FindItem(cm.target_id);
+            if (!ti) continue;
+            std::string tName = ti->value("name_ru", cm.target_id);
+            json tImg = ti->contains("cdn_image") ? (*ti)["cdn_image"] : json(nullptr);
+
+            // Count how many missing components remain in this column AFTER buying affordable picks this turn
+            int leftoverMiss = 0;
+            for (const auto& cid : cm.missing_comp_ids) {
+                if (!boughtIdsNow.count(cid)) leftoverMiss++;
+            }
+
+            // Case A: Already pinned column that should be UNPINNED!
+            if (cm.is_pinned && (cm.col_owned || cm.is_banned || cm.is_boot_dup ||
+                                 (!cm.in_wish && !cm.in_tb && !(cm.owned_c >= 1 && cm.in_pool) && !cm.has_great_deal))) {
+                std::string rsn = cm.col_owned
+                                      ? "Уже собран в инвентаре — сними закреп 🔓, освободи колонку!"
+                                      : (cm.is_banned
+                                             ? "В бан-листе PvE (BKB/блинк) — сними закреп 🔓!"
+                                             : (cm.is_boot_dup
+                                                    ? "Финальный ботинок уже надет — сними закреп 🔓!"
+                                                    : "Не входит в целевую сборку — сними закреп 🔓 ради новых товаров!"));
+                pinScored.push_back({100, {
+                    {"action", "UNPIN"}, {"col_index", cm.col_index}, {"item_id", cm.target_id},
+                    {"name", tName}, {"cdn_image", tImg}, {"is_antique", cm.is_antique}, {"reason", rsn},
+                }});
+                continue;
+            }
+
+            if (cm.col_owned || cm.is_banned || cm.is_boot_dup) continue;
+            if (leftoverMiss <= 0 && !cm.missing_comp_ids.empty()) continue;  // Already finishing all shown components this turn!
+
+            bool wantCol = cm.in_wish || cm.in_tb || (cm.owned_c >= 1 && cm.in_pool);
+            if (!wantCol) continue;
+
+            bool cantAffordLeft = (goldAfterBuys >= 0 && cm.min_miss_price < (1 << 29) && cm.min_miss_price > goldAfterBuys);
+            bool needPin = cm.in_wish || cm.in_tb || cm.is_antique || cm.has_great_deal || cantAffordLeft || invFull || willReroll || cm.owned_c >= 1;
+            if (!needPin) continue;
+
+            int pScore = (cm.in_wish ? 95 : (cm.in_tb ? 80 : 55)) + (cm.is_antique ? 18 : 0) + (cm.owned_c >= 1 ? 14 : 0) + (cm.has_great_deal ? 12 : 0);
+            std::string act = cm.is_pinned ? "KEEP_PIN" : "PIN";
+            std::string rsn;
+            if (cm.is_pinned) {
+                rsn = cm.is_antique ? "Реликвия уже закреплена 📌 — держи до полной сборки."
+                                    : "Уже закреплена 📌 — отлично, доберёшь в следующей лавке.";
+                pScore -= 25;  // Show actionable PIN / UNPIN first!
+            } else if (cm.is_antique) {
+                rsn = cantAffordLeft ? "Редкая целевая реликвия — закрепи 📌, пока копишь золото!"
+                                     : (willReroll ? "Редкая целевая реликвия — закрепи 📌 перед рероллом!"
+                                                   : "Редкая целевая реликвия — закрепи 📌, чтобы не потерять на следующем раунде.");
+            } else if (cm.has_great_deal) {
+                rsn = "В колонке скидка 22% / редкая примочка под твою сборку — закрепи 📌!";
+            } else if (cm.owned_c >= 1) {
+                rsn = "Часть компонентов уже куплена — закрепи 📌, чтобы спокойно дособрать слот.";
+            } else if (invFull) {
+                rsn = "Слоты 6/6 забиты — закрепи 📌 колонку, пока не объединишь слот.";
+            } else if (willReroll) {
+                rsn = "Нужный слот сборки — закрепи 📌 перед нажатием «Заменить товары»!";
+            } else {
+                rsn = cantAffordLeft ? "Ключевой слот итоговой сборки — закрепи 📌, пока копишь золото."
+                                     : "Целевой слот сборки — закрепи 📌, чтобы добрать на следующем раунде.";
+            }
+            pinScored.push_back({pScore, {
+                {"action", act}, {"col_index", cm.col_index}, {"item_id", cm.target_id},
+                {"name", tName}, {"cdn_image", tImg}, {"is_antique", cm.is_antique}, {"reason", rsn},
+            }});
+        }
+        std::sort(pinScored.begin(), pinScored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+        std::string topPinName, topUnpinName;
+        for (size_t i = 0; i < pinScored.size() && i < 3; i++) {
+            const auto& p = pinScored[i].second;
+            if (topPinName.empty() && p.value("action", "") == "PIN") topPinName = p.value("name", "");
+            if (topUnpinName.empty() && p.value("action", "") == "UNPIN") topUnpinName = p.value("name", "");
+            pinAdvice.push_back(p);
+        }
+
         if (!buyable.empty()) {
             const auto& top = buyable[0];
             actionMode = "BUY_ITEMS";
@@ -1023,20 +1181,36 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             summary = top.value("reason", "");
             rerollReason = "В лавке уже есть нужные предметы под твою сборку.";
             for (size_t i = 0; i < buyable.size() && i < 2; i++) nextSteps.push_back("Купи " + buyable[i].value("name", ""));
+            if (!topPinName.empty()) nextSteps.push_back("📌 Закрепи колонку «" + topPinName + "» на следующий раунд.");
+            if (!topUnpinName.empty()) nextSteps.push_back("🔓 Сними закреп с «" + topUnpinName + "».");
         } else if (gold >= 850) {
             actionMode = "REROLL_FIRST";
-            headline = "Ничего не бери — жми реролл (Заменить товары)";
-            summary = "Текущая лавка не усиливает твои 6 целевых слотов. При банке " + std::to_string(gold) + "g выгоднее заменить товары.";
+            headline = !topPinName.empty()
+                           ? ("Закрепи 📌 " + topPinName + " и жми реролл")
+                           : "Ничего не бери — жми реролл (Заменить товары)";
+            summary = !topPinName.empty()
+                          ? ("Сначала закрепи «" + topPinName + "», затем обнови остальные колонки (банк " + std::to_string(gold) + "g).")
+                          : ("Текущая лавка не усиливает твои 6 целевых слотов. При банке " + std::to_string(gold) + "g выгоднее заменить товары.");
             shouldReroll = true;
-            rerollReason = "Нет сильных покупок под сборку, а с " + std::to_string(gold) + "g хватит и на реролл, и на покупку.";
-            if (!considerable.empty()) nextSteps.push_back("При желании закрепи 📌 " + considerable[0].value("name", "") + " перед рероллом.");
+            rerollReason = !topPinName.empty()
+                               ? ("Закрепи «" + topPinName + "» и реролль остальные слоты.")
+                               : "Нет сильных покупок под сборку, а с " + std::to_string(gold) + "g хватит и на реролл, и на покупку.";
+            if (!topUnpinName.empty()) nextSteps.push_back("🔓 Сначала сними закреп с «" + topUnpinName + "».");
+            if (!topPinName.empty()) nextSteps.push_back("📌 Закрепи колонку «" + topPinName + "» перед рероллом.");
+            else if (!considerable.empty()) nextSteps.push_back("При желании закрепи 📌 " + considerable[0].value("name", "") + " перед рероллом.");
             nextSteps.push_back("Нажми «Заменить товары».");
         } else {
             actionMode = "SKIP_AND_SAVE";
-            headline = gold >= 0 ? ("Ничего не покупай — копи золото (" + std::to_string(gold) + "g)") : "Ничего не покупай — копи золото";
-            summary = "В лавке нет приоритетных компонентов под твою сборку. Золото переносится на следующий раунд.";
+            headline = !topPinName.empty()
+                           ? ("Закрепи 📌 " + topPinName + (gold >= 0 ? (" и копи (" + std::to_string(gold) + "g)") : " и копи золото"))
+                           : (gold >= 0 ? ("Ничего не покупай — копи золото (" + std::to_string(gold) + "g)") : "Ничего не покупай — копи золото");
+            summary = !topPinName.empty()
+                          ? ("Пока не хватает золота на «" + topPinName + "» — закрепи колонку и доберёшь после следующего зала!")
+                          : "В лавке нет приоритетных компонентов под твою сборку. Золото переносится на следующий раунд.";
             rerollReason = "Небольшой запас золота — лучше сохранить его до следующей лавки.";
-            nextSteps.push_back("Закрой лавку без покупок и переходи к следующему залу.");
+            if (!topPinName.empty()) nextSteps.push_back("📌 Закрепи колонку «" + topPinName + "» и переходи к следующему залу.");
+            else nextSteps.push_back("Закрой лавку без покупок и переходи к следующему залу.");
+            if (!topUnpinName.empty()) nextSteps.push_back("🔓 Сними закреп с «" + topUnpinName + "».");
         }
     } else if (det.screen_type == "souvenir_choice") {
         std::unordered_set<std::string> primSet;
@@ -1049,22 +1223,25 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
 
         std::vector<std::pair<int, json>> scored;
         for (const auto& card : det.souvenir_cards) {
-            if (card.kind == "random_souvenir_augment_rare" || card.kind == "random_souvenir_augment_legendary") {
+            if (card.kind == "random_souvenir_augment" || card.kind == "random_souvenir_augment_rare" || card.kind == "random_souvenir_augment_legendary") {
                 bool isLeg = (card.kind == "random_souvenir_augment_legendary");
-                std::string tierLbl = isLeg ? "Легендарная" : "Редкая";
-                int tBonus = isLeg ? 18 : 0;
-                int pts = 58 + tBonus;
+                bool isRare = (card.kind == "random_souvenir_augment_rare");
+                std::string tierLbl = isLeg ? "Легендарная" : (isRare ? "Редкая" : "Случайная");
+                std::string icoUrl = isLeg ? "/icons/events/evt_random_augment_legendary.png"
+                                           : (isRare ? "/icons/events/evt_random_augment_rare.png" : "/icons/events/evt_random_augment.png");
+                int tBonus = isLeg ? 20 : (isRare ? 8 : -4);
+                int pts = 56 + tBonus;
                 std::string rsn;
                 if (ownedSouvs.size() == 1 && totAugs >= 1) {
-                    pts = (ownedHasDef ? 145 : 135) + tBonus;
+                    pts = (ownedHasDef ? 142 : 132) + tBonus;
                     int ch = std::max(1, (int)std::lround(100.0 / totAugs));
                     rsn = "100% на твой единственный сувенир (" + augLines[0] + " — шанс " + std::to_string(ch) + "%!). По мете качай 1 топ-сувенир!";
                 } else if (ownedSouvs.size() >= 2 && ownedSouvs.size() <= 3 && totAugs >= 1) {
-                    pts = 92 + tBonus;
+                    pts = 90 + tBonus;
                     rsn = "Роллит строго на твои " + std::to_string(ownedSouvs.size()) + " сувенира (" + JoinComma(augLines, 2) + ").";
                 } else if (ownedSouvs.empty()) {
                     pts = -50;
-                    rsn = "У тебя ещё нет сувениров — брать примочку бессмысленно.";
+                    rsn = "У тебя ещё нет сувениров — сначала возьми сувенир.";
                 } else {
                     rsn = "Усилит один из твоих " + std::to_string(ownedSouvs.size()) + " сувениров.";
                 }
@@ -1075,7 +1252,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     {"priority_rank", 1}, {"price", nullptr}, {"reason", rsn},
                     {"builds_into", json::array()}, {"upgrade_chain", json::array()},
                     {"benefit_short", (ownedSouvs.size() == 1 && !augLines.empty()) ? augLines[0] : "Усилит надетый сувенир"},
-                    {"matched_id", nullptr}, {"cdn_image", nullptr},
+                    {"matched_id", nullptr}, {"cdn_image", icoUrl},
                     {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
                 }});
             } else if (card.kind == "souvenir" && db.FindSouvenir(card.souvenir_id)) {
@@ -1247,6 +1424,18 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             else if (eid == "evt_convert_augments") { pts = 80; nm = "Наладить примочки (Ковщик)"; rsn = "Сфокусирует примочки предмета в 1 способность с сохранением редкости."; ben = "Фокус примочек"; }
             else if (eid == "evt_scrap") { pts = 85; nm = "Разбить предмет (Переработус)"; rsn = "Извлечёт все примочки побочного предмета в твой главный слот!"; ben = "Перенос примочек"; }
             else if (eid == "evt_upgrade_duplicate") { pts = 115; nm = "Дублировать примочку (Копирка)"; rsn = "Создаст копию лучшей Редкой/Легендарной примочки в главном слоте!"; ben = "Копия примочки"; }
+            else if (eid == "evt_random_augment_legendary") { pts = 128; nm = "Легендарная случайная примочка"; rsn = "Легендарная примочка даёт максимальный скейлинг на всю игру — почти всегда топ-1 выбор!"; ben = "Легендарная примочка"; }
+            else if (eid == "evt_random_augment_rare") { pts = 104; nm = "Редкая случайная примочка"; rsn = "Сильная редкая примочка — отличный бесплатный буст, вставляй в постоянный слот!"; ben = "Редкая примочка"; }
+            else if (eid == "evt_random_augment") { pts = 82; nm = "Случайная примочка"; rsn = "Полезная случайная примочка — хорошо, если нет более сильной награды вроде +25% HP или легендарки."; ben = "Случайная примочка"; }
+            else if (eid == "evt_souvenir_upgrader") { pts = ownedSouvs.empty() ? 20 : 112; nm = "Улучшение сувенира"; rsn = ownedSouvs.empty() ? "Сначала нужен хотя бы 1 сувенир." : "Апает твой ключевой сувенир без разбавления пула — топ выбор!"; ben = "Апгрейд сувенира"; }
+            else if (eid == "evt_tool_duplicate") { pts = 114; nm = "Дубликатор примочки"; rsn = "Позволяет скопировать твою лучшую Редкую/Легендарную примочку!"; ben = "Копия примочки"; }
+            else if (eid == "evt_tool_upgrade") { pts = 106; nm = "Повышение редкости примочки"; rsn = "Повышает редкость выбранной примочки (до Редкой / Легендарной)!"; ben = "Ап редкости"; }
+            else if (eid == "evt_tool_extract") { pts = 78; nm = "Экстрактор примочек"; rsn = "Достанет ценную примочку из временного слота, чтобы переставить в кор."; ben = "Перенос примочки"; }
+            else if (eid == "evt_support_adjacent") { pts = 84; nm = "Усилитель соседних примочек"; rsn = "Усиливает соседние примочки в том же предмете."; ben = "Баф соседних примочек"; }
+            else if (eid == "evt_stat_bonus") { pts = 76; nm = "Примочка на статы предмета"; rsn = "Усиливает базовые характеристики слота."; ben = "+статы слота"; }
+            else if (eid == "evt_tome_aghanim") { pts = 92; nm = "Книга Аганима (опыт / усиление)"; rsn = "Даёт мощный ранний буст уровня и темпа."; ben = "Опыт / буст"; }
+            else if (eid == "evt_attack_range") { pts = isMeleeTank ? 58 : 96; nm = "Дальность атаки"; rsn = isMeleeTank ? "Милишнику полезнее HP/магрез или 500g." : "Отличный буст кайта и безопасности для дальника!"; ben = "+дальность атаки"; }
+            else if (eid == "evt_cast_range") { pts = isCaster ? 96 : 55; nm = "Дальность заклинаний"; rsn = isCaster ? "Сильный буст безопасности и радиуса кастов!" : "Не кастеру лучше золото или выживаемость."; ben = "+дальность скиллов"; }
             else continue;
 
             json pr = (eid == "evt_extra_charge") ? json(2000) : ((eid == "evt_support_all") ? json(1000) : json(nullptr));
@@ -1346,6 +1535,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         {"recommended_antiques", recAntNames},
         {"recommended_antique_ids", recAntIds},
         {"offers", offers},
+        {"pin_advice", pinAdvice},
         {"next_steps", nextSteps},
     };
 }

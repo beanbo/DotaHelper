@@ -453,6 +453,31 @@ html, body {
 .reroll-box.yes { background: #362507; border: 1px solid rgba(245, 158, 11, 0.5); color: #fef3c7; }
 .reroll-box.no { background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); }
 
+.pin-advice-list { display: flex; flex-direction: column; gap: 6px; margin-top: 9px; }
+.pin-advice-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.pin-advice-card.pin { background: rgba(168, 85, 247, 0.16); border: 1.5px solid rgba(192, 132, 252, 0.6); }
+.pin-advice-card.keep { background: rgba(52, 211, 153, 0.10); border: 1px solid rgba(52, 211, 153, 0.35); }
+.pin-advice-card.unpin { background: rgba(244, 63, 94, 0.14); border: 1.5px solid rgba(251, 113, 133, 0.52); }
+.pin-advice-card img { width: 40px; height: 29px; border-radius: 5px; object-fit: cover; flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.18); }
+.pin-advice-body { flex: 1; min-width: 0; }
+.pin-advice-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pin-advice-tag {
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.03em;
+  padding: 2px 6px; border-radius: 5px; white-space: nowrap;
+}
+.pin-advice-card.pin .pin-advice-tag { background: rgba(168, 85, 247, 0.34); color: #e9d5ff; }
+.pin-advice-card.keep .pin-advice-tag { background: rgba(52, 211, 153, 0.22); color: #a7f3d0; }
+.pin-advice-card.unpin .pin-advice-tag { background: rgba(244, 63, 94, 0.28); color: #fecdd3; }
+.pin-advice-name { font-size: 13.5px; font-weight: 800; color: #fff; }
+.pin-advice-reason { font-size: 12px; color: var(--text-2); margin-top: 2px; line-height: 1.32; }
+
 /* Offer Cards (Tap card -> Recipe Tree; ZERO noisy button clutter!) */
 .offer-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
 .offer-card {

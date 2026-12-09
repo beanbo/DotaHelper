@@ -291,6 +291,9 @@ EVENT_VTEX_ICONS: dict[str, str] = {
     "evt_souvenir_upgrader": "panorama/images/items/dark_carnival_game_mode/dark_carnival_souvenir_upgrader_png.vtex_c",
     "evt_tome_aghanim": "panorama/images/items/dark_carnival_game_mode/dark_carnival_tome_of_aghanim_png.vtex_c",
     "evt_unwavering_condition": "panorama/images/items/unwavering_condition_png.vtex_c",
+    "evt_random_augment": "panorama/images/events/dark_carnival/icons/cog_random_png.vtex_c",
+    "evt_random_augment_rare": "panorama/images/events/dark_carnival/icons/cog_random_rare_png.vtex_c",
+    "evt_random_augment_legendary": "panorama/images/events/dark_carnival/icons/cog_random_legendary_png.vtex_c",
 }
 
 EVENT_COG_FRAMES: dict[str, str] = {
@@ -302,6 +305,8 @@ EVENT_COG_FRAMES: dict[str, str] = {
 
 EVENT_VSVG_ICONS: dict[str, str] = {
     "evt_aoe": "panorama/images/events/dark_carnival/pve/icons/augments/aoe.vsvg_c",
+    "evt_attack_range": "panorama/images/events/dark_carnival/pve/icons/augments/attack_range.vsvg_c",
+    "evt_cast_range": "panorama/images/events/dark_carnival/pve/icons/augments/cast_range.vsvg_c",
     "evt_cdr": "panorama/images/events/dark_carnival/pve/icons/augments/cooldown_reduction.vsvg_c",
     "evt_glass_cannon": "panorama/images/events/dark_carnival/pve/icons/augments/glasscannon.vsvg_c",
     "evt_magic_resist": "panorama/images/events/dark_carnival/pve/icons/augments/magic_resist.vsvg_c",
