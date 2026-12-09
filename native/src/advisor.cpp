@@ -1376,12 +1376,15 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         bool isFortunechest = iconSet.count("evt_reach_for_chest") > 0;
 
         std::vector<std::pair<int, json>> scored;
+        bool isSplashy = iconSet.count("evt_plunge") > 0 || iconSet.count("evt_splash") > 0;
         for (const auto& c : det.event_cards) {
             const std::string& eid = c.icon_id;
-            std::string posRu = det.event_cards.size() >= 3
-                                    ? (c.slot_index == 0 ? "левая карта" : (c.slot_index == 1 ? "средняя карта" : "правая карта"))
-                                    : (c.slot_index == 0 ? "левая карта" : "правая карта");
-            json imgUrl = (eid != "unknown") ? json("/icons/events/" + eid + ".png") : json(nullptr);
+            std::string posRu;
+            if (det.event_cards.size() == 1) posRu = "карта";
+            else if (det.event_cards.size() == 2) posRu = (c.slot_index == 0 ? "левая карта" : "правая карта");
+            else if (det.event_cards.size() == 3) posRu = (c.slot_index == 0 ? "левая карта" : (c.slot_index == 1 ? "средняя карта" : "правая карта"));
+            else posRu = "карта #" + std::to_string(c.slot_index + 1);
+            json imgUrl = (eid != "unknown" && eid != "evt_item") ? json("/icons/events/" + eid + ".png") : json(nullptr);
             int pts = 0;
             std::string nm, rsn, ben;
 
@@ -1392,7 +1395,12 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             } else if (eid == "evt_gold") {
                 if (isAsmodel) { pts = (lives < 0 || lives <= 2) ? -30 : 20; nm = "800 золота за –1 жизнь (Асмодель)"; rsn = "Отдавать максимум жизней ради 800g невыгодно — жизни дороже!"; ben = "–1 максимум жизней"; }
                 else if (isFortunechest) { pts = 55; nm = "Не рисковать (300g)"; rsn = "Шкатулка даёт в среднем 550g — математически лучше рискнуть."; ben = "300g без риска"; }
-                else {
+                else if (isSplashy) {
+                    pts = 86;
+                    nm = "Золото (+250g)";
+                    rsn = "Чистые 250 золота без потери HP и маны — надёжный выбор, если обмен статов невыгоден.";
+                    ben = "+250g без штрафов";
+                } else {
                     if (iconSet.count("evt_grow")) { pts = 60; rsn = "500g надёжно, но «Рост» (+25% макс. HP) намного сильнее."; }
                     else if (iconSet.count("evt_magic_resist") || iconSet.count("evt_spell_amp")) { pts = 55; rsn = "Примочка Электрика без минусов даёт постоянный стат."; }
                     else if (iconSet.count("evt_cdr")) { pts = isCaster ? 75 : 95; rsn = "Чистые 500g без штрафов к радиусу и КД."; }
@@ -1417,7 +1425,82 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             else if (eid == "evt_glass_cannon") { pts = (isMeleeTank || lives == 1) ? 10 : 72; nm = "Стеклянная пушка (+10%/+10%)"; rsn = isMeleeTank ? "+10% входящего урона на милишнике смертельно — бери 500g!" : "Опасно на боссах."; ben = "+10% урона / +10% вх."; }
             else if (eid == "evt_magic_resist") { pts = isMeleeTank ? 120 : 85; nm = "Сопротивление магии (+15%)"; rsn = "Чистые +15% маг. резиста БЕЗ минусов — топ выживаемость!"; ben = "+15% магреза"; }
             else if (eid == "evt_spell_amp") { pts = isCaster ? 115 : 60; nm = "Урон от заклинаний (+8%)"; rsn = isCaster ? "Чистые +8% к урону всех скиллов без штрафов!" : "Милишнику +15% магреза важнее."; ben = "+8% маг. урона"; }
-            else if (eid == "evt_plunge" || eid == "evt_splash") { pts = 35; nm = eid == "evt_plunge" ? "Погружение (±30 стата)" : "Всплеск (±10 стата)"; rsn = "Может срезать Силу (HP) — 500g стабильнее."; ben = "Рандом статов"; }
+            else if (eid == "evt_plunge" || eid == "evt_splash") {
+                bool isPl = (eid == "evt_plunge");
+                int amt = c.stat_amount > 0 ? c.stat_amount : (isPl ? 30 : 10);
+                std::string baseNm = isPl ? "Погружение" : "Всплеск";
+                auto statGenRu = [](const std::string& st) -> std::string {
+                    if (st == "str") return "силы";
+                    if (st == "agi") return "ловкости";
+                    if (st == "int") return "интеллекта";
+                    return "";
+                };
+                auto statShortRu = [](const std::string& st) -> std::string {
+                    if (st == "str") return "Сил";
+                    if (st == "agi") return "Ловк";
+                    if (st == "int") return "Инт";
+                    return "?";
+                };
+                if (!c.stat_gain.empty() && !c.stat_loss.empty()) {
+                    std::string g = c.stat_gain, l = c.stat_loss;
+                    nm = baseNm + " (+" + std::to_string(amt) + " " + statGenRu(g) + " / –" + std::to_string(amt) + " " + statGenRu(l) + ")";
+                    ben = "+" + std::to_string(amt) + " " + statShortRu(g) + " / –" + std::to_string(amt) + " " + statShortRu(l);
+                    int hpDelta = amt * 22;
+                    int manaDelta = amt * 12;
+                    if (l == "str") {
+                        // Losing Strength directly cuts Max HP (-660 HP for -30, -220 HP for -10) — lethal in PvE!
+                        pts = isPl ? (isMeleeTank ? -35 : -15) : (isMeleeTank ? 5 : 22);
+                        rsn = "⚠️ ОПАСНО: срезает –" + std::to_string(amt) + " Силы (–" + std::to_string(hpDelta) + " макс. HP)! В PvE терять HP критично — лучше бери золото!";
+                        ben = "–" + std::to_string(hpDelta) + " HP (пропускай!)";
+                    } else if (g == "str") {
+                        if (l == "int") {
+                            pts = isCaster ? (isPl ? 72 : 84) : (isPl ? 124 : 104);
+                            rsn = isCaster
+                                      ? ("Даёт +" + std::to_string(hpDelta) + " HP, но срезает –" + std::to_string(manaDelta) + " маны — бери, только если хватает маны.")
+                                      : ("IMBA для PvE: +" + std::to_string(amt) + " Силы (+" + std::to_string(hpDelta) + " макс. HP) без потери урона/брони!");
+                            ben = "+" + std::to_string(hpDelta) + " HP / –" + std::to_string(manaDelta) + " маны";
+                        } else {  // gain str, lose agi
+                            bool isAgiHero = (attr == "agi");
+                            pts = isAgiHero ? (isPl ? 48 : 65) : (isPl ? 118 : 102);
+                            rsn = isAgiHero
+                                      ? ("Даёт +" + std::to_string(hpDelta) + " HP, но режет твой основной стат (Ловкость) — 250g спокойнее.")
+                                      : ("Отличный буст выживаемости: +" + std::to_string(amt) + " Силы (+" + std::to_string(hpDelta) + " макс. HP) за некритичную потерю ловкости!");
+                            ben = "+" + std::to_string(hpDelta) + " HP";
+                        }
+                    } else if (g == "agi" && l == "int") {
+                        bool isAgiHero = (attr == "agi");
+                        if (isAgiHero) {
+                            pts = isPl ? 116 : 98;
+                            rsn = "Топ для ловкача: +" + std::to_string(amt) + " урона, брони и скорости атаки без потери HP!";
+                            ben = "+" + std::to_string(amt) + " урона/АС (без потери HP)";
+                        } else if (isCaster) {
+                            pts = isPl ? 10 : 25;
+                            rsn = "Срезает –" + std::to_string(manaDelta) + " маны и основной стат кастера — пропускай, бери золото!";
+                        } else {
+                            pts = isPl ? 56 : 64;
+                            rsn = "Даёт броню и скорость атаки, но режет –" + std::to_string(manaDelta) + " маны (на ранней стадии можешь остаться без маны — 250g надёжнее).";
+                            ben = "+" + std::to_string(amt) + " АС / –" + std::to_string(manaDelta) + " маны";
+                        }
+                    } else if (g == "int" && l == "agi") {
+                        if (isCaster) {
+                            pts = isPl ? 104 : 94;
+                            rsn = "Много маны (+" + std::to_string(manaDelta) + ") и урона для кастера без потери HP!";
+                            ben = "+" + std::to_string(manaDelta) + " маны (без потери HP)";
+                        } else {
+                            pts = isPl ? 22 : 35;
+                            rsn = "Терять броню и скорость атаки ради интеллекта на этом герое невыгодно — лучше 250g.";
+                        }
+                    } else {
+                        pts = 45;
+                        rsn = "Обмен статов ±" + std::to_string(amt) + " — оцени, не просядут ли HP или мана.";
+                    }
+                } else {
+                    pts = 35;
+                    nm = baseNm + " (±" + std::to_string(amt) + " стата)";
+                    rsn = "Обмен статов у Брызгуна: бери только если даёт Силу (+HP) или твой главный стат без потери Силы.";
+                    ben = "Обмен ±" + std::to_string(amt) + " стата";
+                }
+            }
             else if (eid == "evt_hexed_bargain") { pts = 5; nm = "Заклятая сделка (–1 жизнь)"; rsn = "Отдавать максимум жизней ради скидки не стоит — жми «Уйти»."; ben = "–1 макс. жизнь"; }
             else if (eid == "evt_unwavering_condition") { pts = -40; nm = "Unwavering Condition (–1 жизнь)"; rsn = "Ограничивает HP и забирает жизнь — жми «Уйти»!"; ben = "Мусор"; }
             else if (eid == "evt_fill_slots") { pts = 95; nm = "Заполнить ячейки (Проносчик)"; rsn = "Отдай второстепенный слот — через 3 зала вернёт со всеми примочками!"; ben = "Все ячейки за 3 зала"; }
@@ -1436,6 +1519,14 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             else if (eid == "evt_tome_aghanim") { pts = 92; nm = "Книга Аганима (опыт / усиление)"; rsn = "Даёт мощный ранний буст уровня и темпа."; ben = "Опыт / буст"; }
             else if (eid == "evt_attack_range") { pts = isMeleeTank ? 58 : 96; nm = "Дальность атаки"; rsn = isMeleeTank ? "Милишнику полезнее HP/магрез или 500g." : "Отличный буст кайта и безопасности для дальника!"; ben = "+дальность атаки"; }
             else if (eid == "evt_cast_range") { pts = isCaster ? 96 : 55; nm = "Дальность заклинаний"; rsn = isCaster ? "Сильный буст безопасности и радиуса кастов!" : "Не кастеру лучше золото или выживаемость."; ben = "+дальность скиллов"; }
+            else if (eid == "evt_item" && !c.item_id.empty()) {
+                const json* it = db.FindItem(c.item_id);
+                nm = it ? ("Забрать: " + it->value("name_ru", c.item_id)) : ("Предмет: " + c.item_id);
+                if (it && it->contains("cdn_image")) imgUrl = (*it)["cdn_image"];
+                pts = 118;
+                rsn = "Готовый предмет со всеми заполненными ячейками примочек — забирай обратно в инвентарь!";
+                ben = "Вернуть предмет";
+            }
             else continue;
 
             json pr = (eid == "evt_extra_charge") ? json(2000) : ((eid == "evt_support_all") ? json(1000) : json(nullptr));

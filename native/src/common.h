@@ -59,6 +59,7 @@ std::filesystem::path AssetsDir();
 std::filesystem::path DbPath();
 std::filesystem::path MetaRulesPath();
 std::filesystem::path GoldDigitsPath();
+std::filesystem::path SplashyStatsPath();
 std::filesystem::path IconsDir();
 std::filesystem::path ScansDir();
 std::filesystem::path SettingsPath();

@@ -466,7 +466,12 @@ def extract_event_icons(dota_path: str = DEFAULT_DOTA_PATH, icons_dir: Path | No
     for old_f in ("evt_life_pickup.png", "evt_safe_option.png", "evt_active_bonus.png"):
         (ev_dir / old_f).unlink(missing_ok=True)
 
-    all_paths = list(EVENT_VTEX_ICONS.values()) + list(EVENT_VSVG_ICONS.values()) + list(EVENT_COG_FRAMES.values())
+    all_paths = (
+        list(EVENT_VTEX_ICONS.values())
+        + list(EVENT_VSVG_ICONS.values())
+        + list(EVENT_COG_FRAMES.values())
+        + ["panorama/images/control_icons/24px/exit.vsvg_c"]
+    )
     raw_map = read_vpk_files(str(vpk_path), all_paths)
 
     cogs: dict[str, Image.Image | None] = {}
@@ -486,9 +491,9 @@ def extract_event_icons(dota_path: str = DEFAULT_DOTA_PATH, icons_dir: Path | No
             im = decode_vtex_c(raw)
             if eid == "evt_extra_charge":
                 im = _compose_in_cog(im, cogs.get("legendary"), cogs.get("mask"), inner_bg=(12, 14, 24, 255), glyph_ratio=0.62)
-            elif eid in ("evt_support_all", "evt_support_adjacent"):
+            elif eid in ("evt_support_all", "evt_support_adjacent", "evt_stat_bonus"):
                 im = _compose_in_cog(im, cogs.get("rare"), cogs.get("mask"), inner_bg=(14, 10, 22, 255), glyph_ratio=0.60)
-            elif eid in ("evt_grow", "evt_shrink", "evt_hexed_bargain"):
+            elif eid in ("evt_grow", "evt_shrink", "evt_hexed_bargain", "evt_plunge", "evt_splash"):
                 im = _compose_in_cog(im, cogs.get("unique"), cogs.get("mask"), inner_bg=(0, 0, 0, 0), glyph_ratio=0.52)
             im.save(ev_dir / f"{eid}.png", format="PNG", optimize=True)
             count += 1
@@ -511,19 +516,157 @@ def extract_event_icons(dota_path: str = DEFAULT_DOTA_PATH, icons_dir: Path | No
         Image.open(egg_src).save(ev_dir / "evt_precious_egg.png", format="PNG", optimize=True)
         count += 1
 
-    # Draw clean vector Leave Door icon if not already cached
+    # Rasterize Valve's official exit.vsvg_c in warm gold gradient (#FFDFB7 -> #977656) for "Уйти" cards
     leave_path = ev_dir / "evt_leave.png"
-    if not leave_path.exists():
-        im_l = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-        d = ImageDraw.Draw(im_l)
-        d.rectangle([16, 12, 36, 52], outline=(218, 204, 178, 255), width=3)
-        d.polygon([(16, 12), (32, 18), (32, 54), (16, 48)], fill=(218, 204, 178, 255))
-        d.line([(30, 33), (50, 33)], fill=(218, 204, 178, 255), width=4)
-        d.polygon([(44, 25), (54, 33), (44, 41)], fill=(218, 204, 178, 255))
-        im_l.save(leave_path, format="PNG", optimize=True)
-        count += 1
+    raw_exit = raw_map.get("panorama/images/control_icons/24px/exit.vsvg_c")
+    if raw_exit:
+        try:
+            size = 64
+            idx = raw_exit.find(b"<svg")
+            end = raw_exit.find(b"</svg>", idx)
+            xml = raw_exit[idx : end + 6].decode("utf-8", errors="ignore") if idx >= 0 and end > idx else ""
+            clean_xml = re.sub(r"<defs>.*?</defs>", "", xml, flags=re.S)
+            tok_re = re.compile(r"[MLHVCZmlhvcz]|-?\d*\.?\d+(?:[eE][+-]?\d+)?")
+            glyph_mask = Image.new("L", (size, size), 0)
+            scale = (size * 0.88) / 24.0
+            ox = (size - 24.0 * scale) / 2.0
+            oy = (size - 24.0 * scale) / 2.0
+            for d_attr in re.findall(r'\bd="([^"]+)"', clean_xml):
+                path_mask = Image.new("L", (size, size), 0)
+                tokens = tok_re.findall(d_attr)
+                i = 0
+                cmd = ""
+                cur_x = cur_y = start_x = start_y = 0.0
+                poly: list[tuple[float, float]] = []
+
+                def flush_poly() -> None:
+                    nonlocal path_mask
+                    if len(poly) >= 3:
+                        pts = [(ox + px * scale, oy + py * scale) for px, py in poly]
+                        sub = Image.new("L", (size, size), 0)
+                        ImageDraw.Draw(sub).polygon(pts, fill=255)
+                        path_mask = ImageChops.difference(path_mask, sub)
+
+                while i < len(tokens):
+                    t = tokens[i]
+                    if t.isalpha():
+                        cmd = t
+                        i += 1
+                        if cmd in ("Z", "z"):
+                            flush_poly()
+                            poly = []
+                            cur_x, cur_y = start_x, start_y
+                        continue
+                    try:
+                        if cmd in ("M", "m"):
+                            flush_poly()
+                            x, y = float(tokens[i]), float(tokens[i + 1])
+                            i += 2
+                            cur_x, cur_y = (x, y) if cmd == "M" else (cur_x + x, cur_y + y)
+                            start_x, start_y = cur_x, cur_y
+                            poly = [(cur_x, cur_y)]
+                            cmd = "L" if cmd == "M" else "l"
+                        elif cmd in ("L", "l"):
+                            x, y = float(tokens[i]), float(tokens[i + 1])
+                            i += 2
+                            cur_x, cur_y = (x, y) if cmd == "L" else (cur_x + x, cur_y + y)
+                            poly.append((cur_x, cur_y))
+                        elif cmd in ("H", "h"):
+                            x = float(tokens[i])
+                            i += 1
+                            cur_x = x if cmd == "H" else cur_x + x
+                            poly.append((cur_x, cur_y))
+                        elif cmd in ("V", "v"):
+                            y = float(tokens[i])
+                            i += 1
+                            cur_y = y if cmd == "V" else cur_y + y
+                            poly.append((cur_x, cur_y))
+                        elif cmd in ("C", "c"):
+                            x1, y1, x2, y2, x3, y3 = [float(tokens[i + k]) for k in range(6)]
+                            i += 6
+                            if cmd == "c":
+                                x1, y1 = cur_x + x1, cur_y + y1
+                                x2, y2 = cur_x + x2, cur_y + y2
+                                x3, y3 = cur_x + x3, cur_y + y3
+                            for step in range(1, 7):
+                                u = step / 6.0
+                                mu = 1.0 - u
+                                poly.append((
+                                    mu**3 * cur_x + 3 * mu**2 * u * x1 + 3 * mu * u**2 * x2 + u**3 * x3,
+                                    mu**3 * cur_y + 3 * mu**2 * u * y1 + 3 * mu * u**2 * y2 + u**3 * y3,
+                                ))
+                            cur_x, cur_y = x3, y3
+                        else:
+                            i += 1
+                    except (IndexError, ValueError):
+                        break
+                flush_poly()
+                glyph_mask = ImageChops.lighter(glyph_mask, path_mask)
+            im_l = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+            lpx = im_l.load()
+            mpx = glyph_mask.load()
+            for y in range(size):
+                t = y / max(1, size - 1)
+                r = int(round(255 * (1 - t) + 151 * t))
+                g = int(round(223 * (1 - t) + 118 * t))
+                b = int(round(183 * (1 - t) + 86 * t))
+                for x in range(size):
+                    a = mpx[x, y]
+                    if a:
+                        lpx[x, y] = (r, g, b, a)
+            im_l.save(leave_path, format="PNG", optimize=True)
+            count += 1
+        except Exception:
+            pass
 
     return count
+
+
+def build_splashy_stats_atlas(dota_path: str = DEFAULT_DOTA_PATH, out_path: Path | None = None) -> bool:
+    """Build 12-template float32 atlas (156x16 each) using Dota 2's official reaver-regular.otf for Splashy (+/-30 & +/-10)."""
+    from PIL import ImageFont
+
+    font_path = Path(dota_path) / "game" / "dota" / "panorama" / "fonts" / "reaver-regular.otf"
+    if not font_path.exists():
+        return False
+    target = out_path or (DATA_DIR / "splashy_stats.bin")
+    lines = [
+        # [0..2] Plunge Line 1 (str, agi, int)
+        "Получить +30 к силе,",
+        "Получить +30 к ловкости,",
+        "Получить +30 к интеллекту,",
+        # [3..5] Plunge Line 2 (str, agi, int)
+        "но потерять 30 силы",
+        "но потерять 30 ловкости",
+        "но потерять 30 интеллекта",
+        # [6..8] Splash Line 1 (str, agi, int)
+        "Получить +10 к силе,",
+        "Получить +10 к ловкости,",
+        "Получить +10 к интеллекту,",
+        # [9..11] Splash Line 2 (str, agi, int)
+        "но потерять 10 силы",
+        "но потерять 10 ловкости",
+        "но потерять 10 интеллекта",
+    ]
+    W, H = 156, 16
+    font = ImageFont.truetype(str(font_path), 23)
+    buf = bytearray()
+    for text in lines:
+        im = Image.new("L", (W * 2, H * 2), 0)
+        dr = ImageDraw.Draw(im)
+        bb = dr.textbbox((0, 0), text, font=font)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        dr.text(((W * 2 - tw) / 2 - bb[0], (H * 2 - th) / 2 - bb[1]), text, fill=255, font=font)
+        im = im.resize((W, H), Image.Resampling.BILINEAR)
+        vals = [float(v) for v in im.getdata()]
+        mean = sum(vals) / len(vals)
+        vals = [v - mean for v in vals]
+        norm = math.sqrt(sum(v * v for v in vals)) or 1.0
+        vals = [v / norm for v in vals]
+        buf.extend(struct.pack(f"<{len(vals)}f", *vals))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(bytes(buf))
+    return True
 
 
 def extract_all_icons(

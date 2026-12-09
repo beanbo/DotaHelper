@@ -632,6 +632,69 @@ bool DetectStrangeExchange(const RgbaImage& rawImg, const GameDatabase& db, Loca
     return true;
 }
 
+// Offline pure-C++ Splashy (+/-30 & +/-10 stat swap) Russian text reader using Dota 2's reaver-regular.otf atlas (<0.2 ms!)
+bool ReadSplashyStats(const RgbaImage& img, int cx, bool isPlunge, const std::vector<float>& atlas,
+                      std::string& outGain, std::string& outLoss) {
+    constexpr int kW = 156, kH = 16, kDim = kW * kH;
+    if (atlas.size() != (size_t)12 * kDim) return false;
+    static const char* kStats[3] = {"str", "agi", "int"};
+    const int base = isPlunge ? 0 : 6;
+    std::vector<float> patch(kDim);
+
+    auto matchRow = [&](int yCenter, int tplBase, float outSc[3]) {
+        for (int s = 0; s < 3; s++) {
+            const float* tpl = atlas.data() + (size_t)(tplBase + s) * kDim;
+            float best = -1.0f;
+            int bdx = 0, bdy = 0;
+            auto eval = [&](int dx, int dy) -> float {
+                int x0 = cx - kW / 2 + dx;
+                int y0 = yCenter + dy;
+                if (x0 < 0 || y0 < 0 || x0 + kW > img.w || y0 + kH > img.h) return -1.0f;
+                int k = 0;
+                for (int r = 0; r < kH; r++) {
+                    const uint8_t* row = img.bgra.data() + ((size_t)(y0 + r) * img.w + x0) * 4;
+                    for (int c = 0; c < kW; c++) patch[k++] = (float)row[c * 4 + 2];  // Red channel pops cream text vs dark-green wood
+                }
+                if (!NormalizeZeroMean(patch.data(), kDim)) return -1.0f;
+                return DotProd(tpl, patch.data(), kDim);
+            };
+            for (int dy = -4; dy <= 4; dy += 2) {
+                for (int dx = -4; dx <= 4; dx += 2) {
+                    float v = eval(dx, dy);
+                    if (v > best) { best = v; bdx = dx; bdy = dy; }
+                }
+            }
+            for (int dy = bdy - 1; dy <= bdy + 1; dy++) {
+                for (int dx = bdx - 1; dx <= bdx + 1; dx++) {
+                    float v = eval(dx, dy);
+                    if (v > best) best = v;
+                }
+            }
+            outSc[s] = best;
+        }
+    };
+
+    float s1[3] = {-1, -1, -1}, s2[3] = {-1, -1, -1};
+    matchRow(349, base + 0, s1);
+    matchRow(365, base + 3, s2);
+
+    float bestPair = -2.0f;
+    int bestG = -1, bestL = -1;
+    for (int g = 0; g < 3; g++) {
+        for (int l = 0; l < 3; l++) {
+            if (g == l) continue;
+            float sc = s1[g] + s2[l];
+            if (sc > bestPair) { bestPair = sc; bestG = g; bestL = l; }
+        }
+    }
+    if (bestG >= 0 && bestL >= 0 && bestPair >= 0.85f) {
+        outGain = kStats[bestG];
+        outLoss = kStats[bestL];
+        return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 void LocalBitmapVision::Reload() {
@@ -641,6 +704,7 @@ void LocalBitmapVision::Reload() {
     static const std::unordered_set<std::string> kEmpty;
 
     TemplateBank itemInv, item44, item56, hero68, hero52, souv40, souv30, evFull, evInner;
+    TemplateBank evLeave40, evItem56;
     TemplateBank randAug52, randAug62, randAug38;
     InitBankMeta(itemInv, 44, 32, "inv");
     InitBankMeta(item44, 44, 32, "full");
@@ -649,6 +713,8 @@ void LocalBitmapVision::Reload() {
     InitBankMeta(hero52, 52, 29, "full");
     InitBankMeta(souv40, 40, 40, "circle");
     InitBankMeta(souv30, 30, 30, "circle");
+    InitBankMeta(evLeave40, 40, 40, "full");
+    InitBankMeta(evItem56, 56, 41, "full");
     InitBankMeta(randAug52, 52, 52, "full");
     InitBankMeta(randAug62, 62, 62, "full");
     InitBankMeta(randAug38, 38, 38, "full");
@@ -679,7 +745,7 @@ void LocalBitmapVision::Reload() {
         AppendBankEntry(im, stem, souv30, tmp);
     }
 
-    // Event icons composited onto dark-green card bg RGB(19, 55, 45)
+    // Event icons composited onto dark card-top gradient RGB(12, 34, 30) -> BGR(30, 34, 12)
     evFull.w = 52; evFull.h = 52; evFull.dim = 52 * 52 * 3;
     evInner.w = 28; evInner.h = 28; evInner.dim = 28 * 28 * 3;
     auto evDir = dir / "events";
@@ -693,14 +759,23 @@ void LocalBitmapVision::Reload() {
         for (const auto& p : pngs) {
             RgbaImage im;
             if (!DecodeImageFile(p, im, false)) continue;
-            // Composite straight alpha over BGR(45, 55, 19)
+            // Composite straight alpha over BGR(30, 34, 12) (exact top of #0B1D1D -> #194035 wood card!)
             for (size_t i = 0; i < (size_t)im.w * im.h; i++) {
                 uint8_t* px = im.bgra.data() + i * 4;
                 float a = px[3] / 255.0f;
-                px[0] = (uint8_t)std::lround(px[0] * a + 45.0f * (1.0f - a));
-                px[1] = (uint8_t)std::lround(px[1] * a + 55.0f * (1.0f - a));
-                px[2] = (uint8_t)std::lround(px[2] * a + 19.0f * (1.0f - a));
+                px[0] = (uint8_t)std::lround(px[0] * a + 30.0f * (1.0f - a));
+                px[1] = (uint8_t)std::lround(px[1] * a + 34.0f * (1.0f - a));
+                px[2] = (uint8_t)std::lround(px[2] * a + 12.0f * (1.0f - a));
                 px[3] = 255;
+            }
+            std::string stem = WideToUtf8(p.stem().wstring());
+            if (stem == "evt_leave") {
+                AppendBankEntry(im, stem, evLeave40, tmp);
+                continue;
+            }
+            if (im.w > (int)(im.h * 1.15f)) {
+                // Rectangular 88x64 item icon (precious_egg, unwavering_condition, socket tools, tome)
+                AppendBankEntry(im, stem, evItem56, tmp);
             }
             RgbaImage rz = ResizeBgra(im, 52, 52);
             for (int i = 0; i < 52 * 52; i++) {
@@ -718,7 +793,6 @@ void LocalBitmapVision::Reload() {
                 }
             }
             if (!NormalizeZeroMean(vf.data(), evFull.dim) || !NormalizeZeroMean(vi.data(), evInner.dim)) continue;
-            std::string stem = WideToUtf8(p.stem().wstring());
             evFull.ids.push_back(stem);
             evFull.mat.insert(evFull.mat.end(), vf.begin(), vf.end());
             evInner.ids.push_back(stem);
@@ -744,6 +818,13 @@ void LocalBitmapVision::Reload() {
         memcpy(goldAtlas.data(), gbytes.data(), gbytes.size());
     }
 
+    std::vector<float> splashyAtlas;
+    std::vector<uint8_t> sbytes;
+    if (ReadFileBytes(SplashyStatsPath(), sbytes) && sbytes.size() == (size_t)12 * 156 * 16 * sizeof(float)) {
+        splashyAtlas.resize((size_t)12 * 156 * 16);
+        memcpy(splashyAtlas.data(), sbytes.data(), sbytes.size());
+    }
+
     {
         std::lock_guard<std::mutex> lk(bankMu_);
         item_inv_ = std::move(itemInv);
@@ -755,11 +836,14 @@ void LocalBitmapVision::Reload() {
         souv_30_ = std::move(souv30);
         event_full_ = std::move(evFull);
         event_inner_ = std::move(evInner);
+        event_leave_40_ = std::move(evLeave40);
+        event_item_56_ = std::move(evItem56);
         rand_aug_52_ = std::move(randAug52);
         rand_aug_62_ = std::move(randAug62);
         rand_aug_38_ = std::move(randAug38);
         item_44_norm_ = std::move(norm44);
         gold_atlas_ = std::move(goldAtlas);
+        splashy_atlas_ = std::move(splashyAtlas);
         ready_.store(true, std::memory_order_release);
     }
 
@@ -1160,46 +1244,109 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             det.souvenir_cards = std::move(cards);
         } else {
             det.screen_type = "event_choice";
-            float g3 = regionFrac(890, 350, 960, 460, isGreenCard);
-            std::vector<int> centers = (g3 >= 0.45f) ? std::vector<int>{511, 698, 885} : std::vector<int>{605, 792};
+            // Dynamically detect ALL green card spans (handles 1, 2, 3, or 4 NPC cards accurately on 16:9 & 21:9!)
+            std::vector<int> centers;
+            {
+                bool inSpan = false;
+                int spanStart = 0;
+                for (int x = 240; x <= 1140; x++) {
+                    int gh = 0;
+                    for (int y = 360; y < 460; y += 2) {
+                        const uint8_t* p = img.bgra.data() + ((size_t)y * img.w + x) * 4;
+                        int H, S, V;
+                        BgrToHsv(p[0], p[1], p[2], H, S, V);
+                        if (isGreenCard(H, S, V)) gh++;
+                    }
+                    bool colGreen = (gh >= 25);  // >= 50% of 50 sampled pixels
+                    if (colGreen && !inSpan) {
+                        spanStart = x;
+                        inSpan = true;
+                    } else if ((!colGreen || x == 1140) && inSpan) {
+                        int spanEnd = colGreen ? x : (x - 1);
+                        if (spanEnd - spanStart >= 100) {
+                            centers.push_back((spanStart + spanEnd) / 2);
+                        }
+                        inSpan = false;
+                    }
+                }
+            }
+            if (centers.empty()) {
+                float g3 = regionFrac(890, 350, 960, 460, isGreenCard);
+                centers = (g3 >= 0.45f) ? std::vector<int>{513, 701, 888} : std::vector<int>{605, 792};
+            }
+
             std::vector<float> vf(52 * 52 * 3), vi(28 * 28 * 3);
             int recEv = 0;
-            for (size_t idx = 0; idx < centers.size() && !event_full_.ids.empty(); idx++) {
+            for (size_t idx = 0; idx < centers.size(); idx++) {
                 int cx = centers[idx];
                 float bestSc = -1.0f;
                 std::string bestId = "unknown";
-                for (int dy = -8; dy <= 12; dy += 2) {
-                    for (int dx = -8; dx <= 8; dx += 2) {
-                        int xx = cx - 26 + dx, yy = 258 + dy;
-                        if (xx < 0 || yy < 0 || xx + 52 > img.w || yy + 52 > img.h) continue;
-                        int kf = 0, ki = 0;
-                        for (int r = 0; r < 52; r++) {
-                            const uint8_t* row = img.bgra.data() + ((size_t)(yy + r) * img.w + xx) * 4;
-                            for (int c = 0; c < 52; c++) {
-                                float b = (float)row[c * 4 + 0], g = (float)row[c * 4 + 1], rd = (float)row[c * 4 + 2];
-                                vf[kf++] = b; vf[kf++] = g; vf[kf++] = rd;
-                                if (r >= 12 && r < 40 && c >= 12 && c < 40) { vi[ki++] = b; vi[ki++] = g; vi[ki++] = rd; }
+                std::string matchedItemId;
+
+                // 1. Standard 52x52 + 28x28 cog/generic event icons (covers cy=278..302 -> yy=252..276)
+                if (!event_full_.ids.empty()) {
+                    for (int dy = -6; dy <= 18; dy += 2) {
+                        for (int dx = -8; dx <= 8; dx += 2) {
+                            int xx = cx - 26 + dx, yy = 258 + dy;
+                            if (xx < 0 || yy < 0 || xx + 52 > img.w || yy + 52 > img.h) continue;
+                            int kf = 0, ki = 0;
+                            for (int r = 0; r < 52; r++) {
+                                const uint8_t* row = img.bgra.data() + ((size_t)(yy + r) * img.w + xx) * 4;
+                                for (int c = 0; c < 52; c++) {
+                                    float b = (float)row[c * 4 + 0], g = (float)row[c * 4 + 1], rd = (float)row[c * 4 + 2];
+                                    vf[kf++] = b; vf[kf++] = g; vf[kf++] = rd;
+                                    if (r >= 12 && r < 40 && c >= 12 && c < 40) { vi[ki++] = b; vi[ki++] = g; vi[ki++] = rd; }
+                                }
                             }
-                        }
-                        if (!NormalizeZeroMean(vf.data(), event_full_.dim) || !NormalizeZeroMean(vi.data(), event_inner_.dim)) continue;
-                        for (size_t t = 0; t < event_full_.ids.size(); t++) {
-                            float s1 = DotProd(event_full_.mat.data() + t * event_full_.dim, vf.data(), event_full_.dim);
-                            float s2 = DotProd(event_inner_.mat.data() + t * event_inner_.dim, vi.data(), event_inner_.dim);
-                            float sc = 0.5f * (s1 + s2);
-                            if (sc > bestSc) { bestSc = sc; bestId = event_full_.ids[t]; }
+                            if (!NormalizeZeroMean(vf.data(), event_full_.dim) || !NormalizeZeroMean(vi.data(), event_inner_.dim)) continue;
+                            for (size_t t = 0; t < event_full_.ids.size(); t++) {
+                                float s1 = DotProd(event_full_.mat.data() + t * event_full_.dim, vf.data(), event_full_.dim);
+                                float s2 = DotProd(event_inner_.mat.data() + t * event_inner_.dim, vi.data(), event_inner_.dim);
+                                float sc = 0.5f * (s1 + s2);
+                                if (sc > bestSc) { bestSc = sc; bestId = event_full_.ids[t]; }
+                            }
                         }
                     }
                 }
-                // Also test 62x62 random augment cogs (#EventOptionAugmentImage renders at 85x85 @ 1080p!)
+                // 2. 62x62 random augment cogs (#EventOptionAugmentImage renders at 85x85 @ 1080p!)
                 if (!rand_aug_62_.ids.empty()) {
                     std::string aid62; float sc62 = -1.0f;
-                    MatchPatch(img, cx - 31, 253, rand_aug_62_, 10, 2, aid62, sc62, bx, by);
+                    MatchPatch(img, cx - 31, 258, rand_aug_62_, 10, 2, aid62, sc62, bx, by);
                     if (sc62 > bestSc && sc62 >= 0.72f) { bestSc = sc62; bestId = aid62; }
                 }
+                // 3. 40x40 official Valve exit.vsvg door icon (.ExitIcon renders at 48x48 @ 1080p -> ~35-40px @ 788p!)
+                if (!event_leave_40_.ids.empty()) {
+                    std::string lid; float lsc = -1.0f;
+                    MatchPatch(img, cx - 20, 265, event_leave_40_, 10, 2, lid, lsc, bx, by);
+                    if (lsc > bestSc && lsc >= 0.68f) { bestSc = lsc; bestId = lid; }
+                }
+                // 4. 56x41 rectangular event items (precious_egg, unwavering_condition, socket tools, tome)
+                if (!event_item_56_.ids.empty()) {
+                    std::string eid56; float esc56 = -1.0f;
+                    MatchPatch(img, cx - 28, 264, event_item_56_, 10, 2, eid56, esc56, bx, by);
+                    if (esc56 > bestSc && esc56 >= 0.64f) { bestSc = esc56; bestId = eid56; }
+                }
+                // 5. Fallback: any real Dota item icon offered/returned by an NPC (e.g. Проносчик collecting your item!)
+                if (bestSc < 0.56f && !item_56_.ids.empty()) {
+                    std::string iid; float isc = -1.0f;
+                    MatchPatch(img, cx - 28, 264, item_56_, 10, 2, iid, isc, bx, by);
+                    if (!iid.empty() && isc >= 0.72f) {
+                        bestSc = isc;
+                        bestId = "evt_item";
+                        matchedItemId = iid;
+                    }
+                }
+
                 DetectedEventCard ec;
                 ec.slot_index = (int)idx;
-                ec.icon_id = bestSc >= 0.52f ? bestId : "unknown";
+                ec.icon_id = bestSc >= 0.54f ? bestId : "unknown";
                 ec.score = std::max(0.0f, bestSc);
+                ec.item_id = matchedItemId;
+                if (ec.icon_id == "evt_plunge" || ec.icon_id == "evt_splash") {
+                    bool isPlunge = (ec.icon_id == "evt_plunge");
+                    ec.stat_amount = isPlunge ? 30 : 10;
+                    ReadSplashyStats(img, cx, isPlunge, splashy_atlas_, ec.stat_gain, ec.stat_loss);
+                }
                 if (ec.icon_id != "unknown") recEv++;
                 det.event_cards.push_back(std::move(ec));
             }

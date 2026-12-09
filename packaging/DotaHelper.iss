@@ -1,7 +1,7 @@
 ; Inno Setup 6 Russian Installer for DotaHelper v2.0 (Pure C++20 Native Edition)
 #define MyAppName "DotaHelper"
 #define MyAppTitle "DotaHelper — Балаган безумия"
-#define MyAppVersion "2.2.1"
+#define MyAppVersion "2.2.2"
 #define MyAppPublisher "beanbo"
 #define MyAppURL "https://github.com/beanbo/DotaHelper"
 #define MyAppExeName "DotaHelper.exe"
@@ -60,6 +60,7 @@ Source: "..\assets\dota_helper.png"; DestDir: "{app}\assets"; Flags: ignoreversi
 Source: "..\data\dark_carnival_db.json"; DestDir: "{app}\data"; Flags: ignoreversion
 Source: "..\data\meta_rules.json"; DestDir: "{app}\data"; Flags: ignoreversion
 Source: "..\data\gold_digits.bin"; DestDir: "{app}\data"; Flags: ignoreversion
+Source: "..\data\splashy_stats.bin"; DestDir: "{app}\data"; Flags: ignoreversion
 Source: "..\data\icons\*"; DestDir: "{app}\data\icons"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

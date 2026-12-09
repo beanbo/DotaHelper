@@ -501,7 +501,7 @@ std::string AppCore::ModalSignature(const LocalDetection& det) const {
         ss << ")";
     }
     for (const auto& s : det.souvenir_cards) ss << s.kind << ":" << s.souvenir_id << ":" << s.has_curse << ";";
-    for (const auto& e : det.event_cards) ss << e.icon_id << ";";
+    for (const auto& e : det.event_cards) ss << e.icon_id << ":" << e.stat_gain << "-" << e.stat_loss << ":" << e.item_id << ";";
     return ss.str();
 }
 

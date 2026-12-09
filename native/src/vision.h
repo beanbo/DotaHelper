@@ -41,6 +41,10 @@ struct DetectedEventCard {
     int slot_index = 0;
     std::string icon_id;
     float score = 0.0f;
+    std::string stat_gain;   // Splashy: "str" | "agi" | "int"
+    std::string stat_loss;   // Splashy: "str" | "agi" | "int"
+    int stat_amount = 0;     // Splashy: 30 (plunge) or 10 (splash)
+    std::string item_id;     // When NPC card displays an actual Dota item icon (e.g. Augment Smith collect)
 };
 
 struct LocalDetection {
@@ -99,11 +103,14 @@ private:
     TemplateBank souv_30_;
     TemplateBank event_full_;
     TemplateBank event_inner_;
+    TemplateBank event_leave_40_;
+    TemplateBank event_item_56_;
     TemplateBank rand_aug_52_;
     TemplateBank rand_aug_62_;
     TemplateBank rand_aug_38_;
     std::unordered_map<std::string, std::vector<float>> item_44_norm_;  // normalized 44x32 BGR float vectors for shop columns
-    std::vector<float> gold_atlas_;  // 10 * 192 normalized floats
+    std::vector<float> gold_atlas_;     // 10 * 192 normalized floats
+    std::vector<float> splashy_atlas_;  // 12 * 156 * 16 normalized floats (reaver-regular.otf RU)
 
     uint64_t last_frame_hash_ = 0;
     bool has_last_hash_ = false;

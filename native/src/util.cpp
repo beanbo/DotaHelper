@@ -255,6 +255,12 @@ std::filesystem::path GoldDigitsPath() {
     return UserDataDir() / "gold_digits.bin";
 }
 
+std::filesystem::path SplashyStatsPath() {
+    auto b = BundleDir() / "data" / "splashy_stats.bin";
+    if (std::filesystem::exists(b)) return b;
+    return UserDataDir() / "splashy_stats.bin";
+}
+
 std::filesystem::path IconsDir() {
     auto u = UserDataDir() / "icons";
     std::error_code ec;

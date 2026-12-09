@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(DotaHelper VERSION 2.2.1 LANGUAGES C CXX RC)
+project(DotaHelper VERSION 2.2.2 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,7 +43,7 @@ foreach(tgt DotaHelper dh_cold)
     )
     target_compile_definitions(${tgt} PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS
-        DH_VERSION_STR="2.2.1"
+        DH_VERSION_STR="${PROJECT_VERSION}"
         DH_GITHUB_REPO="beanbo/DotaHelper"
     )
 endforeach()
