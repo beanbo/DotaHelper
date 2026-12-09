@@ -762,13 +762,14 @@ void LocalBitmapVision::ResetFrameCache() {
     last_frame_hash_ = 0;
 }
 
+RgbaImage CanonicalizeTo1280x788(const RgbaImage& rawImg);
+
 LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDatabase& db, bool allowFrameSkip) {
     double t0 = MonotonicSec();
     LocalDetection det;
     if (!Ready() || rawImg.empty()) return det;
 
-    RgbaImage comp = CompactUltrawideDota(rawImg);
-    RgbaImage img = (comp.w == 1280 && comp.h == 788) ? std::move(comp) : ResizeBgra(comp, 1280, 788);
+    RgbaImage img = CanonicalizeTo1280x788(rawImg);
 
     // Frame-diff short-circuit: skip identical frames in <0.1 ms!
     uint64_t fhash = ComputeFrameHash(img);
@@ -1140,6 +1141,118 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
 
     det.elapsed_ms = (MonotonicSec() - t0) * 1000.0;
     return det;
+}
+
+void BlitResampleSubrect(const RgbaImage& src, float sx0, float sy0, float sx1, float sy1,
+                         RgbaImage& dst, int dx0, int dy0, int dx1, int dy1) {
+    const int dw = dx1 - dx0, dh = dy1 - dy0;
+    if (dw <= 0 || dh <= 0 || src.empty() || dst.empty()) return;
+    const float scaleX = (sx1 - sx0) / (float)dw;
+    const float scaleY = (sy1 - sy0) / (float)dh;
+    const bool downscale = (scaleX >= 1.0f && scaleY >= 1.0f);
+
+    if (downscale) {
+        for (int dy = 0; dy < dh; dy++) {
+            float fy0 = std::clamp(sy0 + dy * scaleY, 0.0f, (float)src.h);
+            float fy1 = std::clamp(sy0 + (dy + 1) * scaleY, 0.0f, (float)src.h);
+            int iy0 = std::clamp((int)std::floor(fy0), 0, src.h - 1);
+            int iy1 = std::clamp((int)std::ceil(fy1) - 1, iy0, src.h - 1);
+            uint8_t* outRow = dst.bgra.data() + ((size_t)(dy0 + dy) * dst.w + dx0) * 4;
+            for (int dx = 0; dx < dw; dx++) {
+                float fx0 = std::clamp(sx0 + dx * scaleX, 0.0f, (float)src.w);
+                float fx1 = std::clamp(sx0 + (dx + 1) * scaleX, 0.0f, (float)src.w);
+                int ix0 = std::clamp((int)std::floor(fx0), 0, src.w - 1);
+                int ix1 = std::clamp((int)std::ceil(fx1) - 1, ix0, src.w - 1);
+                float sum[4] = {}, wsum = 0.0f;
+                for (int yy = iy0; yy <= iy1; yy++) {
+                    float wy = std::min(fy1, (float)(yy + 1)) - std::max(fy0, (float)yy);
+                    if (wy <= 0.0f) continue;
+                    const uint8_t* srow = src.bgra.data() + (size_t)yy * src.w * 4;
+                    for (int xx = ix0; xx <= ix1; xx++) {
+                        float wx = std::min(fx1, (float)(xx + 1)) - std::max(fx0, (float)xx);
+                        float w = wx * wy;
+                        if (w <= 0.0f) continue;
+                        const uint8_t* sp = srow + (size_t)xx * 4;
+                        sum[0] += sp[0] * w;
+                        sum[1] += sp[1] * w;
+                        sum[2] += sp[2] * w;
+                        sum[3] += sp[3] * w;
+                        wsum += w;
+                    }
+                }
+                uint8_t* dp = outRow + (size_t)dx * 4;
+                if (wsum > 0.0f) {
+                    float inv = 1.0f / wsum;
+                    dp[0] = (uint8_t)std::clamp((int)std::lround(sum[0] * inv), 0, 255);
+                    dp[1] = (uint8_t)std::clamp((int)std::lround(sum[1] * inv), 0, 255);
+                    dp[2] = (uint8_t)std::clamp((int)std::lround(sum[2] * inv), 0, 255);
+                    dp[3] = (uint8_t)std::clamp((int)std::lround(sum[3] * inv), 0, 255);
+                } else {
+                    const uint8_t* sp = src.bgra.data() + ((size_t)iy0 * src.w + ix0) * 4;
+                    dp[0] = sp[0]; dp[1] = sp[1]; dp[2] = sp[2]; dp[3] = sp[3];
+                }
+            }
+        }
+    } else {
+        for (int dy = 0; dy < dh; dy++) {
+            float fy = sy0 + (dy + 0.5f) * scaleY - 0.5f;
+            int y0 = std::clamp((int)std::floor(fy), 0, src.h - 1);
+            int y1 = std::min(src.h - 1, y0 + 1);
+            float ty = std::clamp(fy - y0, 0.0f, 1.0f);
+            uint8_t* outRow = dst.bgra.data() + ((size_t)(dy0 + dy) * dst.w + dx0) * 4;
+            for (int dx = 0; dx < dw; dx++) {
+                float fx = sx0 + (dx + 0.5f) * scaleX - 0.5f;
+                int x0 = std::clamp((int)std::floor(fx), 0, src.w - 1);
+                int x1 = std::min(src.w - 1, x0 + 1);
+                float tx = std::clamp(fx - x0, 0.0f, 1.0f);
+                const uint8_t* p00 = src.bgra.data() + ((size_t)y0 * src.w + x0) * 4;
+                const uint8_t* p10 = src.bgra.data() + ((size_t)y0 * src.w + x1) * 4;
+                const uint8_t* p01 = src.bgra.data() + ((size_t)y1 * src.w + x0) * 4;
+                const uint8_t* p11 = src.bgra.data() + ((size_t)y1 * src.w + x1) * 4;
+                uint8_t* dp = outRow + (size_t)dx * 4;
+                for (int c = 0; c < 4; c++) {
+                    float a = p00[c] + (p10[c] - p00[c]) * tx;
+                    float b = p01[c] + (p11[c] - p01[c]) * tx;
+                    dp[c] = (uint8_t)std::clamp((int)std::lround(a + (b - a) * ty), 0, 255);
+                }
+            }
+        }
+    }
+}
+
+// Maps ANY native Dota 2 resolution (16:9 FullHD/2K/4K, 16:10, 21:9) into our exact 1:1 square-pixel
+// canonical 1280x788 space where Valve Panorama's 1080p-logical left/center/right anchors align sub-pixel identically!
+RgbaImage CanonicalizeTo1280x788(const RgbaImage& rawImg) {
+    if (rawImg.empty()) return rawImg;
+    float aspect = (float)rawImg.w / (float)std::max(1, rawImg.h);
+    constexpr float kCanonAspect = 1280.0f / 788.0f;  // 1.624365
+    if (rawImg.compacted_ultrawide || (rawImg.w == 1280 && rawImg.h == 788) ||
+        std::fabs(aspect - kCanonAspect) < 0.015f) {
+        return (rawImg.w == 1280 && rawImg.h == 788) ? rawImg : ResizeBgra(rawImg, 1280, 788);
+    }
+
+    RgbaImage out;
+    out.w = 1280;
+    out.h = 788;
+    out.compacted_ultrawide = true;
+    out.bgra.resize((size_t)1280 * 788 * 4, 0);
+
+    const float pp = (float)rawImg.h / 788.0f;  // Raw pixels per 1 canonical pixel (uniform X & Y!)
+    constexpr float kCxCanon = 1280.0f * ((0.50f - 0.19f) / 0.68f);  // 583.5294 px
+
+    // 1. Center-anchored canvas (Shop, Souvenir/Event choices, Augment socketing, Inventory, Skills)
+    const float sx0 = (float)rawImg.w * 0.5f - kCxCanon * pp;
+    const float sx1 = (float)rawImg.w * 0.5f + (1280.0f - kCxCanon) * pp;
+    BlitResampleSubrect(rawImg, sx0, 0.0f, sx1, (float)rawImg.h, out, 0, 0, 1280, 788);
+
+    // 2. Top-left HUD strip (Hero portrait, Allies, Lives — horizontal-align: left)
+    BlitResampleSubrect(rawImg, 0.0f, 0.0f, 376.0f * pp, 75.0f * pp, out, 0, 0, 376, 75);
+
+    // 3. Bottom-right HUD strip (Gold #Currency & Owned Souvenirs — horizontal-align: right)
+    BlitResampleSubrect(rawImg, (float)rawImg.w - 348.0f * pp, (float)rawImg.h - 99.0f * pp,
+                        (float)rawImg.w, (float)rawImg.h, out, 932, 689, 1280, 788);
+
+    return out;
 }
 
 }  // namespace dh

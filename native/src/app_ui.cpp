@@ -116,14 +116,16 @@ bool DesktopAppWindow::Create(HINSTANCE hInst, bool startMinimized, bool benchMo
     wc.lpszClassName = L"DotaHelper.Main";
     RegisterClassExW(&wc);
 
-    // Center window on primary monitor at 980x700 DIP
+    // Center window on primary monitor at 980x700 DIP (clamped safely to work area for 1080p @ 125-150% DPI!)
     UINT sysDpi = GetDpiForSystem();
-    int winW = MulDiv(980, (int)sysDpi, 96);
-    int winH = MulDiv(700, (int)sysDpi, 96);
-    int scrW = GetSystemMetrics(SM_CXSCREEN);
-    int scrH = GetSystemMetrics(SM_CYSCREEN);
-    int posX = std::max(0, (scrW - winW) / 2);
-    int posY = std::max(0, (scrH - winH) / 2);
+    RECT workRc{};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &workRc, 0);
+    int workW = std::max(800, (int)(workRc.right - workRc.left));
+    int workH = std::max(600, (int)(workRc.bottom - workRc.top));
+    int winW = std::min(MulDiv(980, (int)sysDpi, 96), workW - 24);
+    int winH = std::min(MulDiv(700, (int)sysDpi, 96), workH - 24);
+    int posX = workRc.left + std::max(0, (workW - winW) / 2);
+    int posY = workRc.top + std::max(0, (workH - winH) / 2);
 
     std::wstring title = std::wstring(kAppTitleW) + L" v" + Utf8ToWide(kAppVersion);
     hwnd_ = CreateWindowExW(

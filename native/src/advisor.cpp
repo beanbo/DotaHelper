@@ -673,17 +673,35 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
 
     if (det.screen_type == "shop") {
         bool invFull = inventory.size() >= 6;
+        std::unordered_set<std::string> invSet(inventory.begin(), inventory.end());
         int ownedSurvCnt = 0;
-        for (const auto& x : inventory) if (db.survival_core_items.count(x)) ownedSurvCnt++;
+        bool hasAnyBoot = false;
+        bool hasCompletedBoot = false;
+        for (const auto& x : inventory) {
+            if (db.survival_core_items.count(x)) ownedSurvCnt++;
+            if (db.boot_items.count(x)) {
+                hasAnyBoot = true;
+                const auto* bi = db.FindItem(x);
+                if (bi && bi->value("total_cost", 0) >= 2000) hasCompletedBoot = true;
+            }
+        }
+        std::unordered_set<std::string> unownedWishSet, unownedTargetSet;
+        std::vector<std::string> prefChainTargets;
+        for (const auto& w : wishlistItems) {
+            if (!invSet.count(w)) { unownedWishSet.insert(w); prefChainTargets.push_back(w); }
+        }
+        for (const auto& t : targetIds) {
+            if (!invSet.count(t)) { unownedTargetSet.insert(t); prefChainTargets.push_back(t); }
+        }
+
         bool isMeleeFront = GetHeroProfile(db, heroId).tank >= 2;
         std::vector<std::pair<int, json>> scored;
         std::unordered_set<std::string> seenIds;
-        std::vector<std::string> prefChainTargets = wishlistItems;
-        prefChainTargets.insert(prefChainTargets.end(), targetIds.begin(), targetIds.end());
 
         auto scoreItem = [&](const std::string& iid, const std::string& kind, bool isLto,
                              const DetectedShopComponent* cm, const std::string& parentTarget,
-                             int parentOwned, int parentMissing) {
+                             int parentOwned, int parentMissing,
+                             bool parentTargetOwned, bool compNeededForParent) {
             if (iid.empty() || !db.FindItem(iid) || seenIds.count(iid)) return;
             if (cm && cm->owned_dimmed) return;
             seenIds.insert(iid);
@@ -705,25 +723,60 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 return;
             }
 
-            int pts = 0;
-            std::vector<std::string> reasons;
+            // Strictly use recipe-aware watch maps (which already subtract owned items & owned sub-components!)
             std::vector<std::string> buildsWish, buildsTb;
-            if (wishWatch.contains(iid))
-                for (const auto& t : wishWatch[iid]) if (t.get<std::string>() != iid) buildsWish.push_back(db.ItemName(t.get<std::string>()));
-            if (tbWatch.contains(iid))
-                for (const auto& t : tbWatch[iid]) if (t.get<std::string>() != iid) buildsTb.push_back(db.ItemName(t.get<std::string>()));
-            if (!parentTarget.empty() && targetSet.count(parentTarget) && parentTarget != iid) {
-                std::string pn = db.ItemName(parentTarget);
-                if (std::find(buildsTb.begin(), buildsTb.end(), pn) == buildsTb.end()) buildsTb.insert(buildsTb.begin(), pn);
+            if (wishWatch.contains(iid)) {
+                for (const auto& t : wishWatch[iid]) {
+                    std::string tid = t.get<std::string>();
+                    if (tid != iid && !invSet.count(tid)) buildsWish.push_back(db.ItemName(tid));
+                }
+            }
+            if (tbWatch.contains(iid)) {
+                for (const auto& t : tbWatch[iid]) {
+                    std::string tid = t.get<std::string>();
+                    if (tid != iid && !invSet.count(tid)) buildsTb.push_back(db.ItemName(tid));
+                }
             }
             std::vector<std::string> buildsDisp = buildsWish;
             for (const auto& x : buildsTb) if (std::find(buildsDisp.begin(), buildsDisp.end(), x) == buildsDisp.end()) buildsDisp.push_back(x);
 
-            bool inWish = wishlistSet.count(iid) > 0;
-            bool inTb = targetSet.count(iid) > 0;
+            bool alreadyOwnItem = invSet.count(iid) > 0;
+            bool inWish = unownedWishSet.count(iid) > 0;
+            bool inTb = unownedTargetSet.count(iid) > 0;
+            bool neededForAnyGoal = inWish || inTb || !buildsWish.empty() || !buildsTb.empty();
+
+            // Never recommend buying an item/component already owned or for an already-completed item (unless needed by another unowned goal)!
+            if (!neededForAnyGoal) {
+                std::string dupReason;
+                if (alreadyOwnItem) {
+                    dupReason = "Этот предмет уже есть в инвентаре.";
+                } else if (parentTargetOwned) {
+                    dupReason = db.ItemName(parentTarget) + " уже собран в инвентаре — повторно не нужен.";
+                } else if (!parentTarget.empty() && !compNeededForParent) {
+                    dupReason = "Этот компонент для " + db.ItemName(parentTarget) + " уже есть в инвентаре.";
+                } else if ((hasAnyBoot && db.boot_items.count(iid)) ||
+                           (hasCompletedBoot && !parentTarget.empty() && db.boot_items.count(parentTarget))) {
+                    dupReason = "Ботинок уже есть в инвентаре — второй не нужен.";
+                }
+                if (!dupReason.empty()) {
+                    scored.push_back({-45, {
+                        {"name", it.value("name_ru", iid)}, {"kind", kind}, {"verdict", "SKIP"},
+                        {"priority_rank", 99}, {"price", estPrice}, {"reason", dupReason},
+                        {"builds_into", json::array()}, {"upgrade_chain", json::array()},
+                        {"benefit_short", "Уже есть"}, {"matched_id", iid},
+                        {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
+                        {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
+                    }});
+                    return;
+                }
+            }
+
+            int pts = 0;
+            std::vector<std::string> reasons;
             if (inWish) { pts += 110; reasons.push_back("Прямо из твоего Wishlist"); }
             else if (inTb) { pts += 90; reasons.push_back("Ключевой слот итоговой 6-слотовой сборки"); }
 
+            bool parentUseful = !parentTarget.empty() && !parentTargetOwned && compNeededForParent;
             if (!buildsWish.empty()) {
                 pts += 85;
                 if (parentOwned == 0 && estPrice <= 2400) {
@@ -734,7 +787,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 }
             } else if (!buildsTb.empty()) {
                 pts += 68;
-                if (!parentTarget.empty() && targetSet.count(parentTarget) && parentOwned >= 1 && parentMissing <= 2) {
+                if (parentUseful && unownedTargetSet.count(parentTarget) && parentOwned >= 1 && parentMissing <= 2) {
                     pts += 22;
                     reasons.push_back("Сразу дособирает " + db.ItemName(parentTarget) + " (часть компонентов уже есть!)");
                 } else if (parentOwned == 0 && estPrice <= 2400) {
@@ -748,10 +801,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             // Survival-first PvE rule
             if (ownedSurvCnt < 2) {
                 if ((db.early_survival_components.count(iid) || db.survival_core_items.count(iid)) &&
-                    (pts >= 40 || (isMeleeFront && db.survival_core_items.count(parentTarget)))) {
+                    (pts >= 40 || (isMeleeFront && parentUseful && db.survival_core_items.count(parentTarget)))) {
                     pts += 20;
                     if (reasons.empty()) reasons.push_back("Даёт ранние HP/броню/вампиризм для выживания");
-                } else if (isMeleeFront && (db.glass_cannon_early_traps.count(iid) || db.glass_cannon_early_traps.count(parentTarget))) {
+                } else if (isMeleeFront && (db.glass_cannon_early_traps.count(iid) || (parentUseful && db.glass_cannon_early_traps.count(parentTarget)))) {
                     pts -= 28;
                     reasons.insert(reasons.begin(), "Без HP/брони — сначала добери выживаемость (Ristul's / Giant's Ring / Assault)");
                 }
@@ -761,11 +814,15 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             bool isCursed = cm && cm->has_curse;
             bool buildsIntoPool = false;
             if (it.contains("builds_into") && it["builds_into"].is_array()) {
-                for (const auto& p : it["builds_into"]) if (heroPoolSet.count(p.get<std::string>())) { buildsIntoPool = true; break; }
+                for (const auto& p : it["builds_into"]) {
+                    std::string pid = p.get<std::string>();
+                    if (!invSet.count(pid) && heroPoolSet.count(pid)) { buildsIntoPool = true; break; }
+                }
             }
             bool heroUseful = heroPoolSet.count(iid) || db.survival_core_items.count(iid) ||
-                              db.early_survival_components.count(iid) || heroPoolSet.count(parentTarget) ||
-                              db.survival_core_items.count(parentTarget) || buildsIntoPool;
+                              db.early_survival_components.count(iid) ||
+                              (parentUseful && (heroPoolSet.count(parentTarget) || db.survival_core_items.count(parentTarget))) ||
+                              buildsIntoPool;
 
             if (isLto) {
                 if (iid == "item_aghanims_shard") {
@@ -789,13 +846,13 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                         pts += 35;
                         reasons.insert(reasons.begin(), "🏷️ СКИДКА 22% — забирай сейчас, пока дёшево!");
                     } else if (heroUseful && (!isMeleeFront || db.early_survival_components.count(iid) ||
-                                              db.survival_core_items.count(iid) || db.survival_core_items.count(parentTarget) || ownedSurvCnt >= 2)) {
-                        if (parentOwned >= 1 && !parentTarget.empty()) {
+                                              db.survival_core_items.count(iid) || (parentUseful && db.survival_core_items.count(parentTarget)) || ownedSurvCnt >= 2)) {
+                        if (parentUseful && parentOwned >= 1) {
                             pts += 66;
                             reasons.insert(reasons.begin(), "🏷️ Скидка 22% — сразу дособирает " + db.ItemName(parentTarget) + " со скидкой!");
                         } else {
                             pts += 54;
-                            std::string hint = !parentTarget.empty() ? db.ItemName(parentTarget) : "сборку";
+                            std::string hint = parentUseful ? db.ItemName(parentTarget) : "сборку";
                             reasons.insert(reasons.begin(), "🏷️ Скидка 22% — выгодно забрать сейчас под " + hint + "!");
                         }
                     } else {
@@ -824,14 +881,14 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 }
             }
 
-            bool mergesSlot = !parentTarget.empty() && !banned.count(parentTarget) && parentOwned >= 1;
-            if (!mergesSlot && it.contains("recipe") && it["recipe"].is_object() &&
+            bool mergesSlot = parentUseful && !banned.count(parentTarget) && parentOwned >= 1;
+            if (!mergesSlot && !alreadyOwnItem && it.contains("recipe") && it["recipe"].is_object() &&
                 it["recipe"].contains("variants") && !it["recipe"]["variants"].empty()) {
                 for (const auto& c : it["recipe"]["variants"][0]) {
-                    if (std::find(inventory.begin(), inventory.end(), c.get<std::string>()) != inventory.end()) { mergesSlot = true; break; }
+                    if (invSet.count(c.get<std::string>())) { mergesSlot = true; break; }
                 }
             }
-            if (mergesSlot && pts >= 40 && !(parentOwned >= 1 && parentMissing <= 2)) {
+            if (mergesSlot && pts >= 40 && !(parentUseful && parentOwned >= 1 && parentMissing <= 2)) {
                 pts += 12;
                 reasons.push_back("Объединяет компоненты из инвентаря");
             }
@@ -851,7 +908,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             if (verdict == "SKIP" && reasons.empty()) reasons.push_back("Не входит в итоговую сборку — не трать золото.");
 
             json chain = BuildUpgradeChain(db, iid, prefChainTargets);
-            if (chain.empty() && !parentTarget.empty() && db.FindItem(parentTarget) && parentTarget != iid)
+            if (chain.empty() && parentUseful && db.FindItem(parentTarget) && parentTarget != iid)
                 chain = BuildUpgradeChain(db, iid, {parentTarget});
             std::string benefitId = !chain.empty() ? chain.back().value("id", iid) : iid;
             std::string reasonStr;
@@ -914,20 +971,31 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     {"is_wishlist_direct", inWish}, {"builds_into_wishlist", json::array()},
                 }});
             } else {
-                scoreItem(det.shop_lto_id, "item", true, nullptr, "", 0, 99);
+                scoreItem(det.shop_lto_id, "item", true, nullptr, "", 0, 99, false, true);
             }
         }
 
-        // 3. Shop columns
+        // 3. Shop columns (with full recipe-tree inventory check for each column target!)
         for (const auto& col : det.shop_columns) {
             const json* ti = db.FindItem(col.target_id);
+            bool colOwned = invSet.count(col.target_id) > 0;
+            json colPlan = ti ? db.ComputeWishlistPlan({col.target_id}, inventory, heroId) : json::object();
+            json colWatch = colPlan.value("watch_map", json::object());
+            if (colPlan.contains("targets") && colPlan["targets"].is_array() && !colPlan["targets"].empty()) {
+                colOwned = colOwned || colPlan["targets"][0].value("owned", false);
+            }
+
             int ownedC = 0, missC = 0;
-            for (const auto& c : col.components) { if (c.owned_dimmed) ownedC++; else missC++; }
-            if (ti && (banned.count(col.target_id) || (col.components.empty() && (wishlistSet.count(col.target_id) || targetSet.count(col.target_id))))) {
-                scoreItem(col.target_id, ti->value("is_antique", false) ? "antique" : "item", false, nullptr, "", ownedC, missC);
+            for (const auto& c : col.components) {
+                bool sat = c.owned_dimmed || colOwned || (!colWatch.empty() && !colWatch.contains(c.item_id));
+                if (sat) ownedC++; else missC++;
+            }
+            if (ti && !colOwned && (banned.count(col.target_id) || (col.components.empty() && (unownedWishSet.count(col.target_id) || unownedTargetSet.count(col.target_id))))) {
+                scoreItem(col.target_id, ti->value("is_antique", false) ? "antique" : "item", false, nullptr, "", ownedC, missC, false, true);
             }
             for (const auto& comp : col.components) {
-                scoreItem(comp.item_id, "component", false, &comp, col.target_id, ownedC, missC);
+                bool neededForCol = !colOwned && (colWatch.empty() || colWatch.contains(comp.item_id));
+                scoreItem(comp.item_id, "component", false, &comp, col.target_id, ownedC, missC, colOwned, neededForCol);
             }
         }
 
