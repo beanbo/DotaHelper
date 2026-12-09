@@ -89,6 +89,14 @@ std::string Trim(const std::string& s) {
     return s.substr(a, b - a);
 }
 
+std::string TruncateUtf8(const std::string& s, size_t maxBytes) {
+    if (s.size() <= maxBytes) return s;
+    size_t cut = maxBytes;
+    // Step back past any continuation bytes (10xxxxxx)
+    while (cut > 0 && ((unsigned char)s[cut] & 0xC0) == 0x80) cut--;
+    return s.substr(0, cut);
+}
+
 double MonotonicSec() {
     if (g_freq == 0.0) {
         LARGE_INTEGER f{}, t{};

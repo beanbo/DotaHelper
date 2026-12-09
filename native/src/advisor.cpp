@@ -1037,7 +1037,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 if (card.has_curse) pts -= 12;
                 std::string dshort = s.value("description_ru", s.value("description_en", ""));
                 for (char& c : dshort) if (c == '\n') c = ' ';
-                if (dshort.size() > 160) dshort.resize(160);
+                dshort = TruncateUtf8(dshort, 160);
                 if (!dshort.empty() && rsns.size() < 2) rsns.push_back(dshort);
                 scored.push_back({pts, {
                     {"name", s.value("name_ru", card.souvenir_id)}, {"kind", "souvenir"}, {"verdict", "BUY"},

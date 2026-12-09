@@ -160,8 +160,7 @@ UpdateInfo CheckForUpdates(const std::string& repo, const std::string& curVer) {
         if (!tag.empty()) info.latest_version = tag;
         info.available = IsNewerSemver(info.latest_version, curVer);
         info.release_url = j.value("html_url", info.release_url);
-        info.notes = Trim(j.value("body", ""));
-        if (info.notes.size() > 1200) info.notes.resize(1200);
+        info.notes = TruncateUtf8(Trim(j.value("body", "")), 1200);
         if (j.contains("assets") && j["assets"].is_array()) {
             for (const auto& a : j["assets"]) {
                 std::string nm = a.value("name", "");

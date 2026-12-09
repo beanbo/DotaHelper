@@ -563,8 +563,7 @@ json GameDatabase::BuildCatalogItems(const std::string& query, bool antiquesOnly
         if (v.contains("stats") && v["stats"].is_array()) {
             for (size_t i = 0; i < v["stats"].size() && i < 4; i++) st.push_back(v["stats"][i]);
         }
-        std::string desc = v.value("description_ru", "");
-        if (desc.size() > 220) desc.resize(220);
+        std::string desc = TruncateUtf8(v.value("description_ru", ""), 220);
         rows.push_back({isAnt, v.value("total_cost", 0), v.value("name_ru", ""), {
             {"id", it.key()},
             {"name_ru", v.value("name_ru", it.key())},

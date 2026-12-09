@@ -53,7 +53,7 @@ void SendHttpResponse(SOCKET s, int code, const char* statusText, const std::str
 }
 
 void SendJson(SOCKET s, int code, const json& j) {
-    std::string body = j.dump();
+    std::string body = j.dump(-1, ' ', false, json::error_handler_t::replace);
     SendHttpResponse(s, code, code == 200 ? "OK" : (code == 404 ? "Not Found" : (code == 409 ? "Conflict" : "Bad Request")),
                      "application/json; charset=utf-8", body.data(), body.size());
 }
@@ -388,7 +388,7 @@ void AppCore::AcceptLoop() {
 }
 
 void AppCore::BroadcastWs(const std::string& event, const json& data) {
-    std::string msg = json({{"event", event}, {"data", data}}).dump();
+    std::string msg = json({{"event", event}, {"data", data}}).dump(-1, ' ', false, json::error_handler_t::replace);
     std::lock_guard<std::mutex> lk(wsMu_);
     std::vector<uintptr_t> alive;
     for (uintptr_t raw : ws_clients_) {
@@ -802,7 +802,14 @@ void AppCore::HandleClientSocket(uintptr_t rawSock) {
         body.append(buf, (size_t)n);
     }
 
-    HandleHttp(rawSock, method, target, headers, body);
+    try {
+        HandleHttp(rawSock, method, target, headers, body);
+    } catch (const std::exception& e) {
+        LogError(std::string("HTTP handler exception: ") + e.what());
+        SendErrorJson(s, 500, e.what());
+    } catch (...) {
+        SendErrorJson(s, 500, "Internal error");
+    }
     closesocket(s);
 }
 

@@ -70,6 +70,7 @@ std::wstring Utf8ToWide(const std::string& s);
 std::string WideToUtf8(const std::wstring& w);
 std::string ToLowerAscii(std::string s);
 std::string Trim(const std::string& s);
+std::string TruncateUtf8(const std::string& s, size_t maxBytes);
 std::string IsoUtcNow();
 std::string RandomHex(size_t bytes);
 std::string Base64Encode(const uint8_t* data, size_t len);
