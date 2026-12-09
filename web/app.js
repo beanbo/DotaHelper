@@ -32,6 +32,7 @@ const SCREEN_LABELS = {
   souvenir_choice: "Помятыш",
   augment_choice: "Ячейка примочки",
   event_choice: "Событие NPC",
+  strange_exchange: "Странный обмен",
   hero_select: "Выбор героя",
   gameplay: "В бою",
   other: "Экран",
@@ -198,6 +199,7 @@ function connectWS() {
       renderHeader();
     } else if (event === "meta_updated") {
       state.metaTree = data;
+      renderHeader();
       renderCogsTab();
       if (state.live?.status !== "in_game") renderLiveTab();
     }
@@ -238,9 +240,13 @@ function applyEnvelope(env) {
   state.ownedSouvenirsDetailed = env.owned_souvenirs_detailed || [];
   state.draftAnalysis = env.draft_analysis || state.run?.draft_analysis || null;
   state.skillAdvice = env.skill_advice || state.run?.skill_advice || null;
+  if (env.meta_tree) {
+    state.metaTree = env.meta_tree;
+    renderCogsTab();
+  }
   if (env.live) {
     state.live = env.live;
-    if (env.live.status === "in_game") {
+    if (env.live.status === "in_game" || env.live.status === "in_exchange") {
       state.forceShowLastMatch = false;
     }
   }
@@ -333,6 +339,9 @@ function renderHeader() {
       <span class="live-dot in_game"></span>
       <img src="${esc(hero.cdn_image)}" alt="" onerror="this.style.display='none'" />
       <span class="live-status-text">${esc(hero.name_ru)}${lvlStr}</span>`;
+  } else if (live.status === "in_exchange") {
+    const cnt = state.metaTree?.unlocked_count ?? 0;
+    pill.innerHTML = `<span class="live-dot in_exchange"></span><span class="live-status-text">⚙️ Обмен · ${cnt}/64</span>`;
   } else if (live.status === "in_menu") {
     pill.innerHTML = `<span class="live-dot in_menu"></span><span class="live-status-text">Dota 2 · выбор героя</span>`;
   } else {
@@ -409,7 +418,13 @@ function renderLiveTab() {
     return;
   }
 
-  // 2. Dota 2 open, in menu / hero pick screen -> Draft & Pick Advisor + Strange Exchange Hint!
+  // 2a. Dota 2 open on Strange Exchange (8x8 Cogs) -> live auto-synced recommendations!
+  if (status === "in_exchange" && !state.forceShowLastMatch) {
+    root.innerHTML = renderLiveExchangeHtml();
+    return;
+  }
+
+  // 2b. Dota 2 open, in menu / hero pick screen -> Draft & Pick Advisor + Strange Exchange Hint!
   if (status === "in_menu" && !state.forceShowLastMatch) {
     root.innerHTML = renderMenuDraftHtml() + renderQuickMetaHintHtml();
     return;
@@ -428,6 +443,67 @@ function showLastMatchPreview() {
   state.forceShowLastMatch = true;
   renderHeader();
   renderLiveTab();
+}
+
+function renderLiveExchangeHtml() {
+  const mt = state.metaTree;
+  if (!mt) {
+    loadMetaTreeMobile();
+    return `<div class="card"><p class="helper-text">Синхронизирую дерево Странного обмена с экрана Dota 2...</p></div>`;
+  }
+  const unlocked = new Set(mt.unlocked_nodes || []);
+  const recs = mt.next_recommendations || [];
+  const hasUnspent = !!state.live?.has_unspent_points;
+
+  const statusPill = hasUnspent
+    ? `<span class="badge badge-emerald">✨ Есть свободные очки!</span>`
+    : `<span class="badge badge-gold">След. очко: ${esc(mt.next_point_cogs || 20)} ⚙️</span>`;
+
+  const respecHtml = mt.respec_tip
+    ? `<div class="meta-respec-box">${esc(mt.respec_tip)}</div>`
+    : "";
+
+  const recsHtml = recs.length
+    ? `<div class="meta-rec-list">${recs
+        .map(
+          (r, i) => `
+          <div class="meta-rec-card">
+            <div class="meta-rec-top">
+              <span class="badge ${i === 0 ? "badge-emerald" : "badge-sky"}">#${i + 1} · ${esc(r.branch_ru)} T${esc(r.tier)}</span>
+              <span class="badge badge-gold">${esc(r.cost)} очк. · ${esc(r.priority_tier)}</span>
+            </div>
+            <div class="meta-rec-title">${esc(r.name_ru)}</div>
+            <div class="meta-rec-desc" style="color:#fff">${esc(r.reason_ru || r.description_ru)}</div>
+          </div>`
+        )
+        .join("")}</div>`
+    : `<p class="helper-text">🏆 Все 64 узла Странного обмена полностью прокачаны!</p>`;
+
+  const branchSummary = (mt.branches || [])
+    .map((br) => {
+      const done = br.node_ids.filter((id) => unlocked.has(id)).length;
+      return `
+        <div class="exchange-branch-mini">
+          <span class="exchange-branch-dot" style="background:${esc(br.color)}"></span>
+          <span class="exchange-branch-name">${esc(br.name_ru)}</span>
+          <span class="exchange-branch-cnt ${done > 0 ? "active" : ""}">${done}/8</span>
+        </div>`;
+    })
+    .join("");
+
+  return `
+    <div class="card" style="border-color:rgba(192,132,252,0.55)">
+      <div class="row-between" style="margin-bottom:6px">
+        <h2 class="card-title">⚙️ Странный обмен · Live</h2>
+        ${statusPill}
+      </div>
+      <div class="helper-tiny" style="margin-bottom:8px;color:#d8b4fe">⚡ Считано с экрана Dota 2: <strong>${mt.unlocked_count || 0}/64</strong> узлов · <strong>${mt.points_spent || 0}</strong>/${mt.points_total || 146} очк.</div>
+      ${respecHtml}
+      <div class="meta-phase-box">${esc(mt.phase_summary || "")}</div>
+      ${recsHtml}
+      <div class="exchange-branch-grid">${branchSummary}</div>
+      <button type="button" class="btn btn-ghost btn-sm" style="width:100%;margin-top:10px" onclick="switchTab('cogs')">Открыть всё дерево 8×8 и гайд по героям →</button>
+    </div>`;
 }
 
 function renderMenuDraftHtml() {
@@ -1170,12 +1246,15 @@ function renderCogsTab() {
 
   const tipsHtml = (mt.farming_tips || []).map((t) => `<li>${esc(t)}</li>`).join("");
 
+  const respecHtml = mt.respec_tip ? `<div class="meta-respec-box">${esc(mt.respec_tip)}</div>` : "";
+
   root.innerHTML = `
     <div class="card">
       <div class="row-between" style="margin-bottom:8px">
         <h2 class="card-title">⚙️ Странный обмен (Шестерёнки)</h2>
         <span class="badge badge-gold">${mt.points_spent || 0}/${mt.points_total || 146} очк.</span>
       </div>
+      ${respecHtml}
       <div class="meta-phase-box">${esc(mt.phase_summary || "")}</div>
       ${recsHtml}
     </div>

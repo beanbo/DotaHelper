@@ -62,6 +62,9 @@ struct LocalDetection {
     bool shop_can_buy_life = false;
     std::vector<DetectedSouvenirCard> souvenir_cards;
     std::vector<DetectedEventCard> event_cards;
+    bool strange_exchange_detected = false;
+    bool strange_exchange_has_unspent = false;
+    std::vector<std::string> detected_unlocked_nodes;
     bool needs_ai_fallback = false;
 };
 

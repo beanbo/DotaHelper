@@ -648,13 +648,29 @@ json MetaProgressStore::BuildMetaTreePayload(const GameDatabase& db) const {
     }
 
     int pointsTotal = 0, pointsSpent = 0;
+    int trapPoints = 0;
     for (auto it = rawNodes.begin(); it != rawNodes.end(); ++it) {
         int c = it.value().value("cost", 1);
         pointsTotal += c;
-        if (unlocked.count(it.key())) pointsSpent += c;
+        if (unlocked.count(it.key())) {
+            pointsSpent += c;
+            std::string brId = it.value().value("branch", "");
+            if (brId == "discounts" || brId == "fortune" || brId == "survival") trapPoints += c;
+        }
     }
     if (pointsTotal == 0) pointsTotal = 146;
     int nextCog = CogsForNextPoint(pointsSpent);
+
+    std::string respecTip;
+    if (pointsSpent >= 8 && pointsSpent < 45 && trapPoints >= 6 &&
+        (!unlocked.count("starting_augment_1") || !unlocked.count("starting_life_1"))) {
+        respecTip = "♻️ Совет по респеку: у тебя вложено " + std::to_string(trapPoints) +
+                    " очк. в ранние ловушки (Скидки / Везение / Выживание) при " + std::to_string(pointsSpent) +
+                    " очк. всего. Нажми бесплатный «СБРОС» в Dota 2 и перекинь их в Мощь T4 (бесплатная примочка, +4.5–7.3% WR) + Ресурсы T4 (+1 жизнь) + Заклинания/Атаку!";
+    } else if (pointsSpent >= 16 && pointsSpent < 45 && trapPoints >= 10) {
+        respecTip = "♻️ Совет по респеку: до 45–50 очков ветки Скидки/Везение/Выживание проигрывают по винрейту — нажми бесплатный «СБРОС» и перекинь эти " +
+                    std::to_string(trapPoints) + " очк. в Ресурсы T8 (+2 жизни) и Заклинания/Атаку T8 (вампиризм)!";
+    }
 
     json branchesOut = json::array();
     for (const auto& br : rawBranches) {
@@ -754,6 +770,7 @@ json MetaProgressStore::BuildMetaTreePayload(const GameDatabase& db) const {
         {"next_point_cogs", nextCog},
         {"hero_breakeven_reached", pointsSpent >= 40},
         {"phase_summary", phase},
+        {"respec_tip", respecTip},
         {"next_recommendations", nextRecs},
         {"hero_unlock_guide", heroGuide},
         {"farming_tips", db.rules.value("meta_farming_tips_ru", json::array())},

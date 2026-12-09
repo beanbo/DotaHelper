@@ -20,6 +20,7 @@ inline constexpr const wchar_t* kAppTitleW = L"DotaHelper — Балаган б�
 struct RgbaImage {
     int w = 0;
     int h = 0;
+    bool compacted_ultrawide = false;
     // BGRA8888 (b, g, r, a) — matches Windows DIB directly!
     std::vector<uint8_t> bgra;
     bool empty() const { return w <= 0 || h <= 0 || bgra.size() < (size_t)w * h * 4; }

@@ -482,10 +482,12 @@ void DesktopAppWindow::PaintHeader(float W) {
     auto set = core_.GetSettings();
     std::string st = core_.GetDotaStatus();
     std::string heroNm = core_.GetHeroName();
+    int unlHdr = cachedMetaTree_.is_object() ? cachedMetaTree_.value("unlocked_count", 0) : 0;
     uint32_t dotCol = kMuted;
     std::string stText = "Ждём Dota 2...";
     if (core_.IsLivePaused() || !set.live_watch) { dotCol = kGold; stText = "Пауза скана"; }
     else if (st == "in_game") { dotCol = kGreen; stText = heroNm.empty() ? "В игре · Dota 2" : ("В игре · " + heroNm); }
+    else if (st == "in_exchange") { dotCol = kPurple; stText = "Обмен · " + std::to_string(unlHdr) + "/64"; }
     else if (st == "in_menu") { dotCol = kSky; stText = "Dota 2 · В меню"; }
 
     float stW = 164.0f, stX = rx - stW;
@@ -754,12 +756,15 @@ void DesktopAppWindow::PaintTabCogs(float x, float y, float w) {
     int ptsTot = mt.value("points_total", 146);
     int nextCog = mt.value("next_point_cogs", 20);
     std::string phase = mt.value("phase_summary", "");
+    std::string respecTip = mt.value("respec_tip", "");
+    bool liveExchange = (core_.GetDotaStatus() == "in_exchange");
 
     // Header + Phase banner card
-    float phH = canvas_.MeasureTextHeightUtf8(phase, w - 32.0f, 12.5f) + 54.0f;
+    float phH = canvas_.MeasureTextHeightUtf8(phase, w - 32.0f, 12.5f) + 56.0f;
     canvas_.FillRoundRect(x, y, x + w, y + phH, 12.0f, kSurface);
-    canvas_.StrokeRoundRect(x, y, x + w, y + phH, 12.0f, 1.0f, kGold, 0.55f);
-    canvas_.DrawTextUtf8("⚙️ Странный обмен — что качать между играми", x + 16.0f, y + 12.0f, w - 260.0f, 22.0f, 14.5f, kText, true);
+    canvas_.StrokeRoundRect(x, y, x + w, y + phH, 12.0f, 1.0f, liveExchange ? kPurple : kGold, liveExchange ? 0.85f : 0.55f);
+    canvas_.DrawTextUtf8(liveExchange ? "⚙️ Странный обмен · ⚡ Читается с экрана Dota 2" : "⚙️ Странный обмен — авточтение с экрана Dota 2",
+                         x + 16.0f, y + 12.0f, w - 330.0f, 22.0f, 14.0f, liveExchange ? 0xd8b4fe : kText, true);
 
     std::string statLbl = "Потрачено: " + std::to_string(ptsSpent) + "/" + std::to_string(ptsTot) +
                           " очк. · след. = " + std::to_string(nextCog) + " ⚙️";
@@ -774,7 +779,15 @@ void DesktopAppWindow::PaintTabCogs(float x, float y, float w) {
     });
 
     canvas_.DrawTextUtf8(phase, x + 16.0f, y + 40.0f, w - 32.0f, phH - 46.0f, 12.5f, kText, false, UiCanvas::Align::Left, true);
-    y += phH + 12.0f;
+    y += phH + 10.0f;
+
+    if (!respecTip.empty()) {
+        float rtH = canvas_.MeasureTextHeightUtf8(respecTip, w - 32.0f, 12.0f) + 22.0f;
+        canvas_.FillRoundRect(x, y, x + w, y + rtH, 10.0f, kGoldDark);
+        canvas_.StrokeRoundRect(x, y, x + w, y + rtH, 10.0f, 1.2f, kGold);
+        canvas_.DrawTextUtf8(respecTip, x + 16.0f, y + 11.0f, w - 32.0f, rtH - 16.0f, 12.0f, kGoldBright, true, UiCanvas::Align::Left, true);
+        y += rtH + 10.0f;
+    }
 
     // Top 3 Next Recommendations Cards
     const auto& recs = mt.value("next_recommendations", json::array());
@@ -1192,6 +1205,7 @@ LRESULT DesktopAppWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
 
         case WM_APP_REFRESH:
+            lastMetaRefresh_ = 0.0;
             if (IsWindowVisible(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
             return 0;
 

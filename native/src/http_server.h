@@ -73,7 +73,9 @@ private:
     std::atomic<bool> db_ready_{false};
 
     mutable std::mutex liveMu_;
-    std::string dota_status_ = "waiting_dota";  // waiting_dota | in_menu | in_game
+    std::string dota_status_ = "waiting_dota";  // waiting_dota | in_menu | in_exchange | in_game
+    bool exchange_has_unspent_ = false;
+    std::vector<std::string> pending_exchange_shrink_;
     RgbaImage last_live_img_;
     std::string last_live_sig_;
     std::string last_modal_sig_;

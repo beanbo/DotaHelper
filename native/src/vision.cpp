@@ -244,6 +244,7 @@ uint64_t ComputeFrameHash(const RgbaImage& img) {
     sampleRect(455, 665, 860, 775, 6);  // Skills + inventory
     sampleRect(940, 735, 1275, 782, 5); // Souvenirs + gold
     sampleRect(60, 130, 960, 610, 16);  // Shop / souvenir / event modal area
+    sampleRect(360, 175, 845, 585, 12); // Strange Exchange 8x8 grid
     return h;
 }
 
@@ -445,6 +446,192 @@ void PatchStats(const RgbaImage& img, int x0, int y0, int x1, int y1, float& mea
     maxOut = mx;
 }
 
+// Live Strange Exchange (8x8 Cogs meta-progression tree) detector.
+// Uses Valve's exact 1080p Panorama CSS geometry for 21:9 (raw & compacted), 16:9, and 16:10.
+struct ExchangeEval {
+    bool detected = false;
+    int score = 0;
+    bool any_purple = false;
+    int counts[8]{};
+};
+
+ExchangeEval EvalStrangeExchangeLayout(const RgbaImage& img, int mode) {
+    // mode: 0 = compacted_21x9, 1 = raw_21x9, 2 = 16x9, 3 = 16x10
+    static constexpr float kY1080[8] = {257.5f, 329.5f, 401.5f, 473.5f, 545.5f, 617.5f, 689.5f, 761.5f};
+    static constexpr float kDx21x9[8] = {-270.0f, -190.0f, -110.0f, -23.0f, 64.0f, 144.0f, 224.0f, 311.0f};
+    static constexpr float kDx16x9[8] = {-232.0f, -164.0f, -96.0f, -21.0f, 54.0f, 122.0f, 190.0f, 265.0f};
+    static constexpr float kDx16x10[8] = {-218.0f, -154.0f, -90.0f, -19.0f, 52.0f, 116.0f, 180.0f, 251.0f};
+
+    ExchangeEval ev;
+    const int w = img.w, h = img.h;
+    if (w < 640 || h < 360) return ev;
+
+    const float sy = (float)h / 1080.0f;
+    const float cx0 = (mode == 0) ? ((float)w * ((0.50f - 0.19f) / 0.68f)) : ((float)w * 0.50f);
+    const float* dxs = (mode <= 1) ? kDx21x9 : (mode == 2 ? kDx16x9 : kDx16x10);
+
+    int xs[8], ys[8];
+    const int radN = std::max(6, (int)std::lround(22.0f * sy));
+    const int radB = std::max(8, (int)std::lround(27.0f * sy));
+    for (int i = 0; i < 8; i++) {
+        xs[i] = (int)std::lround(cx0 + dxs[i] * sy);
+        ys[i] = (int)std::lround(kY1080[i] * sy);
+    }
+    if (xs[0] - radN < 0 || xs[7] + radB >= w || ys[0] - radN < 0 || ys[7] + radB >= h) return ev;
+
+    // 1. Sub-navigation dark purple/navy strip above the header
+    int sx0 = std::clamp((int)std::lround(cx0 - 260.0f * sy), 0, w - 1);
+    int sx1 = std::clamp((int)std::lround(cx0 + 460.0f * sy), sx0 + 1, w);
+    int sy0 = std::clamp((int)std::lround(68.0f * sy), 0, h - 1);
+    int sy1 = std::clamp((int)std::lround(102.0f * sy), sy0 + 1, h);
+    int snHit = 0, snTot = 0;
+    for (int y = sy0; y < sy1; y += 2) {
+        const uint8_t* row = img.bgra.data() + (size_t)y * w * 4;
+        for (int x = sx0; x < sx1; x += 2) {
+            int H, S, V;
+            BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+            if (H >= 100 && H <= 145 && S >= 22 && V >= 22 && V <= 120) snHit++;
+            snTot++;
+        }
+    }
+    float subnav = snTot > 0 ? (float)snHit / (float)snTot : 0.0f;
+    if (subnav < 0.50f) return ev;  // Ultra-fast early exit on non-event screens (<0.05 ms!)
+
+    // 2. Crimson curtain behind the 8x8 grid
+    int bx0 = std::clamp((int)std::lround(cx0 - 300.0f * sy), 0, w - 1);
+    int bx1 = std::clamp((int)std::lround(cx0 + 340.0f * sy), bx0 + 1, w);
+    int by0 = std::clamp((int)std::lround(185.0f * sy), 0, h - 1);
+    int by1 = std::clamp((int)std::lround(785.0f * sy), by0 + 1, h);
+    int crHit = 0, crTot = 0;
+    for (int y = by0; y < by1; y += 4) {
+        const uint8_t* row = img.bgra.data() + (size_t)y * w * 4;
+        for (int x = bx0; x < bx1; x += 4) {
+            int H, S, V;
+            BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+            if ((H <= 12 || H >= 165) && S >= 55 && V >= 22 && V <= 145) crHit++;
+            crTot++;
+        }
+    }
+    float curtain = crTot > 0 ? (float)crHit / (float)crTot : 0.0f;
+    if (curtain < 0.18f) return ev;
+
+    // 3. Classify all 64 circular nodes + 49 inter-row crimson curtain midpoints
+    int nodeHits = 0;
+    int bgRedHits = 0;
+    const int bgRy = std::max(2, (int)std::lround(4.0f * sy));
+    const int bgRx = std::max(4, (int)std::lround(10.0f * sy));
+
+    for (int r = 0; r < 8; r++) {
+        int cy = ys[r];
+        bool goldFlags[8]{};
+        for (int c = 0; c < 8; c++) {
+            int cx = xs[c];
+            int rad = (c == 3 || c == 7) ? radB : radN;
+            int ri = std::max(5, (int)std::lround(rad * 0.78f));
+
+            int gPx = 0, pPx = 0, dPx = 0, tot = 0;
+            int sumV = 0;
+            for (int y = cy - ri; y <= cy + ri; y += 2) {
+                const uint8_t* row = img.bgra.data() + (size_t)y * w * 4;
+                for (int x = cx - ri; x <= cx + ri; x += 2) {
+                    int H, S, V;
+                    BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                    sumV += V;
+                    if (H >= 10 && H <= 34 && S >= 50 && V >= 135) gPx++;
+                    if (H >= 122 && H <= 165 && S >= 48 && V >= 105) pPx++;
+                    if (H >= 88 && H <= 142 && V <= 105) dPx++;
+                    tot++;
+                }
+            }
+            if (tot <= 0) continue;
+            float gf = (float)gPx / (float)tot;
+            float pf = (float)pPx / (float)tot;
+            float df = (float)dPx / (float)tot;
+            float mv = (float)sumV / (float)tot;
+
+            bool isGold = (gf >= 0.085f && mv >= 85.0f);
+            bool isPurp = (!isGold) && (pf >= 0.10f);
+            bool isDark = (!isGold) && (!isPurp) && (df >= 0.42f && mv <= 78.0f);
+
+            if (isGold || isPurp || isDark) nodeHits++;
+            if (isPurp) ev.any_purple = true;
+            goldFlags[c] = isGold;
+        }
+
+        // Linear branch chain count (resilient to 1-2 tooltip-occluded interior nodes)
+        int lastG = -1;
+        for (int c = 0; c < 8; c++) if (goldFlags[c]) lastG = c;
+        if (lastG >= 0) {
+            int gCnt = 0;
+            for (int c = 0; c <= lastG; c++) if (goldFlags[c]) gCnt++;
+            if (gCnt >= std::max(1, lastG + 1 - 2)) {
+                ev.counts[r] = lastG + 1;
+            } else {
+                int k = 0;
+                for (int c = 0; c < 8 && goldFlags[c]; c++) k = c + 1;
+                ev.counts[r] = k;
+            }
+        } else {
+            ev.counts[r] = 0;
+        }
+
+        if (r < 7) {
+            int my = (ys[r] + ys[r + 1]) / 2;
+            for (int c = 0; c < 7; c++) {
+                int mx = (xs[c] + xs[c + 1]) / 2;
+                int rh = 0, rt = 0;
+                for (int y = my - bgRy; y <= my + bgRy; y += 2) {
+                    const uint8_t* row = img.bgra.data() + (size_t)y * w * 4;
+                    for (int x = mx - bgRx; x <= mx + bgRx; x += 2) {
+                        int H, S, V;
+                        BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                        if ((H <= 12 || H >= 165) && S >= 50 && V >= 20 && V <= 145) rh++;
+                        rt++;
+                    }
+                }
+                if (rt > 0 && (float)rh / (float)rt >= 0.48f) bgRedHits++;
+            }
+        }
+    }
+
+    ev.detected = (subnav >= 0.55f && curtain >= 0.20f && nodeHits >= 48 && bgRedHits >= 14);
+    ev.score = nodeHits * 2 + bgRedHits + (subnav >= 0.55f ? 20 : 0) + (curtain >= 0.20f ? 20 : 0);
+    return ev;
+}
+
+bool DetectStrangeExchange(const RgbaImage& rawImg, const GameDatabase& db, LocalDetection& det) {
+    if (rawImg.empty()) return false;
+    const auto& b = db.Blessings();
+    if (!b.contains("branches") || !b["branches"].is_array() || b["branches"].size() < 8) return false;
+
+    float aspect = (float)rawImg.w / (float)std::max(1, rawImg.h);
+    std::vector<int> modes;
+    if (rawImg.compacted_ultrawide) modes = {0};
+    else if (aspect >= 1.95f) modes = {1};
+    else if (aspect >= 1.70f) modes = {2};
+    else modes = {0, 3};  // Disambiguate already-compacted 21:9 uploads vs native 16:10
+
+    ExchangeEval best;
+    for (int m : modes) {
+        ExchangeEval ev = EvalStrangeExchangeLayout(rawImg, m);
+        if (ev.score > best.score) best = ev;
+    }
+    if (!best.detected) return false;
+
+    det.strange_exchange_detected = true;
+    det.strange_exchange_has_unspent = best.any_purple;
+    det.detected_unlocked_nodes.clear();
+    const auto& branches = b["branches"];
+    for (int r = 0; r < 8; r++) {
+        const auto& nids = branches[r].value("node_ids", json::array());
+        int lim = std::min(best.counts[r], (int)nids.size());
+        for (int c = 0; c < lim; c++) {
+            if (nids[c].is_string()) det.detected_unlocked_nodes.push_back(nids[c].get<std::string>());
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 void LocalBitmapVision::Reload() {
@@ -599,6 +786,14 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
     int bx = 0, by = 0;
     MatchPatch(img, 119, 6, hero_68_, 6, 2, det.hero_id, det.hero_score, bx, by);
     if (det.hero_score < 0.62f) det.hero_id.clear();
+
+    // 1b. When NOT in an active match (menu / pre-game), check Strange Exchange 8x8 screen (<1 ms!)
+    if (det.hero_id.empty() && DetectStrangeExchange(rawImg, db, det)) {
+        det.screen_type = "strange_exchange";
+        det.needs_ai_fallback = false;
+        det.elapsed_ms = (MonotonicSec() - t0) * 1000.0;
+        return det;
+    }
 
     if (!det.hero_id.empty()) {
         static const int kAllyX[3] = {192, 246, 300};

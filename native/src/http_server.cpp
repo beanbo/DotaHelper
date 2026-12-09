@@ -467,11 +467,13 @@ json AppCore::StateEnvelope() const {
                          : AdviseNextSkill(db_, heroId, skills, draftInfo.value("build_focus", "balanced"), st.value("skill_point_ready", false));
 
     bool hasFrame = false;
+    bool exUnspent = false;
     std::string dstat;
     {
         std::lock_guard<std::mutex> lk(liveMu_);
         dstat = dota_status_;
         hasFrame = !last_live_img_.empty();
+        exUnspent = exchange_has_unspent_;
     }
     auto set = GetSettings();
     return {
@@ -483,7 +485,8 @@ json AppCore::StateEnvelope() const {
         {"draft_analysis", draftInfo},
         {"skill_advice", skillInfo},
         {"live", {{"status", dstat}, {"enabled", set.live_watch}, {"paused", live_paused_.load()},
-                  {"interval_sec", set.live_interval_sec}, {"has_frame", hasFrame}}},
+                  {"interval_sec", set.live_interval_sec}, {"has_frame", hasFrame},
+                  {"has_unspent_points", exUnspent}}},
         {"scanning", scanning_.load()},
     };
 }
@@ -512,6 +515,8 @@ std::string AppCore::FullSignature(const std::string& status, const LocalDetecti
     for (const auto& s : det.owned_souvenir_ids) ss << s << ",";
     ss << "|";
     for (int lv : det.skill_levels) ss << lv << ",";
+    ss << "|" << det.strange_exchange_detected << ":" << det.strange_exchange_has_unspent << ":";
+    for (const auto& nid : det.detected_unlocked_nodes) ss << nid << ",";
     ss << "|" << ModalSignature(det);
     return ss.str();
 }
@@ -540,6 +545,8 @@ void AppCore::RunLiveTick() {
             std::lock_guard<std::mutex> lk(liveMu_);
             if (dota_status_ != "waiting_dota") {
                 dota_status_ = "waiting_dota";
+                exchange_has_unspent_ = false;
+                pending_exchange_shrink_.clear();
                 last_live_sig_.clear();
                 last_modal_sig_.clear();
                 ai_pinned_sig_.clear();
@@ -563,13 +570,57 @@ void AppCore::RunLiveTick() {
     // Debounce owned souvenirs during active combat
     std::set<std::string> rawSouvs(det.owned_souvenir_ids.begin(), det.owned_souvenir_ids.end());
     std::string prevModalType;
+    std::string prevStatus;
     bool preserveAi = false;
     int tickNo = 0;
-    std::string newStatus = !det.hero_id.empty() ? "in_game" : "in_menu";
+    std::string newStatus = !det.hero_id.empty()
+                                ? "in_game"
+                                : (det.strange_exchange_detected ? "in_exchange" : "in_menu");
+
+    // Auto-sync 64-node Strange Exchange tree from live screen!
+    // Instant sync on first entry or when buying new upgrades; 2-tick confirm on shrink (respec/reset vs tooltip hover).
+    bool syncExchangeNow = false;
+    std::vector<std::string> exchangeTarget;
+    if (det.strange_exchange_detected) {
+        std::set<std::string> detSet(det.detected_unlocked_nodes.begin(), det.detected_unlocked_nodes.end());
+        auto curVec = meta_store_.GetUnlocked();
+        std::set<std::string> curSet(curVec.begin(), curVec.end());
+        if (detSet != curSet) {
+            bool isSuperset = std::includes(detSet.begin(), detSet.end(), curSet.begin(), curSet.end());
+            std::lock_guard<std::mutex> lk(liveMu_);
+            bool firstEntry = (dota_status_ != "in_exchange");
+            if (isSuperset || firstEntry) {
+                pending_exchange_shrink_.clear();
+                syncExchangeNow = true;
+                exchangeTarget.assign(detSet.begin(), detSet.end());
+            } else {
+                std::vector<std::string> cand(detSet.begin(), detSet.end());
+                if (cand == pending_exchange_shrink_) {
+                    pending_exchange_shrink_.clear();
+                    syncExchangeNow = true;
+                    exchangeTarget = std::move(cand);
+                } else {
+                    pending_exchange_shrink_ = std::move(cand);
+                }
+            }
+        } else {
+            std::lock_guard<std::mutex> lk(liveMu_);
+            pending_exchange_shrink_.clear();
+        }
+    }
+
+    if (syncExchangeNow) {
+        SetMetaUnlocked(exchangeTarget);
+        LogInfo("Auto-synced Strange Exchange tree from Dota 2 screen: " + std::to_string(exchangeTarget.size()) + "/64 nodes");
+    }
 
     {
         std::lock_guard<std::mutex> lk(liveMu_);
+        prevStatus = dota_status_;
         last_live_img_ = std::move(frame);
+        exchange_has_unspent_ = det.strange_exchange_detected ? det.strange_exchange_has_unspent : false;
+        if (!det.strange_exchange_detected) pending_exchange_shrink_.clear();
+
         if (det.screen_type == "gameplay") {
             std::vector<std::string> debounced;
             for (const auto& s : det.owned_souvenir_ids) if (prev_live_souvs_.count(s)) debounced.push_back(s);
@@ -579,7 +630,7 @@ void AppCore::RunLiveTick() {
 
         std::string msig = ModalSignature(det);
         std::string fsig = FullSignature(newStatus, det);
-        if (fsig == last_live_sig_ && newStatus == dota_status_) return;
+        if (fsig == last_live_sig_ && newStatus == dota_status_ && !syncExchangeNow) return;
 
         auto bar = last_modal_sig_.find('|');
         prevModalType = (bar != std::string::npos) ? last_modal_sig_.substr(0, bar) : "";
@@ -592,9 +643,12 @@ void AppCore::RunLiveTick() {
         tickNo = ++live_tick_count_;
     }
 
-    auto st = run_store_.Snapshot();
-    auto res = BuildLocalAdvice(det, db_, st, "live" + std::to_string(tickNo));
-    run_store_.RecordScan(res, set.auto_sync_inventory, true, preserveAi);
+    // Preserve active match run_state while user peeks at Strange Exchange ("ВЕРНУТЬСЯ В ИГРУ")!
+    if (!det.strange_exchange_detected) {
+        auto st = run_store_.Snapshot();
+        auto res = BuildLocalAdvice(det, db_, st, "live" + std::to_string(tickNo));
+        run_store_.RecordScan(res, set.auto_sync_inventory, true, preserveAi);
+    }
 
     bool modalOpened = (det.screen_type == "shop" || det.screen_type == "souvenir_choice" ||
                         det.screen_type == "augment_choice" || det.screen_type == "event_choice") &&
@@ -602,6 +656,7 @@ void AppCore::RunLiveTick() {
     auto env = StateEnvelope();
     env["scan"] = env["state"]["last_scan"];
     env["modal_opened"] = modalOpened;
+    if (det.strange_exchange_detected) env["meta_tree"] = GetMetaTreeJson();
     BroadcastWs("live_update", env);
     NotifyUi();
 }
@@ -643,6 +698,12 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
         std::vector<uint8_t> jpegBytes;
         bool saved = SaveScanJpeg(cap.img, scanId, jpegBytes);
         auto det = vision_.Analyze(cap.img, db_, false);
+        json metaPayload = nullptr;
+        if (det.strange_exchange_detected) {
+            metaPayload = SetMetaUnlocked(det.detected_unlocked_nodes);
+            std::lock_guard<std::mutex> lk(liveMu_);
+            exchange_has_unspent_ = det.strange_exchange_has_unspent;
+        }
         auto st = run_store_.Snapshot();
         json res;
         bool escalate = (eff == "ai") || (eff == "hybrid" && !Trim(set.openai_api_key).empty() && (det.needs_ai_fallback || !Trim(userNote).empty()));
@@ -659,9 +720,12 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
             res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved);
         }
 
-        run_store_.RecordScan(res, set.auto_sync_inventory, false, false);
+        if (!det.strange_exchange_detected) {
+            run_store_.RecordScan(res, set.auto_sync_inventory, false, false);
+        }
         outEnv = StateEnvelope();
         outEnv["scan"] = res;
+        if (!metaPayload.is_null()) outEnv["meta_tree"] = metaPayload;
         BroadcastWs("scan_result", outEnv);
         NotifyUi();
     } catch (const std::exception& e) {
@@ -701,6 +765,9 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
     std::vector<uint8_t> jpegBytes;
     SaveScanJpeg(img, "", jpegBytes);
     auto det = vision_.Analyze(img, db_, false);
+    if (det.strange_exchange_detected) {
+        SetMetaUnlocked(det.detected_unlocked_nodes);
+    }
     auto st = run_store_.Snapshot();
     auto preview = BuildLocalAdvice(det, db_, st, scanId);
     std::string ctxNote = userNote;

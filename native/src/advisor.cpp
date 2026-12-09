@@ -1207,6 +1207,14 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             summary = offers[0].value("reason", "");
             nextSteps.push_back(headline);
         }
+    } else if (det.screen_type == "strange_exchange") {
+        actionMode = "META_UPGRADE";
+        int cnt = (int)det.detected_unlocked_nodes.size();
+        headline = "⚙️ Странный обмен синхронизирован (" + std::to_string(cnt) + "/64 узлов)";
+        summary = det.strange_exchange_has_unspent
+                      ? "На экране есть свободные очки — смотри топ-рекомендации ниже и на вкладке «Шестерёнки»."
+                      : "Дерево прокачки автоматически прочитано с экрана Dota 2.";
+        nextSteps.push_back("Открой вкладку «Шестерёнки» или следуй советам на экране Live.");
     } else {
         std::vector<std::string> invNames;
         for (const auto& i : inventory) invNames.push_back(db.ItemName(i));

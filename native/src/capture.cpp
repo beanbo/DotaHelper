@@ -59,7 +59,7 @@ static bool GrabDesktopRect(int left, int top, int width, int height, RgbaImage&
 }
 
 RgbaImage CompactUltrawideDota(const RgbaImage& src) {
-    if (src.empty()) return src;
+    if (src.empty() || src.compacted_ultrawide) return src;
     float aspect = (float)src.w / (float)std::max(1, src.h);
     if (aspect < 1.95f) return src;
 
@@ -71,6 +71,7 @@ RgbaImage CompactUltrawideDota(const RgbaImage& src) {
     RgbaImage out;
     out.w = cw;
     out.h = ch;
+    out.compacted_ultrawide = true;
     out.bgra.resize((size_t)cw * ch * 4);
 
     auto blit = [&](int sx, int sy, int dx, int dy, int bw, int bh) {
