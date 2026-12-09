@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DotaHelper — Балаган безумия</title>
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="stylesheet" href="/desktop.css" />
+</head>
+<body>
+  <div class="desk-shell">
+    <!-- Top Header -->
+    <header class="desk-header">
+      <div class="brand-wrap">
+        <img src="/icon-192.png" class="brand-icon" alt="DotaHelper" />
+        <div>
+          <div class="brand-title">
+            DotaHelper <span class="ver-pill" id="verPill">v1.0.0</span>
+          </div>
+          <div class="brand-sub">Балаган безумия · Локальный помощник</div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button type="button" class="status-pill" id="dotaStatusBtn" title="Нажми для паузы/возобновления автоскана">
+          <span class="dot waiting" id="dotaDot"></span>
+          <span id="dotaStatusText">Ждём Dota 2...</span>
+        </button>
+
+        <div class="res-pill" id="resPill" title="Текущая нагрузка процесса DotaHelper">
+          <span>CPU <strong id="cpuVal">0.0%</strong></span>
+          <span class="sep">·</span>
+          <span>RAM <strong id="ramVal">— МБ</strong></span>
+        </div>
+
+        <button type="button" class="btn-update-chip hidden" id="headerUpdateBtn">
+          ⬆️ Доступно обновление
+        </button>
+
+        <a href="/" target="_blank" class="btn btn-gold btn-sm">⚡ Live HUD</a>
+      </div>
+    </header>
+
+    <!-- Main Layout: Sidebar + Content -->
+    <div class="desk-body">
+      <nav class="desk-nav">
+        <button type="button" class="nav-item active" data-panel="phone">
+          <span class="nav-ico">📱</span>
+          <span>Телефон и Сеть</span>
+        </button>
+        <button type="button" class="nav-item" data-panel="cogs">
+          <span class="nav-ico">⚙️</span>
+          <span>Шестерёнки</span>
+          <span class="nav-badge" id="cogsProgressBadge">0/64</span>
+        </button>
+        <button type="button" class="nav-item" data-panel="updates">
+          <span class="nav-ico">🔄</span>
+          <span>Обновления и ИИ</span>
+        </button>
+
+        <div class="nav-spacer"></div>
+        <div class="nav-footer-note">
+          100% VAC-безопасно<br />
+          Только скриншот окна · 0% GPU
+        </div>
+      </nav>
+
+      <main class="desk-main">
+        <div id="toast" class="toast hidden"></div>
+
+        <!-- PANEL 1: PHONE, PORT & SCAN SETTINGS -->
+        <section id="panel-phone" class="panel active">
+          <div class="grid-2">
+            <!-- Left: QR & Phone Connection -->
+            <div class="card card-accent">
+              <div class="card-head">
+                <h2>📱 Подключение телефона (Wi-Fi)</h2>
+                <button type="button" class="btn btn-ghost btn-xs" id="btnRefreshNet">🔄 Обновить</button>
+              </div>
+              <p class="muted">
+                Отсканируй QR-код камерой телефона в той же домашней Wi-Fi сети — откроется Live HUD с подсказками в реальном времени.
+              </p>
+
+              <div class="qr-stage">
+                <div id="qrBox" class="qr-frame">
+                  <div class="muted">Загрузка QR...</div>
+                </div>
+                <div class="qr-url-row">
+                  <code id="lanUrlText" class="url-code">http://127.0.0.1:8210</code>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btnCopyUrl">📋 Копировать</button>
+                </div>
+                <div id="lanHint" class="tiny-hint"></div>
+              </div>
+
+              <!-- Live Windows Firewall Port Status -->
+              <div class="port-box" id="portBox">
+                <div class="port-row">
+                  <div class="port-indicator">
+                    <span class="port-dot" id="portDot"></span>
+                    <div>
+                      <div class="port-title" id="portTitle">Проверяем порт 8210...</div>
+                      <div class="port-detail" id="portDetail">Проверка Брандмауэра Windows...</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="port-actions">
+                  <button type="button" class="btn btn-primary btn-full" id="btnOpenPort">
+                    🛡️ Открыть порт 8210 для телефона
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnCheckPort" title="Проверить состояние порта ещё раз">🔄</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Scan Speed + System Autostart -->
+            <div class="col-stack">
+              <div class="card">
+                <div class="card-head">
+                  <h2>⚡ Частота скана экрана</h2>
+                  <label class="switch">
+                    <input type="checkbox" id="chkLiveWatch" checked />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+                <p class="muted">
+                  Как часто DotaHelper проверяет экран Dota 2. Когда игра закрыта — нагрузка почти нулевая.
+                </p>
+
+                <div class="freq-group" id="freqGroup">
+                  <button type="button" class="freq-btn" data-sec="0.5">0.5 сек<span>Макс</span></button>
+                  <button type="button" class="freq-btn active" data-sec="1.0">1.0 сек<span>Оптим. ★</span></button>
+                  <button type="button" class="freq-btn" data-sec="1.5">1.5 сек<span>Баланс</span></button>
+                  <button type="button" class="freq-btn" data-sec="2.0">2.0 сек<span>Эконом</span></button>
+                  <button type="button" class="freq-btn" data-sec="3.0">3.0 сек<span>Мин. CPU</span></button>
+                </div>
+
+                <div class="freq-note" id="freqNote">
+                  Рекомендуемый режим: мгновенная реакция на лавку и NPC (~1% CPU, 0% GPU).
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <h2>🖥️ Автозагрузка и трей</h2>
+                </div>
+                <div class="toggle-list">
+                  <label class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Запускать вместе с Windows</div>
+                      <div class="toggle-sub">Сразу в системный трей — готов к игре без лишних кликов</div>
+                    </div>
+                    <span class="switch">
+                      <input type="checkbox" id="chkAutoStart" />
+                      <span class="slider"></span>
+                    </span>
+                  </label>
+
+                  <label class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Сворачивать в трей при запуске</div>
+                      <div class="toggle-sub">Окно не мешает при старте ПК, открывается по клику у часов</div>
+                    </div>
+                    <span class="switch">
+                      <input type="checkbox" id="chkStartMin" />
+                      <span class="slider"></span>
+                    </span>
+                  </label>
+
+                  <label class="toggle-item">
+                    <div>
+                      <div class="toggle-title">Автопроверка обновлений GitHub</div>
+                      <div class="toggle-sub">Сообщит о выходе новой версии с новыми билдами и фиксами</div>
+                    </div>
+                    <span class="switch">
+                      <input type="checkbox" id="chkAutoUpdate" checked />
+                      <span class="slider"></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="tiny-hint" style="margin-top:10px">
+                  💡 Нажатие <strong>✕</strong> сворачивает окно в системный трей. Для полного выхода нажми ПКМ по иконке у часов → «Выход».
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PANEL 2: STRANGE EXCHANGE / 64 COG UPGRADES ADVISOR -->
+        <section id="panel-cogs" class="panel">
+          <div class="card card-accent" id="cogsNextCard">
+            <div class="card-head">
+              <h2>⚙️ Что качать следующим за шестерёнки (Странный обмен)</h2>
+              <div class="cogs-summary-right">
+                <span class="pill-gold" id="cogsPointsPill">Потрачено: 0 / 146 очк.</span>
+                <button type="button" class="btn btn-ghost btn-xs" id="btnResetCogs">Сбросить</button>
+              </div>
+            </div>
+            <p class="muted" id="cogsPhaseDesc">
+              Отмечай кликом уже купленные узлы ниже — советчик сразу пересчитает лучший следующий шаг по мете (RU + EN + CN NGA/Bilibili).
+            </p>
+            <div id="cogsNextList" class="next-upg-grid"></div>
+          </div>
+
+          <div class="card" style="margin-top:14px">
+            <div class="card-head">
+              <h2>🗺️ Все 8 веток улучшений (64 узла)</h2>
+              <div class="legend-row">
+                <span class="lg-chip lg-s">S+ Приоритет</span>
+                <span class="lg-chip lg-a">A Сильно</span>
+                <span class="lg-chip lg-b">B Позже</span>
+                <span class="lg-chip lg-trap">⚠️ В последнюю очередь</span>
+              </div>
+            </div>
+            <div id="cogsTreeGrid" class="cogs-tree"></div>
+          </div>
+
+          <div class="grid-2" style="margin-top:14px">
+            <div class="card">
+              <div class="card-head">
+                <h2>🏆 Кого открывать за шестерёнки (100 ⚙️)</h2>
+              </div>
+              <div id="heroUnlocksList" class="hero-unlock-list"></div>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <h2>💡 Правила фарма шестерёнок и сброса</h2>
+              </div>
+              <ul id="cogsTipsList" class="tips-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- PANEL 3: GITHUB UPDATES, DOTA DB & OPTIONAL AI -->
+        <section id="panel-updates" class="panel">
+          <div class="grid-2">
+            <div class="card card-accent">
+              <div class="card-head">
+                <h2>🔄 Обновления через GitHub</h2>
+                <span class="ver-pill" id="updCurVer">v1.0.0</span>
+              </div>
+              <div id="updateStatusBox" class="upd-box">
+                <div id="updMessage">Нажми «Проверить обновления», чтобы сверить версию с GitHub Releases.</div>
+                <div id="updNotes" class="upd-notes hidden"></div>
+              </div>
+              <div class="btn-row" style="margin-top:12px">
+                <button type="button" class="btn btn-ghost" id="btnCheckUpdate">🔍 Проверить обновления</button>
+                <button type="button" class="btn btn-gold hidden" id="btnInstallUpdate">⬇️ Установить обновление</button>
+                <a id="repoLink" href="https://github.com/beanbo/DotaHelper" target="_blank" class="btn btn-ghost">GitHub ↗</a>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>🎮 База Dota 2</h2>
+              </div>
+              <p class="muted">
+                Все герои, 22 живые Реликвии, 178 сувениров и 64 узла шестерёнок уже встроены в приложение. После крупных патчей Valve базу можно пересобрать за 5 секунд:
+              </p>
+              <div class="field-group">
+                <label>Путь к Dota 2</label>
+                <input type="text" id="inpDotaPath" class="text-input" />
+              </div>
+              <div class="btn-row" style="margin-top:10px">
+                <button type="button" class="btn btn-ghost" id="btnRebuildDb">🔄 Обновить базу из Dota 2</button>
+                <span id="dbCountsLabel" class="tiny-hint"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:14px">
+            <div class="card-head">
+              <h2>🧠 Настройки кнопки ИИ (опционально)</h2>
+              <span class="tiny-hint" id="aiKeyBadge">Ключ не задан — локальный режим 100% бесплатен</span>
+            </div>
+            <p class="muted">
+              Все экраны игры (лавка, Помятыш, 13 NPC, драфт, скиллы, шестерёнки) распознаются локально на ПК без интернета и без ключа. Ключ OpenAI нужен только если хочешь нажимать кнопку 🧠 на телефоне.
+            </p>
+            <form id="aiSettingsForm" class="ai-grid">
+              <div class="field-group">
+                <label>OpenAI API Key</label>
+                <input type="password" id="inpApiKey" class="text-input" placeholder="sk-... (пусто = не менять)" autocomplete="off" />
+              </div>
+              <div class="field-group">
+                <label>Модель ИИ</label>
+                <select id="inpModel" class="text-input">
+                  <option value="gpt-6.2-sol">gpt-6.2-sol (умная)</option>
+                  <option value="gpt-6-luna">gpt-6-luna (быстрая)</option>
+                  <option value="gpt-6.1-terra">gpt-6.1-terra</option>
+                  <option value="gpt-6.2-astra">gpt-6.2-astra</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label>Прокси (если нужен)</label>
+                <input type="text" id="inpProxy" class="text-input" placeholder="Пусто = напрямую" />
+              </div>
+              <div class="field-group">
+                <label>Хоткей ручного скана</label>
+                <input type="text" id="inpHotkey" class="text-input" placeholder="F8" />
+              </div>
+              <div class="ai-save-row">
+                <button type="submit" class="btn btn-gold">Сохранить настройки</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="/desktop.js"></script>
+</body>
+</html>
