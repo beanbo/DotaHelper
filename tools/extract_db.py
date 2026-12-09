@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .config import DB_PATH, DEFAULT_DOTA_PATH
+from ._paths import DB_PATH, DEFAULT_DOTA_PATH
 from .vpk_kv import decode_vdata_file, parse_kv1, read_vpk_files
 
 CDN_HERO_BASE = "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes"

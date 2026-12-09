@@ -1,0 +1,3 @@
+# Mark vendored third-party headers and generated game DB JSON for clean GitHub Linguist stats
+native/third_party/** linguist-vendored
+data/** linguist-generated

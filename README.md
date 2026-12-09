@@ -92,6 +92,11 @@ pwsh -NoProfile -File native\build.ps1 -Config Release
 
 # Сборка русского установщика:
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" packaging\DotaHelper.iss
+
+# (Опционально) Обновить базу и иконки из VPK Dota 2 после выхода нового патча Valve:
+pip install -r tools\requirements.txt
+python -m tools.extract_db
+python -m tools.extract_icons
 ```
 
 Готовый бинарник: `native\build\Release\DotaHelper.exe`, установщик: `dist\installer\DotaHelperSetup.exe`.

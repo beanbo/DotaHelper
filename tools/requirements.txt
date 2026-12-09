@@ -1,0 +1,3 @@
+# Зависимости только для оффлайн-утилит извлечения VPK (tools/extract_db.py, tools/extract_icons.py)
+# Само приложение DotaHelper v2.0 написано на чистом C++20 и Python не использует.
+Pillow>=10.4.0

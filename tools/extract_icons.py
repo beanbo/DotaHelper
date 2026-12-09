@@ -13,7 +13,7 @@ from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw
 
-from .config import DATA_DIR, DB_PATH, DEFAULT_DOTA_PATH, ICONS_DIR as CONFIG_ICONS_DIR, USER_DATA_DIR
+from ._paths import DATA_DIR, DB_PATH, DEFAULT_DOTA_PATH, ICONS_DIR as CONFIG_ICONS_DIR, USER_DATA_DIR
 from .vpk_kv import decode_kv3_v5, extract_vrf_block, parse_kv1, read_vpk_files
 
 ICONS_DIR = CONFIG_ICONS_DIR
