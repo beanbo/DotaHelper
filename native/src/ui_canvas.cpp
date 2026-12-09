@@ -62,7 +62,10 @@ public:
     }
     HRESULT STDMETHODCALLTYPE DrawUnderline(void*, FLOAT, FLOAT, DWRITE_UNDERLINE const*, IUnknown*) override { return S_OK; }
     HRESULT STDMETHODCALLTYPE DrawStrikethrough(void*, FLOAT, FLOAT, DWRITE_STRIKETHROUGH const*, IUnknown*) override { return S_OK; }
-    HRESULT STDMETHODCALLTYPE DrawInlineObject(void*, FLOAT, FLOAT, IDWriteInlineObject*, BOOL, BOOL, IUnknown*) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE DrawInlineObject(void* ctx, FLOAT ox, FLOAT oy, IDWriteInlineObject* obj,
+                                               BOOL isSideways, BOOL isRightToLeft, IUnknown* eff) override {
+        return obj ? obj->Draw(ctx, this, ox, oy, isSideways, isRightToLeft, eff) : S_OK;
+    }
 };
 
 }  // namespace
@@ -144,7 +147,7 @@ void UiCanvas::PushClip(float l, float t, float r, float b) {
     ClipPx(x0, y0, x1, y1);
     clips_.push_back({x0, y0, x1, y1});
     if (memDc_) {
-        HRGN rgn = CreateRectRgn(x0, y0, x1, y1);
+        HRGN rgn = (x1 > x0 && y1 > y0) ? CreateRectRgn(x0, y0, x1, y1) : CreateRectRgn(0, 0, 0, 0);
         SelectClipRgn(memDc_, rgn);
         DeleteObject(rgn);
     }
@@ -157,7 +160,7 @@ void UiCanvas::PopClip() {
             SelectClipRgn(memDc_, nullptr);
         } else {
             const auto& c = clips_.back();
-            HRGN rgn = CreateRectRgn(c.l, c.t, c.r, c.b);
+            HRGN rgn = (c.r > c.l && c.b > c.t) ? CreateRectRgn(c.l, c.t, c.r, c.b) : CreateRectRgn(0, 0, 0, 0);
             SelectClipRgn(memDc_, rgn);
             DeleteObject(rgn);
         }
@@ -172,6 +175,8 @@ void UiCanvas::ClipPx(int& x0, int& y0, int& x1, int& y1) const {
         x0 = std::max(x0, c.l); y0 = std::max(y0, c.t);
         x1 = std::min(x1, c.r); y1 = std::min(y1, c.b);
     }
+    if (x1 < x0) x1 = x0;
+    if (y1 < y0) y1 = y0;
 }
 
 void UiCanvas::Clear(uint32_t rgb) {
@@ -322,8 +327,12 @@ void UiCanvas::DrawTextW(const std::wstring& text, float x, float y, float maxW,
     if (!fmt) return;
     IDWriteTextLayout* layout = nullptr;
     if (SUCCEEDED(fac_->CreateTextLayout(text.c_str(), (UINT32)text.size(), fmt, maxW, maxH, &layout)) && layout) {
-        SimpleDWriteRenderer r(brt_, params_, rgb);
-        layout->Draw(nullptr, &r, x, y);
+        PushClip(x - 1.0f, y - 1.0f, x + maxW + 1.0f, y + maxH + 2.0f);
+        if (!clips_.empty() && clips_.back().r > clips_.back().l && clips_.back().b > clips_.back().t) {
+            SimpleDWriteRenderer r(brt_, params_, rgb);
+            layout->Draw(nullptr, &r, x, y);
+        }
+        PopClip();
         layout->Release();
     }
 }

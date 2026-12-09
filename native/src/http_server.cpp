@@ -272,7 +272,7 @@ bool AppCore::InstallUpdateNow(const std::string& downloadUrl, const std::string
     if (!DownloadAndLaunchInstaller(downloadUrl, assetName, err)) return false;
     if (on_quit_app) {
         std::thread([cb = on_quit_app]() {
-            Sleep(500);
+            Sleep(250);
             cb();
         }).detach();
     }

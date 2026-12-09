@@ -204,21 +204,32 @@ bool DownloadAndLaunchInstaller(const std::string& downloadUrl, const std::strin
         if (!ok) c = '_';
     }
     auto target = dir / Utf8ToWide(safe);
+    std::filesystem::remove(target, ec);
     if (!WriteFileBytes(target, data.data(), data.size())) {
         outErr = "Не удалось записать установочник на диск";
         return false;
     }
 
-    std::wstring cmd = L"\"" + target.wstring() + L"\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS";
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    PROCESS_INFORMATION pi{};
-    if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
-        outErr = "Не удалось запустить установочник (" + std::to_string(GetLastError()) + ")";
+    // Use ShellExecuteExW + /SILENT /CURRENTUSER so the user sees a clean Russian progress bar,
+    // SmartScreen/Windows prompts work reliably, and Inno Setup's [Run] relaunches DotaHelper visibly!
+    std::wstring filePath = target.wstring();
+    std::wstring params = L"/SILENT /CURRENTUSER /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS";
+    SHELLEXECUTEINFOW sei{};
+    sei.cbSize = sizeof(sei);
+    sei.fMask = SEE_MASK_NOASYNC;
+    sei.lpVerb = L"open";
+    sei.lpFile = filePath.c_str();
+    sei.lpParameters = params.c_str();
+    sei.nShow = SW_SHOWNORMAL;
+    if (!ShellExecuteExW(&sei)) {
+        DWORD errCode = GetLastError();
+        if (errCode == ERROR_CANCELLED) {
+            outErr = "Установка обновления отменена пользователем.";
+        } else {
+            outErr = "Не удалось запустить установочник (код " + std::to_string(errCode) + ")";
+        }
         return false;
     }
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
     return true;
 }
 

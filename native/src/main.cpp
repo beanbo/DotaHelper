@@ -12,6 +12,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
     ImmDisableIME(0);
 
     bool argMinimized = false;
+    bool argShow = false;
     bool argHeadless = false;
     bool argBench = false;
     int argPort = 0;
@@ -22,6 +23,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
         for (int i = 1; i < argc; i++) {
             std::wstring a(argv[i]);
             if (a == L"--minimized") argMinimized = true;
+            else if (a == L"--show") argShow = true;
             else if (a == L"--headless") argHeadless = true;
             else if (a == L"--bench") argBench = true;
             else if (a == L"--port" && i + 1 < argc) {
@@ -33,7 +35,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
 
     dh::InitLogging();
     auto settings = dh::Settings::Load();
-    bool startMin = argMinimized || (!argBench && settings.start_minimized);
+    bool startMin = !argShow && (argMinimized || (!argBench && settings.start_minimized));
 
     // Single-instance Windows Mutex (skip only in custom-port headless test/bench mode)
     HANDLE hMutex = nullptr;

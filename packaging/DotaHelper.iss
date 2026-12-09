@@ -1,7 +1,7 @@
 ; Inno Setup 6 Russian Installer for DotaHelper v2.0 (Pure C++20 Native Edition)
 #define MyAppName "DotaHelper"
 #define MyAppTitle "DotaHelper — Балаган безумия"
-#define MyAppVersion "2.2.0"
+#define MyAppVersion "2.2.1"
 #define MyAppPublisher "beanbo"
 #define MyAppURL "https://github.com/beanbo/DotaHelper"
 #define MyAppExeName "DotaHelper.exe"
@@ -15,12 +15,11 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
-; Install per-user so silent GitHub auto-updates never fail or spam UAC!
+; Install strictly per-user (asInvoker) so in-app GitHub auto-updates never trigger UAC or mode dialogs!
 DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppTitle}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist\installer
 OutputBaseFilename=DotaHelperSetup
 SetupIconFile=..\assets\dota_helper.ico
@@ -31,7 +30,7 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=force
-RestartApplications=yes
+RestartApplications=no
 
 [Languages]
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
@@ -72,4 +71,6 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilen
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#MyAppName}"; ValueData: """{app}\{#MyAppExeName}"" --minimized"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Запустить {#MyAppTitle}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--show"; Description: "Запустить {#MyAppTitle}"; Flags: nowait postinstall skipifsilent
+; Auto-relaunch DotaHelper visibly immediately after silent in-app GitHub auto-update finishes!
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--show"; Flags: nowait skipifnotsilent

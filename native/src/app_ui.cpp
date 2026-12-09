@@ -81,6 +81,59 @@ void SetEditUtf8(HWND ed, const std::string& s) {
     SetWindowTextW(ed, Utf8ToWide(s).c_str());
 }
 
+// Convert GitHub Release Markdown into clean, readable plain text for the native Updates card
+std::string CleanReleaseNotes(const std::string& raw) {
+    std::string out;
+    size_t pos = 0;
+    int lines = 0;
+    while (pos < raw.size() && lines < 12) {
+        size_t nl = raw.find('\n', pos);
+        std::string line = raw.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+        pos = (nl == std::string::npos) ? raw.size() : nl + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        size_t s = 0;
+        while (s < line.size() && (line[s] == ' ' || line[s] == '\t')) s++;
+        line = line.substr(s);
+        if (line.empty()) continue;
+
+        // Skip boilerplate install/update footer section in release notes
+        if (line.find("Обновление") != std::string::npos && line[0] == '#') break;
+        if (line.find("Установка") != std::string::npos && line[0] == '#') break;
+
+        // Strip leading markdown heading markers (#, ##, ###)
+        bool isHeading = false;
+        while (!line.empty() && line[0] == '#') { isHeading = true; line.erase(0, 1); }
+        while (!line.empty() && line[0] == ' ') line.erase(0, 1);
+        if (line.empty()) continue;
+
+        // Replace leading "- " with crisp bullet "• "
+        if (line.size() >= 2 && line[0] == '-' && line[1] == ' ') line.replace(0, 2, "• ");
+
+        // Strip bold/code markers (** and `) and markdown links [text](url) -> text
+        std::string clean;
+        clean.reserve(line.size());
+        for (size_t i = 0; i < line.size(); i++) {
+            if (line[i] == '*' && i + 1 < line.size() && line[i + 1] == '*') { i++; continue; }
+            if (line[i] == '`') continue;
+            if (line[i] == '[') {
+                size_t rb = line.find("](", i + 1);
+                size_t rp = (rb != std::string::npos) ? line.find(')', rb + 2) : std::string::npos;
+                if (rb != std::string::npos && rp != std::string::npos) {
+                    clean.append(line, i + 1, rb - (i + 1));
+                    i = rp;
+                    continue;
+                }
+            }
+            clean.push_back(line[i]);
+        }
+        if (clean.empty()) continue;
+        if (!out.empty()) out += isHeading ? "\n\n" : "\n";
+        out += clean;
+        lines++;
+    }
+    return TruncateUtf8(out, 900);
+}
+
 }  // namespace
 
 DesktopAppWindow::DesktopAppWindow(AppCore& core) : core_(core) {
@@ -116,14 +169,14 @@ bool DesktopAppWindow::Create(HINSTANCE hInst, bool startMinimized, bool benchMo
     wc.lpszClassName = L"DotaHelper.Main";
     RegisterClassExW(&wc);
 
-    // Center window on primary monitor at 980x700 DIP (clamped safely to work area for 1080p @ 125-150% DPI!)
+    // Center window on primary monitor at 1000x720 DIP (clamped safely to work area for 1080p @ 125-150% DPI!)
     UINT sysDpi = GetDpiForSystem();
     RECT workRc{};
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &workRc, 0);
     int workW = std::max(800, (int)(workRc.right - workRc.left));
     int workH = std::max(600, (int)(workRc.bottom - workRc.top));
-    int winW = std::min(MulDiv(980, (int)sysDpi, 96), workW - 24);
-    int winH = std::min(MulDiv(700, (int)sysDpi, 96), workH - 24);
+    int winW = std::min(MulDiv(1000, (int)sysDpi, 96), workW - 24);
+    int winH = std::min(MulDiv(720, (int)sysDpi, 96), workH - 24);
     int posX = workRc.left + std::max(0, (workW - winW) / 2);
     int posY = workRc.top + std::max(0, (workH - winH) / 2);
 
@@ -382,11 +435,11 @@ void DesktopAppWindow::Paint() {
     float mainW = W - kSidebarW;
     float mainH = H - kHeaderH;
 
-    float maxScroll = std::max(0.0f, contentHeight_[activeTab_] - mainH + 24.0f);
-    scrollY_[activeTab_] = std::clamp(scrollY_[activeTab_], 0.0f, maxScroll);
+    float pad = 18.0f;
+    float prevMaxScroll = std::max(0.0f, pad + contentHeight_[activeTab_] - mainH);
+    scrollY_[activeTab_] = std::clamp(scrollY_[activeTab_], 0.0f, prevMaxScroll);
 
     canvas_.PushClip(mainX, mainY, W, H);
-    float pad = 18.0f;
     float cx = mainX + pad;
     float cy = mainY + pad - scrollY_[activeTab_];
     float cw = mainW - pad * 2.0f;
@@ -397,9 +450,11 @@ void DesktopAppWindow::Paint() {
     else if (activeTab_ == TAB_COGS) PaintTabCogs(cx, cy, cw);
     else PaintTabUpdates(cx, cy, cw);
 
-    // Subtle scrollbar if needed
+    // Subtle scrollbar computed from the freshly measured contentHeight_ (accurate on frame 1!)
+    float maxScroll = std::max(0.0f, pad + contentHeight_[activeTab_] - mainH);
+    if (scrollY_[activeTab_] > maxScroll) scrollY_[activeTab_] = maxScroll;
     if (maxScroll > 1.0f) {
-        float barH = std::max(32.0f, (mainH / (contentHeight_[activeTab_] + 24.0f)) * mainH);
+        float barH = std::max(32.0f, (mainH / (pad + contentHeight_[activeTab_])) * mainH);
         float barY = mainY + (scrollY_[activeTab_] / maxScroll) * (mainH - barH);
         canvas_.FillRoundRect(W - 7.0f, barY, W - 3.0f, barY + barH, 2.0f, kBorder);
     }
@@ -462,23 +517,27 @@ void DesktopAppWindow::PaintHeader(float W) {
     // 2. Update chip if available
     auto upd = core_.GetUpdateInfo();
     if (upd.available) {
-        float uw = 132.0f, ux = rx - uw;
+        float uw = 104.0f, ux = rx - uw;
         canvas_.FillRoundRect(ux, 13.0f, rx, 43.0f, 8.0f, kGreenDark);
         canvas_.StrokeRoundRect(ux, 13.0f, rx, 43.0f, 8.0f, 1.2f, kGreen);
-        canvas_.DrawTextUtf8("⬆ v" + upd.latest_version, ux, 19.5f, uw, 20.0f, 12.5f, kGreen, true, UiCanvas::Align::Center);
+        canvas_.DrawTextUtf8("⬆ v" + upd.latest_version, ux, 19.5f, uw, 20.0f, 12.0f, kGreen, true, UiCanvas::Align::Center);
         AddHit(ux, 13.0f, rx, 43.0f, "hdr_upd", [this]() { activeTab_ = TAB_UPDATES; InvalidateRect(hwnd_, nullptr, FALSE); });
-        rx = ux - 10.0f;
+        rx = ux - 8.0f;
     }
 
-    // 3. Live CPU / RAM pill
-    auto res = GetResourceStats();
-    char resBuf[64];
-    snprintf(resBuf, sizeof(resBuf), "CPU %.1f%% · %.0f МБ", res.cpu_pct, res.ram_mb);
-    float resW = 148.0f, resX = rx - resW;
-    canvas_.FillRoundRect(resX, 13.0f, rx, 43.0f, 15.0f, kSurface2);
-    canvas_.StrokeRoundRect(resX, 13.0f, rx, 43.0f, 15.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8(resBuf, resX, 20.0f, resW, 18.0f, 11.5f, kText2, true, UiCanvas::Align::Center, false, true);
-    rx = resX - 10.0f;
+    // 3. Live CPU / RAM pill (hide cleanly only if window is narrow AND update badge is shown)
+    float stW = 158.0f;
+    float resW = 140.0f;
+    if (rx - resW - 8.0f - stW >= 292.0f) {
+        auto res = GetResourceStats();
+        char resBuf[64];
+        snprintf(resBuf, sizeof(resBuf), "CPU %.1f%% · %.0f МБ", res.cpu_pct, res.ram_mb);
+        float resX = rx - resW;
+        canvas_.FillRoundRect(resX, 13.0f, rx, 43.0f, 15.0f, kSurface2);
+        canvas_.StrokeRoundRect(resX, 13.0f, rx, 43.0f, 15.0f, 1.0f, kBorder);
+        canvas_.DrawTextUtf8(resBuf, resX, 20.0f, resW, 18.0f, 11.5f, kText2, true, UiCanvas::Align::Center, false, true);
+        rx = resX - 8.0f;
+    }
 
     // 4. Dota 2 Live Status pill (clickable pause/resume)
     auto set = core_.GetSettings();
@@ -492,7 +551,8 @@ void DesktopAppWindow::PaintHeader(float W) {
     else if (st == "in_exchange") { dotCol = kPurple; stText = "Обмен · " + std::to_string(unlHdr) + "/64"; }
     else if (st == "in_menu") { dotCol = kSky; stText = "Dota 2 · В меню"; }
 
-    float stW = 164.0f, stX = rx - stW;
+    float stX = std::max(296.0f, rx - stW);
+    stW = rx - stX;
     bool stHov = (hoveredId_ == "hdr_status");
     canvas_.FillRoundRect(stX, 13.0f, rx, 43.0f, 15.0f, stHov ? kSurfaceHov : kSurface2);
     canvas_.StrokeRoundRect(stX, 13.0f, rx, 43.0f, 15.0f, 1.0f, kBorder);
@@ -935,16 +995,22 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     auto upd = core_.GetUpdateInfo();
     auto set = core_.GetSettings();
 
-    // Card 1: GitHub Releases Auto-Updater
-    float uCardH = upd.available ? 168.0f : 124.0f;
+    // Card 1: GitHub Releases Auto-Updater (dynamic height so notes NEVER overflow card border!)
+    std::string cleanNotes = (upd.available && !upd.notes.empty()) ? CleanReleaseNotes(upd.notes) : "";
+    float notesBoxH = 0.0f;
+    if (!cleanNotes.empty()) {
+        float measured = canvas_.MeasureTextHeightUtf8(cleanNotes, w - 52.0f, 11.5f);
+        notesBoxH = std::clamp(measured + 18.0f, 44.0f, 160.0f);
+    }
+    float uCardH = !cleanNotes.empty() ? (122.0f + notesBoxH + 14.0f) : 124.0f;
     canvas_.FillRoundRect(x, y, x + w, y + uCardH, 12.0f, kSurface);
-    canvas_.StrokeRoundRect(x, y, x + w, y + uCardH, 12.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("🔄 Автообновления через GitHub Releases", x + 16.0f, y + 14.0f, w - 160.0f, 22.0f, 14.5f, kText, true);
+    canvas_.StrokeRoundRect(x, y, x + w, y + uCardH, 12.0f, 1.0f, upd.available ? kGold : kBorder, upd.available ? 0.55f : 1.0f);
+    canvas_.DrawTextUtf8("🔄 Автообновления через GitHub Releases", x + 16.0f, y + 14.0f, w - 190.0f, 22.0f, 14.5f, kText, true);
     canvas_.DrawTextUtf8(std::string("Текущая версия: v") + kAppVersion, x + w - 180.0f, y + 16.0f, 164.0f, 18.0f, 12.0f, kGoldBright, true, UiCanvas::Align::Right);
 
     std::string msg = "Нажми «Проверить обновления», чтобы свериться с GitHub.";
     uint32_t msgCol = kText2;
-    if (updateBusy_) { msg = "⏳ Проверяем GitHub Releases / скачиваем обновление..."; msgCol = kSky; }
+    if (updateBusy_) { msg = "⏳ Скачиваем / проверяем обновление на GitHub Releases..."; msgCol = kSky; }
     else if (!upd.error.empty()) { msg = upd.error; msgCol = kRed; }
     else if (upd.available) {
         char buf[160];
@@ -958,10 +1024,11 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     canvas_.DrawTextUtf8(msg, x + 16.0f, y + 46.0f, w - 32.0f, 22.0f, 13.0f, msgCol, true);
 
     float bx = x + 16.0f, by = y + 78.0f;
-    canvas_.FillRoundRect(bx, by, bx + 178.0f, by + 32.0f, 8.0f, hoveredId_ == "upd_chk" ? kSurfaceHov : kSurface2);
-    canvas_.StrokeRoundRect(bx, by, bx + 178.0f, by + 32.0f, 8.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("🔍 Проверить обновления", bx, by + 7.5f, 178.0f, 18.0f, 12.0f, kText, true, UiCanvas::Align::Center);
-    AddHit(bx, by, bx + 178.0f, by + 32.0f, "upd_chk", [this]() {
+    float btnCheckW = std::min(176.0f, (w - 52.0f) * 0.33f);
+    canvas_.FillRoundRect(bx, by, bx + btnCheckW, by + 32.0f, 8.0f, hoveredId_ == "upd_chk" ? kSurfaceHov : kSurface2);
+    canvas_.StrokeRoundRect(bx, by, bx + btnCheckW, by + 32.0f, 8.0f, 1.0f, kBorder);
+    canvas_.DrawTextUtf8("🔍 Проверить обновления", bx, by + 7.5f, btnCheckW, 18.0f, 12.0f, kText, true, UiCanvas::Align::Center);
+    AddHit(bx, by, bx + btnCheckW, by + 32.0f, "upd_chk", [this]() {
         if (updateBusy_) return;
         updateBusy_ = true;
         InvalidateRect(hwnd_, nullptr, FALSE);
@@ -971,14 +1038,16 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
             PostMessageW(hwnd_, WM_APP_REFRESH, 0, 0);
         }).detach();
     });
-    bx += 188.0f;
+    bx += btnCheckW + 10.0f;
 
     if (upd.available && !upd.download_url.empty()) {
-        canvas_.FillRoundRect(bx, by, bx + 190.0f, by + 32.0f, 8.0f, hoveredId_ == "upd_inst" ? kGoldBright : kGold);
-        canvas_.DrawTextUtf8("⬇️ Установить v" + upd.latest_version, bx, by + 7.5f, 190.0f, 18.0f, 12.0f, 0x0b0e14, true, UiCanvas::Align::Center);
-        AddHit(bx, by, bx + 190.0f, by + 32.0f, "upd_inst", [this, upd]() {
+        float btnInstW = std::min(188.0f, (w - 52.0f) * 0.36f);
+        canvas_.FillRoundRect(bx, by, bx + btnInstW, by + 32.0f, 8.0f, hoveredId_ == "upd_inst" ? kGoldBright : kGold);
+        canvas_.DrawTextUtf8("⬇️ Установить v" + upd.latest_version, bx, by + 7.5f, btnInstW, 18.0f, 12.0f, 0x0b0e14, true, UiCanvas::Align::Center);
+        AddHit(bx, by, bx + btnInstW, by + 32.0f, "upd_inst", [this, upd]() {
             if (updateBusy_) return;
             updateBusy_ = true;
+            ShowToast("⬇️ Скачиваю v" + upd.latest_version + " — приложение обновится и перезапустится...", 8.0);
             InvalidateRect(hwnd_, nullptr, FALSE);
             std::thread([this, upd]() {
                 std::string err;
@@ -986,23 +1055,27 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
                 updateBusy_ = false;
                 if (!ok) {
                     toastMsg_ = "Ошибка обновления: " + err;
-                    toastUntilSec_ = MonotonicSec() + 4.0;
+                    toastUntilSec_ = MonotonicSec() + 5.0;
                 }
                 PostMessageW(hwnd_, WM_APP_REFRESH, 0, 0);
             }).detach();
         });
-        bx += 200.0f;
+        bx += btnInstW + 10.0f;
     }
 
-    canvas_.FillRoundRect(bx, by, bx + 150.0f, by + 32.0f, 8.0f, hoveredId_ == "upd_gh" ? kSurfaceHov : kSurface2);
-    canvas_.StrokeRoundRect(bx, by, bx + 150.0f, by + 32.0f, 8.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("🌐 Открыть GitHub", bx, by + 7.5f, 150.0f, 18.0f, 12.0f, kText2, true, UiCanvas::Align::Center);
-    AddHit(bx, by, bx + 150.0f, by + 32.0f, "upd_gh", []() {
+    float btnGhW = std::min(148.0f, std::max(116.0f, x + w - 16.0f - bx));
+    canvas_.FillRoundRect(bx, by, bx + btnGhW, by + 32.0f, 8.0f, hoveredId_ == "upd_gh" ? kSurfaceHov : kSurface2);
+    canvas_.StrokeRoundRect(bx, by, bx + btnGhW, by + 32.0f, 8.0f, 1.0f, kBorder);
+    canvas_.DrawTextUtf8("🌐 Открыть GitHub", bx, by + 7.5f, btnGhW, 18.0f, 12.0f, kText2, true, UiCanvas::Align::Center);
+    AddHit(bx, by, bx + btnGhW, by + 32.0f, "upd_gh", []() {
         OpenUrlBrowser(std::string("https://github.com/") + kGithubRepo);
     });
 
-    if (upd.available && !upd.notes.empty()) {
-        canvas_.DrawTextUtf8(upd.notes, x + 16.0f, y + 120.0f, w - 32.0f, 40.0f, 11.0f, kText2, false, UiCanvas::Align::Left, true);
+    if (!cleanNotes.empty()) {
+        float ny = y + 120.0f;
+        canvas_.FillRoundRect(x + 16.0f, ny, x + w - 16.0f, ny + notesBoxH, 8.0f, kBg);
+        canvas_.StrokeRoundRect(x + 16.0f, ny, x + w - 16.0f, ny + notesBoxH, 8.0f, 1.0f, kBorder, 0.7f);
+        canvas_.DrawTextUtf8(cleanNotes, x + 26.0f, ny + 9.0f, w - 52.0f, notesBoxH - 16.0f, 11.5f, kText2, false, UiCanvas::Align::Left, true);
     }
 
     y += uCardH + 14.0f;
@@ -1025,22 +1098,24 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
 
     PositionSettingsEdits(x, w, y);
 
-    // Model selector pills
-    canvas_.DrawTextUtf8("Модель ИИ:", x + 16.0f, y + 168.0f, 90.0f, 20.0f, 12.0f, kText2);
+    // Model selector pills (responsive width so they never clip at 780 DIP!)
+    canvas_.DrawTextUtf8("Модель ИИ:", x + 16.0f, y + 168.0f, 86.0f, 20.0f, 12.0f, kText2);
     static const char* kModels[4] = {"gpt-6.2-sol", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-astra"};
-    float mx = x + 104.0f;
+    float modGap = 8.0f;
+    float modW = std::min(108.0f, std::max(84.0f, (w - 118.0f - modGap * 3.0f) / 4.0f));
+    float mx = x + 102.0f;
     for (int i = 0; i < 4; i++) {
         bool act = (set.openai_model == kModels[i]);
         std::string hid = "mod_" + std::to_string(i);
-        canvas_.FillRoundRect(mx, y + 164.0f, mx + 106.0f, y + 190.0f, 7.0f, act ? kGoldDark : kSurface2);
-        canvas_.StrokeRoundRect(mx, y + 164.0f, mx + 106.0f, y + 190.0f, 7.0f, 1.0f, act ? kGold : kBorder);
-        canvas_.DrawTextUtf8(kModels[i], mx, y + 169.0f, 106.0f, 16.0f, 11.0f, act ? kGoldBright : kText2, act, UiCanvas::Align::Center);
+        canvas_.FillRoundRect(mx, y + 164.0f, mx + modW, y + 190.0f, 7.0f, act ? kGoldDark : kSurface2);
+        canvas_.StrokeRoundRect(mx, y + 164.0f, mx + modW, y + 190.0f, 7.0f, 1.0f, act ? kGold : kBorder);
+        canvas_.DrawTextUtf8(kModels[i], mx, y + 169.0f, modW, 16.0f, 11.0f, act ? kGoldBright : kText2, act, UiCanvas::Align::Center);
         std::string mname = kModels[i];
-        AddHit(mx, y + 164.0f, mx + 106.0f, y + 190.0f, hid, [this, mname]() {
+        AddHit(mx, y + 164.0f, mx + modW, y + 190.0f, hid, [this, mname]() {
             core_.UpdateSettings({{"openai_model", mname}});
             ShowToast("Модель ИИ: " + mname);
         });
-        mx += 114.0f;
+        mx += modW + modGap;
     }
 
     // Save button
@@ -1222,6 +1297,13 @@ LRESULT DesktopAppWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_APP_TRAY:
             if (lp == WM_LBUTTONUP || lp == WM_LBUTTONDBLCLK) ShowAndRaise();
             else if (lp == WM_RBUTTONUP || lp == WM_CONTEXTMENU) ShowTrayMenu();
+            return 0;
+
+        case WM_QUERYENDSESSION:
+            return TRUE;
+
+        case WM_ENDSESSION:
+            if (wp) QuitCleanly();
             return 0;
 
         case WM_CLOSE:
