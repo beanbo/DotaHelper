@@ -76,6 +76,7 @@ private:
     std::string dota_status_ = "waiting_dota";  // waiting_dota | in_menu | in_exchange | in_game
     bool exchange_has_unspent_ = false;
     std::vector<std::string> pending_exchange_shrink_;
+    int pending_exchange_shrink_ticks_ = 0;
     RgbaImage last_live_img_;
     std::string last_live_sig_;
     std::string last_modal_sig_;

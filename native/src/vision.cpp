@@ -117,11 +117,12 @@ void BuildMaskIndices(int w, int h, const std::string& mode, std::vector<int>& o
             for (int x = 0; x < w; x++)
                 if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r2) outIdx.push_back(y * w + x);
     } else if (mode == "inv") {
-        // Ignore top 9px keybind badges & bottom-left mana/charge corner
+        // Ignore top 9px keybind badges, bottom-left mana/gem corner, and bottom-right stack/charge corner
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++) {
                 if (y < 9) continue;
                 if (y >= 21 && x < 16) continue;
+                if (y >= 22 && x >= 33) continue;
                 outIdx.push_back(y * w + x);
             }
     }
@@ -518,6 +519,8 @@ ExchangeEval EvalStrangeExchangeLayout(const RgbaImage& img, int mode) {
     // 3. Classify all 64 circular nodes + 49 inter-row crimson curtain midpoints
     int nodeHits = 0;
     int bgRedHits = 0;
+    int totalUnlocked = 0;
+    int visibleRoots = 0;
     const int bgRy = std::max(2, (int)std::lround(4.0f * sy));
     const int bgRx = std::max(4, (int)std::lround(10.0f * sy));
 
@@ -539,7 +542,7 @@ ExchangeEval EvalStrangeExchangeLayout(const RgbaImage& img, int mode) {
                     sumV += V;
                     if (H >= 10 && H <= 34 && S >= 50 && V >= 135) gPx++;
                     if (H >= 122 && H <= 165 && S >= 48 && V >= 105) pPx++;
-                    if (H >= 88 && H <= 142 && V <= 105) dPx++;
+                    if (H >= 88 && H <= 142 && V >= 12 && V <= 105) dPx++;
                     tot++;
                 }
             }
@@ -551,9 +554,12 @@ ExchangeEval EvalStrangeExchangeLayout(const RgbaImage& img, int mode) {
 
             bool isGold = (gf >= 0.085f && mv >= 85.0f);
             bool isPurp = (!isGold) && (pf >= 0.10f);
-            bool isDark = (!isGold) && (!isPurp) && (df >= 0.42f && mv <= 78.0f);
+            bool isDark = (!isGold) && (!isPurp) && (df >= 0.42f && mv >= 14.0f && mv <= 78.0f);
 
-            if (isGold || isPurp || isDark) nodeHits++;
+            if (isGold || isPurp || isDark) {
+                nodeHits++;
+                if (c == 0) visibleRoots++;
+            }
             if (isPurp) ev.any_purple = true;
             goldFlags[c] = isGold;
         }
@@ -574,6 +580,7 @@ ExchangeEval EvalStrangeExchangeLayout(const RgbaImage& img, int mode) {
         } else {
             ev.counts[r] = 0;
         }
+        totalUnlocked += ev.counts[r];
 
         if (r < 7) {
             int my = (ys[r] + ys[r + 1]) / 2;
@@ -594,7 +601,8 @@ ExchangeEval EvalStrangeExchangeLayout(const RgbaImage& img, int mode) {
         }
     }
 
-    ev.detected = (subnav >= 0.55f && curtain >= 0.20f && nodeHits >= 48 && bgRedHits >= 14);
+    bool rootCheck = (totalUnlocked > 0 || visibleRoots >= 5);
+    ev.detected = (subnav >= 0.55f && curtain >= 0.20f && nodeHits >= 52 && bgRedHits >= 14 && rootCheck);
     ev.score = nodeHits * 2 + bgRedHits + (subnav >= 0.55f ? 20 : 0) + (curtain >= 0.20f ? 20 : 0);
     return ev;
 }
@@ -697,7 +705,7 @@ bool ReadSplashyStats(const RgbaImage& img, int cx, bool isPlunge, const std::ve
 
 }  // namespace
 
-void LocalBitmapVision::Reload() {
+void LocalBitmapVision::Reload(const GameDatabase* db) {
     double t0 = MonotonicSec();
     auto dir = IconsDir();
     static const std::unordered_set<std::string> kIgnoreInv = {"item_stonework_pendant", "item_dc_unknown_antique"};
@@ -720,10 +728,11 @@ void LocalBitmapVision::Reload() {
     InitBankMeta(randAug38, 38, 38, "full");
 
     std::vector<float> tmp(14000);
-    // Decode each PNG ONCE (cuts startup WIC decode by 3x!)
+    // Decode each PNG ONCE (cuts startup WIC decode by 3x!) and filter out orphan Act-I PNGs not in db.Items()!
     for (const auto& p : SortedPngs(dir / "items")) {
         std::string stem = WideToUtf8(p.stem().wstring());
         if (kIgnoreInv.count(stem)) continue;
+        if (db && !db->FindItem(stem) && stem != "item_precious_egg") continue;
         RgbaImage im;
         if (!DecodeImageFile(p, im, false)) continue;
         AppendBankEntry(im, stem, itemInv, tmp);
@@ -969,13 +978,15 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
 
     float goldLavka = regionFrac(62, 140, 112, 400, [](int H, int S, int V) { return H >= 12 && H <= 32 && S >= 80 && V >= 120; });
     auto isGreenCard = [](int H, int S, int V) { return H >= 65 && H <= 105 && S >= 40 && V >= 35 && V <= 140; };
-    float greenCard = regionFrac(620, 360, 760, 480, isGreenCard);
+    float greenCard = std::max(regionFrac(620, 360, 760, 480, isGreenCard),
+                               regionFrac(620, 445, 760, 510, isGreenCard));
     float leftGreen = regionFrac(380, 360, 480, 480, isGreenCard);
     float sockSlate = regionFrac(550, 515, 900, 545, [](int H, int S, int V) { return H >= 105 && H <= 130 && V >= 30 && V <= 95; });
 
     det.screen_type = !det.hero_id.empty() ? "gameplay" : "other";
 
-    if (goldLavka >= 0.032f && greenCard < 0.25f) {
+    // Allow greenCard up to 0.55 on shop screens because Column 3 can contain 2 large green ("ОБЫЧНАЯ") augment cards!
+    if (goldLavka >= 0.032f && greenCard < 0.55f) {
         static const int kColHeaderX[3] = {223, 444, 664};
         static const int kColBaseX[3] = {160, 381, 603};
         for (int ci = 0; ci < 3; ci++) {
@@ -1244,20 +1255,21 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             det.souvenir_cards = std::move(cards);
         } else {
             det.screen_type = "event_choice";
-            // Dynamically detect ALL green card spans (handles 1, 2, 3, or 4 NPC cards accurately on 16:9 & 21:9!)
+            // Dynamically detect ALL green card spans BELOW the description text (y=445..510 is always clean green wood!)
+            // Handles 1, 2, 3, or 4 NPC cards accurately on 16:9 & 21:9 even with 5-line descriptions (Яйкин, Смышлик)!
             std::vector<int> centers;
             {
                 bool inSpan = false;
                 int spanStart = 0;
                 for (int x = 240; x <= 1140; x++) {
                     int gh = 0;
-                    for (int y = 360; y < 460; y += 2) {
+                    for (int y = 445; y < 511; y += 2) {
                         const uint8_t* p = img.bgra.data() + ((size_t)y * img.w + x) * 4;
                         int H, S, V;
                         BgrToHsv(p[0], p[1], p[2], H, S, V);
                         if (isGreenCard(H, S, V)) gh++;
                     }
-                    bool colGreen = (gh >= 25);  // >= 50% of 50 sampled pixels
+                    bool colGreen = (gh >= 15);  // >= 45% of 33 sampled wood pixels below card text
                     if (colGreen && !inSpan) {
                         spanStart = x;
                         inSpan = true;

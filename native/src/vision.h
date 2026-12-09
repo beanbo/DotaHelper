@@ -82,7 +82,7 @@ struct TemplateBank {
 
 class LocalBitmapVision {
 public:
-    void Reload();
+    void Reload(const GameDatabase* db = nullptr);
     bool Ready() const { return ready_.load(std::memory_order_acquire); }
 
     // Analyze normalized 1280x788 BGRA image (or auto-compact & resize any captured BGRA frame).

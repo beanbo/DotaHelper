@@ -44,6 +44,34 @@ std::string JoinComma(const std::vector<std::string>& v, size_t maxN = 99) {
     return out;
 }
 
+std::string HumanizeAugmentStatRu(const std::string& raw) {
+    static const std::unordered_map<std::string, std::string> kMap = {
+        {"trooper_count", "доп. солдаты"},
+        {"cooldown", "перезарядка"},
+        {"damage", "урон"},
+        {"bonus_damage", "доп. урон"},
+        {"attack_damage", "урон с руки"},
+        {"radius", "радиус"},
+        {"duration", "длительность"},
+        {"heal", "лечение"},
+        {"health", "HP"},
+        {"armor", "броня"},
+        {"max_charges", "заряды"},
+        {"chance", "шанс"},
+        {"proc_chance", "шанс прока"},
+        {"lifesteal", "вампиризм"},
+        {"spell_amp", "урон скиллов"},
+        {"move_speed", "скорость бега"},
+        {"attack_speed", "скорость атаки"},
+        {"barrier", "барьер"},
+        {"shield", "щит"},
+    };
+    if (auto it = kMap.find(raw); it != kMap.end()) return it->second;
+    std::string out = raw;
+    for (char& c : out) if (c == '_') c = ' ';
+    return out;
+}
+
 void FormatOwnedSouvenirAugments(const GameDatabase& db, const std::vector<std::string>& ownedSouvs,
                                  int& totalOut, std::vector<std::string>& linesOut) {
     totalOut = 0;
@@ -67,7 +95,7 @@ void FormatOwnedSouvenirAugments(const GameDatabase& db, const std::vector<std::
                         p = e + 1;
                     }
                     if (toks.size() >= 4) {
-                        chStrs.push_back(ch.value("stat", "") + " +" + toks[2] + "/+" + toks[3]);
+                        chStrs.push_back(HumanizeAugmentStatRu(ch.value("stat", "")) + " +" + toks[2] + "/+" + toks[3]);
                     }
                 }
             }
@@ -107,10 +135,11 @@ json BuildTarget6Slots(const GameDatabase& db, const std::string& heroId,
     // 1. Player explicit wishlist
     for (const auto& iid : wishlist) tryAdd(iid);
 
-    // 2. Owned Antiques or >=3000g permanent items
+    // 2. Owned endgame Antiques or >=3000g permanent items (skip cheap <=2500g early relics like Vambrace so they don't crowd out 5000g+ endgame relics!)
     for (const auto& iid : inventory) {
         if (auto* it = db.FindItem(iid)) {
-            if ((it->value("is_antique", false) || it->value("total_cost", 0) >= 3000) && !db.temp_filler_items.count(iid))
+            int cost = it->value("total_cost", 0);
+            if (((it->value("is_antique", false) && cost >= 3000) || cost >= 3000) && !db.temp_filler_items.count(iid))
                 tryAdd(iid);
         }
     }
@@ -696,6 +725,23 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         }
 
         bool isMeleeFront = GetHeroProfile(db, heroId).tank >= 2;
+        int ownedLateCoreCnt = 0;
+        std::string bestSellName;
+        int bestSellRank = 1 << 30;  // lower = better candidate to sell when 6/6 slots are full
+        for (const auto& iid : inventory) {
+            const json* itObj = db.FindItem(iid);
+            int c = itObj ? itObj->value("total_cost", 0) : 0;
+            if (c >= 3500) ownedLateCoreCnt++;
+            if (iid == "item_precious_egg") continue;  // Never suggest selling the team-gold egg!
+            bool isCoreGoal = targetSet.count(iid) > 0 || wishlistSet.count(iid) > 0;
+            bool isNeededComp = tbWatch.contains(iid) || wishWatch.contains(iid);
+            if (db.temp_filler_items.count(iid) && !isCoreGoal && !isNeededComp) {
+                if (c < bestSellRank) { bestSellRank = c; bestSellName = db.ItemName(iid); }
+            } else if (!isCoreGoal && !isNeededComp && c > 0 && c <= 2600) {
+                int rank = 3000 + c;
+                if (rank < bestSellRank) { bestSellRank = rank; bestSellName = db.ItemName(iid); }
+            }
+        }
         std::vector<std::pair<int, json>> scored;
         std::unordered_set<std::string> seenIds;
 
@@ -799,16 +845,43 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 }
             }
 
-            // Survival-first PvE rule
+            // Survival-first PvE rule (never penalize a component that builds into ANY survival core item in target build/wishlist or current column!)
+            bool buildsSurvivalParent = parentUseful && db.survival_core_items.count(parentTarget) > 0;
+            bool buildsSurvivalGoal = buildsSurvivalParent;
+            if (!buildsSurvivalGoal && tbWatch.contains(iid)) {
+                for (const auto& t : tbWatch[iid]) {
+                    std::string tid = t.get<std::string>();
+                    if (!invSet.count(tid) && db.survival_core_items.count(tid)) { buildsSurvivalGoal = true; break; }
+                }
+            }
+            if (!buildsSurvivalGoal && wishWatch.contains(iid)) {
+                for (const auto& t : wishWatch[iid]) {
+                    std::string tid = t.get<std::string>();
+                    if (!invSet.count(tid) && db.survival_core_items.count(tid)) { buildsSurvivalGoal = true; break; }
+                }
+            }
             if (ownedSurvCnt < 2) {
                 if ((db.early_survival_components.count(iid) || db.survival_core_items.count(iid)) &&
-                    (pts >= 40 || (isMeleeFront && parentUseful && db.survival_core_items.count(parentTarget)))) {
+                    (pts >= 40 || (isMeleeFront && buildsSurvivalGoal))) {
                     pts += 20;
                     if (reasons.empty()) reasons.push_back("Даёт ранние HP/броню/вампиризм для выживания");
-                } else if (isMeleeFront && (db.glass_cannon_early_traps.count(iid) || (parentUseful && db.glass_cannon_early_traps.count(parentTarget)))) {
+                } else if (isMeleeFront && !buildsSurvivalGoal &&
+                           (db.glass_cannon_early_traps.count(iid) || (parentUseful && db.glass_cannon_early_traps.count(parentTarget)))) {
                     pts -= 28;
                     reasons.insert(reasons.begin(), "Без HP/брони — сначала добери выживаемость (Ristul's / Giant's Ring / Assault)");
                 }
+            }
+
+            // Late-game mid-tier filler suppression: once you already own 3+ core slots (>=3500g),
+            // don't waste slots/gold on cheap <2600g midgame items (like Vampire Fangs) that aren't in target build!
+            int parentCost = 0;
+            if (parentUseful) {
+                if (const json* po = db.FindItem(parentTarget)) parentCost = po->value("total_cost", 0);
+            }
+            bool isLateMidFiller = (ownedLateCoreCnt >= 3 && !neededForAnyGoal &&
+                                    ((parentUseful && parentCost > 0 && parentCost < 2600) || (isLto && baseCost > 0 && baseCost < 2600)));
+            if (isLateMidFiller) {
+                pts -= 40;
             }
 
             // 22% Discount-first economy rule
@@ -895,7 +968,11 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             }
             if (invFull && !mergesSlot && pts > 0) {
                 pts -= hasAnyDisc ? 14 : 25;
-                reasons.push_back("Слоты 6/6 забиты — нужно место");
+                if (!bestSellName.empty()) {
+                    reasons.push_back("Слоты 6/6 — можно продать " + bestSellName);
+                } else {
+                    reasons.push_back("Слоты 6/6 забиты — нужно место");
+                }
             }
             bool affordable = (gold < 0) || (gold >= estPrice);
             if (!affordable && pts > 30) {

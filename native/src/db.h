@@ -105,7 +105,7 @@ public:
     json Snapshot() const;
     json Update(const json& patch);
     json ResetRun(bool keepHero);
-    json RecordScan(const json& scanResult, bool autoSyncInventory, bool isLiveTick, bool preserveAiAdvice);
+    json RecordScan(const json& scanResult, bool autoSyncInventory, bool isLiveTick, bool preserveAiAdvice, bool forceNewMatch = false);
 
 private:
     mutable std::mutex mu_;

@@ -869,13 +869,15 @@ json RunStateStore::ResetRun(bool keepHero) {
     return state_;
 }
 
-json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, bool preserveAi) {
+json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, bool preserveAi, bool forceNewMatch) {
     std::lock_guard<std::mutex> lk(mu_);
     std::string detHero = (sr.contains("detected_hero_id") && sr["detected_hero_id"].is_string())
                               ? sr["detected_hero_id"].get<std::string>() : "";
     json detAllies = sr.value("detected_ally_ids", json::array());
     json detInv = sr.value("detected_inventory_ids", json::array());
     json detSkills = sr.value("detected_skill_levels", json::array());
+    int detGold = (sr.contains("detected_gold") && sr["detected_gold"].is_number_integer())
+                      ? sr["detected_gold"].get<int>() : -1;
 
     int prevSkillSum = 0;
     for (const auto& v : state_["skill_levels"]) if (v.is_number_integer()) prevSkillSum += v.get<int>();
@@ -887,7 +889,7 @@ json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, b
 
     std::string curHero = state_.value("hero_id", "");
     bool heroChanged = !detHero.empty() && !curHero.empty() && detHero != curHero;
-    bool skillsReset = (newSkillSum >= 1 && newSkillSum <= 3 && prevSkillSum >= 6);
+    bool skillsReset = (newSkillSum >= 0 && newSkillSum <= 3 && prevSkillSum >= 6);
     bool partyChanged = false;
     if (detAllies.size() >= 2 && state_["allies"].size() >= 2) {
         std::unordered_set<std::string> prevSet;
@@ -896,9 +898,11 @@ json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, b
         for (const auto& a : detAllies) if (a.is_string() && prevSet.count(a.get<std::string>())) overlap = true;
         partyChanged = !overlap;
     }
-    bool invReset = (state_["inventory"].size() >= 3 && detInv.size() <= 1 && newSkillSum >= 0 && newSkillSum <= 4);
+    bool invReset = (state_["inventory"].size() >= 3 && detInv.size() <= 1 && newSkillSum <= 4);
+    bool souvReset = (state_["owned_souvenirs"].size() >= 2 && detInv.size() <= 1 && detGold >= 0 && detGold <= 550 &&
+                      (newSkillSum <= 4 || prevSkillSum >= 6));
 
-    if (autoSync && (heroChanged || skillsReset || partyChanged || invReset)) {
+    if (autoSync && (forceNewMatch || heroChanged || skillsReset || partyChanged || invReset || souvReset)) {
         state_["hero_id"] = !detHero.empty() ? detHero : curHero;
         json al = json::array();
         for (size_t i = 0; i < detAllies.size() && i < 3; i++) al.push_back(detAllies[i]);

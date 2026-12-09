@@ -340,8 +340,8 @@ void AppCore::InitWorker() {
         NotifyUi();
     }
 
-    // 4. Load CV icon template banks (~180ms via WIC) -> then start live Dota 2 watcher!
-    vision_.Reload();
+    // 4. Load CV icon template banks (~180ms via WIC, filtered strictly to active DB items) -> then start live Dota 2 watcher!
+    vision_.Reload(&db_);
     live_thread_ = std::thread(&AppCore::LiveWatchLoop, this);
 
     // 5. Optional background GitHub update check after a calm 3s delay
@@ -578,7 +578,7 @@ void AppCore::RunLiveTick() {
                                 : (det.strange_exchange_detected ? "in_exchange" : "in_menu");
 
     // Auto-sync 64-node Strange Exchange tree from live screen!
-    // Instant sync on first entry or when buying new upgrades; 2-tick confirm on shrink (respec/reset vs tooltip hover).
+    // Instant sync when buying new upgrades; NEVER shrink on a single transition frame (requires 3-4 stable ticks!).
     bool syncExchangeNow = false;
     std::vector<std::string> exchangeTarget;
     if (det.strange_exchange_detected) {
@@ -588,24 +588,31 @@ void AppCore::RunLiveTick() {
         if (detSet != curSet) {
             bool isSuperset = std::includes(detSet.begin(), detSet.end(), curSet.begin(), curSet.end());
             std::lock_guard<std::mutex> lk(liveMu_);
-            bool firstEntry = (dota_status_ != "in_exchange");
-            if (isSuperset || firstEntry) {
+            if (isSuperset || curSet.empty()) {
                 pending_exchange_shrink_.clear();
+                pending_exchange_shrink_ticks_ = 0;
                 syncExchangeNow = true;
                 exchangeTarget.assign(detSet.begin(), detSet.end());
             } else {
                 std::vector<std::string> cand(detSet.begin(), detSet.end());
+                int needTicks = (cand.empty() && curSet.size() >= 3) ? 4 : 3;
                 if (cand == pending_exchange_shrink_) {
-                    pending_exchange_shrink_.clear();
-                    syncExchangeNow = true;
-                    exchangeTarget = std::move(cand);
+                    pending_exchange_shrink_ticks_++;
+                    if (pending_exchange_shrink_ticks_ >= needTicks) {
+                        pending_exchange_shrink_.clear();
+                        pending_exchange_shrink_ticks_ = 0;
+                        syncExchangeNow = true;
+                        exchangeTarget = std::move(cand);
+                    }
                 } else {
                     pending_exchange_shrink_ = std::move(cand);
+                    pending_exchange_shrink_ticks_ = 1;
                 }
             }
         } else {
             std::lock_guard<std::mutex> lk(liveMu_);
             pending_exchange_shrink_.clear();
+            pending_exchange_shrink_ticks_ = 0;
         }
     }
 
@@ -619,7 +626,10 @@ void AppCore::RunLiveTick() {
         prevStatus = dota_status_;
         last_live_img_ = std::move(frame);
         exchange_has_unspent_ = det.strange_exchange_detected ? det.strange_exchange_has_unspent : false;
-        if (!det.strange_exchange_detected) pending_exchange_shrink_.clear();
+        if (!det.strange_exchange_detected) {
+            pending_exchange_shrink_.clear();
+            pending_exchange_shrink_ticks_ = 0;
+        }
 
         if (det.screen_type == "gameplay") {
             std::vector<std::string> debounced;
@@ -644,10 +654,20 @@ void AppCore::RunLiveTick() {
     }
 
     // Preserve active match run_state while user peeks at Strange Exchange ("ВЕРНУТЬСЯ В ИГРУ")!
+    // Auto-reset stale previous-match souvenirs/build when entering a fresh match from menu/exchange!
     if (!det.strange_exchange_detected) {
+        int skSum = 0;
+        for (int lv : det.skill_levels) skSum += lv;
         auto st = run_store_.Snapshot();
+        bool enteringFreshMatch = (prevStatus == "in_menu" || prevStatus == "in_exchange" || prevStatus == "waiting_dota") &&
+                                  newStatus == "in_game" &&
+                                  (det.inventory_ids.size() <= 1 || skSum <= 3) &&
+                                  (st["inventory"].size() >= 3 || st["owned_souvenirs"].size() >= 2);
+        if (enteringFreshMatch) {
+            st = run_store_.ResetRun(false);
+        }
         auto res = BuildLocalAdvice(det, db_, st, "live" + std::to_string(tickNo));
-        run_store_.RecordScan(res, set.auto_sync_inventory, true, preserveAi);
+        run_store_.RecordScan(res, set.auto_sync_inventory, true, preserveAi, enteringFreshMatch);
     }
 
     bool modalOpened = (det.screen_type == "shop" || det.screen_type == "souvenir_choice" ||
