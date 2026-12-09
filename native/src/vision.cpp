@@ -1,0 +1,950 @@
+#include "vision.h"
+#include "capture.h"
+
+#include <immintrin.h>
+#include <intrin.h>
+
+#include <algorithm>
+#include <cmath>
+#include <queue>
+#include <unordered_set>
+
+namespace dh {
+
+namespace {
+
+bool DetectAvx2Fma() {
+    int info[4]{};
+    __cpuid(info, 0);
+    if (info[0] < 7) return false;
+    int f1[4]{}, f7[4]{};
+    __cpuid(f1, 1);
+    __cpuidex(f7, 7, 0);
+    bool osXsave = (f1[2] & (1 << 27)) != 0;
+    bool avx = (f1[2] & (1 << 28)) != 0;
+    bool fma = (f1[2] & (1 << 12)) != 0;
+    bool avx2 = (f7[1] & (1 << 5)) != 0;
+    if (!(osXsave && avx && fma && avx2)) return false;
+    unsigned long long xcr0 = _xgetbv(0);
+    return (xcr0 & 0x6) == 0x6;
+}
+
+const bool g_hasAvx2Fma = DetectAvx2Fma();
+
+inline float DotProdAvx2(const float* __restrict a, const float* __restrict b, int n) {
+    __m256 s0 = _mm256_setzero_ps();
+    __m256 s1 = _mm256_setzero_ps();
+    int i = 0;
+    for (; i + 15 < n; i += 16) {
+        s0 = _mm256_fmadd_ps(_mm256_loadu_ps(a + i), _mm256_loadu_ps(b + i), s0);
+        s1 = _mm256_fmadd_ps(_mm256_loadu_ps(a + i + 8), _mm256_loadu_ps(b + i + 8), s1);
+    }
+    s0 = _mm256_add_ps(s0, s1);
+    for (; i + 7 < n; i += 8) {
+        s0 = _mm256_fmadd_ps(_mm256_loadu_ps(a + i), _mm256_loadu_ps(b + i), s0);
+    }
+    __m128 lo = _mm256_castps256_ps128(s0);
+    __m128 hi = _mm256_extractf128_ps(s0, 1);
+    __m128 sum4 = _mm_add_ps(lo, hi);
+    __m128 shuf = _mm_movehdup_ps(sum4);
+    __m128 sums = _mm_add_ps(sum4, shuf);
+    shuf = _mm_movehl_ps(shuf, sums);
+    sums = _mm_add_ss(sums, shuf);
+    float total = _mm_cvtss_f32(sums);
+    for (; i < n; i++) total += a[i] * b[i];
+    return total;
+}
+
+inline float DotProdSse(const float* __restrict a, const float* __restrict b, int n) {
+    float s0 = 0.0f, s1 = 0.0f, s2 = 0.0f, s3 = 0.0f;
+    int i = 0;
+    for (; i + 3 < n; i += 4) {
+        s0 += a[i + 0] * b[i + 0];
+        s1 += a[i + 1] * b[i + 1];
+        s2 += a[i + 2] * b[i + 2];
+        s3 += a[i + 3] * b[i + 3];
+    }
+    float sum = (s0 + s1) + (s2 + s3);
+    for (; i < n; i++) sum += a[i] * b[i];
+    return sum;
+}
+
+inline float DotProd(const float* __restrict a, const float* __restrict b, int n) {
+    return g_hasAvx2Fma ? DotProdAvx2(a, b, n) : DotProdSse(a, b, n);
+}
+
+// OpenCV-exact BGR -> HSV conversion: H in [0..179], S in [0..255], V in [0..255]
+inline void BgrToHsv(uint8_t b, uint8_t g, uint8_t r, int& H, int& S, int& V) {
+    int mx = std::max({(int)b, (int)g, (int)r});
+    int mn = std::min({(int)b, (int)g, (int)r});
+    int diff = mx - mn;
+    V = mx;
+    S = (mx > 0) ? (diff * 255 / mx) : 0;
+    if (diff == 0) {
+        H = 0;
+        return;
+    }
+    int h = 0;
+    if (mx == r) h = (30 * ((int)g - (int)b)) / diff;
+    else if (mx == g) h = 60 + (30 * ((int)b - (int)r)) / diff;
+    else h = 120 + (30 * ((int)r - (int)g)) / diff;
+    if (h < 0) h += 180;
+    H = h;
+}
+
+bool NormalizeZeroMean(float* v, int n) {
+    double sum = 0.0;
+    for (int i = 0; i < n; i++) sum += v[i];
+    float mean = (float)(sum / std::max(1, n));
+    double norm2 = 0.0;
+    for (int i = 0; i < n; i++) {
+        v[i] -= mean;
+        norm2 += (double)v[i] * v[i];
+    }
+    float norm = (float)std::sqrt(norm2);
+    if (norm < 1e-4f) return false;
+    float inv = 1.0f / norm;
+    for (int i = 0; i < n; i++) v[i] *= inv;
+    return true;
+}
+
+void BuildMaskIndices(int w, int h, const std::string& mode, std::vector<int>& outIdx) {
+    outIdx.clear();
+    if (mode == "circle") {
+        float cx = (w - 1) * 0.5f, cy = (h - 1) * 0.5f, r2 = (std::min(w, h) * 0.43f);
+        r2 *= r2;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r2) outIdx.push_back(y * w + x);
+    } else if (mode == "inv") {
+        // Ignore top 9px keybind badges & bottom-left mana/charge corner
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                if (y < 9) continue;
+                if (y >= 21 && x < 16) continue;
+                outIdx.push_back(y * w + x);
+            }
+    }
+}
+
+void AppendBankEntry(const RgbaImage& decoded, const std::string& stem, TemplateBank& bank, std::vector<float>& tmp) {
+    RgbaImage rz = ResizeBgra(decoded, bank.w, bank.h);
+    const int nPix = bank.mask_indices.empty() ? (bank.w * bank.h) : (int)bank.mask_indices.size();
+    if (bank.mask_indices.empty()) {
+        for (int i = 0; i < bank.w * bank.h; i++) {
+            tmp[i * 3 + 0] = (float)rz.bgra[i * 4 + 0];
+            tmp[i * 3 + 1] = (float)rz.bgra[i * 4 + 1];
+            tmp[i * 3 + 2] = (float)rz.bgra[i * 4 + 2];
+        }
+    } else {
+        for (int k = 0; k < nPix; k++) {
+            int i = bank.mask_indices[k];
+            tmp[k * 3 + 0] = (float)rz.bgra[i * 4 + 0];
+            tmp[k * 3 + 1] = (float)rz.bgra[i * 4 + 1];
+            tmp[k * 3 + 2] = (float)rz.bgra[i * 4 + 2];
+        }
+    }
+    if (!NormalizeZeroMean(tmp.data(), bank.dim)) return;
+    bank.ids.push_back(stem);
+    bank.mat.insert(bank.mat.end(), tmp.begin(), tmp.begin() + bank.dim);
+}
+
+void InitBankMeta(TemplateBank& bank, int w, int h, const std::string& mode) {
+    bank = TemplateBank{};
+    bank.w = w;
+    bank.h = h;
+    BuildMaskIndices(w, h, mode, bank.mask_indices);
+    const int nPix = bank.mask_indices.empty() ? (w * h) : (int)bank.mask_indices.size();
+    bank.dim = nPix * 3;
+}
+
+std::vector<std::filesystem::path> SortedPngs(const std::filesystem::path& folder) {
+    std::vector<std::filesystem::path> pngs;
+    std::error_code ec;
+    if (!std::filesystem::exists(folder, ec)) return pngs;
+    for (const auto& de : std::filesystem::directory_iterator(folder, ec)) {
+        if (de.is_regular_file() && de.path().extension() == L".png") pngs.push_back(de.path());
+    }
+    std::sort(pngs.begin(), pngs.end());
+    return pngs;
+}
+
+void MatchPatchXY(const RgbaImage& img, int x, int y, const TemplateBank& bank,
+                  int padX, int padY, int step, std::string& bestId, float& bestScore, int& bestX, int& bestY) {
+    bestId.clear();
+    bestScore = -1.0f;
+    bestX = x;
+    bestY = y;
+    if (bank.ids.empty() || bank.dim <= 0) return;
+
+    const int nTpl = (int)bank.ids.size();
+    const int nPix = bank.mask_indices.empty() ? (bank.w * bank.h) : (int)bank.mask_indices.size();
+    static thread_local std::vector<float> q;
+    if ((int)q.size() < bank.dim) q.resize(bank.dim);
+
+    for (int dy = -padY; dy <= padY; dy += step) {
+        for (int dx = -padX; dx <= padX; dx += step) {
+            int xx = x + dx, yy = y + dy;
+            if (xx < 0 || yy < 0 || xx + bank.w > img.w || yy + bank.h > img.h) continue;
+            if (bank.mask_indices.empty()) {
+                int k = 0;
+                for (int r = 0; r < bank.h; r++) {
+                    const uint8_t* row = img.bgra.data() + ((size_t)(yy + r) * img.w + xx) * 4;
+                    for (int c = 0; c < bank.w; c++) {
+                        q[k++] = (float)row[c * 4 + 0];
+                        q[k++] = (float)row[c * 4 + 1];
+                        q[k++] = (float)row[c * 4 + 2];
+                    }
+                }
+            } else {
+                for (int k = 0; k < nPix; k++) {
+                    int idx = bank.mask_indices[k];
+                    int r = idx / bank.w, c = idx % bank.w;
+                    const uint8_t* px = img.bgra.data() + ((size_t)(yy + r) * img.w + (xx + c)) * 4;
+                    q[k * 3 + 0] = (float)px[0];
+                    q[k * 3 + 1] = (float)px[1];
+                    q[k * 3 + 2] = (float)px[2];
+                }
+            }
+            if (!NormalizeZeroMean(q.data(), bank.dim)) continue;
+            for (int t = 0; t < nTpl; t++) {
+                float sc = DotProd(bank.mat.data() + (size_t)t * bank.dim, q.data(), bank.dim);
+                if (sc > bestScore) {
+                    bestScore = sc;
+                    bestId = bank.ids[t];
+                    bestX = xx;
+                    bestY = yy;
+                }
+            }
+        }
+    }
+}
+
+void MatchPatch(const RgbaImage& img, int x, int y, const TemplateBank& bank,
+                int searchPad, int step, std::string& bestId, float& bestScore, int& bestX, int& bestY) {
+    MatchPatchXY(img, x, y, bank, searchPad, searchPad, step, bestId, bestScore, bestX, bestY);
+}
+
+uint64_t ComputeFrameHash(const RgbaImage& img) {
+    // Fast FNV-1a over quantized (>> 3) HUD + shop + modal grid (~0.05 ms!)
+    uint64_t h = 1469598103934665603ull;
+    auto sampleRect = [&](int x0, int y0, int x1, int y1, int st) {
+        x0 = std::clamp(x0, 0, img.w - 1); x1 = std::clamp(x1, 0, img.w);
+        y0 = std::clamp(y0, 0, img.h - 1); y1 = std::clamp(y1, 0, img.h);
+        for (int y = y0; y < y1; y += st) {
+            const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+            for (int x = x0; x < x1; x += st) {
+                uint32_t v = ((row[x * 4 + 0] >> 3) << 10) | ((row[x * 4 + 1] >> 3) << 5) | (row[x * 4 + 2] >> 3);
+                h ^= v;
+                h *= 1099511628211ull;
+            }
+        }
+    };
+    sampleRect(110, 4, 360, 62, 6);     // Hero + allies + lives
+    sampleRect(455, 665, 860, 775, 6);  // Skills + inventory
+    sampleRect(940, 735, 1275, 782, 5); // Souvenirs + gold
+    sampleRect(60, 130, 960, 610, 16);  // Shop / souvenir / event modal area
+    return h;
+}
+
+void ReadSkillPips(const RgbaImage& img, std::vector<int>& levels, bool& ready) {
+    static const int kSlots[4][3] = {{459, 502, 4}, {509, 552, 4}, {559, 602, 4}, {609, 650, 3}};
+    levels.clear();
+    int sumLvl = 0;
+    for (int s = 0; s < 4; s++) {
+        int x0 = kSlots[s][0], x1 = kSlots[s][1], maxP = kSlots[s][2];
+        int runs = 0, runLen = 0;
+        for (int x = x0; x < x1; x++) {
+            int cnt = 0;
+            for (int y = 730; y < 740; y++) {
+                const uint8_t* px = img.bgra.data() + ((size_t)y * img.w + x) * 4;
+                if ((int)px[2] > 105 && (int)px[1] > 95 && (int)px[2] >= (int)px[0] - 5) cnt++;
+            }
+            if (cnt >= 2) {
+                runLen++;
+            } else {
+                if (runLen >= 2 && runLen <= 10) runs++;
+                else if (runLen > 10) runs += std::max(1, (int)std::lround(runLen / 7.0));
+                runLen = 0;
+            }
+        }
+        if (runLen >= 2 && runLen <= 10) runs++;
+        else if (runLen > 10) runs += std::max(1, (int)std::lround(runLen / 7.0));
+        int lv = std::min(maxP, runs);
+        levels.push_back(lv);
+        sumLvl += lv;
+    }
+    int goldUpPx = 0;
+    for (int y = 666; y < 682; y++) {
+        const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+        for (int x = 458; x < 652; x++) {
+            int H, S, V;
+            BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+            if (H >= 16 && H <= 34 && S > 140 && V > 175) goldUpPx++;
+        }
+    }
+    ready = (goldUpPx >= 95 && sumLvl < 15);
+}
+
+bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, const std::vector<float>& atlas,
+                    int& outVal, int& outDigits, float& outConf) {
+    outVal = -1; outDigits = 0; outConf = 0.0f;
+    if (atlas.size() < 10 * 192) return false;
+
+    std::vector<int> vis((size_t)mw * mh, 0);
+    struct Comp { int x, y, w, h, area; };
+    std::vector<Comp> comps;
+
+    for (int sy = 0; sy < mh; sy++) {
+        for (int sx = 0; sx < mw; sx++) {
+            if (!mask[(size_t)sy * mw + sx] || vis[(size_t)sy * mw + sx]) continue;
+            std::queue<std::pair<int, int>> q;
+            q.push({sx, sy});
+            vis[(size_t)sy * mw + sx] = 1;
+            int minx = sx, maxx = sx, miny = sy, maxy = sy, area = 0;
+            while (!q.empty()) {
+                auto [cx, cy] = q.front(); q.pop();
+                area++;
+                minx = std::min(minx, cx); maxx = std::max(maxx, cx);
+                miny = std::min(miny, cy); maxy = std::max(maxy, cy);
+                static const int dx[4] = {-1, 1, 0, 0}, dy[4] = {0, 0, -1, 1};
+                for (int d = 0; d < 4; d++) {
+                    int nx = cx + dx[d], ny = cy + dy[d];
+                    if (nx >= 0 && ny >= 0 && nx < mw && ny < mh && mask[(size_t)ny * mw + nx] && !vis[(size_t)ny * mw + nx]) {
+                        vis[(size_t)ny * mw + nx] = 1;
+                        q.push({nx, ny});
+                    }
+                }
+            }
+            int cw = maxx - minx + 1, ch = maxy - miny + 1;
+            if (minx >= 9 && ch >= 9 && ch <= 18 && cw >= 3 && cw <= 12 && area >= 16)
+                comps.push_back({minx, miny, cw, ch, area});
+        }
+    }
+    if (comps.empty() || comps.size() > 6) return false;
+    std::sort(comps.begin(), comps.end(), [](const Comp& a, const Comp& b) { return a.x < b.x; });
+
+    std::string digits;
+    float confSum = 0.0f;
+    float canvas[192];
+    for (const auto& c : comps) {
+        std::fill(std::begin(canvas), std::end(canvas), 0.0f);
+        int rw = std::clamp((int)std::lround(c.w * (14.0 / c.h)), 1, 12);
+        int ox = (12 - rw) / 2;
+        for (int dy = 0; dy < 14; dy++) {
+            int sy = c.y + std::min(c.h - 1, (int)((dy + 0.5f) * c.h / 14.0f));
+            for (int dx = 0; dx < rw; dx++) {
+                int sx = c.x + std::min(c.w - 1, (int)((dx + 0.5f) * c.w / (float)rw));
+                canvas[(1 + dy) * 12 + (ox + dx)] = mask[(size_t)sy * mw + sx] ? 1.0f : 0.0f;
+            }
+        }
+        if (!NormalizeZeroMean(canvas, 192)) return false;
+        int bestD = 0;
+        float bestSc = -1.0f;
+        for (int d = 0; d < 10; d++) {
+            float sc = DotProd(atlas.data() + d * 192, canvas, 192);
+            if (sc > bestSc) { bestSc = sc; bestD = d; }
+        }
+        if (bestSc < 0.40f) return false;
+        digits.push_back((char)('0' + bestD));
+        confSum += bestSc;
+    }
+    if (digits.size() > 1 && digits[0] == '0') return false;
+    try {
+        outVal = std::stoi(digits);
+        outDigits = (int)digits.size();
+        outConf = confSum / (float)digits.size();
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+int ReadGold(const RgbaImage& img, const std::vector<float>& atlas) {
+    if (atlas.size() < 10 * 192 || img.w < 1274 || img.h < 782) return -1;
+    const int x0 = 1198, y0 = 748, mw = 76, mh = 34;
+    std::vector<uint8_t> m1((size_t)mw * mh, 0), m2((size_t)mw * mh, 0);
+    for (int y = 0; y < mh; y++) {
+        const uint8_t* row = img.bgra.data() + ((size_t)(y0 + y) * img.w + x0) * 4;
+        for (int x = 0; x < mw; x++) {
+            uint8_t b = row[x * 4 + 0], g = row[x * 4 + 1], r = row[x * 4 + 2];
+            int H, S, V;
+            BgrToHsv(b, g, r, H, S, V);
+            bool norm = (H >= 14 && H <= 38 && S > 65 && V > 150);
+            bool loose = (H >= 12 && H <= 38 && S > 50 && V > 140);
+            bool shim = (r > 180 && g > 165 && ((int)r - (int)b) > 10);
+            m1[(size_t)y * mw + x] = norm ? 1 : 0;
+            m2[(size_t)y * mw + x] = (loose || shim) ? 1 : 0;
+        }
+    }
+    int v1 = -1, n1 = 0, v2 = -1, n2 = 0;
+    float c1 = 0.0f, c2 = 0.0f;
+    bool ok1 = DecodeGoldMask(m1, mw, mh, atlas, v1, n1, c1);
+    bool ok2 = DecodeGoldMask(m2, mw, mh, atlas, v2, n2, c2);
+    if (!ok1) return ok2 ? v2 : -1;
+    if (!ok2) return v1;
+    if (n2 > n1 || (n2 == n1 && c2 > c1 + 0.08f)) return v2;
+    return v1;
+}
+
+int DetectHudLives(const RgbaImage& img) {
+    int filled = 0;
+    static const int kA[3] = {10, 26, 42};
+    for (int i = 0; i < 3; i++) {
+        int cnt = 0;
+        for (int y = 46; y < 59; y++) {
+            const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+            for (int x = 120 + kA[i]; x < 120 + kA[i] + 18; x++) {
+                int H, S, V;
+                BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                if ((H <= 12 || H >= 168) && S > 90 && V > 80) cnt++;
+            }
+        }
+        if (cnt >= 65) filled++;
+    }
+    return (filled >= 1 && filled <= 3) ? filled : -1;
+}
+
+void DetectShopLives(const RgbaImage& img, int& outLives, bool& canBuy) {
+    outLives = -1;
+    canBuy = false;
+    int redPx = 0;
+    for (int y = 565; y < 612; y++) {
+        const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+        for (int x = 845; x < 950; x++) {
+            int H, S, V;
+            BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+            if ((H <= 12 || H >= 168) && S > 90 && V > 90) redPx++;
+        }
+    }
+    if (redPx < 80) return;
+    outLives = std::clamp((int)std::lround(redPx / 210.0), 1, 3);
+    canBuy = (outLives < 3);
+}
+
+void PatchStats(const RgbaImage& img, int x0, int y0, int x1, int y1, float& meanOut, float& stdOut, uint8_t& maxOut) {
+    double sum = 0.0, sum2 = 0.0;
+    uint8_t mx = 0;
+    int cnt = 0;
+    for (int y = y0; y < y1; y++) {
+        const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+        for (int x = x0; x < x1; x++) {
+            for (int c = 0; c < 3; c++) {
+                uint8_t v = row[x * 4 + c];
+                sum += v;
+                sum2 += (double)v * v;
+                if (v > mx) mx = v;
+                cnt++;
+            }
+        }
+    }
+    if (cnt == 0) { meanOut = 0; stdOut = 0; maxOut = 0; return; }
+    double m = sum / cnt;
+    meanOut = (float)m;
+    stdOut = (float)std::sqrt(std::max(0.0, sum2 / cnt - m * m));
+    maxOut = mx;
+}
+
+}  // namespace
+
+void LocalBitmapVision::Reload() {
+    double t0 = MonotonicSec();
+    auto dir = IconsDir();
+    static const std::unordered_set<std::string> kIgnoreInv = {"item_stonework_pendant", "item_dc_unknown_antique"};
+    static const std::unordered_set<std::string> kEmpty;
+
+    TemplateBank itemInv, item44, item56, hero68, hero52, souv40, souv30, evFull, evInner;
+    InitBankMeta(itemInv, 44, 32, "inv");
+    InitBankMeta(item44, 44, 32, "full");
+    InitBankMeta(item56, 56, 41, "full");
+    InitBankMeta(hero68, 68, 38, "full");
+    InitBankMeta(hero52, 52, 29, "full");
+    InitBankMeta(souv40, 40, 40, "circle");
+    InitBankMeta(souv30, 30, 30, "circle");
+
+    std::vector<float> tmp(10000);
+    // Decode each PNG ONCE (cuts startup WIC decode by 3x!)
+    for (const auto& p : SortedPngs(dir / "items")) {
+        std::string stem = WideToUtf8(p.stem().wstring());
+        if (kIgnoreInv.count(stem)) continue;
+        RgbaImage im;
+        if (!DecodeImageFile(p, im, false)) continue;
+        AppendBankEntry(im, stem, itemInv, tmp);
+        AppendBankEntry(im, stem, item44, tmp);
+        AppendBankEntry(im, stem, item56, tmp);
+    }
+    for (const auto& p : SortedPngs(dir / "heroes")) {
+        std::string stem = WideToUtf8(p.stem().wstring());
+        RgbaImage im;
+        if (!DecodeImageFile(p, im, false)) continue;
+        AppendBankEntry(im, stem, hero68, tmp);
+        AppendBankEntry(im, stem, hero52, tmp);
+    }
+    for (const auto& p : SortedPngs(dir / "souvenirs")) {
+        std::string stem = WideToUtf8(p.stem().wstring());
+        RgbaImage im;
+        if (!DecodeImageFile(p, im, false)) continue;
+        AppendBankEntry(im, stem, souv40, tmp);
+        AppendBankEntry(im, stem, souv30, tmp);
+    }
+
+    // Event icons composited onto dark-green card bg RGB(19, 55, 45)
+    evFull.w = 52; evFull.h = 52; evFull.dim = 52 * 52 * 3;
+    evInner.w = 28; evInner.h = 28; evInner.dim = 28 * 28 * 3;
+    auto evDir = dir / "events";
+    std::error_code ec;
+    if (std::filesystem::exists(evDir, ec)) {
+        std::vector<std::filesystem::path> pngs;
+        for (const auto& de : std::filesystem::directory_iterator(evDir, ec))
+            if (de.is_regular_file() && de.path().extension() == L".png") pngs.push_back(de.path());
+        std::sort(pngs.begin(), pngs.end());
+        std::vector<float> vf(evFull.dim), vi(evInner.dim);
+        for (const auto& p : pngs) {
+            RgbaImage im;
+            if (!DecodeImageFile(p, im, false)) continue;
+            // Composite straight alpha over BGR(45, 55, 19)
+            for (size_t i = 0; i < (size_t)im.w * im.h; i++) {
+                uint8_t* px = im.bgra.data() + i * 4;
+                float a = px[3] / 255.0f;
+                px[0] = (uint8_t)std::lround(px[0] * a + 45.0f * (1.0f - a));
+                px[1] = (uint8_t)std::lround(px[1] * a + 55.0f * (1.0f - a));
+                px[2] = (uint8_t)std::lround(px[2] * a + 19.0f * (1.0f - a));
+                px[3] = 255;
+            }
+            RgbaImage rz = ResizeBgra(im, 52, 52);
+            for (int i = 0; i < 52 * 52; i++) {
+                vf[i * 3 + 0] = (float)rz.bgra[i * 4 + 0];
+                vf[i * 3 + 1] = (float)rz.bgra[i * 4 + 1];
+                vf[i * 3 + 2] = (float)rz.bgra[i * 4 + 2];
+            }
+            int k = 0;
+            for (int y = 12; y < 40; y++) {
+                for (int x = 12; x < 40; x++) {
+                    const uint8_t* px = rz.bgra.data() + ((size_t)y * 52 + x) * 4;
+                    vi[k++] = (float)px[0];
+                    vi[k++] = (float)px[1];
+                    vi[k++] = (float)px[2];
+                }
+            }
+            if (!NormalizeZeroMean(vf.data(), evFull.dim) || !NormalizeZeroMean(vi.data(), evInner.dim)) continue;
+            std::string stem = WideToUtf8(p.stem().wstring());
+            evFull.ids.push_back(stem);
+            evFull.mat.insert(evFull.mat.end(), vf.begin(), vf.end());
+            evInner.ids.push_back(stem);
+            evInner.mat.insert(evInner.mat.end(), vi.begin(), vi.end());
+        }
+    }
+
+    std::unordered_map<std::string, std::vector<float>> norm44;
+    for (size_t i = 0; i < item44.ids.size(); i++) {
+        norm44[item44.ids[i]].assign(item44.mat.begin() + (ptrdiff_t)i * item44.dim,
+                                     item44.mat.begin() + (ptrdiff_t)(i + 1) * item44.dim);
+    }
+
+    std::vector<float> goldAtlas;
+    std::vector<uint8_t> gbytes;
+    if (ReadFileBytes(GoldDigitsPath(), gbytes) && gbytes.size() == 10 * 192 * sizeof(float)) {
+        goldAtlas.resize(10 * 192);
+        memcpy(goldAtlas.data(), gbytes.data(), gbytes.size());
+    }
+
+    {
+        std::lock_guard<std::mutex> lk(bankMu_);
+        item_inv_ = std::move(itemInv);
+        item_44_ = std::move(item44);
+        item_56_ = std::move(item56);
+        hero_68_ = std::move(hero68);
+        hero_52_ = std::move(hero52);
+        souv_40_ = std::move(souv40);
+        souv_30_ = std::move(souv30);
+        event_full_ = std::move(evFull);
+        event_inner_ = std::move(evInner);
+        item_44_norm_ = std::move(norm44);
+        gold_atlas_ = std::move(goldAtlas);
+        ready_.store(true, std::memory_order_release);
+    }
+
+    double ms = (MonotonicSec() - t0) * 1000.0;
+    LogInfo("LocalBitmapVision (C++ SIMD) loaded " + std::to_string(item_44_.ids.size()) + " items, " +
+            std::to_string(hero_68_.ids.size()) + " heroes, " + std::to_string(souv_40_.ids.size()) +
+            " souvenirs in " + std::to_string((int)ms) + "ms");
+}
+
+void LocalBitmapVision::ResetFrameCache() {
+    has_last_hash_ = false;
+    last_frame_hash_ = 0;
+}
+
+LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDatabase& db, bool allowFrameSkip) {
+    double t0 = MonotonicSec();
+    LocalDetection det;
+    if (!Ready() || rawImg.empty()) return det;
+
+    RgbaImage comp = CompactUltrawideDota(rawImg);
+    RgbaImage img = (comp.w == 1280 && comp.h == 788) ? std::move(comp) : ResizeBgra(comp, 1280, 788);
+
+    // Frame-diff short-circuit: skip identical frames in <0.1 ms!
+    uint64_t fhash = ComputeFrameHash(img);
+    if (allowFrameSkip && has_last_hash_ && fhash == last_frame_hash_) {
+        det.skipped_unchanged = true;
+        det.elapsed_ms = (MonotonicSec() - t0) * 1000.0;
+        return det;
+    }
+    last_frame_hash_ = fhash;
+    has_last_hash_ = true;
+
+    std::lock_guard<std::mutex> lk(bankMu_);
+
+    // 1. Hero (top-left slot 0) + Allies (slots 1..3)
+    int bx = 0, by = 0;
+    MatchPatch(img, 119, 6, hero_68_, 6, 2, det.hero_id, det.hero_score, bx, by);
+    if (det.hero_score < 0.62f) det.hero_id.clear();
+
+    if (!det.hero_id.empty()) {
+        static const int kAllyX[3] = {192, 246, 300};
+        for (int ax : kAllyX) {
+            std::string aid;
+            float asc = 0.0f;
+            MatchPatch(img, ax, 6, hero_52_, 4, 2, aid, asc, bx, by);
+            if (!aid.empty() && asc >= 0.63f && aid != det.hero_id &&
+                std::find(det.ally_ids.begin(), det.ally_ids.end(), aid) == det.ally_ids.end()) {
+                det.ally_ids.push_back(aid);
+            }
+        }
+    }
+
+    // 2. HUD Gold, 6-slot Inventory, Owned Souvenirs, Skill Pips
+    det.gold = ReadGold(img, gold_atlas_);
+
+    for (int row = 0; row < 2; row++) {
+        for (int col = 0; col < 3; col++) {
+            int x = 692 + col * 48, y = 689 + row * 38;
+            float mn = 0, sd = 0;
+            uint8_t mx = 0;
+            PatchStats(img, x + 4, y + 8, x + 40, y + 30, mn, sd, mx);
+            if (sd < 24.0f && mx < 130) continue;
+            std::string iid;
+            float sc = 0.0f;
+            MatchPatch(img, x, y, item_inv_, 4, 2, iid, sc, bx, by);
+            if (!iid.empty() && sc >= 0.64f) det.inventory_ids.push_back(iid);
+        }
+    }
+
+    {
+        struct Hit { float sc; int px; std::string sid; };
+        std::vector<Hit> hits;
+        for (int x = 946; x < 1076; x += 4) {
+            float mn = 0, sd = 0; uint8_t mx = 0;
+            PatchStats(img, x, 738, x + 30, 768, mn, sd, mx);
+            if (sd < 32.0f || mn < 28.0f) continue;
+            std::string sid; float sc = 0.0f;
+            MatchPatch(img, x, 740, souv_30_, 3, 2, sid, sc, bx, by);
+            if (!sid.empty() && sc >= 0.84f) hits.push_back({sc, bx, sid});
+        }
+        std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.sc > b.sc; });
+        std::vector<std::pair<int, std::string>> peaks;
+        for (const auto& h : hits) {
+            bool isFar = true;
+            for (const auto& pk : peaks) if (std::abs(h.px - pk.first) < 28) { isFar = false; break; }
+            if (isFar) { peaks.push_back({h.px, h.sid}); if (peaks.size() >= 6) break; }
+        }
+        std::sort(peaks.begin(), peaks.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (const auto& [_, sid] : peaks) {
+            if (std::find(det.owned_souvenir_ids.begin(), det.owned_souvenir_ids.end(), sid) == det.owned_souvenir_ids.end())
+                det.owned_souvenir_ids.push_back(sid);
+        }
+    }
+
+    if (!det.hero_id.empty()) {
+        ReadSkillPips(img, det.skill_levels, det.skill_point_ready);
+        det.lives = DetectHudLives(img);
+    }
+
+    // 3. Screen Type Landmarks
+    auto regionFrac = [&](int x0, int y0, int x1, int y1, auto pred) -> float {
+        int hit = 0, tot = (x1 - x0) * (y1 - y0);
+        if (tot <= 0) return 0.0f;
+        for (int y = y0; y < y1; y++) {
+            const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+            for (int x = x0; x < x1; x++) {
+                int H, S, V;
+                BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                if (pred(H, S, V)) hit++;
+            }
+        }
+        return (float)hit / (float)tot;
+    };
+
+    float goldLavka = regionFrac(62, 140, 112, 400, [](int H, int S, int V) { return H >= 12 && H <= 32 && S >= 80 && V >= 120; });
+    auto isGreenCard = [](int H, int S, int V) { return H >= 65 && H <= 105 && S >= 40 && V >= 35 && V <= 140; };
+    float greenCard = regionFrac(620, 360, 760, 480, isGreenCard);
+    float leftGreen = regionFrac(380, 360, 480, 480, isGreenCard);
+    float sockSlate = regionFrac(550, 515, 900, 545, [](int H, int S, int V) { return H >= 105 && H <= 130 && V >= 30 && V <= 95; });
+
+    det.screen_type = !det.hero_id.empty() ? "gameplay" : "other";
+
+    if (goldLavka >= 0.032f && greenCard < 0.25f) {
+        static const int kColHeaderX[3] = {223, 444, 664};
+        static const int kColBaseX[3] = {160, 381, 603};
+        for (int ci = 0; ci < 3; ci++) {
+            std::string tid;
+            float tsc = 0.0f;
+            MatchPatch(img, kColHeaderX[ci], 134, item_56_, 8, 2, tid, tsc, bx, by);
+            if (tid.empty() || tsc < 0.68f) continue;
+
+            DetectedShopColumn col;
+            col.col_index = ci;
+            col.target_id = tid;
+            col.score = tsc;
+
+            // Search target's official recipe components in this column ROI [y=198..605, x=colX-14..colX+58]
+            std::vector<std::string> candIds;
+            if (const auto* to = db.FindItem(tid); to && to->contains("recipe") && (*to)["recipe"].is_object() &&
+                (*to)["recipe"].contains("variants") && !(*to)["recipe"]["variants"].empty()) {
+                for (const auto& cv : (*to)["recipe"]["variants"][0]) {
+                    std::string cid = cv.get<std::string>();
+                    if (std::find(candIds.begin(), candIds.end(), cid) == candIds.end()) candIds.push_back(cid);
+                }
+            }
+
+            struct CompHit { int y; std::string cid; float sc; int x; };
+            std::vector<CompHit> rawHits;
+            int rx0 = kColBaseX[ci] - 14, rx1 = kColBaseX[ci] + 58;
+            const int dim44 = 44 * 32 * 3;
+            std::vector<float> patchVec(dim44);
+            for (const auto& cid : candIds) {
+                auto tit = item_44_norm_.find(cid);
+                if (tit == item_44_norm_.end()) continue;
+                const float* tpl = tit->second.data();
+                float bestSc = -1.0f;
+                int bestX = rx0, bestY = 198;
+                // Coarse 2px scan -> 1px refine!
+                auto evalPos = [&](int xx, int yy) -> float {
+                    if (xx < 0 || yy < 0 || xx + 44 > img.w || yy + 32 > img.h) return -1.0f;
+                    int k = 0;
+                    for (int r = 0; r < 32; r++) {
+                        const uint8_t* row = img.bgra.data() + ((size_t)(yy + r) * img.w + xx) * 4;
+                        for (int c = 0; c < 44; c++) {
+                            patchVec[k++] = (float)row[c * 4 + 0];
+                            patchVec[k++] = (float)row[c * 4 + 1];
+                            patchVec[k++] = (float)row[c * 4 + 2];
+                        }
+                    }
+                    if (!NormalizeZeroMean(patchVec.data(), dim44)) return -1.0f;
+                    return DotProd(tpl, patchVec.data(), dim44);
+                };
+                for (int yy = 198; yy <= 605 - 32; yy += 3) {
+                    for (int xx = rx0; xx <= rx1 - 44; xx += 2) {
+                        float sc = evalPos(xx, yy);
+                        if (sc > bestSc) { bestSc = sc; bestX = xx; bestY = yy; }
+                    }
+                }
+                if (bestSc >= 0.62f) {
+                    int fx = bestX, fy = bestY;
+                    for (int dy = -2; dy <= 2; dy++)
+                        for (int dx = -2; dx <= 2; dx++) {
+                            float sc = evalPos(fx + dx, fy + dy);
+                            if (sc > bestSc) { bestSc = sc; bestX = fx + dx; bestY = fy + dy; }
+                        }
+                }
+                if (bestSc >= 0.70f) rawHits.push_back({bestY, cid, bestSc, bestX});
+            }
+            std::sort(rawHits.begin(), rawHits.end(), [](const CompHit& a, const CompHit& b) { return a.y < b.y; });
+
+            for (size_t idx = 0; idx < rawHits.size(); idx++) {
+                int absY = rawHits[idx].y, absX = rawHits[idx].x;
+                int nextY = (idx + 1 < rawHits.size()) ? rawHits[idx + 1].y : std::min(605, absY + 130);
+                int cardH = nextY - absY;
+
+                float bright = 0, dummySd = 0; uint8_t dummyMx = 0;
+                PatchStats(img, absX, absY, absX + 44, absY + 32, bright, dummySd, dummyMx);
+
+                int goldPx = 0, markupPx = 0;
+                for (int y = absY + 14; y < std::min(img.h, absY + 33); y++) {
+                    const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+                    for (int x = absX + 46; x < std::min(img.w, absX + 155); x++) {
+                        int H, S, V;
+                        BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                        if (H >= 14 && H <= 38 && S > 80 && V > 140) goldPx++;
+                        if ((H <= 10 || H >= 170) && S > 110 && V > 115) markupPx++;
+                    }
+                }
+                int discPx = 0;
+                for (int y = std::max(0, absY - 20); y < std::min(img.h, absY + 6); y++) {
+                    const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+                    for (int x = absX + 80; x < std::min(img.w, absX + 195); x++) {
+                        int H, S, V;
+                        BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                        if (H >= 42 && H <= 84 && S > 95 && V > 115) discPx++;
+                    }
+                }
+
+                DetectedShopComponent compDet;
+                compDet.item_id = rawHits[idx].cid;
+                compDet.score = rawHits[idx].sc;
+                compDet.y = absY;
+                compDet.owned_dimmed = (goldPx < 10 && bright < 38.0f);
+                compDet.has_discount = (discPx > 30);
+                compDet.price_markup = (markupPx > 5);
+
+                if (cardH >= 75) {
+                    int belowEnd = std::min(610, absY + std::min(cardH - 6, 155));
+                    int redCurse = 0, blueAug = 0, greenAug = 0, purpleAug = 0;
+                    for (int y = absY + 34; y < belowEnd; y++) {
+                        const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+                        for (int x = absX; x < std::min(img.w, absX + 182); x++) {
+                            int H, S, V;
+                            BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                            if ((H <= 10 || H >= 170) && S > 95 && V > 65) redCurse++;
+                            else if (H >= 95 && H <= 122 && S > 95 && V > 75) blueAug++;
+                            else if (H >= 48 && H <= 80 && S > 85 && V > 65) greenAug++;
+                            else if (H >= 128 && H <= 158 && S > 85 && V > 75) purpleAug++;
+                        }
+                    }
+                    compDet.has_curse = (redCurse >= 950);
+                    if (purpleAug >= 350) { compDet.has_augment = true; compDet.augment_tier = "rare"; }
+                    else if (blueAug >= 350) { compDet.has_augment = true; compDet.augment_tier = "uncommon"; }
+                    else if (greenAug >= 280) { compDet.has_augment = true; compDet.augment_tier = "common"; }
+                }
+                col.components.push_back(std::move(compDet));
+            }
+            det.shop_columns.push_back(std::move(col));
+        }
+
+        if (det.shop_columns.size() >= 2) {
+            det.screen_type = "shop";
+            // LTO item or souvenir (single-pass sweep without redundant overlapping dy!)
+            float ltoMn = 0, ltoSd = 0; uint8_t ltoMx = 0;
+            PatchStats(img, 822, 244, 882, 344, ltoMn, ltoSd, ltoMx);
+            if (ltoSd >= 18.0f && ltoMx >= 80) {
+                std::string bestLto; float bestSc = 0.0f; int lx = 830, ly = 275;
+                for (int y = 242; y <= 316; y += 3) {
+                    std::string iid; float sc = 0.0f; int px = 0, py = 0;
+                    MatchPatchXY(img, 830, y, item_44_, 4, 0, 2, iid, sc, px, py);
+                    if (sc > bestSc) { bestSc = sc; bestLto = iid; lx = px; ly = py; }
+                }
+                if (!bestLto.empty() && bestSc >= 0.72f) {
+                    MatchPatch(img, lx, ly, item_44_, 2, 1, det.shop_lto_id, det.shop_lto_score, bx, by);
+                    det.shop_lto_kind = "item";
+                } else {
+                    std::string bestS; float bestSsc = 0.0f; int sx = 832, sy = 260;
+                    for (int y = 242; y <= 316; y += 3) {
+                        std::string sid; float sc = 0.0f; int px = 0, py = 0;
+                        MatchPatchXY(img, 832, y, souv_30_, 6, 0, 2, sid, sc, px, py);
+                        if (sc > bestSsc) { bestSsc = sc; bestS = sid; sx = px; sy = py; }
+                    }
+                    if (!bestS.empty() && bestSsc >= 0.72f) {
+                        MatchPatch(img, sx, sy, souv_30_, 2, 1, det.shop_lto_id, det.shop_lto_score, bx, by);
+                        det.shop_lto_kind = "souvenir";
+                    }
+                }
+            }
+            int slv = -1;
+            DetectShopLives(img, slv, det.shop_can_buy_life);
+            if (slv >= 0) det.lives = slv;
+        }
+    } else if (greenCard >= 0.50f) {
+        // Test souvenir cards first
+        static const int kSouvX[3] = {453, 682, 912};
+        std::vector<DetectedSouvenirCard> cards;
+        int knownCnt = 0, highConf = 0;
+        for (int idx = 0; idx < 3; idx++) {
+            int cx = kSouvX[idx];
+            int pinkPx = 0, goldPx = 0, cyanPx = 0, redCurse = 0;
+            for (int y = 226; y < 284; y++) {
+                const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+                for (int x = cx - 8; x < cx + 48; x++) {
+                    int H, S, V;
+                    BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                    if (H >= 135 && H <= 175 && S > 90 && V > 120) pinkPx++;
+                    if (H >= 16 && H <= 34 && S > 130 && V > 160) goldPx++;
+                    if (y >= 240 && y < 270 && x >= cx + 6 && x < cx + 34 && H >= 90 && H <= 122 && S > 100 && V > 150) cyanPx++;
+                }
+            }
+            for (int y = 465; y < 525; y++) {
+                const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+                for (int x = cx - 55; x < cx + 95; x++) {
+                    int H, S, V;
+                    BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                    if ((H <= 10 || H >= 170) && S > 95 && V > 65) redCurse++;
+                }
+            }
+            DetectedSouvenirCard c;
+            c.slot_index = idx;
+            c.has_curse = (redCurse > 900);
+            if (pinkPx >= 450) {
+                c.kind = "random_souvenir_augment_rare"; c.score = 0.98f;
+                knownCnt++; highConf++;
+            } else if (goldPx >= 650 && cyanPx >= 12) {
+                c.kind = "random_souvenir_augment_legendary"; c.score = 0.98f;
+                knownCnt++; highConf++;
+            } else {
+                std::string sid; float sc = 0.0f;
+                MatchPatch(img, cx, 238, souv_40_, 12, 2, sid, sc, bx, by);
+                if (!sid.empty() && sc >= 0.65f) {
+                    c.kind = "souvenir"; c.souvenir_id = sid; c.score = sc;
+                    knownCnt++;
+                    if (sc >= 0.78f) highConf++;
+                } else {
+                    c.kind = "unknown"; c.score = sc;
+                }
+            }
+            cards.push_back(std::move(c));
+        }
+
+        if (leftGreen >= 0.65f && knownCnt == 3 && highConf >= 2) {
+            det.screen_type = "souvenir_choice";
+            det.souvenir_cards = std::move(cards);
+        } else {
+            det.screen_type = "event_choice";
+            float g3 = regionFrac(890, 350, 960, 460, isGreenCard);
+            std::vector<int> centers = (g3 >= 0.45f) ? std::vector<int>{511, 698, 885} : std::vector<int>{605, 792};
+            std::vector<float> vf(52 * 52 * 3), vi(28 * 28 * 3);
+            int recEv = 0;
+            for (size_t idx = 0; idx < centers.size() && !event_full_.ids.empty(); idx++) {
+                int cx = centers[idx];
+                float bestSc = -1.0f;
+                std::string bestId = "unknown";
+                for (int dy = -8; dy <= 12; dy += 2) {
+                    for (int dx = -8; dx <= 8; dx += 2) {
+                        int xx = cx - 26 + dx, yy = 258 + dy;
+                        if (xx < 0 || yy < 0 || xx + 52 > img.w || yy + 52 > img.h) continue;
+                        int kf = 0, ki = 0;
+                        for (int r = 0; r < 52; r++) {
+                            const uint8_t* row = img.bgra.data() + ((size_t)(yy + r) * img.w + xx) * 4;
+                            for (int c = 0; c < 52; c++) {
+                                float b = (float)row[c * 4 + 0], g = (float)row[c * 4 + 1], rd = (float)row[c * 4 + 2];
+                                vf[kf++] = b; vf[kf++] = g; vf[kf++] = rd;
+                                if (r >= 12 && r < 40 && c >= 12 && c < 40) { vi[ki++] = b; vi[ki++] = g; vi[ki++] = rd; }
+                            }
+                        }
+                        if (!NormalizeZeroMean(vf.data(), event_full_.dim) || !NormalizeZeroMean(vi.data(), event_inner_.dim)) continue;
+                        for (size_t t = 0; t < event_full_.ids.size(); t++) {
+                            float s1 = DotProd(event_full_.mat.data() + t * event_full_.dim, vf.data(), event_full_.dim);
+                            float s2 = DotProd(event_inner_.mat.data() + t * event_inner_.dim, vi.data(), event_inner_.dim);
+                            float sc = 0.5f * (s1 + s2);
+                            if (sc > bestSc) { bestSc = sc; bestId = event_full_.ids[t]; }
+                        }
+                    }
+                }
+                DetectedEventCard ec;
+                ec.slot_index = (int)idx;
+                ec.icon_id = bestSc >= 0.52f ? bestId : "unknown";
+                ec.score = std::max(0.0f, bestSc);
+                if (ec.icon_id != "unknown") recEv++;
+                det.event_cards.push_back(std::move(ec));
+            }
+            det.needs_ai_fallback = (recEv == 0);
+        }
+    } else if (sockSlate >= 0.18f && !det.hero_id.empty()) {
+        det.screen_type = "augment_choice";
+    } else if (det.hero_id.empty()) {
+        det.screen_type = "other";
+        det.needs_ai_fallback = true;
+    }
+
+    det.elapsed_ms = (MonotonicSec() - t0) * 1000.0;
+    return det;
+}
+
+}  // namespace dh

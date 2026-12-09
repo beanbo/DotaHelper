@@ -1,0 +1,366 @@
+#include "net_client.h"
+
+#include <shellapi.h>
+#include <winhttp.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace dh {
+
+namespace {
+
+void ParseSemver(const std::string& s, int v[3]) {
+    v[0] = v[1] = v[2] = 0;
+    int idx = 0;
+    size_t i = 0;
+    while (i < s.size() && idx < 3) {
+        while (i < s.size() && (s[i] < '0' || s[i] > '9')) i++;
+        if (i >= s.size()) break;
+        int num = 0;
+        while (i < s.size() && s[i] >= '0' && s[i] <= '9') {
+            num = num * 10 + (s[i] - '0');
+            i++;
+        }
+        v[idx++] = num;
+    }
+}
+
+bool IsNewerSemver(const std::string& cand, const std::string& cur) {
+    int a[3], b[3];
+    ParseSemver(cand, a);
+    ParseSemver(cur, b);
+    for (int i = 0; i < 3; i++) {
+        if (a[i] != b[i]) return a[i] > b[i];
+    }
+    return false;
+}
+
+bool WinHttpRequest(const std::wstring& method, const std::wstring& url,
+                    const std::wstring& extraHeaders, const std::string* postBody,
+                    const std::string& proxyUtf8, DWORD timeoutMs, size_t maxBytes,
+                    DWORD& outStatus, std::vector<uint8_t>& outBody, std::string& outErr) {
+    outStatus = 0;
+    outBody.clear();
+    URL_COMPONENTS uc{};
+    uc.dwStructSize = sizeof(uc);
+    wchar_t host[256]{}, path[2048]{};
+    uc.lpszHostName = host;
+    uc.dwHostNameLength = (DWORD)std::size(host) - 1;
+    uc.lpszUrlPath = path;
+    uc.dwUrlPathLength = (DWORD)std::size(path) - 1;
+    if (!WinHttpCrackUrl(url.c_str(), (DWORD)url.size(), 0, &uc)) {
+        outErr = "Некорректный URL";
+        return false;
+    }
+
+    bool https = (uc.nScheme == INTERNET_SCHEME_HTTPS);
+    DWORD accessType = WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY;
+    std::wstring proxyW;
+    if (!Trim(proxyUtf8).empty()) {
+        std::string p = Trim(proxyUtf8);
+        auto pos = p.find("://");
+        if (pos != std::string::npos) p = p.substr(pos + 3);
+        proxyW = Utf8ToWide(p);
+        accessType = WINHTTP_ACCESS_TYPE_NAMED_PROXY;
+    }
+
+    std::wstring ua = L"DotaHelper/" + Utf8ToWide(kAppVersion);
+    HINTERNET hSess = WinHttpOpen(ua.c_str(), accessType,
+                                  proxyW.empty() ? WINHTTP_NO_PROXY_NAME : proxyW.c_str(),
+                                  WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!hSess) { outErr = "WinHttpOpen failed"; return false; }
+    WinHttpSetTimeouts(hSess, timeoutMs, timeoutMs, timeoutMs, timeoutMs);
+
+    bool ok = false;
+    HINTERNET hConn = WinHttpConnect(hSess, host, uc.nPort, 0);
+    if (hConn) {
+        DWORD flags = https ? WINHTTP_FLAG_SECURE : 0;
+        HINTERNET hReq = WinHttpOpenRequest(hConn, method.c_str(), path, nullptr, WINHTTP_NO_REFERER,
+                                            WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
+        if (hReq) {
+            DWORD redir = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+            WinHttpSetOption(hReq, WINHTTP_OPTION_REDIRECT_POLICY, &redir, sizeof(redir));
+            const void* bodyPtr = (postBody && !postBody->empty()) ? postBody->data() : WINHTTP_NO_REQUEST_DATA;
+            DWORD bodyLen = (postBody && !postBody->empty()) ? (DWORD)postBody->size() : 0;
+            LPCWSTR hdrPtr = extraHeaders.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : extraHeaders.c_str();
+            DWORD hdrLen = extraHeaders.empty() ? 0 : (DWORD)extraHeaders.size();
+
+            if (WinHttpSendRequest(hReq, hdrPtr, hdrLen, (LPVOID)bodyPtr, bodyLen, bodyLen, 0) &&
+                WinHttpReceiveResponse(hReq, nullptr)) {
+                DWORD sz = sizeof(outStatus);
+                WinHttpQueryHeaders(hReq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                    WINHTTP_HEADER_NAME_BY_INDEX, &outStatus, &sz, WINHTTP_NO_HEADER_INDEX);
+                for (;;) {
+                    DWORD avail = 0;
+                    if (!WinHttpQueryDataAvailable(hReq, &avail) || avail == 0) { ok = true; break; }
+                    if (outBody.size() + avail > maxBytes) { outErr = "Ответ превышает лимит размера"; break; }
+                    size_t at = outBody.size();
+                    outBody.resize(at + avail);
+                    DWORD got = 0;
+                    if (!WinHttpReadData(hReq, outBody.data() + at, avail, &got)) { outErr = "Ошибка чтения ответа"; break; }
+                    outBody.resize(at + got);
+                }
+            } else {
+                outErr = "Сетевая ошибка WinHTTP (" + std::to_string(GetLastError()) + ")";
+            }
+            WinHttpCloseHandle(hReq);
+        }
+        WinHttpCloseHandle(hConn);
+    }
+    WinHttpCloseHandle(hSess);
+    return ok;
+}
+
+}  // namespace
+
+json UpdateInfo::ToJson() const {
+    return {
+        {"available", available},
+        {"current_version", current_version},
+        {"latest_version", latest_version},
+        {"release_url", release_url.empty() ? ("https://github.com/" + std::string(kGithubRepo) + "/releases") : release_url},
+        {"download_url", download_url.empty() ? json(nullptr) : json(download_url)},
+        {"asset_name", asset_name.empty() ? json(nullptr) : json(asset_name)},
+        {"asset_size_mb", asset_size_mb > 0.0 ? json(asset_size_mb) : json(nullptr)},
+        {"notes", notes},
+        {"is_frozen", true},
+        {"error", error.empty() ? json(nullptr) : json(error)},
+    };
+}
+
+UpdateInfo CheckForUpdates(const std::string& repo, const std::string& curVer) {
+    UpdateInfo info;
+    info.checked = true;
+    info.current_version = curVer;
+    info.latest_version = curVer;
+    info.release_url = "https://github.com/" + repo + "/releases";
+
+    std::wstring url = L"https://api.github.com/repos/" + Utf8ToWide(repo) + L"/releases/latest";
+    std::wstring hdrs = L"Accept: application/vnd.github+json\r\n";
+    DWORD status = 0;
+    std::vector<uint8_t> body;
+    std::string err;
+    if (!WinHttpRequest(L"GET", url, hdrs, nullptr, "", 9000, 2u << 20, status, body, err)) {
+        info.error = "Не удалось проверить обновления: " + err;
+        return info;
+    }
+    if (status == 404) {
+        info.error = "Релизы на GitHub ещё не опубликованы.";
+        return info;
+    }
+    if (status != 200) {
+        info.error = "GitHub вернул код " + std::to_string(status);
+        return info;
+    }
+    try {
+        auto j = json::parse(body.begin(), body.end());
+        std::string tag = Trim(j.value("tag_name", ""));
+        if (!tag.empty() && (tag[0] == 'v' || tag[0] == 'V')) tag.erase(0, 1);
+        if (!tag.empty()) info.latest_version = tag;
+        info.available = IsNewerSemver(info.latest_version, curVer);
+        info.release_url = j.value("html_url", info.release_url);
+        info.notes = Trim(j.value("body", ""));
+        if (info.notes.size() > 1200) info.notes.resize(1200);
+        if (j.contains("assets") && j["assets"].is_array()) {
+            for (const auto& a : j["assets"]) {
+                std::string nm = a.value("name", "");
+                std::string low = ToLowerAscii(nm);
+                if (low.size() > 4 && low.compare(low.size() - 4, 4, ".exe") == 0 &&
+                    (low.find("setup") != std::string::npos || low.find("dotahelper") != std::string::npos)) {
+                    info.asset_name = nm;
+                    info.download_url = a.value("browser_download_url", "");
+                    int64_t sz = a.value("size", (int64_t)0);
+                    info.asset_size_mb = sz > 0 ? std::round((double)sz / (1024.0 * 1024.0) * 10.0) / 10.0 : 0.0;
+                    break;
+                }
+            }
+        }
+    } catch (const std::exception& e) {
+        info.error = std::string("Ошибка разбора ответа GitHub: ") + e.what();
+    }
+    return info;
+}
+
+bool DownloadAndLaunchInstaller(const std::string& downloadUrl, const std::string& assetName, std::string& outErr) {
+    if (downloadUrl.rfind("https://github.com/", 0) != 0) {
+        outErr = "Некорректная ссылка на установочник (ожидается https://github.com/...)";
+        return false;
+    }
+    DWORD status = 0;
+    std::vector<uint8_t> data;
+    if (!WinHttpRequest(L"GET", Utf8ToWide(downloadUrl), L"", nullptr, "", 180000, 160u << 20, status, data, outErr) ||
+        status != 200 || data.size() < 500000) {
+        if (outErr.empty()) outErr = "Не удалось скачать установочник (HTTP " + std::to_string(status) + ")";
+        return false;
+    }
+    wchar_t tmpDir[MAX_PATH]{};
+    GetTempPathW(MAX_PATH, tmpDir);
+    std::filesystem::path dir = std::filesystem::path(tmpDir) / L"DotaHelperUpdate";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    std::string safe = assetName.empty() ? "DotaHelperSetup.exe" : assetName;
+    for (char& c : safe) {
+        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+        if (!ok) c = '_';
+    }
+    auto target = dir / Utf8ToWide(safe);
+    if (!WriteFileBytes(target, data.data(), data.size())) {
+        outErr = "Не удалось записать установочник на диск";
+        return false;
+    }
+
+    std::wstring cmd = L"\"" + target.wstring() + L"\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS";
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+        outErr = "Не удалось запустить установочник (" + std::to_string(GetLastError()) + ")";
+        return false;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return true;
+}
+
+bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, int imgH,
+                             const GameDatabase& db, const json& runState, const Settings& settings,
+                             const std::string& scanId, const std::string& extraNote,
+                             json& outResult, std::string& outErr) {
+    std::string apiKey = Trim(settings.openai_api_key);
+    if (apiKey.empty()) {
+        outErr = "Не задан OpenAI API ключ в настройках.";
+        return false;
+    }
+    if (jpegBytes.empty()) {
+        outErr = "Нет изображения для анализа ИИ.";
+        return false;
+    }
+
+    double t0 = MonotonicSec();
+    std::string b64 = Base64Encode(jpegBytes.data(), jpegBytes.size());
+
+    std::string heroId = runState.value("hero_id", "");
+    std::string heroName = !heroId.empty() ? db.HeroName(heroId) : "Не определён";
+    std::string sysPrompt =
+        "Ты грандмастер-помощник по PvE-режиму Dota 2 «Балаган безумия» (Dark Carnival). Отвечай СТРОГО на русском языке в валидном JSON.\n"
+        "ЖЁСТКИЕ ПРАВИЛА МЕТЫ:\n"
+        "- НИКОГДА не советуй Black King Bar (BKB) и ЛЮБЫЕ Blink Dagger — в PvE они бесполезны!\n"
+        "- Всегда приоритет выживаемости (HP, броня, вампиризм) и СКИДКИ 22% в лавке!\n"
+        "- По сувенирам: не разбавляй пул, если уже есть 1 сильный сувенир — качай его примочки!\n"
+        "Верни JSON строго со схемой:\n"
+        "{\"screen_type\":\"shop|souvenir_choice|augment_choice|event_choice|gameplay|other\","
+        "\"action_mode\":\"BUY_ITEMS|REROLL_FIRST|SKIP_AND_SAVE|PICK_CARD|SOCKET_AUGMENT\","
+        "\"headline\":\"краткий главный совет (до 80 символов)\","
+        "\"summary\":\"чёткое объяснение 1-2 предложения\","
+        "\"should_reroll\":false,\"reroll_reason\":\"\","
+        "\"offers\":[{\"name\":\"название\",\"kind\":\"item|antique|component|souvenir|augment|other\","
+        "\"verdict\":\"MUST_BUY|BUY|CONSIDER|SKIP\",\"priority_rank\":1,\"price\":null,\"reason\":\"почему\"}]}";
+
+    std::string userTxt = "Герой: " + heroName +
+                          "\nЗолото: " + (runState.contains("gold") && runState["gold"].is_number_integer() ? std::to_string(runState["gold"].get<int>()) : "?") +
+                          "\nЖизни: " + (runState.contains("lives") && runState["lives"].is_number_integer() ? std::to_string(runState["lives"].get<int>()) : "?") +
+                          "\nИнвентарь: " + runState.value("inventory", json::array()).dump() +
+                          "\nСувениры: " + runState.value("owned_souvenirs", json::array()).dump();
+    if (!extraNote.empty()) userTxt += "\nКонтекст:\n" + extraNote;
+
+    std::string model = Trim(settings.openai_model);
+    if (model.empty()) model = "gpt-6.2-sol";
+
+    json reqJson = {
+        {"model", model},
+        {"response_format", {{"type", "json_object"}}},
+        {"messages", json::array({
+            {{"role", "system"}, {"content", sysPrompt}},
+            {{"role", "user"}, {"content", json::array({
+                {{"type", "text"}, {"text", userTxt}},
+                {{"type", "image_url"}, {"image_url", {{"url", "data:image/jpeg;base64," + b64}}}},
+            })}},
+        })},
+    };
+    std::string bodyStr = reqJson.dump();
+    std::wstring hdrs = L"Content-Type: application/json\r\nAuthorization: Bearer " + Utf8ToWide(apiKey) + L"\r\n";
+
+    DWORD status = 0;
+    std::vector<uint8_t> respBytes;
+    if (!WinHttpRequest(L"POST", L"https://api.openai.com/v1/chat/completions", hdrs, &bodyStr,
+                        settings.openai_proxy, 60000, 4u << 20, status, respBytes, outErr)) {
+        return false;
+    }
+    if (status != 200) {
+        std::string errBody((const char*)respBytes.data(), std::min<size_t>(respBytes.size(), 300));
+        outErr = "OpenAI HTTP " + std::to_string(status) + ": " + errBody;
+        return false;
+    }
+
+    try {
+        auto resp = json::parse(respBytes.begin(), respBytes.end());
+        std::string content = resp["choices"][0]["message"]["content"].get<std::string>();
+        auto parsed = json::parse(content);
+
+        // Normalize offers & resolve icons/IDs from local DB
+        json offersOut = json::array();
+        if (parsed.contains("offers") && parsed["offers"].is_array()) {
+            int rank = 1;
+            for (const auto& o : parsed["offers"]) {
+                std::string nm = o.value("name", "");
+                std::string kind = o.value("kind", "other");
+                std::string mid;
+                json img = nullptr;
+                if (kind == "souvenir") {
+                    mid = db.MatchSouvenirId(nm);
+                    if (auto* s = db.FindSouvenir(mid); s && s->contains("cdn_image")) img = (*s)["cdn_image"];
+                } else if (kind == "item" || kind == "antique" || kind == "component") {
+                    mid = db.MatchItemId(nm);
+                    if (auto* it = db.FindItem(mid); it && it->contains("cdn_image")) img = (*it)["cdn_image"];
+                }
+                offersOut.push_back({
+                    {"name", nm},
+                    {"kind", kind},
+                    {"verdict", o.value("verdict", "CONSIDER")},
+                    {"priority_rank", o.value("priority_rank", rank)},
+                    {"price", o.contains("price") ? o["price"] : json(nullptr)},
+                    {"reason", o.value("reason", "")},
+                    {"builds_into", json::array()},
+                    {"upgrade_chain", json::array()},
+                    {"benefit_short", ""},
+                    {"matched_id", mid.empty() ? json(nullptr) : json(mid)},
+                    {"cdn_image", img},
+                    {"is_wishlist_direct", false},
+                    {"builds_into_wishlist", json::array()},
+                });
+                rank++;
+            }
+        }
+
+        double ms = (MonotonicSec() - t0) * 1000.0;
+        outResult = {
+            {"scan_id", scanId},
+            {"created_at", IsoUtcNow()},
+            {"model", model},
+            {"engine", "ai"},
+            {"elapsed_ms", std::round(ms * 10.0) / 10.0},
+            {"needs_ai_fallback", false},
+            {"capture_source", "dota2_live"},
+            {"capture_size", json::array({imgW, imgH})},
+            {"image_url", nullptr},
+            {"screen_type", parsed.value("screen_type", "other")},
+            {"action_mode", parsed.value("action_mode", "PICK_CARD")},
+            {"confidence", 0.92},
+            {"stage_info", "ИИ-анализ"},
+            {"headline", parsed.value("headline", "Совет ИИ готов")},
+            {"top_pick", !offersOut.empty() ? offersOut[0]["name"] : json(nullptr)},
+            {"summary", parsed.value("summary", "")},
+            {"should_reroll", parsed.value("should_reroll", false)},
+            {"reroll_reason", parsed.value("reroll_reason", "")},
+            {"offers", offersOut},
+            {"next_steps", json::array()},
+        };
+        return true;
+    } catch (const std::exception& e) {
+        outErr = std::string("Не удалось разобрать ответ ИИ: ") + e.what();
+        return false;
+    }
+}
+
+}  // namespace dh

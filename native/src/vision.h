@@ -1,0 +1,105 @@
+#pragma once
+
+#include "common.h"
+#include "db.h"
+
+#include <atomic>
+#include <mutex>
+#include <unordered_map>
+
+namespace dh {
+
+struct DetectedShopComponent {
+    std::string item_id;
+    float score = 0.0f;
+    int y = 0;
+    bool owned_dimmed = false;
+    bool has_discount = false;
+    bool has_augment = false;
+    std::string augment_tier;  // common, uncommon, rare, legendary
+    bool has_curse = false;
+    bool price_markup = false;
+};
+
+struct DetectedShopColumn {
+    int col_index = 0;
+    std::string target_id;
+    float score = 0.0f;
+    std::vector<DetectedShopComponent> components;
+};
+
+struct DetectedSouvenirCard {
+    int slot_index = 0;
+    std::string kind;  // souvenir | random_souvenir_augment_rare | random_souvenir_augment_legendary | unknown
+    std::string souvenir_id;
+    float score = 0.0f;
+    bool has_curse = false;
+};
+
+struct DetectedEventCard {
+    int slot_index = 0;
+    std::string icon_id;
+    float score = 0.0f;
+};
+
+struct LocalDetection {
+    double elapsed_ms = 0.0;
+    bool skipped_unchanged = false;
+    std::string screen_type = "other";  // shop, souvenir_choice, augment_choice, event_choice, gameplay, other
+    std::string hero_id;
+    float hero_score = 0.0f;
+    std::vector<std::string> ally_ids;
+    int gold = -1;   // -1 = unknown
+    int lives = -1;  // -1 = unknown
+    std::vector<std::string> inventory_ids;
+    std::vector<std::string> owned_souvenir_ids;
+    std::vector<int> skill_levels;  // [Q, W, E, R]
+    bool skill_point_ready = false;
+    std::vector<DetectedShopColumn> shop_columns;
+    std::string shop_lto_id;
+    std::string shop_lto_kind;  // item | souvenir
+    float shop_lto_score = 0.0f;
+    bool shop_can_buy_life = false;
+    std::vector<DetectedSouvenirCard> souvenir_cards;
+    std::vector<DetectedEventCard> event_cards;
+    bool needs_ai_fallback = false;
+};
+
+struct TemplateBank {
+    int w = 0, h = 0, dim = 0;
+    std::vector<std::string> ids;
+    std::vector<int> mask_indices;  // pixel indices (y*w+x) included, empty = all
+    std::vector<float> mat;         // ids.size() * dim (row-major, zero-mean unit-norm BGR floats)
+};
+
+class LocalBitmapVision {
+public:
+    void Reload();
+    bool Ready() const { return ready_.load(std::memory_order_acquire); }
+
+    // Analyze normalized 1280x788 BGRA image (or auto-compact & resize any captured BGRA frame).
+    // When allowFrameSkip is true and the frame matches the previous frame's fast ROI hash, returns immediately in <0.5ms!
+    LocalDetection Analyze(const RgbaImage& rawImg, const GameDatabase& db, bool allowFrameSkip = false);
+    void ResetFrameCache();
+
+private:
+    std::atomic<bool> ready_{false};
+    mutable std::mutex bankMu_;
+
+    TemplateBank item_inv_;
+    TemplateBank item_44_;
+    TemplateBank item_56_;
+    TemplateBank hero_68_;
+    TemplateBank hero_52_;
+    TemplateBank souv_40_;
+    TemplateBank souv_30_;
+    TemplateBank event_full_;
+    TemplateBank event_inner_;
+    std::unordered_map<std::string, std::vector<float>> item_44_norm_;  // normalized 44x32 BGR float vectors for shop columns
+    std::vector<float> gold_atlas_;  // 10 * 192 normalized floats
+
+    uint64_t last_frame_hash_ = 0;
+    bool has_last_hash_ = false;
+};
+
+}  // namespace dh

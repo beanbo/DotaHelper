@@ -1,0 +1,2468 @@
+{
+  "archetypes": [
+    {
+      "id": "spell_cdr",
+      "name_ru": "Маг-прокаст и КДР (Spell & Cooldown)",
+      "name_en": "Spell Caster & Cooldown Reduction",
+      "summary_ru": "Максимизируем урон со способностей, перезарядку (Spell Prism + Octarine Core), дальность и мана-сустейн для быстрой зачистки комнат.",
+      "priorities": [
+        "Снижение перезарядки (Spell Prism + Octarine Core стакаются!)",
+        "Усиление заклинаний (Timeless Relic, Trident, Kaya-сборки, Wand of the Brine)",
+        "Дальность и АоЕ (Telescope, Aether Lens, классовые аугменты на урон/радиус/КД)"
+      ],
+      "antiques": [
+        "item_dc_spell_prism",
+        "item_dc_timeless_relic",
+        "item_dc_trident",
+        "item_wand_of_the_brine",
+        "item_dc_telescope",
+        "item_dc_devils_will",
+        "item_dc_khanda",
+        "item_dc_force_boots"
+      ],
+      "items": [
+        "item_octarine_core",
+        "item_ultimate_scepter",
+        "item_aghanims_shard",
+        "item_wind_waker",
+        "item_yasha_and_kaya",
+        "item_kaya_and_sange",
+        "item_bloodstone",
+        "item_shivas_guard",
+        "item_ethereal_blade",
+        "item_crellas_crozier",
+        "item_gungir",
+        "item_refresher"
+      ],
+      "souvenir_keywords": [
+        "arcane",
+        "spell",
+        "frost",
+        "lightning",
+        "overload",
+        "nova",
+        "supernova",
+        "prism",
+        "wisp",
+        "mine",
+        "turret",
+        "death_ward",
+        "conifer",
+        "crystal",
+        "flame",
+        "meteor",
+        "flux",
+        "storm",
+        "chaotic",
+        "eye",
+        "bolt",
+        "coil",
+        "mana"
+      ]
+    },
+    {
+      "id": "phys_dps",
+      "name_ru": "Физ. ДПС / Скорость атаки и Криты",
+      "name_en": "Physical Carry & Attack Speed",
+      "summary_ru": "Разгоняем урон с руки, скорость атаки, криты, сплеш/молнии и вампиризм — идеально для быстрого сноса боссов и элиток.",
+      "priorities": [
+        "Урон, скорость атаки и проки при атаке (Ballista, Treads of Ermacor, Mjollnir, Daedalus)",
+        "Срез брони и вампиризм (Watcher's Gaze, Stygian Desolator, Paladin Sword, Satanic)",
+        "Сувениры на доп. атаки, сплеш и криты (Slyrak's Heart, Moon Glaive, Gatling Core, Blade Dance)"
+      ],
+      "antiques": [
+        "item_dc_ballista",
+        "item_dc_paladin_sword",
+        "item_treads_of_ermacor",
+        "item_watchers_gaze",
+        "item_dc_elven_tunic",
+        "item_dc_penta_edged_sword",
+        "item_dc_princes_knife",
+        "item_slippers_of_the_abyss",
+        "item_dc_khanda",
+        "item_dc_trident"
+      ],
+      "items": [
+        "item_hydras_breath",
+        "item_mjollnir",
+        "item_greater_crit",
+        "item_butterfly",
+        "item_satanic",
+        "item_bloodthorn",
+        "item_hurricane_pike",
+        "item_skadi",
+        "item_manta",
+        "item_monkey_king_bar",
+        "item_assault"
+      ],
+      "souvenir_keywords": [
+        "eldwurm",
+        "slyrak",
+        "moon_glaive",
+        "blade_dance",
+        "gatling",
+        "side_gunner",
+        "kazurai",
+        "seed_repeater",
+        "squirrel_scope",
+        "lightning_hands",
+        "mark",
+        "fletchette",
+        "gunner",
+        "strygwyr",
+        "raptor",
+        "sinew",
+        "crit",
+        "attack",
+        "arrow"
+      ]
+    },
+    {
+      "id": "tank_brawler",
+      "name_ru": "Жирный Фронтлайн (Много HP + Броня + Вампиризм)",
+      "name_en": "High-HP Tank & Sustain Brawler",
+      "summary_ru": "Набираем 4000+ HP, 30+ брони, уклонение и мощный вампиризм (Giant's Ring, Ristul's Devotion, Assault, Satanic, Slippers of the Abyss), чтобы спокойно жить на всех боссах и наносить урон в упор.",
+      "priorities": [
+        "Сначала HP, броня и вампиризм (Ristul's Devotion / Vladmir's, Giant's Ring, Satanic, Assault Cuirass)",
+        "Добираем ещё жир и уклонение (Slippers of the Abyss, Treads of Ermacor, Minotaur Horn, Heart, Havoc Hammer)",
+        "Никакой бумаги вроде раннего Desolator / Watcher's Gaze / Spell Prism до набора 3000+ HP!"
+      ],
+      "antiques": [
+        "item_dc_giants_ring",
+        "item_slippers_of_the_abyss",
+        "item_dc_minotaur_horn",
+        "item_dc_paladin_sword",
+        "item_treads_of_ermacor",
+        "item_dc_havoc_hammer",
+        "item_dc_force_boots",
+        "item_dc_trickster_cloak"
+      ],
+      "items": [
+        "item_ristuls_devotion",
+        "item_assault",
+        "item_satanic",
+        "item_berserkers_sabatons",
+        "item_crimson_guard",
+        "item_shivas_guard",
+        "item_sange_and_yasha",
+        "item_skadi",
+        "item_consecrated_wraps",
+        "item_guardian_greaves",
+        "item_bloodstone",
+        "item_pipe"
+      ],
+      "souvenir_keywords": [
+        "stormcrafter",
+        "strygwyr",
+        "phoenix",
+        "ash",
+        "armor",
+        "shield",
+        "bubble",
+        "oyo",
+        "gummy",
+        "vitamin",
+        "trample",
+        "heart",
+        "tank",
+        "counter",
+        "revenge",
+        "tether"
+      ]
+    },
+    {
+      "id": "utility_greed",
+      "name_ru": "Утилити / Саммоны и Экономика",
+      "name_en": "Summons, Utility & Economy",
+      "summary_ru": "Ставка на сильных саммонов (Book of the Dead), мобильность, командные ауры и экономические сувениры ради раннего перефарма.",
+      "priorities": [
+        "Саммоны и командная поддержка (Book of the Dead / Necronomicon 4, Guardian Greaves, Caduceus)",
+        "Мобильность и сейв команды (Force Boots, Trickster Cloak, Mistwoods Striders, Wind Waker)",
+        "Экономические сувениры на старте (Shopkeeper's Favor, Goblin's Greed, Aggron's Lucky Tibia)"
+      ],
+      "antiques": [
+        "item_necronomicon_4",
+        "item_dc_force_boots",
+        "item_dc_trickster_cloak",
+        "item_dc_spell_prism",
+        "item_dc_telescope"
+      ],
+      "items": [
+        "item_guardian_greaves",
+        "item_caduceus",
+        "item_wind_waker",
+        "item_ultimate_scepter",
+        "item_aghanims_shard",
+        "item_octarine_core",
+        "item_vladmir",
+        "item_solar_crest",
+        "item_glimmer_cape",
+        "item_pipe"
+      ],
+      "souvenir_keywords": [
+        "shopkeeper",
+        "goblin",
+        "greed",
+        "aggron",
+        "tibia",
+        "unicycle",
+        "tether",
+        "clasureme",
+        "net",
+        "ward",
+        "turret",
+        "raptor",
+        "wisp",
+        "double_bubble",
+        "favor"
+      ]
+    }
+  ],
+  "curated_pve_cores": {
+    "legion_commander": [
+      "item_ristuls_devotion",
+      "item_dc_giants_ring",
+      "item_assault",
+      "item_slippers_of_the_abyss",
+      "item_satanic",
+      "item_dc_spell_prism"
+    ],
+    "axe": [
+      "item_dc_giants_ring",
+      "item_ristuls_devotion",
+      "item_treads_of_ermacor",
+      "item_shivas_guard",
+      "item_crimson_guard",
+      "item_dc_havoc_hammer"
+    ],
+    "kunkka": [
+      "item_ristuls_devotion",
+      "item_dc_giants_ring",
+      "item_treads_of_ermacor",
+      "item_shivas_guard",
+      "item_dc_spell_prism",
+      "item_octarine_core"
+    ],
+    "mars": [
+      "item_ristuls_devotion",
+      "item_dc_giants_ring",
+      "item_treads_of_ermacor",
+      "item_assault",
+      "item_satanic",
+      "item_shivas_guard"
+    ],
+    "shredder": [
+      "item_dc_giants_ring",
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_dc_force_boots",
+      "item_octarine_core",
+      "item_dc_spell_prism"
+    ],
+    "spirit_breaker": [
+      "item_ristuls_devotion",
+      "item_dc_giants_ring",
+      "item_slippers_of_the_abyss",
+      "item_assault",
+      "item_dc_minotaur_horn",
+      "item_dc_paladin_sword"
+    ],
+    "largo": [
+      "item_ristuls_devotion",
+      "item_dc_giants_ring",
+      "item_guardian_greaves",
+      "item_shivas_guard",
+      "item_octarine_core",
+      "item_dc_spell_prism"
+    ],
+    "dark_seer": [
+      "item_dc_giants_ring",
+      "item_ristuls_devotion",
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_dc_force_boots",
+      "item_dc_spell_prism"
+    ],
+    "ursa": [
+      "item_ristuls_devotion",
+      "item_satanic",
+      "item_dc_giants_ring",
+      "item_slippers_of_the_abyss",
+      "item_dc_paladin_sword",
+      "item_skadi"
+    ],
+    "troll_warlord": [
+      "item_ristuls_devotion",
+      "item_satanic",
+      "item_dc_giants_ring",
+      "item_slippers_of_the_abyss",
+      "item_skadi",
+      "item_dc_paladin_sword"
+    ],
+    "marci": [
+      "item_ristuls_devotion",
+      "item_satanic",
+      "item_dc_giants_ring",
+      "item_slippers_of_the_abyss",
+      "item_dc_paladin_sword",
+      "item_dc_minotaur_horn"
+    ],
+    "kez": [
+      "item_ristuls_devotion",
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_skadi",
+      "item_dc_paladin_sword",
+      "item_greater_crit"
+    ],
+    "void_spirit": [
+      "item_treads_of_ermacor",
+      "item_dc_trident",
+      "item_bloodstone",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_wind_waker"
+    ],
+    "hoodwink": [
+      "item_dc_force_boots",
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_wind_waker"
+    ],
+    "gyrocopter": [
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_hydras_breath",
+      "item_skadi",
+      "item_greater_crit",
+      "item_dc_ballista"
+    ],
+    "muerta": [
+      "item_bloodstone",
+      "item_slippers_of_the_abyss",
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_mjollnir"
+    ],
+    "lina": [
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_bloodstone"
+    ],
+    "sniper": [
+      "item_satanic",
+      "item_treads_of_ermacor",
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_skadi",
+      "item_greater_crit"
+    ],
+    "arc_warden": [
+      "item_satanic",
+      "item_treads_of_ermacor",
+      "item_hydras_breath",
+      "item_skadi",
+      "item_dc_ballista",
+      "item_mjollnir"
+    ],
+    "windrunner": [
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_hydras_breath",
+      "item_skadi",
+      "item_dc_ballista",
+      "item_mjollnir"
+    ],
+    "mirana": [
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_hydras_breath",
+      "item_dc_trident",
+      "item_dc_ballista",
+      "item_greater_crit"
+    ],
+    "snapfire": [
+      "item_dc_giants_ring",
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_hydras_breath",
+      "item_greater_crit",
+      "item_dc_spell_prism"
+    ],
+    "crystal_maiden": [
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_force_boots",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_dc_timeless_relic"
+    ],
+    "venomancer": [
+      "item_dc_giants_ring",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_force_boots",
+      "item_octarine_core",
+      "item_dc_spell_prism"
+    ],
+    "invoker": [
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_force_boots",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_dc_timeless_relic"
+    ],
+    "techies": [
+      "item_dc_force_boots",
+      "item_dc_giants_ring",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_octarine_core",
+      "item_dc_spell_prism"
+    ],
+    "dazzle": [
+      "item_guardian_greaves",
+      "item_dc_trickster_cloak",
+      "item_necronomicon_4",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_wind_waker"
+    ],
+    "keeper_of_the_light": [
+      "item_ristuls_devotion",
+      "item_dc_force_boots",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_octarine_core",
+      "item_dc_spell_prism"
+    ],
+    "oracle": [
+      "item_guardian_greaves",
+      "item_dc_trickster_cloak",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_octarine_core",
+      "item_dc_spell_prism"
+    ]
+  },
+  "hero_s_tier_souvenirs": {
+    "legion_commander": [
+      "item_dark_carnival_relic_commanders_warhorn",
+      "item_dark_carnival_relic_stonehall_gauntlet",
+      "item_dark_carnival_relic_bronze_legion_emblem",
+      "item_dark_carnival_relic_pyrebrand"
+    ],
+    "hoodwink": [
+      "item_dark_carnival_relic_conifer_caltrops",
+      "item_dark_carnival_relic_bandits_net",
+      "item_dark_carnival_relic_seed_repeater",
+      "item_dark_carnival_relic_squirrel_scope"
+    ],
+    "kunkka": [
+      "item_dark_carnival_relic_captains_wheel",
+      "item_dark_carnival_relic_claddish_cutlass",
+      "item_dark_carnival_relic_tiny_boat",
+      "item_dark_carnival_relic_sea_legs"
+    ],
+    "gyrocopter": [
+      "item_dark_carnival_relic_rocket_rig",
+      "item_dark_carnival_relic_wingmans_badge",
+      "item_dark_carnival_relic_aviators_radio",
+      "item_dark_carnival_relic_napalm_array"
+    ],
+    "axe": [
+      "item_dark_carnival_relic_raging_rotor",
+      "item_dark_carnival_relic_red_mist_war_drum",
+      "item_dark_carnival_relic_executioners_whetstone"
+    ],
+    "largo": [
+      "item_dark_carnival_relic_bottomless_gullet",
+      "item_dark_carnival_relic_stomping_metronome",
+      "item_dark_carnival_relic_frogling_flippers"
+    ],
+    "crystal_maiden": [
+      "item_dark_carnival_relic_arctic_coat",
+      "item_dark_carnival_relic_curiosity",
+      "item_dark_carnival_relic_frosty_locket",
+      "item_dark_carnival_relic_gorgons_gem"
+    ],
+    "dark_seer": [
+      "item_dark_carnival_relic_damathryx_belt",
+      "item_dark_carnival_relic_pocket_mirror",
+      "item_dark_carnival_relic_ishkafels_kaleidoscope"
+    ],
+    "muerta": [
+      "item_dark_carnival_relic_deadeye_flintlocks",
+      "item_dark_carnival_relic_veilwalkers_shroud",
+      "item_dark_carnival_relic_revenant_charm"
+    ],
+    "lina": [
+      "item_dark_carnival_relic_smoldering_soul",
+      "item_dark_carnival_relic_eldwurms_heart",
+      "item_dark_carnival_relic_splintered_bolt",
+      "item_dark_carnival_relic_brightest_core"
+    ],
+    "sniper": [
+      "item_dark_carnival_relic_drum_magazine",
+      "item_dark_carnival_relic_sawed_off_barrel",
+      "item_dark_carnival_relic_training_scope"
+    ],
+    "shredder": [
+      "item_dark_carnival_relic_barbed_plate",
+      "item_dark_carnival_relic_warped_saw",
+      "item_dark_carnival_relic_whirlwind_rig"
+    ],
+    "ursa": [
+      "item_dark_carnival_relic_rampage_paws",
+      "item_dark_carnival_relic_sharp_shredders",
+      "item_dark_carnival_relic_dirty_claws"
+    ],
+    "troll_warlord": [
+      "item_dark_carnival_relic_hypnotic_salts",
+      "item_dark_carnival_relic_rage_band",
+      "item_dark_carnival_relic_berserkers_kit"
+    ],
+    "mars": [
+      "item_dark_carnival_relic_legion_standard",
+      "item_dark_carnival_relic_colosseum",
+      "item_dark_carnival_relic_total_rebuke"
+    ],
+    "spirit_breaker": [
+      "item_dark_carnival_relic_heavy_dice",
+      "item_dark_carnival_relic_frenzied_whistle",
+      "item_dark_carnival_relic_planeshifting_gauntlets"
+    ],
+    "marci": [
+      "item_dark_carnival_relic_royal_escort_sash",
+      "item_dark_carnival_relic_tempest_wraps",
+      "item_dark_carnival_relic_springstep_boots"
+    ],
+    "kez": [
+      "item_dark_carnival_relic_adepts_talon",
+      "item_dark_carnival_relic_kraws_old_faithful",
+      "item_dark_carnival_relic_shadowhawks_charm"
+    ],
+    "arc_warden": [
+      "item_dark_carnival_relic_attunement_core",
+      "item_dark_carnival_relic_double_bubble",
+      "item_dark_carnival_relic_blastfire_wraith"
+    ],
+    "invoker": [
+      "item_dark_carnival_relic_aggrons_lucky_tibia",
+      "item_dark_carnival_relic_meteoric_lodestone",
+      "item_dark_carnival_relic_emberfall_gauntlets"
+    ],
+    "venomancer": [
+      "item_dark_carnival_relic_fatal_bonds",
+      "item_dark_carnival_relic_spiteblood_gland",
+      "item_dark_carnival_relic_miasma_fang",
+      "item_dark_carnival_relic_nesting_urn"
+    ],
+    "techies": [
+      "item_dark_carnival_relic_bombastic_ordnance",
+      "item_dark_carnival_relic_cluster_charge",
+      "item_dark_carnival_relic_spare_coil"
+    ],
+    "void_spirit": [
+      "item_dark_carnival_relic_nishai_totem",
+      "item_dark_carnival_relic_veil_of_avernus",
+      "item_dark_carnival_relic_caustic_finale",
+      "item_dark_carnival_relic_rift_aid_kit"
+    ],
+    "snapfire": [
+      "item_dark_carnival_relic_spread_shooter",
+      "item_dark_carnival_relic_autocannon",
+      "item_dark_carnival_relic_dragon_shells"
+    ],
+    "windrunner": [
+      "item_dark_carnival_relic_scattering_prism",
+      "item_dark_carnival_relic_bladed_fletchettes",
+      "item_dark_carnival_relic_behemoths_sinew"
+    ],
+    "mirana": [
+      "item_dark_carnival_relic_sunburst_quiver",
+      "item_dark_carnival_relic_moonstrider_saddle",
+      "item_dark_carnival_relic_starcallers_sight"
+    ],
+    "dazzle": [
+      "item_dark_carnival_relic_dezun_charm",
+      "item_dark_carnival_relic_nothl_sigil",
+      "item_dark_carnival_relic_gravediggers_cloak"
+    ],
+    "keeper_of_the_light": [
+      "item_dark_carnival_relic_wizards_staff",
+      "item_dark_carnival_relic_prayer_beads",
+      "item_dark_carnival_relic_sanctified_shroud"
+    ],
+    "oracle": [
+      "item_dark_carnival_relic_pyromancers_flint",
+      "item_dark_carnival_relic_fatespinners_threads",
+      "item_dark_carnival_relic_false_prophets_manuscripts"
+    ]
+  },
+  "souvenir_build_synergies": {
+    "item_dark_carnival_relic_commanders_warhorn": [
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_pyrebrand": [
+      "item_dc_paladin_sword"
+    ],
+    "item_dark_carnival_relic_bronze_legion_emblem": [
+      "item_dc_havoc_hammer"
+    ],
+    "item_dark_carnival_relic_stonehall_gauntlet": [
+      "item_dc_paladin_sword"
+    ],
+    "item_dark_carnival_relic_captains_wheel": [
+      "item_dc_spell_prism",
+      "item_octarine_core"
+    ],
+    "item_dark_carnival_relic_tiny_boat": [
+      "item_dc_spell_prism",
+      "item_octarine_core"
+    ],
+    "item_dark_carnival_relic_claddish_cutlass": [
+      "item_satanic",
+      "item_assault"
+    ],
+    "item_dark_carnival_relic_rocket_rig": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_shivas_guard",
+      "item_kaya_and_sange"
+    ],
+    "item_dark_carnival_relic_wingmans_badge": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_shivas_guard"
+    ],
+    "item_dark_carnival_relic_aviators_radio": [
+      "item_dc_spell_prism",
+      "item_octarine_core"
+    ],
+    "item_dark_carnival_relic_conifer_caltrops": [
+      "item_dc_force_boots",
+      "item_dc_spell_prism",
+      "item_octarine_core"
+    ],
+    "item_dark_carnival_relic_bandits_net": [
+      "item_dc_spell_prism",
+      "item_octarine_core"
+    ],
+    "item_dark_carnival_relic_squirrel_scope": [
+      "item_dc_timeless_relic",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_aggrons_lucky_tibia": [
+      "item_dc_spell_prism",
+      "item_octarine_core"
+    ]
+  },
+  "universal_meta_souvenirs": {
+    "item_dark_carnival_relic_shopkeepers_favor": {
+      "pts": 42,
+      "tag": "S+ экономика: 2 бесплатных реролла в каждой лавке без роста цены!"
+    },
+    "item_dark_carnival_relic_aggrons_lucky_tibia": {
+      "pts": 40,
+      "tag": "S+ N5-мета: 25% шанс мгновенно откатить любой скилл!"
+    },
+    "item_dark_carnival_relic_riftshadow_crystal": {
+      "pts": 40,
+      "tag": "S+ имба: клон со всеми твоими предметами и сувенирами!"
+    },
+    "item_dark_carnival_relic_nishai_totem": {
+      "pts": 38,
+      "tag": "S+ N5-мета (NGA): стан в 350 AoE с каждого каста + трупы отлетают и станят волну!"
+    },
+    "item_dark_carnival_relic_goblins_greed": {
+      "pts": 36,
+      "tag": "S+ экономика: каждый убитый крип сыплет золото — огромный перефарм!"
+    },
+    "item_dark_carnival_relic_veil_of_avernus": {
+      "pts": 36,
+      "tag": "S+ N5-выживание: 20% макс. HP в щит от всего урона + сильный диспел каждые 22с!"
+    },
+    "item_dark_carnival_relic_caustic_finale": {
+      "pts": 36,
+      "tag": "S+ N5-клир (NGA): враги под дебаффом взрываются при смерти — стирает комнаты!"
+    },
+    "item_dark_carnival_relic_supernova": {
+      "pts": 34,
+      "tag": "S-тир сейв: воскрешение после смерти (как второй Аегис)!"
+    },
+    "item_dark_carnival_relic_jaw_of_the_vile": {
+      "pts": 34,
+      "tag": "S-тир выживание: 18% вампиризм + бесконечный стак макс. HP за убийства!"
+    },
+    "item_dark_carnival_relic_curiosity": {
+      "pts": 34,
+      "tag": "S-тир скейл: бесконечный стак AoE, урона и длительности с каждого Капитана!"
+    },
+    "item_dark_carnival_relic_strygwyrs_tooth": {
+      "pts": 30,
+      "tag": "S-тир сустейн: хилит 1% макс. HP за каждое убийство + авто Blood Rite!"
+    },
+    "item_dark_carnival_relic_unicycle": {
+      "pts": 28,
+      "tag": "S-тир кайт: постоянная мобильность на боссе Кольяччи (можно бить и кастить)!"
+    },
+    "item_dark_carnival_relic_clasureme_cloak": {
+      "pts": 28,
+      "tag": "S-тир сейв: 20% шанс на 1.5с неуязвимости и 1000 MS при ударе!"
+    },
+    "item_dark_carnival_relic_whirling_death": {
+      "pts": 28,
+      "tag": "А+ N5-клир (NGA): чистый AoE-урон и срез атрибутов с каждого каста!"
+    },
+    "item_dark_carnival_relic_frostbite_skull": {
+      "pts": 28,
+      "tag": "А+ N5-контроль: стакающийся слоу и маг-урон со всех скиллов!"
+    },
+    "item_dark_carnival_relic_kraken_shell": {
+      "pts": 26,
+      "tag": "А-тир танк: блок урона + сильный диспел каждые 600 урона + стаки с капитанов!"
+    },
+    "item_dark_carnival_relic_bristleback": {
+      "pts": 26,
+      "tag": "А-тир танк: –25% урона со спины и автоматические иглы!"
+    },
+    "item_dark_carnival_relic_trample_hooves": {
+      "pts": 26,
+      "tag": "А-тир клир: постоянный AoE-урон вокруг тебя просто при беге!"
+    },
+    "item_dark_carnival_relic_old_pebble": {
+      "pts": 24,
+      "tag": "А-тир скейл: навсегда +1 броня, +20 урона и +4 MS после каждого зала!"
+    },
+    "item_dark_carnival_relic_stormcrafters_armor": {
+      "pts": 24,
+      "tag": "А-тир анти-бёрст: отталкивает врагов и даёт неуязвимость при сильном ударе!"
+    },
+    "item_dark_carnival_relic_fatal_bonds": {
+      "pts": 26,
+      "tag": "А+ АоЕ: связывает врагов и переносит урон по всей волне!"
+    },
+    "item_dark_carnival_relic_eldwurms_heart": {
+      "pts": 24,
+      "tag": "А-тир сплеш: форма дракона с дальностью и АоЕ-сплешем!"
+    },
+    "item_dark_carnival_relic_moon_glaive": {
+      "pts": 24,
+      "tag": "А-тир зачистка: 3 отскока атак по всей волне!"
+    },
+    "item_dark_carnival_relic_side_gunner": {
+      "pts": 22,
+      "tag": "А-тир ДПС: авто-турель стреляет твоими атаками каждые 1.5с!"
+    },
+    "item_dark_carnival_relic_dark_rift_scythe": {
+      "pts": 22,
+      "tag": "А-тир клив: растущий клив за каждое убийство!"
+    },
+    "item_dark_carnival_relic_counter_helix": {
+      "pts": 22,
+      "tag": "А-тир АоЕ: чистый урон крутилкой каждые 5 ударов!"
+    },
+    "item_dark_carnival_relic_gorgons_gem": {
+      "pts": 24,
+      "tag": "А-тир мана-щит: весь урон уходит в ману + отхил маны со скиллов!"
+    }
+  },
+  "hero_profiles": {
+    "legion_commander": {
+      "tank": 3,
+      "dps": 2,
+      "aoe": 2,
+      "support": 1,
+      "role": "Фронт / Дуэлянт"
+    },
+    "axe": {
+      "tank": 3,
+      "dps": 1,
+      "aoe": 3,
+      "support": 0,
+      "role": "Танк / АоЕ-фронт"
+    },
+    "mars": {
+      "tank": 3,
+      "dps": 1,
+      "aoe": 2,
+      "support": 1,
+      "role": "Танк / Контроль"
+    },
+    "kunkka": {
+      "tank": 3,
+      "dps": 2,
+      "aoe": 3,
+      "support": 1,
+      "role": "Танк / АоЕ-клив"
+    },
+    "shredder": {
+      "tank": 3,
+      "dps": 2,
+      "aoe": 3,
+      "support": 0,
+      "role": "Танк / Чистый АоЕ"
+    },
+    "spirit_breaker": {
+      "tank": 3,
+      "dps": 2,
+      "aoe": 2,
+      "support": 1,
+      "role": "Фронт / Стан"
+    },
+    "largo": {
+      "tank": 2,
+      "dps": 1,
+      "aoe": 2,
+      "support": 3,
+      "role": "Фронт / Саппорт-баф"
+    },
+    "dark_seer": {
+      "tank": 2,
+      "dps": 1,
+      "aoe": 3,
+      "support": 2,
+      "role": "Фронт / АоЕ-ауры"
+    },
+    "ursa": {
+      "tank": 2,
+      "dps": 3,
+      "aoe": 1,
+      "support": 0,
+      "role": "Брузер / Урон по боссу"
+    },
+    "troll_warlord": {
+      "tank": 2,
+      "dps": 3,
+      "aoe": 1,
+      "support": 0,
+      "role": "Брузер / ДПС по боссу"
+    },
+    "marci": {
+      "tank": 2,
+      "dps": 3,
+      "aoe": 1,
+      "support": 2,
+      "role": "Брузер / Баф и урон"
+    },
+    "kez": {
+      "tank": 1,
+      "dps": 3,
+      "aoe": 2,
+      "support": 0,
+      "role": "Ближний ДПС"
+    },
+    "void_spirit": {
+      "tank": 1,
+      "dps": 2,
+      "aoe": 3,
+      "support": 0,
+      "role": "Мобильный АоЕ-маг"
+    },
+    "snapfire": {
+      "tank": 1,
+      "dps": 2,
+      "aoe": 3,
+      "support": 2,
+      "role": "АоЕ-урон / Поддержка"
+    },
+    "windrunner": {
+      "tank": 1,
+      "dps": 3,
+      "aoe": 1,
+      "support": 0,
+      "role": "Физ-ДПС по боссу"
+    },
+    "sniper": {
+      "tank": 0,
+      "dps": 3,
+      "aoe": 2,
+      "support": 0,
+      "role": "Дальний ДПС"
+    },
+    "lina": {
+      "tank": 0,
+      "dps": 3,
+      "aoe": 3,
+      "support": 0,
+      "role": "Маг/Физ ДПС + АоЕ"
+    },
+    "gyrocopter": {
+      "tank": 0,
+      "dps": 3,
+      "aoe": 3,
+      "support": 0,
+      "role": "АоЕ-кэрри"
+    },
+    "muerta": {
+      "tank": 0,
+      "dps": 3,
+      "aoe": 2,
+      "support": 0,
+      "role": "Маг-крит ДПС"
+    },
+    "arc_warden": {
+      "tank": 0,
+      "dps": 3,
+      "aoe": 2,
+      "support": 1,
+      "role": "ДПС / Бабл-сейв"
+    },
+    "hoodwink": {
+      "tank": 0,
+      "dps": 2,
+      "aoe": 3,
+      "support": 1,
+      "role": "АоЕ-прокаст / Стан"
+    },
+    "mirana": {
+      "tank": 0,
+      "dps": 2,
+      "aoe": 2,
+      "support": 1,
+      "role": "ДПС / Мобильность"
+    },
+    "invoker": {
+      "tank": 0,
+      "dps": 2,
+      "aoe": 3,
+      "support": 2,
+      "role": "АоЕ-маг / Бафы"
+    },
+    "venomancer": {
+      "tank": 0,
+      "dps": 2,
+      "aoe": 3,
+      "support": 1,
+      "role": "ДоТ / АоЕ-зачистка"
+    },
+    "techies": {
+      "tank": 0,
+      "dps": 2,
+      "aoe": 3,
+      "support": 1,
+      "role": "Взрывной АоЕ"
+    },
+    "crystal_maiden": {
+      "tank": 0,
+      "dps": 1,
+      "aoe": 3,
+      "support": 3,
+      "role": "Саппорт / Мана и АоЕ"
+    },
+    "keeper_of_the_light": {
+      "tank": 0,
+      "dps": 1,
+      "aoe": 3,
+      "support": 3,
+      "role": "Саппорт / КДР и хил"
+    },
+    "dazzle": {
+      "tank": 0,
+      "dps": 1,
+      "aoe": 1,
+      "support": 3,
+      "role": "Саппорт / Хил и сейв"
+    },
+    "oracle": {
+      "tank": 0,
+      "dps": 1,
+      "aoe": 1,
+      "support": 3,
+      "role": "Саппорт / Сейв и хил"
+    }
+  },
+  "hero_meta_tier": {
+    "largo": {
+      "label": "T0 · 71.6% WR",
+      "score": 22
+    },
+    "legion_commander": {
+      "label": "T0 · 68.4% WR",
+      "score": 20
+    },
+    "gyrocopter": {
+      "label": "S-тир · 64.3% WR",
+      "score": 18
+    },
+    "lina": {
+      "label": "S-тир · 64.0% WR",
+      "score": 18
+    },
+    "kunkka": {
+      "label": "S-тир · 63.3% WR",
+      "score": 17
+    },
+    "venomancer": {
+      "label": "S-тир · 61.5% WR",
+      "score": 17
+    },
+    "hoodwink": {
+      "label": "S-тир",
+      "score": 17
+    },
+    "muerta": {
+      "label": "S-тир",
+      "score": 16
+    },
+    "dark_seer": {
+      "label": "S-тир",
+      "score": 15
+    },
+    "crystal_maiden": {
+      "label": "A-тир",
+      "score": 12
+    },
+    "shredder": {
+      "label": "A-тир",
+      "score": 11
+    },
+    "techies": {
+      "label": "A-тир",
+      "score": 11
+    },
+    "axe": {
+      "label": "A-тир",
+      "score": 10
+    },
+    "ursa": {
+      "label": "A-тир",
+      "score": 10
+    },
+    "dazzle": {
+      "label": "A-тир",
+      "score": 10
+    },
+    "mars": {
+      "label": "A-тир",
+      "score": 9
+    },
+    "troll_warlord": {
+      "label": "A-тир",
+      "score": 9
+    },
+    "sniper": {
+      "label": "A-тир",
+      "score": 8
+    }
+  },
+  "tank_priority_items": [
+    "item_assault",
+    "item_berserkers_sabatons",
+    "item_bloodstone",
+    "item_crimson_guard",
+    "item_dc_giants_ring",
+    "item_dc_havoc_hammer",
+    "item_dc_minotaur_horn",
+    "item_dc_paladin_sword",
+    "item_dc_trickster_cloak",
+    "item_guardian_greaves",
+    "item_necronomicon_4",
+    "item_pipe",
+    "item_ristuls_devotion",
+    "item_satanic",
+    "item_shivas_guard",
+    "item_skadi",
+    "item_slippers_of_the_abyss",
+    "item_treads_of_ermacor"
+  ],
+  "dps_priority_items": [
+    "item_bloodthorn",
+    "item_butterfly",
+    "item_dc_ballista",
+    "item_dc_elven_tunic",
+    "item_dc_khanda",
+    "item_dc_penta_edged_sword",
+    "item_dc_timeless_relic",
+    "item_dc_trident",
+    "item_desolator",
+    "item_greater_crit",
+    "item_harpoon",
+    "item_hydras_breath",
+    "item_mjollnir",
+    "item_monkey_king_bar",
+    "item_moon_shard",
+    "item_watchers_gaze"
+  ],
+  "hero_skill_plans": {
+    "legion_commander": {
+      "tank": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "dps": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "balanced": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "one_point_early": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "reasons": {
+        "Q": "АоЕ-урон по волнам + большой барьер и скорость атаки",
+        "W": "Мощный хил, диспел и скорость атаки — главный ключ к выживанию!",
+        "E": "Постоянные контратаки с вампиризмом в толпе крипов",
+        "R": "Усиление команды и урон по боссу — бери сразу по уровню"
+      }
+    },
+    "axe": {
+      "tank": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "dps": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "balanced": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "one_point_early": [
+        "E",
+        "Q"
+      ],
+      "reasons": {
+        "Q": "Агр волн и +броня — защищает команду",
+        "W": "Дополнительный урон и замедление на боссе",
+        "E": "Главный чистый АоЕ-урон по толпам крипов",
+        "R": "Добивание капитанов и стак брони"
+      }
+    },
+    "lina": {
+      "tank": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "dps": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "balanced": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Быстрая зачистка волн и разгон Fiery Soul",
+        "W": "АоЕ-стан и урон по группам врагов",
+        "E": "Бешеная скорость атаки и передвижения для ДПС",
+        "R": "Мощный бёрст по боссам и капитанам"
+      }
+    },
+    "sniper": {
+      "tank": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "dps": [
+        "W",
+        "Q",
+        "E"
+      ],
+      "balanced": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "АоЕ-урон и замедление целых волн крипов",
+        "W": "Постоянный прок урона по боссам и отталкивание",
+        "E": "Дальность атаки и гарантированные хедшоты",
+        "R": "Снайперский крит по элитникам и боссу"
+      }
+    },
+    "kunkka": {
+      "tank": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "dps": [
+        "W",
+        "Q",
+        "E"
+      ],
+      "balanced": [
+        "W",
+        "Q",
+        "E"
+      ],
+      "one_point_early": [
+        "W",
+        "Q",
+        "E"
+      ],
+      "reasons": {
+        "Q": "АоЕ-подброс и сбитие кастов босса",
+        "W": "Огромный клив по всей волне за один удар",
+        "E": "Контроль и возврат позиции",
+        "R": "Корабль даёт 40% снижения урона всей команде!"
+      }
+    },
+    "mars": {
+      "tank": [
+        "W",
+        "Q",
+        "E"
+      ],
+      "dps": [
+        "W",
+        "Q",
+        "E"
+      ],
+      "balanced": [
+        "W",
+        "Q",
+        "E"
+      ],
+      "one_point_early": [
+        "W",
+        "Q",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Стан капитанов и контроль волн",
+        "W": "Главный АоЕ-крит и вампиризм по толпе",
+        "E": "Снижение входящего физ-урона спереди",
+        "R": "Арена изолирует волну и даёт время команде"
+      }
+    },
+    "shredder": {
+      "tank": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "dps": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "balanced": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "one_point_early": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "reasons": {
+        "Q": "Чистый АоЕ-урон и срез атрибутов",
+        "W": "Чистый урон и мобильность сквозь волны",
+        "E": "Огромная броня и реген HP — неубиваемый фронт",
+        "R": "Постоянный чистый АоЕ-урон и замедление"
+      }
+    },
+    "ursa": {
+      "tank": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "dps": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "balanced": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "one_point_early": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "reasons": {
+        "Q": "АоЕ-замедление и прыжок в позицию",
+        "W": "Мгновенная серия атак для стака Fury Swipes",
+        "E": "Главный скейл урона по боссам — качай первым",
+        "R": "80% снижения урона — танкует удары босса"
+      }
+    },
+    "troll_warlord": {
+      "tank": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "dps": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "balanced": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Переключение стойки, броня и сетка",
+        "W": "АоЕ-урон и промахи врагов — отлично для выживания",
+        "E": "Бесконечный разгон скорости атаки по боссу",
+        "R": "Бессмертие и огромный вампиризм в критический момент"
+      }
+    },
+    "gyrocopter": {
+      "tank": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "dps": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "balanced": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Огромный урон в упор по боссу и волне",
+        "W": "Стан по ключевой цели",
+        "E": "Flak Cannon стирает всю комнату одновременно",
+        "R": "АоЕ-урон и замедление по площади"
+      }
+    },
+    "hoodwink": {
+      "tank": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "dps": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "balanced": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Отскоки по всей волне + прок эффектов атак",
+        "W": "АоЕ-стан и урон по сгруппированным врагам",
+        "E": "Уклонение и мобильность для кайта",
+        "R": "Мощный выстрел по боссу с отключением пассивок"
+      }
+    },
+    "snapfire": {
+      "tank": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "dps": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "balanced": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Конусный АоЕ-выстрел с бонусом вблизи",
+        "W": "Прыжок-сейв + АоЕ-стан при приземлении",
+        "E": "Быстрые выстрелы с проками и срезом брони",
+        "R": "Огромный АоЕ-обстрел всей арены"
+      }
+    },
+    "dazzle": {
+      "tank": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "dps": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "balanced": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "one_point_early": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "reasons": {
+        "Q": "Замедление и урон с обновлением от тычек",
+        "W": "Крест спасает союзников от смертельного урона босса",
+        "E": "АоЕ-хил команды и физ-урон вокруг союзников",
+        "R": "Сильное усиление умений и снижение КД"
+      }
+    },
+    "oracle": {
+      "tank": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "dps": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "balanced": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "one_point_early": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "reasons": {
+        "Q": "Снятие бафов и АоЕ-рут",
+        "W": "100% маг-иммунитет для безопасного хила",
+        "E": "Главный хил команды и нюк",
+        "R": "Спасает умирающего тиммейта и удваивает хил"
+      }
+    },
+    "crystal_maiden": {
+      "tank": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "dps": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "balanced": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "АоЕ-замедление и зачистка волн",
+        "W": "Долгий рут и урон по элитным мобам",
+        "E": "Реген маны всей команде без остановки",
+        "R": "Огромный АоЕ-урон и +броня в центре замеса"
+      }
+    },
+    "keeper_of_the_light": {
+      "tank": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "dps": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "balanced": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Мощная волна АоЕ-урона и отхила",
+        "W": "Замедление и промахи врагов",
+        "E": "Откатывает скиллы и заливает ману союзникам",
+        "R": "Усиление всех скиллов и хил от Illuminate"
+      }
+    },
+    "muerta": {
+      "tank": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "dps": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "balanced": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "reasons": {
+        "Q": "Рикошет с уроном и страхом",
+        "W": "АоЕ-зона с безмолвием и замедлением",
+        "E": "Двойные выстрелы — главный источник ДПС",
+        "R": "Физ-иммунитет и огромный маг-урон с руки"
+      }
+    },
+    "windrunner": {
+      "tank": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "dps": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "balanced": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "one_point_early": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "reasons": {
+        "Q": "Стан двух целей сразу",
+        "W": "Сильный линейный АоЕ-выстрел по волне",
+        "E": "100% уклонение от физ-атак и скорость бега",
+        "R": "Макс. скорость атаки для распила босса"
+      }
+    },
+    "marci": {
+      "tank": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "dps": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "balanced": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Бросок и АоЕ-стан",
+        "W": "Прыжок, мобильность и скорость атаки",
+        "E": "Урон + вампиризм себе и союзнику — имба в PvE",
+        "R": "Бешеные серии ударов по боссу"
+      }
+    },
+    "spirit_breaker": {
+      "tank": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "dps": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "balanced": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "reasons": {
+        "Q": "Разгон сквозь всю волну с башами",
+        "W": "Сопротивление эффектам и скорость — танкует всё",
+        "E": "Главный урон и контроль (усиливает и Q, и R)",
+        "R": "Мощный удар с башем по боссу"
+      }
+    },
+    "largo": {
+      "tank": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "dps": [
+        "W",
+        "Q",
+        "E"
+      ],
+      "balanced": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Подтяжка, диспел и реген HP на фронте",
+        "W": "АоЕ-урон и замедление по волнам",
+        "E": "Усиление заклинаний и снижение манакоста команде",
+        "R": "Командная аура урона/хила/скорости"
+      }
+    },
+    "kez": {
+      "tank": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "dps": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "balanced": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Главный АоЕ-урон по волнам и криты",
+        "W": "Мобильность, вампиризм и замедление",
+        "E": "Стак периодического урона по боссам",
+        "R": "АоЕ-танец с неуязвимостью и огромным уроном"
+      }
+    },
+    "invoker": {
+      "tank": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "dps": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "balanced": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "one_point_early": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "reasons": {
+        "Q": "Реген и длительность контроля",
+        "W": "Скорость атаки, бега и сила Tornado/EMP",
+        "E": "Главный урон всех заклинаний (Meteor, Sun Strike, Forge)",
+        "R": "Снижает перезарядку смены заклинаний"
+      }
+    },
+    "dark_seer": {
+      "tank": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "dps": [
+        "W",
+        "Q",
+        "E"
+      ],
+      "balanced": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "one_point_early": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "reasons": {
+        "Q": "Стягивает всю волну в центр под Ion Shell и союзников",
+        "W": "Ion Shell — главный постоянный АоЕ-урон и вампиризм с Bloodstone",
+        "E": "Surge даёт 550 MS для кайта волн и босса Кольяччи",
+        "R": "Стена иллюзий усиливает ДПС и контроль в замесе"
+      }
+    },
+    "arc_warden": {
+      "tank": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "dps": [
+        "W",
+        "Q",
+        "E"
+      ],
+      "balanced": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Замедление и урон по элитникам/боссам",
+        "W": "Magnetic Field — уклонение и бешеная скорость атаки себе и команде",
+        "E": "Спам призраков по волнам и боссу",
+        "R": "Копия удваивает все твои предметы, скиллы и ДПС!"
+      }
+    },
+    "mirana": {
+      "tank": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "dps": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "balanced": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "reasons": {
+        "Q": "Starstorm — главный АоЕ-урон по комнатам",
+        "W": "Стан и бёрст по капитанам",
+        "E": "Прыжок для кайта механик босса и скорость атаки",
+        "R": "Командный ульт на скорость/усиление — качай по уровню"
+      }
+    },
+    "techies": {
+      "tank": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "dps": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "balanced": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "reasons": {
+        "Q": "Sticky Bomb — главный спам АоЕ-урона и замедление",
+        "W": "Reactive Tazer — щит, скорость бега и обезоруживание волн",
+        "E": "Blast Off! — мощный АоЕ-взрыв и стан по толпе",
+        "R": "Proximity Mines стирают целые волны и капитанов!"
+      }
+    },
+    "venomancer": {
+      "tank": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "dps": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "balanced": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Venomous Gale — мощный АоЕ-яд и замедление волны",
+        "W": "Poison Sting постоянно вешает ДоТ и лечит через Bloodstone",
+        "E": "Plague Wards танкуют мобов и заливают стабильный ДПС",
+        "R": "Noxious Plague заражает всю комнату и плавит босса!"
+      }
+    },
+    "void_spirit": {
+      "tank": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "dps": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "balanced": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "one_point_early": [
+        "W",
+        "E",
+        "Q"
+      ],
+      "reasons": {
+        "Q": "Контроль и подтягивание элитных мобов",
+        "W": "Dissimilate — неуязвимость от атак босса и огромный АоЕ-урон",
+        "E": "Resonant Pulse — огромный физический щит от толпы!",
+        "R": "Astral Step — мобильность, криты и моментальный пролёт сквозь волны"
+      }
+    }
+  },
+  "default_trash_items": [
+    "item_arcane_blink",
+    "item_black_king_bar",
+    "item_blink",
+    "item_overwhelming_blink",
+    "item_swift_blink"
+  ],
+  "survival_core_items": [
+    "item_assault",
+    "item_berserkers_sabatons",
+    "item_bloodstone",
+    "item_consecrated_wraps",
+    "item_crellas_crozier",
+    "item_crimson_guard",
+    "item_dc_boots_of_bearing",
+    "item_dc_force_boots",
+    "item_dc_giants_ring",
+    "item_dc_havoc_hammer",
+    "item_dc_minotaur_horn",
+    "item_dc_paladin_sword",
+    "item_dc_trickster_cloak",
+    "item_dc_trident",
+    "item_dc_vambrace",
+    "item_guardian_greaves",
+    "item_kaya_and_sange",
+    "item_necronomicon_4",
+    "item_pipe",
+    "item_ristuls_devotion",
+    "item_sange",
+    "item_sange_and_yasha",
+    "item_satanic",
+    "item_shivas_guard",
+    "item_skadi",
+    "item_slippers_of_the_abyss",
+    "item_treads_of_ermacor",
+    "item_vanguard",
+    "item_vladmir",
+    "item_wind_waker"
+  ],
+  "early_survival_components": [
+    "item_belt_of_strength",
+    "item_bracer",
+    "item_buckler",
+    "item_chainmail",
+    "item_dc_vambrace",
+    "item_lifesteal",
+    "item_ogre_axe",
+    "item_phase_boots",
+    "item_platemail",
+    "item_point_booster",
+    "item_reaver",
+    "item_ring_of_health",
+    "item_sange",
+    "item_soul_booster",
+    "item_splintmail",
+    "item_talisman_of_evasion",
+    "item_ultimate_orb",
+    "item_vanguard",
+    "item_vitality_booster",
+    "item_vladmir",
+    "item_voodoo_mask"
+  ],
+  "glass_cannon_early_traps": [
+    "item_blight_stone",
+    "item_dc_quickening_charm",
+    "item_dc_spell_prism",
+    "item_dc_stygian_desolator",
+    "item_demon_edge",
+    "item_desolator",
+    "item_greater_crit",
+    "item_javelin",
+    "item_lesser_crit",
+    "item_mithril_hammer",
+    "item_monkey_king_bar",
+    "item_relic",
+    "item_watchers_gaze"
+  ],
+  "boot_items": [
+    "item_arcane_boots",
+    "item_berserkers_sabatons",
+    "item_boots",
+    "item_dc_boots_of_bearing",
+    "item_dc_force_boots",
+    "item_dc_tranquil_boots",
+    "item_guardian_greaves",
+    "item_phase_boots",
+    "item_power_treads",
+    "item_slippers_of_the_abyss",
+    "item_travel_boots",
+    "item_treads_of_ermacor"
+  ],
+  "temp_filler_items": [
+    "item_boots",
+    "item_bottle",
+    "item_bracer",
+    "item_falcon_blade",
+    "item_magic_wand",
+    "item_null_talisman",
+    "item_precious_egg",
+    "item_soul_ring",
+    "item_wind_lace",
+    "item_wraith_band"
+  ],
+  "item_roles": {
+    "item_dc_spell_prism": "КДР на скиллы",
+    "item_dc_timeless_relic": "Урон скиллов",
+    "item_dc_trident": "Все статы и скейл",
+    "item_dc_paladin_sword": "Вампиризм и сила",
+    "item_slippers_of_the_abyss": "Вампиризм, уклон и 550 MS",
+    "item_treads_of_ermacor": "+935 HP ботинок (Сила)",
+    "item_berserkers_sabatons": "Сила, броня и фаз-бег",
+    "item_dc_boots_of_bearing": "Аура скорости и хил",
+    "item_dc_giants_ring": "+880 HP и свободный ход",
+    "item_dc_minotaur_horn": "+790 HP и рывок-сейв",
+    "item_dc_havoc_hammer": "+770 HP и +60 АоЕ",
+    "item_dc_ballista": "+400 дальности и True Strike",
+    "item_hydras_breath": "Яд 2.5% HP/с и сплит-шот",
+    "item_crimson_guard": "Блок урона от макс. HP",
+    "item_consecrated_wraps": "Маг-резист и отхил",
+    "item_crellas_crozier": "+450 HP и физ-иммун",
+    "item_dc_penta_edged_sword": "Физ-урон и радиус",
+    "item_watchers_gaze": "Срез брони и ДПС",
+    "item_dc_force_boots": "+115 MS, додж и диспел",
+    "item_dc_trickster_cloak": "Броня, маг-резист и щит",
+    "item_dc_telescope": "Дальность и аура",
+    "item_necronomicon_4": "+770 HP и 4 саммона",
+    "item_wand_of_the_brine": "Сейв-пузырь и мана",
+    "item_dc_elven_tunic": "Скорость атаки и уклон",
+    "item_dc_princes_knife": "Контроль и ДПС",
+    "item_dc_khanda": "Бёрст по целям",
+    "item_ristuls_devotion": "Броня + физ/маг вампиризм",
+    "item_assault": "+15 брони и скорость",
+    "item_satanic": "+550 HP и фулл отхил",
+    "item_heart": "Запас HP и реген",
+    "item_shivas_guard": "+17 брони и +60 АоЕ",
+    "item_octarine_core": "КДР (стак с Prism)",
+    "item_mjollnir": "Молнии по волнам",
+    "item_greater_crit": "Криты по боссам",
+    "item_butterfly": "Уклонение и ДПС",
+    "item_ultimate_scepter": "Усиление скиллов",
+    "item_wind_waker": "Сейв и додж босса",
+    "item_bloodstone": "Вампиризм скиллами",
+    "item_hurricane_pike": "Дальность и кайт",
+    "item_skadi": "Статы и слоу босса",
+    "item_guardian_greaves": "Отхил команды"
+  },
+  "meta_recommended_order": [
+    "primary_stat_1",
+    "primary_stat_2",
+    "all_stat_1",
+    "starting_augment_1",
+    "health_per_level_1",
+    "mana_per_level_1",
+    "potion_recovery_1",
+    "starting_life_1",
+    "cast_range_1",
+    "spell_amp_1",
+    "cast_range_2",
+    "cooldown_1",
+    "spell_amp_2",
+    "aoe_bonus_1",
+    "potion_recovery_2",
+    "mana_per_level_2",
+    "health_per_level_2",
+    "max_life_1",
+    "spell_amp_3",
+    "spell_lifesteal_1",
+    "starting_gold_1",
+    "shop_reroll_cost_1",
+    "starting_gold_2",
+    "lto_slot_1",
+    "free_reroll_2",
+    "starting_gold_3",
+    "free_reroll_3",
+    "shop_slot_1",
+    "luck_1",
+    "luck_2",
+    "luck_3",
+    "legendary_augment_chance_1",
+    "luck_4",
+    "luck_5",
+    "luck_6",
+    "augment_frequency_1",
+    "discount_amount_1",
+    "augment_cost_1",
+    "discount_amount_2",
+    "life_cost_1",
+    "augment_cost_2",
+    "discount_amount_3",
+    "augment_cost_3",
+    "discount_item_1",
+    "magic_resistance_1",
+    "movement_speed_1",
+    "armor_1",
+    "evasion_1",
+    "movement_speed_2",
+    "magic_resistance_2",
+    "movement_speed_3",
+    "movement_speed_pct_1",
+    "primary_stat_3",
+    "starting_augment_2",
+    "all_stat_2",
+    "starting_augment_3",
+    "attack_damage_1",
+    "attack_speed_1",
+    "attack_damage_2",
+    "attack_range_1",
+    "attack_speed_2",
+    "attack_damage_3",
+    "attack_speed_pct_1",
+    "lifesteal_1"
+  ],
+  "meta_branch_tags": {
+    "power": "S+ до T4 (6 очк.)",
+    "resources": "S+ T4 & T8 жизни",
+    "spells": "S+ N4–N6 мета",
+    "attack": "S физ-керри (респек)",
+    "shop": "S+ лейт (4-й слот)",
+    "fortune": "Ловушка рано → S+ лейт",
+    "discounts": "Только фулл в лейте",
+    "survival": "Ради MS на N5–N6"
+  },
+  "meta_node_advice": {
+    "primary_stat_1": {
+      "tier": "S+",
+      "reason_ru": "Дешёвый шаг к стартовой примочке T4; сразу усиливает ранние комнаты."
+    },
+    "primary_stat_2": {
+      "tier": "S+",
+      "reason_ru": "Суммарно +6 к основному атрибуту уже на 1-й комнате — сильнейший темп."
+    },
+    "all_stat_1": {
+      "tier": "S+",
+      "reason_ru": "Последний шаг за 1 очко перед имбовым узлом T4."
+    },
+    "starting_augment_1": {
+      "tier": "S+",
+      "reason_ru": "Топ-1 ранний буст (+4.5% WR по 87k игр, на Леге до +7.3%): бесплатная примочка с 1-й комнаты!"
+    },
+    "primary_stat_3": {
+      "tier": "B",
+      "reason_ru": "Проходной к T6; после T4 выгоднее уйти в Ресурсы и боевую ветку."
+    },
+    "starting_augment_2": {
+      "tier": "A",
+      "reason_ru": "Отличная точка остановки на 10 очках, если остались лишние 4 очка в мидгейме."
+    },
+    "all_stat_2": {
+      "tier": "B",
+      "reason_ru": "Дорогой проход к T8 — бери уже в глубоком лейте."
+    },
+    "starting_augment_3": {
+      "tier": "B",
+      "reason_ru": "6 очков за апгрейд 1 случайной примочки — закрывай после Ресурсов, Лавки и Везения."
+    },
+    "health_per_level_1": {
+      "tier": "S+",
+      "reason_ru": "База выживания: ХП с каждым уровнем спасает от ваншотов на N3+."
+    },
+    "mana_per_level_1": {
+      "tier": "S+",
+      "reason_ru": "Быстрый проход к +1 жизни на T4; убирает нехватку маны в ранних залах."
+    },
+    "potion_recovery_1": {
+      "tier": "S+",
+      "reason_ru": "Усиливает все зелья на волнах и открывает ключевой узел T4."
+    },
+    "starting_life_1": {
+      "tier": "S+",
+      "reason_ru": "Мастхэв №1 (RU/EN): бесплатная жизнь экономит 600g и спасает от вайпа в рандом-пати!"
+    },
+    "potion_recovery_2": {
+      "tier": "A",
+      "reason_ru": "Сильный отхил на N4–N5 и шаг к T8."
+    },
+    "mana_per_level_2": {
+      "tier": "A",
+      "reason_ru": "Комфортный манапул для спама скиллами без траты слотов на реген."
+    },
+    "health_per_level_2": {
+      "tier": "A",
+      "reason_ru": "Отличная прибавка к ХП на высоких уровнях (суммарно +9 ХП/ур.)."
+    },
+    "max_life_1": {
+      "tier": "S+",
+      "reason_ru": "Мастхэв для N5 Кольяччи/Безумия: даёт СРАЗУ +1 к капе И +1 стартовую жизнь (+2 всего)!"
+    },
+    "cast_range_1": {
+      "tier": "A",
+      "reason_ru": "Безопасная дистанция каста и шаг к КДР T4."
+    },
+    "spell_amp_1": {
+      "tier": "A",
+      "reason_ru": "Ускоряет зачистку волн на магах (Гиро-маг, Вено, ДС, Тимбер, Лина)."
+    },
+    "cast_range_2": {
+      "tier": "A",
+      "reason_ru": "Суммарно +80 к дальности заклинаний — проще кайтить элиток."
+    },
+    "cooldown_1": {
+      "tier": "S+",
+      "reason_ru": "−5% КДР за 3 очка: ключевой стат режима, решает на кастерах и саппортах."
+    },
+    "spell_amp_2": {
+      "tier": "A",
+      "reason_ru": "Проход к огромному +50 AoE на T6."
+    },
+    "aoe_bonus_1": {
+      "tier": "S+",
+      "reason_ru": "Стоит 4 очка, но даёт +8–9% WR на AoE-героях (ДС, Тимбер, Гиро-маг, Вено, Кункка)!"
+    },
+    "spell_amp_3": {
+      "tier": "A",
+      "reason_ru": "Последний шаг к вампиризму заклинаниями T8."
+    },
+    "spell_lifesteal_1": {
+      "tier": "S+",
+      "reason_ru": "Король N4–N6 (CN NGA): в режиме нет Bottle — 8% маг-вампиризма дают бесконечный сустейн!"
+    },
+    "attack_damage_1": {
+      "tier": "A",
+      "reason_ru": "Для физ-керри (Лега, Снайпер, Муэрта, Тролль, Белка) — бери через бесплатный респек!"
+    },
+    "attack_speed_1": {
+      "tier": "A",
+      "reason_ru": "Хороший ДПС-темп на N1–N4 для автоатакеров."
+    },
+    "attack_damage_2": {
+      "tier": "A",
+      "reason_ru": "Проходной к дальности атаки T4."
+    },
+    "attack_range_1": {
+      "tier": "A",
+      "reason_ru": "+80 дальности рендж-керри (+4% WR на Снайпере/Муэрте/Белке); милишникам даёт лишь +40."
+    },
+    "attack_speed_2": {
+      "tier": "A",
+      "reason_ru": "Неплохой буст ДПС на пути к вампиризму T8."
+    },
+    "attack_damage_3": {
+      "tier": "B",
+      "reason_ru": "Плоский урон слабеет на N5–N6 против высокой брони, но нужен ради T8."
+    },
+    "attack_speed_pct_1": {
+      "tier": "A",
+      "reason_ru": "+5% к общей скорости атаки хорошо скейлится в лейте."
+    },
+    "lifesteal_1": {
+      "tier": "S+",
+      "reason_ru": "8% физ-вампиризма — обязателен для Леги, Снайпера, Тролля и Муэрты (меняй с Spells респеком!)."
+    },
+    "starting_gold_1": {
+      "tier": "B",
+      "reason_ru": "Приятные +25g на старте; качай ветку целиком в мид/лейте ради 4-го слота T8."
+    },
+    "shop_reroll_cost_1": {
+      "tier": "B",
+      "reason_ru": "Экономит золото на роллах в лейте."
+    },
+    "starting_gold_2": {
+      "tier": "B",
+      "reason_ru": "Суммарно +50g на старте; открывает доп. LTO на T4."
+    },
+    "lto_slot_1": {
+      "tier": "A",
+      "reason_ru": "+1 ограниченное предложение в лавке — чаще ловишь реликвии и скидки."
+    },
+    "free_reroll_2": {
+      "tier": "B",
+      "reason_ru": "Внимание: 1 бесплатный реролл НА ВСЮ ИГРУ (не на каждую лавку) — чисто проход к T8."
+    },
+    "starting_gold_3": {
+      "tier": "B",
+      "reason_ru": "+50g на старте (итого +100g) — быстрее покупаешь первый слот."
+    },
+    "free_reroll_3": {
+      "tier": "B",
+      "reason_ru": "Тоже 1 реролл на всю игру — берётся ради открытия 4-й колонки T8."
+    },
+    "shop_slot_1": {
+      "tier": "S+",
+      "reason_ru": "Топ-1 утилити в эндгейме (EN/CN): 4-я колонка лавки радикально ускоряет сборку реликвий!"
+    },
+    "luck_1": {
+      "tier": "TRAP",
+      "reason_ru": "Ловушка на старте (−2% WR в 87k игр): +4 удачи = лишь +1% на узкие роллы. Качай после 50+ очк.!"
+    },
+    "luck_2": {
+      "tier": "TRAP",
+      "reason_ru": "До 50 очков не окупается; возвращайся к ветке только для эндгейм-связки с Лавкой T8."
+    },
+    "luck_3": {
+      "tier": "B",
+      "reason_ru": "Проход к ×2 легендарным примочкам T4."
+    },
+    "legendary_augment_chance_1": {
+      "tier": "S+",
+      "reason_ru": "×2 шанс легендарных примочек! На 50+ очках — один из «трёх столпов» NGA для N5–N6."
+    },
+    "luck_4": {
+      "tier": "TRAP",
+      "reason_ru": "НИКОГДА не останавливайся на T5–T7 (−5.8% WR)! Качай T5–T7 только если сразу берёшь T8."
+    },
+    "luck_5": {
+      "tier": "TRAP",
+      "reason_ru": "Проходной к T8 — сам по себе даёт лишь +2% на казино/реролл примочек/снятие проклятий."
+    },
+    "luck_6": {
+      "tier": "TRAP",
+      "reason_ru": "Последний шаг к T8; суммарно +36 удачи дают 9% шанс снять проклятие Eldritch на N3+."
+    },
+    "augment_frequency_1": {
+      "tier": "S+",
+      "reason_ru": "Ключ NGA к N5–N6: +1 предмет с примочкой на каждом ролле ломает скейлинг в лейте!"
+    },
+    "discount_amount_1": {
+      "tier": "TRAP",
+      "reason_ru": "Ловушка при частичной прокачке (−2.7% WR): +1% скидки почти не ощущается без фулл-ветки."
+    },
+    "augment_cost_1": {
+      "tier": "TRAP",
+      "reason_ru": "Микро-экономия — ветку Скидок открывай целиком только на 80+ очках к Лавке T8."
+    },
+    "discount_amount_2": {
+      "tier": "B",
+      "reason_ru": "Проходной в эндгейме."
+    },
+    "life_cost_1": {
+      "tier": "TRAP",
+      "reason_ru": "Ловушка на старте: −15% экономит всего 90g с жизни, а Ресурсы T4 за те же 6 очк. дарят 600g!"
+    },
+    "augment_cost_2": {
+      "tier": "B",
+      "reason_ru": "Проходной к T8 в эндгейме."
+    },
+    "discount_amount_3": {
+      "tier": "A",
+      "reason_ru": "Ощутимые +3% к скидкам (итого +5% поверх базовой 22%)."
+    },
+    "augment_cost_3": {
+      "tier": "B",
+      "reason_ru": "Последний шаг к главному узлу T8."
+    },
+    "discount_item_1": {
+      "tier": "A",
+      "reason_ru": "+50% шанс доп. скидки при каждом обновлении — отлично раскрывается вместе с 4-й колонкой Лавки!"
+    },
+    "magic_resistance_1": {
+      "tier": "TRAP",
+      "reason_ru": "Худшая ветка на старте N1–N3 (−3.4% WR): +2% магреза почти не влияют на исход боя."
+    },
+    "movement_speed_1": {
+      "tier": "B",
+      "reason_ru": "+4 MS — единственный реально ценный стат ветки для доджа механик на N5+."
+    },
+    "armor_1": {
+      "tier": "TRAP",
+      "reason_ru": "+2 брони на N1–N3 слабее урона и лишней жизни; бери только на пути к MS T8."
+    },
+    "evasion_1": {
+      "tier": "TRAP",
+      "reason_ru": "4% уклонения за 3 очка не спасают от спеллов боссов — бери только на 95+ очках ради T8."
+    },
+    "movement_speed_2": {
+      "tier": "B",
+      "reason_ru": "Копим скорость передвижения под Кольяччи и Безумие."
+    },
+    "magic_resistance_2": {
+      "tier": "B",
+      "reason_ru": "Суммарно +6% магреза на пути к T8."
+    },
+    "movement_speed_3": {
+      "tier": "A",
+      "reason_ru": "Итого +12 плоской скорости передвижения — ощутимо проще бежать в луч света."
+    },
+    "movement_speed_pct_1": {
+      "tier": "A",
+      "reason_ru": "+5% к скорости (в сумме с +12 плоской) — берут на N5 Кольяччи/Insanity ради идеального доджа!"
+    }
+  },
+  "meta_hero_unlock_priority": [
+    {
+      "hero_id": "largo",
+      "tier": "S+",
+      "cost": 100,
+      "reason_ru": "Топ-1 винрейт режима (~63–72% WR по EN+CN): нереальный сустейн, контроль и баффы команде. Must-unlock №1!"
+    },
+    {
+      "hero_id": "venomancer",
+      "tier": "S+",
+      "cost": 100,
+      "reason_ru": "Самый стабильный герой для N4–N6 (CN NGA, ~57–61% WR): тащит волны и боссов даже без идеальных сувениров."
+    },
+    {
+      "hero_id": "void_spirit",
+      "tier": "S",
+      "cost": 100,
+      "reason_ru": "Любимец NGA на N5–N6: почти неубиваемый билд через КДР астрала и щиты — прощает ошибки на Кольяччи."
+    },
+    {
+      "hero_id": "muerta",
+      "tier": "A+",
+      "cost": 100,
+      "reason_ru": "Топ-1 выбор Reddit среди физ/маг-керри: чудовищный урон по волнам и боссам с реликвиями на проки."
+    },
+    {
+      "hero_id": "sniper",
+      "tier": "A",
+      "cost": 100,
+      "reason_ru": "Комфортнейший фарм N1–N4 с огромной дистанцией атаки (синергия с Attack T4). На N5–N6 слабее кастеров."
+    },
+    {
+      "hero_id": "troll_warlord",
+      "tier": "A",
+      "cost": 100,
+      "reason_ru": "Мощный соло-таргет ДПС по боссам и бессмертие от ульты; силён на N1–N4 с веткой Атаки."
+    },
+    {
+      "hero_id": "axe",
+      "tier": "A",
+      "cost": 100,
+      "reason_ru": "Надёжный фронтлайн-танк для рандом-пати: отлично держит пачки мобов и снимает фокус с керри."
+    },
+    {
+      "hero_id": "mirana",
+      "tier": "B",
+      "cost": 100,
+      "reason_ru": "Хорошая мобильность и маг/гибрид-урон, но требует точных сувениров — открывай после S/A-тиров."
+    },
+    {
+      "hero_id": "witch_doctor",
+      "tier": "B",
+      "cost": 100,
+      "reason_ru": "Сильный хил и Maledict по боссам, однако Largo и Venomancer стабильнее на высоких сложностях."
+    },
+    {
+      "hero_id": "shadow_fiend",
+      "tier": "B",
+      "cost": 100,
+      "reason_ru": "Взрывной маг-урон, но хрупкий — требует прокачанного дерева и аккуратного позиционирования."
+    },
+    {
+      "hero_id": "techies",
+      "tier": "C",
+      "cost": 100,
+      "reason_ru": "Фановый билд через Explosive Boots (-магрез), но низкий средний WR и сильная зависимость от рандома."
+    },
+    {
+      "hero_id": "kez",
+      "tier": "TRAP",
+      "cost": 100,
+      "reason_ru": "Не открывай рано! Худший винрейт по статистике (EN+CN): низкая выживаемость и просадка по броне мобов."
+    }
+  ],
+  "meta_farming_tips_ru": [
+    "🔮 Предсказания Оракула: трать даже старые камни ясновидения из 1-го Акта — с них падают по 75 или 150 шестерёнок без единого забега!",
+    "♻️ Бесплатный респек перед каждой игрой: всегда перекидывай очки «Заклинания ↔ Атака» под текущего героя — это даёт до +8–9% к шансу победы.",
+    "🏆 Первые победы на сложностях N1–N5 дают по +100 ⚙️ разово (+500 ⚙️ всего) — закрой сначала 6–12 очков дерева (Мощь T4 + Ресурсы T4), потом бери героев.",
+    "⚖️ Математика героев vs дерева: цена очка растёт как 20 + 2×N. На 41-м очке 1 очко стоит 100 ⚙️ — после 40 очков разблокировка любого героя дешевле одного таланта!",
+    "⚡ Где фармить (патч +10% за сложность): в соло с рандомами — быстрый N1 (Шут) без риска вайпа; в сыгранной пати — N2–N3 (+10–20% ⚙️ и +5% за каждого друга в пати, до +15%).",
+    "🚫 Главные ловушки старта: НЕ качай «Везение», «Скидки» и «Выживание» первыми 30 очками (−2%..−5.8% WR по 87 000 игр). Они раскрываются в эндгейме (50–100+ очк.)!"
+  ]
+}

@@ -1,0 +1,32 @@
+#pragma once
+
+#include "common.h"
+#include "db.h"
+
+namespace dh {
+
+struct UpdateInfo {
+    bool checked = false;
+    bool available = false;
+    std::string current_version = kAppVersion;
+    std::string latest_version = kAppVersion;
+    std::string release_url;
+    std::string download_url;
+    std::string asset_name;
+    double asset_size_mb = 0.0;
+    std::string notes;
+    std::string error;
+
+    json ToJson() const;
+};
+
+UpdateInfo CheckForUpdates(const std::string& repo = kGithubRepo, const std::string& curVer = kAppVersion);
+bool DownloadAndLaunchInstaller(const std::string& downloadUrl, const std::string& assetName, std::string& outErr);
+
+// Optional 🧠 AI Vision request via native WinHTTP (supports optional HTTP proxy, zero OpenSSL!)
+bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, int imgH,
+                             const GameDatabase& db, const json& runState, const Settings& settings,
+                             const std::string& scanId, const std::string& extraNote,
+                             json& outResult, std::string& outErr);
+
+}  // namespace dh

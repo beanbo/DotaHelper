@@ -1,0 +1,118 @@
+#pragma once
+
+#include "common.h"
+#include "db.h"
+#include "net_client.h"
+#include "system_tools.h"
+#include "vision.h"
+
+#include <atomic>
+#include <functional>
+#include <mutex>
+#include <set>
+#include <thread>
+
+namespace dh {
+
+class AppCore {
+public:
+    AppCore();
+    ~AppCore();
+
+    // Non-blocking startup: loads DB & CV templates on worker thread, starts Winsock2 server & live loop!
+    void Start(int portOverride = 0);
+    void Stop();
+
+    // Callbacks wired to the native Win32 UI window (notifies UI on state/live/update changes!)
+    std::function<void()> on_ui_changed;
+    std::function<void()> on_show_window;
+    std::function<void()> on_quit_app;
+
+    // Thread-safe accessors for native UI & HTTP endpoints
+    Settings GetSettings() const;
+    void UpdateSettings(const json& patch);
+    std::string GetDotaStatus() const;
+    std::string GetHeroName() const;
+    bool IsLivePaused() const { return live_paused_.load(); }
+    void ToggleLivePause();
+    int WsClientCount() const;
+    bool IsDbReady() const { return db_ready_.load(); }
+
+    PortStatus GetPortStatusCached(bool forceRefresh = false);
+    PortStatus PeekPortStatusCached() const { std::lock_guard<std::mutex> lk(cacheMu_); return port_cache_; }
+    PortStatus OpenPortUac();
+    std::vector<LanAddress> GetLanAddressesCached(bool forceRefresh = false);
+    std::vector<LanAddress> PeekLanAddressesCached() const { std::lock_guard<std::mutex> lk(cacheMu_); return addr_cache_; }
+    UpdateInfo GetUpdateInfo() const;
+    UpdateInfo CheckUpdatesNow();
+    bool InstallUpdateNow(const std::string& downloadUrl, const std::string& assetName, std::string& err);
+
+    json GetMetaTreeJson() const;
+    json SetMetaUnlocked(const std::vector<std::string>& ids);
+
+    json StateEnvelope() const;
+    json RunManualScan(const std::string& trigger, const std::string& userNote,
+                       const std::vector<uint8_t>* uploadedBytes, const std::string& engineOverride, std::string& outErr);
+    json AskAiWithFullContext(const std::string& userNote, std::string& outErr);
+    void TriggerHotkeyScan();
+
+    // Used internally by HTTP handler
+    const GameDatabase& Db() const { return db_; }
+    RunStateStore& RunStore() { return run_store_; }
+    void BroadcastWs(const std::string& event, const json& data);
+    void NotifyUi();
+
+private:
+    mutable std::mutex settingsMu_;
+    Settings settings_;
+
+    GameDatabase db_;
+    LocalBitmapVision vision_;
+    RunStateStore run_store_;
+    MetaProgressStore meta_store_;
+    std::atomic<bool> db_ready_{false};
+
+    mutable std::mutex liveMu_;
+    std::string dota_status_ = "waiting_dota";  // waiting_dota | in_menu | in_game
+    RgbaImage last_live_img_;
+    std::string last_live_sig_;
+    std::string last_modal_sig_;
+    std::string ai_pinned_sig_;
+    std::set<std::string> prev_live_souvs_;
+    int live_tick_count_ = 0;
+
+    std::atomic<bool> live_paused_{false};
+    std::atomic<bool> scanning_{false};
+    std::mutex scanMu_;
+
+    mutable std::mutex cacheMu_;
+    PortStatus port_cache_;
+    double port_cache_ts_ = -1000.0;
+    std::vector<LanAddress> addr_cache_;
+    double addr_cache_ts_ = -1000.0;
+    UpdateInfo update_info_;
+
+    // Winsock2 HTTP + WebSocket server
+    std::atomic<bool> running_{false};
+    uintptr_t listen_sock_ = (uintptr_t)(~0ull);
+    std::thread init_thread_;
+    std::thread accept_thread_;
+    std::thread live_thread_;
+
+    mutable std::mutex wsMu_;
+    std::vector<uintptr_t> ws_clients_;
+
+    void InitWorker();
+    void AcceptLoop();
+    void LiveWatchLoop();
+    void RunLiveTick();
+    void HandleClientSocket(uintptr_t sock);
+    void HandleHttp(uintptr_t sock, const std::string& method, const std::string& rawTarget,
+                    const std::map<std::string, std::string>& headers, const std::string& body);
+    void HandleWebSocket(uintptr_t sock, const std::string& wsKey);
+
+    std::string ModalSignature(const LocalDetection& det) const;
+    std::string FullSignature(const std::string& status, const LocalDetection& det) const;
+};
+
+}  // namespace dh

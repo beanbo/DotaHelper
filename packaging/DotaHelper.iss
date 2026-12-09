@@ -1,7 +1,7 @@
-; Inno Setup 6 Russian Installer for DotaHelper — Балаган безумия
+; Inno Setup 6 Russian Installer for DotaHelper v2.0 (Pure C++20 Native Edition)
 #define MyAppName "DotaHelper"
 #define MyAppTitle "DotaHelper — Балаган безумия"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "beanbo"
 #define MyAppURL "https://github.com/beanbo/DotaHelper"
 #define MyAppExeName "DotaHelper.exe"
@@ -40,8 +40,28 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "desktopicon"; Description: "Создать значок на рабочем столе"; GroupDescription: "Дополнительные значки:"; Flags: checkedonce
 Name: "autostart"; Description: "Запускать DotaHelper автоматически вместе с Windows (свёрнутым в трей)"; GroupDescription: "Автозагрузка:"; Flags: unchecked
 
+[InstallDelete]
+; Clean up leftover Python v1 _internal directory when upgrading from v1.0.0 -> v2.0.0!
+Type: filesandordirs; Name: "{app}\_internal"
+
 [Files]
-Source: "..\dist\DotaHelper\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Standalone native C++20 binary (1.5 MB, static CRT, zero external DLLs!)
+Source: "..\native\build\Release\DotaHelper.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Phone Live HUD PWA assets
+Source: "..\web\index.html"; DestDir: "{app}\web"; Flags: ignoreversion
+Source: "..\web\app.js"; DestDir: "{app}\web"; Flags: ignoreversion
+Source: "..\web\styles.css"; DestDir: "{app}\web"; Flags: ignoreversion
+Source: "..\web\manifest.webmanifest"; DestDir: "{app}\web"; Flags: ignoreversion
+Source: "..\web\sw.js"; DestDir: "{app}\web"; Flags: ignoreversion
+Source: "..\web\icon-192.png"; DestDir: "{app}\web"; Flags: ignoreversion
+Source: "..\web\icon-512.png"; DestDir: "{app}\web"; Flags: ignoreversion
+; App icon assets
+Source: "..\assets\dota_helper.png"; DestDir: "{app}\assets"; Flags: ignoreversion
+; Official Dark Carnival DB, Meta Rules, Gold OCR Atlas & Pre-extracted PNG Icons
+Source: "..\data\dark_carnival_db.json"; DestDir: "{app}\data"; Flags: ignoreversion
+Source: "..\data\meta_rules.json"; DestDir: "{app}\data"; Flags: ignoreversion
+Source: "..\data\gold_digits.bin"; DestDir: "{app}\data"; Flags: ignoreversion
+Source: "..\data\icons\*"; DestDir: "{app}\data\icons"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#MyAppTitle}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"

@@ -6,6 +6,7 @@ __pycache__/
 .env
 build/
 dist/
+native/build/
 data/settings.json
 data/run_state.json
 data/meta_progress.json
