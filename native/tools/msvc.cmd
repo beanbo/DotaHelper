@@ -12,4 +12,5 @@ if not defined VSDIR (
 )
 call "%VSDIR%\Common7\Tools\VsDevCmd.bat" -arch=amd64 -host_arch=amd64 -no_logo >nul
 if errorlevel 1 exit /b 1
+chcp 65001 >nul
 %*
