@@ -288,14 +288,15 @@ void ReadSkillPips(const RgbaImage& img, std::vector<int>& levels, bool& ready) 
     ready = (goldUpPx >= 95 && sumLvl < 15);
 }
 
-bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, const std::vector<float>& atlas,
+bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, int minDigitX, const std::vector<float>& atlas,
                     int& outVal, int& outDigits, float& outConf) {
     outVal = -1; outDigits = 0; outConf = 0.0f;
     if (atlas.size() < 10 * 192) return false;
 
     std::vector<int> vis((size_t)mw * mh, 0);
     struct Comp { int x, y, w, h, area; };
-    std::vector<Comp> comps;
+    std::vector<Comp> rawComps;
+    int coinRight = minDigitX;
 
     for (int sy = 0; sy < mh; sy++) {
         for (int sx = 0; sx < mw; sx++) {
@@ -319,11 +320,39 @@ bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, const std:
                 }
             }
             int cw = maxx - minx + 1, ch = maxy - miny + 1;
-            if (minx >= 9 && ch >= 9 && ch <= 18 && cw >= 3 && cw <= 12 && area >= 16)
-                comps.push_back({minx, miny, cw, ch, area});
+            // Wide gold blob on the left half is the stacked-coins icon — exclude anything at/left of it!
+            if (cw >= 13 && cw <= 28 && ch >= 8 && ch <= 18 && minx < mw / 2) {
+                coinRight = std::max(coinRight, maxx + 2);
+                continue;
+            }
+            bool okSize = (ch >= 9 && ch <= 19 &&
+                           ((cw >= 3 && cw <= 12 && area >= 16) ||
+                            (cw == 2 && ch >= 10 && area >= 12)));  // allow thin '1' digit!
+            if (okSize) rawComps.push_back({minx, miny, cw, ch, area});
         }
     }
-    if (comps.empty() || comps.size() > 6) return false;
+
+    std::vector<Comp> comps;
+    for (const auto& c : rawComps) {
+        if (c.x >= coinRight) comps.push_back(c);
+    }
+    if (comps.empty() || comps.size() > 5) return false;
+
+    // Filter out vertical outliers (sparkle/border dots far above/below the gold text baseline)
+    if (comps.size() >= 2) {
+        std::vector<int> ys;
+        ys.reserve(comps.size());
+        for (const auto& c : comps) ys.push_back(c.y);
+        std::sort(ys.begin(), ys.end());
+        int medY = ys[ys.size() / 2];
+        std::vector<Comp> aligned;
+        for (const auto& c : comps) {
+            if (std::abs(c.y - medY) <= 4) aligned.push_back(c);
+        }
+        comps = std::move(aligned);
+        if (comps.empty() || comps.size() > 5) return false;
+    }
+
     std::sort(comps.begin(), comps.end(), [](const Comp& a, const Comp& b) { return a.x < b.x; });
 
     std::string digits;
@@ -347,13 +376,15 @@ bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, const std:
             float sc = DotProd(atlas.data() + d * 192, canvas, 192);
             if (sc > bestSc) { bestSc = sc; bestD = d; }
         }
-        if (bestSc < 0.40f) return false;
+        if (bestSc < 0.42f) return false;
         digits.push_back((char)('0' + bestD));
         confSum += bestSc;
     }
     if (digits.size() > 1 && digits[0] == '0') return false;
     try {
-        outVal = std::stoi(digits);
+        int val = std::stoi(digits);
+        if (val < 0 || val > 25000) return false;
+        outVal = val;
         outDigits = (int)digits.size();
         outConf = confSum / (float)digits.size();
         return true;
@@ -362,9 +393,10 @@ bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, const std:
     }
 }
 
-int ReadGold(const RgbaImage& img, const std::vector<float>& atlas) {
-    if (atlas.size() < 10 * 192 || img.w < 1274 || img.h < 782) return -1;
-    const int x0 = 1198, y0 = 748, mw = 76, mh = 34;
+int ReadGoldBox(const RgbaImage& img, int x0, int y0, int mw, int mh, int minDigitX,
+                const std::vector<float>& atlas, float& outConf) {
+    outConf = 0.0f;
+    if (atlas.size() < 10 * 192 || x0 < 0 || y0 < 0 || x0 + mw > img.w || y0 + mh > img.h) return -1;
     std::vector<uint8_t> m1((size_t)mw * mh, 0), m2((size_t)mw * mh, 0);
     for (int y = 0; y < mh; y++) {
         const uint8_t* row = img.bgra.data() + ((size_t)(y0 + y) * img.w + x0) * 4;
@@ -381,12 +413,29 @@ int ReadGold(const RgbaImage& img, const std::vector<float>& atlas) {
     }
     int v1 = -1, n1 = 0, v2 = -1, n2 = 0;
     float c1 = 0.0f, c2 = 0.0f;
-    bool ok1 = DecodeGoldMask(m1, mw, mh, atlas, v1, n1, c1);
-    bool ok2 = DecodeGoldMask(m2, mw, mh, atlas, v2, n2, c2);
-    if (!ok1) return ok2 ? v2 : -1;
-    if (!ok2) return v1;
-    if (n2 > n1 || (n2 == n1 && c2 > c1 + 0.08f)) return v2;
+    bool ok1 = DecodeGoldMask(m1, mw, mh, minDigitX, atlas, v1, n1, c1);
+    bool ok2 = DecodeGoldMask(m2, mw, mh, minDigitX, atlas, v2, n2, c2);
+    if (!ok1) {
+        if (ok2) { outConf = c2; return v2; }
+        return -1;
+    }
+    if (!ok2) { outConf = c1; return v1; }
+    // Only let loose/shimmer mask m2 add a digit if its confidence is genuinely high (guards against hover/coin blobs!)
+    if ((n2 == n1 + 1 && c2 >= 0.72f && c2 >= c1 - 0.02f) || (n2 == n1 && c2 > c1 + 0.08f)) {
+        outConf = c2;
+        return v2;
+    }
+    outConf = c1;
     return v1;
+}
+
+int ReadGold(const RgbaImage& img, const std::vector<float>& atlas, float& outConf) {
+    return ReadGoldBox(img, 1198, 748, 76, 34, 9, atlas, outConf);
+}
+
+int ReadShopFooterGold(const RgbaImage& img, const std::vector<float>& atlas, float& outConf) {
+    // Bottom-center Shop footer gold counter ([coins] 905) on clean dark slate background, never obscured by clicking bottom-right Shop button!
+    return ReadGoldBox(img, 445, 628, 95, 36, 26, atlas, outConf);
 }
 
 int DetectHudLives(const RgbaImage& img) {
@@ -919,7 +968,8 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
     }
 
     // 2. HUD Gold, 6-slot Inventory, Owned Souvenirs, Skill Pips
-    det.gold = ReadGold(img, gold_atlas_);
+    float hudGoldConf = 0.0f;
+    det.gold = ReadGold(img, gold_atlas_, hudGoldConf);
 
     for (int row = 0; row < 2; row++) {
         for (int col = 0; col < 3; col++) {
@@ -1133,6 +1183,14 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
 
         if (det.shop_columns.size() >= 2) {
             det.screen_type = "shop";
+            // Cross-check / recover gold from the clean dark-background Shop footer bar (never obscured when clicking the bottom-right Shop button!)
+            float shopGoldConf = 0.0f;
+            int shopGold = ReadShopFooterGold(img, gold_atlas_, shopGoldConf);
+            if (shopGold >= 0 && shopGoldConf >= 0.60f) {
+                if (det.gold < 0 || (shopGold != det.gold && shopGoldConf >= hudGoldConf - 0.06f)) {
+                    det.gold = shopGold;
+                }
+            }
             // LTO item or souvenir (single-pass sweep without redundant overlapping dy!)
             float ltoMn = 0, ltoSd = 0; uint8_t ltoMx = 0;
             PatchStats(img, 822, 244, 882, 344, ltoMn, ltoSd, ltoMx);

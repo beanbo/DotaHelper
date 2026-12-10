@@ -1597,13 +1597,31 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             topPick = top["name"];
             int p0 = top["price"].is_number_integer() ? top["price"].get<int>() : 0;
             int p1 = (buyable.size() >= 2 && buyable[1]["price"].is_number_integer()) ? buyable[1]["price"].get<int>() : 0;
-            if (buyable.size() >= 2 && (gold < 0 || gold >= p0 + p1)) {
-                headline = std::string(Tr(lang, "Бери ", "Buy ", "购买 ", "購買 ")) + top.value("name", "") +
-                           Tr(lang, " и ", " & ", " 和 ", " 與 ") + buyable[1].value("name", "");
-            } else {
+            if (gold < 0) {
+                // Unknown gold on frame: NEVER blindly combine 2 expensive items — show #1 with its price!
                 headline = p0 > 0
-                               ? (std::string(Tr(lang, "Бери ", "Buy ", "购买 ", "購買 ")) + top.value("name", "") + " (" + std::to_string(p0) + "g)")
-                               : (std::string(Tr(lang, "Бери ", "Buy ", "购买 ", "購買 ")) + top.value("name", ""));
+                               ? (std::string(Tr(lang, "Приоритет: ", "Top pick: ", "首选：", "首選：")) + top.value("name", "") + " (" + std::to_string(p0) + "g)")
+                               : (std::string(Tr(lang, "Приоритет: ", "Top pick: ", "首选：", "首選：")) + top.value("name", ""));
+                nextSteps.push_back(std::string(Tr(lang, "Купи ", "Buy ", "购买 ", "購買 ")) + top.value("name", "") +
+                                    (p0 > 0 ? (" (" + std::to_string(p0) + "g)") : "") +
+                                    Tr(lang, " — или закрепи 📌, если не хватает золота.", " — or Pin 📌 if short on gold.", "——钱不够就先锁定 📌。", "——錢不夠就先鎖定 📌。"));
+            } else {
+                if (buyable.size() >= 2 && p0 > 0 && p1 > 0 && gold >= p0 + p1) {
+                    headline = std::string(Tr(lang, "Бери ", "Buy ", "购买 ", "購買 ")) + top.value("name", "") +
+                               Tr(lang, " и ", " & ", " 和 ", " 與 ") + buyable[1].value("name", "");
+                } else {
+                    headline = p0 > 0
+                                   ? (std::string(Tr(lang, "Бери ", "Buy ", "购买 ", "購買 ")) + top.value("name", "") + " (" + std::to_string(p0) + "g)")
+                                   : (std::string(Tr(lang, "Бери ", "Buy ", "购买 ", "購買 ")) + top.value("name", ""));
+                }
+                int stepSpend = 0;
+                for (size_t i = 0; i < buyable.size() && i < 2; i++) {
+                    int pr = buyable[i]["price"].is_number_integer() ? buyable[i]["price"].get<int>() : 0;
+                    if (i > 0 && stepSpend + pr > gold) break;
+                    stepSpend += pr;
+                    nextSteps.push_back(std::string(Tr(lang, "Купи ", "Buy ", "购买 ", "購買 ")) + buyable[i].value("name", "") +
+                                        (pr > 0 ? (" (" + std::to_string(pr) + "g)") : ""));
+                }
             }
             summary = top.value("reason", "");
             rerollReason = Tr(lang,
@@ -1611,8 +1629,6 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                               "Shop already has priority items for your build.",
                               "当前商店已有契合你出装的优先商品。",
                               "目前商店已有契合你出裝的優先商品。");
-            for (size_t i = 0; i < buyable.size() && i < 2; i++)
-                nextSteps.push_back(std::string(Tr(lang, "Купи ", "Buy ", "购买 ", "購買 ")) + buyable[i].value("name", ""));
             if (!topPinName.empty())
                 nextSteps.push_back(std::string(Tr(lang, "📌 Закрепи колонку «", "📌 Pin column \"", "📌 锁定「", "📌 鎖定「")) + topPinName +
                                     Tr(lang, "» на следующий раунд.", "\" for the next round.", "」栏位留到下回合。", "」欄位留到下回合。"));

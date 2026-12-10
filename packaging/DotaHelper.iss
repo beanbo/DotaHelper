@@ -1,6 +1,6 @@
 ; Inno Setup 6 Multi-Language Installer (EN / RU / zh-CN / zh-TW) for DotaHelper v2.3 (Pure C++20 Native Edition)
 #define MyAppName "DotaHelper"
-#define MyAppVersion "2.3.1"
+#define MyAppVersion "2.3.2"
 #define MyAppPublisher "beanbo"
 #define MyAppURL "https://github.com/beanbo/DotaHelper"
 #define MyAppExeName "DotaHelper.exe"
