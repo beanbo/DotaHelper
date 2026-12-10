@@ -229,10 +229,10 @@
     ],
     "axe": [
       "item_dc_giants_ring",
+      "item_dc_vermillion_robe",
       "item_ristuls_devotion",
       "item_treads_of_ermacor",
       "item_shivas_guard",
-      "item_crimson_guard",
       "item_dc_havoc_hammer"
     ],
     "kunkka": [
@@ -373,7 +373,7 @@
     ],
     "windrunner": [
       "item_satanic",
-      "item_slippers_of_the_abyss",
+      "item_treads_of_ermacor",
       "item_hydras_breath",
       "item_skadi",
       "item_dc_ballista",
@@ -450,6 +450,22 @@
       "item_shivas_guard",
       "item_octarine_core",
       "item_dc_spell_prism"
+    ],
+    "bex": [
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_octarine_core",
+      "item_dc_arcanists_armor",
+      "item_dc_force_boots",
+      "item_dc_spell_prism"
+    ],
+    "dawnbreaker": [
+      "item_ristuls_devotion",
+      "item_dc_vermillion_robe",
+      "item_treads_of_ermacor",
+      "item_assault",
+      "item_satanic",
+      "item_dc_paladin_sword"
     ]
   },
   "hero_s_tier_souvenirs": {
@@ -605,6 +621,18 @@
       "item_dark_carnival_relic_pyromancers_flint",
       "item_dark_carnival_relic_fatespinners_threads",
       "item_dark_carnival_relic_false_prophets_manuscripts"
+    ],
+    "bex": [
+      "item_dark_carnival_relic_engorgers_orb",
+      "item_dark_carnival_relic_bloated_bilesac",
+      "item_dark_carnival_relic_curse_whistle",
+      "item_dark_carnival_relic_fertile_wraps"
+    ],
+    "dawnbreaker": [
+      "item_dark_carnival_relic_sunward_armor",
+      "item_dark_carnival_relic_solar_battery",
+      "item_dark_carnival_relic_pulsar_explosion",
+      "item_dark_carnival_relic_gleaming_hammer"
     ]
   },
   "souvenir_build_synergies": {
@@ -663,6 +691,43 @@
     "item_dark_carnival_relic_aggrons_lucky_tibia": [
       "item_dc_spell_prism",
       "item_octarine_core"
+    ],
+    "item_dark_carnival_relic_engorgers_orb": [
+      "item_bloodstone",
+      "item_dc_spell_prism",
+      "item_dc_arcanists_armor"
+    ],
+    "item_dark_carnival_relic_bloated_bilesac": [
+      "item_aghanims_shard",
+      "item_shivas_guard",
+      "item_dc_timeless_relic"
+    ],
+    "item_dark_carnival_relic_curse_whistle": [
+      "item_octarine_core",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_fertile_wraps": [
+      "item_dc_havoc_hammer",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_sunward_armor": [
+      "item_dc_vermillion_robe",
+      "item_dc_paladin_sword",
+      "item_greater_crit"
+    ],
+    "item_dark_carnival_relic_solar_battery": [
+      "item_satanic",
+      "item_assault",
+      "item_dc_vindicators_axe"
+    ],
+    "item_dark_carnival_relic_pulsar_explosion": [
+      "item_dc_spell_prism",
+      "item_shivas_guard",
+      "item_dc_arcanists_armor"
+    ],
+    "item_dark_carnival_relic_gleaming_hammer": [
+      "item_dc_spell_prism",
+      "item_dc_timeless_relic"
     ]
   },
   "universal_meta_souvenirs": {
@@ -978,6 +1043,20 @@
       "aoe": 1,
       "support": 3,
       "role": "Саппорт / Сейв и хил"
+    },
+    "bex": {
+      "tank": 2,
+      "dps": 2,
+      "aoe": 3,
+      "support": 2,
+      "role": "АоЕ-кастер / Фронт-ужас"
+    },
+    "dawnbreaker": {
+      "tank": 3,
+      "dps": 2,
+      "aoe": 3,
+      "support": 2,
+      "role": "Танк / АоЕ-брузер и хил"
     }
   },
   "hero_meta_tier": {
@@ -1034,16 +1113,16 @@
       "score": 10
     },
     "ursa": {
-      "label": "A-тир",
-      "score": 10
+      "label": "A · Глава 2",
+      "score": 12
     },
     "dazzle": {
-      "label": "A-тир",
-      "score": 10
+      "label": "A+ · Глава 2",
+      "score": 14
     },
     "mars": {
-      "label": "A-тир",
-      "score": 9
+      "label": "A+ · Глава 2",
+      "score": 14
     },
     "troll_warlord": {
       "label": "A-тир",
@@ -1052,9 +1131,63 @@
     "sniper": {
       "label": "A-тир",
       "score": 8
+    },
+    "dawnbreaker": {
+      "label": "S-тир · Глава 2",
+      "score": 17
+    },
+    "bex": {
+      "label": "S-тир · Новинка",
+      "score": 16
+    },
+    "invoker": {
+      "label": "A+ · Глава 2",
+      "score": 13
+    },
+    "windrunner": {
+      "label": "A · Глава 2",
+      "score": 12
+    },
+    "oracle": {
+      "label": "A · Глава 2",
+      "score": 12
+    },
+    "keeper_of_the_light": {
+      "label": "A · Глава 2",
+      "score": 12
+    },
+    "spirit_breaker": {
+      "label": "A · Глава 2",
+      "score": 11
+    },
+    "arc_warden": {
+      "label": "A · Глава 2",
+      "score": 11
+    },
+    "marci": {
+      "label": "A-тир",
+      "score": 11
+    },
+    "snapfire": {
+      "label": "A-тир",
+      "score": 11
+    },
+    "void_spirit": {
+      "label": "S-тир (Безумие)",
+      "score": 16
+    },
+    "mirana": {
+      "label": "B-тир",
+      "score": 9
+    },
+    "kez": {
+      "label": "C-тир",
+      "score": 6
     }
   },
   "tank_priority_items": [
+    "item_dc_arcanists_armor",
+    "item_dc_vermillion_robe",
     "item_assault",
     "item_berserkers_sabatons",
     "item_bloodstone",
@@ -1090,7 +1223,9 @@
     "item_mjollnir",
     "item_monkey_king_bar",
     "item_moon_shard",
-    "item_watchers_gaze"
+    "item_watchers_gaze",
+    "item_dc_apex",
+    "item_dc_vindicators_axe"
   ],
   "hero_skill_plans": {
     "legion_commander": {
@@ -1901,6 +2036,62 @@
         "E": "Resonant Pulse — огромный физический щит от толпы!",
         "R": "Astral Step — мобильность, криты и моментальный пролёт сквозь волны"
       }
+    },
+    "bex": {
+      "tank": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "dps": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "balanced": [
+        "E",
+        "Q",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "reasons": {
+        "Q": "Рут по области и спавн Вселенских ужасов, которые танкуют крипов и наносят маг. урон",
+        "W": "Стягивает пачку врагов к союзнику, замедляет и раскрывает невидимость",
+        "E": "Главный постоянный АоЕ-урон (в ульте бьёт по кругу и хилит через Bloodstone / Curse Whistle)",
+        "R": "Огромный барьер 600–1800, свободное движение, АоЕ-укусы и поглощение Engorge"
+      }
+    },
+    "dawnbreaker": {
+      "tank": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "dps": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "balanced": [
+        "Q",
+        "E",
+        "W"
+      ],
+      "one_point_early": [
+        "Q",
+        "W",
+        "E"
+      ],
+      "reasons": {
+        "Q": "Главный АоЕ-урон, криты и стан по толпам крипов (синергия с Sunward Armor)",
+        "W": "Мобильность, поджог земли и быстрый уход от опасных атак босса",
+        "E": "Мощный встроенный крит и массовый отхил себе и союзникам (синергия с Solar Battery)",
+        "R": "Глобальный сейв, сильный массовый хил и оглушение по всей арене"
+      }
     }
   },
   "default_trash_items": [
@@ -1940,7 +2131,10 @@
     "item_treads_of_ermacor",
     "item_vanguard",
     "item_vladmir",
-    "item_wind_waker"
+    "item_wind_waker",
+    "item_dc_vermillion_robe",
+    "item_dc_arcanists_armor",
+    "item_dc_apex"
   ],
   "early_survival_components": [
     "item_belt_of_strength",
@@ -2050,7 +2244,11 @@
     "item_bloodstone": "Вампиризм скиллами",
     "item_hurricane_pike": "Дальность и кайт",
     "item_skadi": "Статы и слоу босса",
-    "item_guardian_greaves": "Отхил команды"
+    "item_guardian_greaves": "Отхил команды",
+    "item_dc_apex": "+75 к основному атрибуту (+40 ун.)",
+    "item_dc_arcanists_armor": "Мега-щит команде + возврат 25% урона",
+    "item_dc_vermillion_robe": "Топ-броня танка: блок от HP + Burn",
+    "item_dc_vindicators_axe": "+100 АС, вампиризм и +20 брони в стане"
   },
   "meta_recommended_order": [
     "primary_stat_1",
@@ -2397,37 +2595,97 @@
       "hero_id": "venomancer",
       "tier": "S+",
       "cost": 100,
-      "reason_ru": "Самый стабильный герой для N4–N6 (CN NGA, ~57–61% WR): тащит волны и боссов даже без идеальных сувениров."
+      "reason_ru": "Самый стабильный герой для N4–Безумия (CN NGA, ~57–61% WR): тащит волны и боссов даже без идеальных сувениров."
+    },
+    {
+      "hero_id": "dawnbreaker",
+      "tier": "S",
+      "cost": 100,
+      "reason_ru": "Новинка 2-й главы: мощный фронтлайн-танк с командным хилом, 17% контратаками Starbreaker (Sunward Armor) и сборкой через Vermillion Robe."
     },
     {
       "hero_id": "void_spirit",
       "tier": "S",
       "cost": 100,
-      "reason_ru": "Любимец NGA на N5–N6: почти неубиваемый билд через КДР астрала и щиты — прощает ошибки на Кольяччи."
+      "reason_ru": "Любимец NGA на N5–Безумии: почти неубиваемый билд через КДР астрала и щиты — прощает ошибки на Кольяччи."
     },
     {
       "hero_id": "muerta",
       "tier": "A+",
       "cost": 100,
-      "reason_ru": "Топ-1 выбор Reddit среди физ/маг-керри: чудовищный урон по волнам и боссам с реликвиями на проки."
+      "reason_ru": "Топ-1 выбор среди физ/маг-керри: чудовищный урон по волнам и боссам с реликвиями на проки и продлением ульты."
+    },
+    {
+      "hero_id": "mars",
+      "tier": "A+",
+      "cost": 100,
+      "reason_ru": "Глава 2: крепкий танк-инициатор с ареной, отхилом через God's Rebuke и доступом к новой реликвии Vermillion Robe."
+    },
+    {
+      "hero_id": "dazzle",
+      "tier": "A+",
+      "cost": 100,
+      "reason_ru": "Глава 2: сильнейший командный хил, снижение брони и спасение от ваншотов на Арлекине и Короле кукол."
     },
     {
       "hero_id": "sniper",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Комфортнейший фарм N1–N4 с огромной дистанцией атаки (синергия с Attack T4). На N5–N6 слабее кастеров."
+      "reason_ru": "Комфортнейший фарм N1–N4 с огромной дистанцией атаки (синергия с веткой Атаки). На Безумии уязвимее танков/кастеров."
     },
     {
       "hero_id": "troll_warlord",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Мощный соло-таргет ДПС по боссам и бессмертие от ульты; силён на N1–N4 с веткой Атаки."
+      "reason_ru": "Мощный соло-таргет ДПС по боссам и бессмертие от ульты; силён с веткой Атаки и Vindicator's Axe."
     },
     {
       "hero_id": "axe",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Надёжный фронтлайн-танк для рандом-пати: отлично держит пачки мобов и снимает фокус с керри."
+      "reason_ru": "Надёжный фронтлайн-танк для рандом-пати: с новой реликвией Vermillion Robe стал ещё живучее в толпе."
+    },
+    {
+      "hero_id": "invoker",
+      "tier": "A",
+      "cost": 100,
+      "reason_ru": "Глава 2: огромный арсенал АоЕ-контроля и маг. урона, но требователен к исполнению и артефактам на КДР."
+    },
+    {
+      "hero_id": "ursa",
+      "tier": "A",
+      "cost": 100,
+      "reason_ru": "Глава 2: зверский урон по боссам через Fury Swipes и ульта на 80% снижения урона — хорош на Кольяччи."
+    },
+    {
+      "hero_id": "windrunner",
+      "tier": "A",
+      "cost": 100,
+      "reason_ru": "Глава 2: огромный соло-ДПС по боссу с Focus Fire и аурой уклонения на всю команду (Bladed Fletchettes)."
+    },
+    {
+      "hero_id": "oracle",
+      "tier": "A",
+      "cost": 100,
+      "reason_ru": "Глава 2: мощный точечный сейв (False Promise) и отражение урона с Fate's Edict — ценен в пати на высоких сложностях."
+    },
+    {
+      "hero_id": "keeper_of_the_light",
+      "tier": "B+",
+      "cost": 100,
+      "reason_ru": "Глава 2: бесконечная мана, сброс КД союзникам и сильная зачистка волн через Illuminate."
+    },
+    {
+      "hero_id": "spirit_breaker",
+      "tier": "B+",
+      "cost": 100,
+      "reason_ru": "Глава 2: мобильный танк с башами и сопротивлением эффектам, хорош против элиток."
+    },
+    {
+      "hero_id": "arc_warden",
+      "tier": "B+",
+      "cost": 100,
+      "reason_ru": "Глава 2: удвоение предметов и сильный скейл в лейт, но требует микроконтроля."
     },
     {
       "hero_id": "mirana",
@@ -2436,31 +2694,32 @@
       "reason_ru": "Хорошая мобильность и маг/гибрид-урон, но требует точных сувениров — открывай после S/A-тиров."
     },
     {
-      "hero_id": "witch_doctor",
+      "hero_id": "marci",
       "tier": "B",
       "cost": 100,
-      "reason_ru": "Сильный хил и Maledict по боссам, однако Largo и Venomancer стабильнее на высоких сложностях."
+      "reason_ru": "Отличный бафф вампиризма союзнику и урон по боссу, но уязвима в плотных волнах без жирных артефактов."
     },
     {
-      "hero_id": "shadow_fiend",
+      "hero_id": "snapfire",
       "tier": "B",
       "cost": 100,
-      "reason_ru": "Взрывной маг-урон, но хрупкий — требует прокачанного дерева и аккуратного позиционирования."
+      "reason_ru": "Хороший АоЕ-прокаст и дальний урон ультой, но на высоких сложностях проигрывает Лине и Гиро."
     },
     {
       "hero_id": "techies",
       "tier": "C",
       "cost": 100,
-      "reason_ru": "Фановый билд через Explosive Boots (-магрез), но низкий средний WR и сильная зависимость от рандома."
+      "reason_ru": "Фановый билд через мины, но низкий средний WR и сильная зависимость от рандома сувениров."
     },
     {
       "hero_id": "kez",
       "tier": "TRAP",
       "cost": 100,
-      "reason_ru": "Не открывай рано! Худший винрейт по статистике (EN+CN): низкая выживаемость и просадка по броне мобов."
+      "reason_ru": "Не открывай рано! Низкий винрейт по статистике (EN+CN): слабая выживаемость и просадка по броне мобов."
     }
   ],
   "meta_farming_tips_ru": [
+    "Патч 10.12 (Глава 2): Bex & Bogg доступна сразу бесплатно (отличный АоЕ-кастер/фронт через Bloodstone), а за сложность выше 1-й дают +10% шестерёнок за каждый уровень (Арлекин / Король кукол / Безумие).",
     "🔮 Предсказания Оракула: трать даже старые камни ясновидения из 1-го Акта — с них падают по 75 или 150 шестерёнок без единого забега!",
     "♻️ Бесплатный респек перед каждой игрой: всегда перекидывай очки «Заклинания ↔ Атака» под текущего героя — это даёт до +8–9% к шансу победы.",
     "🏆 Первые победы на сложностях N1–N5 дают по +100 ⚙️ разово (+500 ⚙️ всего) — закрой сначала 6–12 очков дерева (Мощь T4 + Ресурсы T4), потом бери героев.",

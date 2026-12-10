@@ -250,7 +250,8 @@ json BuildTarget6Slots(const GameDatabase& db, const std::string& heroId,
         };
         if (curSurv() < minSurv) {
             static const char* kSurvPool[] = {
-                "item_ristuls_devotion", "item_dc_giants_ring", "item_satanic", "item_assault",
+                "item_ristuls_devotion", "item_dc_vermillion_robe", "item_dc_arcanists_armor",
+                "item_dc_giants_ring", "item_satanic", "item_assault",
                 "item_slippers_of_the_abyss", "item_treads_of_ermacor", "item_berserkers_sabatons",
                 "item_dc_minotaur_horn", "item_dc_paladin_sword", "item_shivas_guard",
                 "item_skadi", "item_bloodstone", "item_necronomicon_4",

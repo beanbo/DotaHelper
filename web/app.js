@@ -956,8 +956,9 @@ function renderDifficulty() {
   const cur = state.run?.difficulty || 1;
   const el = document.getElementById("difficultySelector");
   if (!el) return;
-  el.innerHTML = [1, 2, 3, 4, 5]
-    .map((d) => `<button type="button" class="diff-btn ${d === cur ? "active" : ""}" onclick="setDifficulty(${d})">${d}</button>`)
+  const names = { 1: "Клоун", 2: "Остряк", 3: "Шут", 4: "Арлекин", 5: "Король кукол", 6: "Безумие (∞)" };
+  el.innerHTML = [1, 2, 3, 4, 5, 6]
+    .map((d) => `<button type="button" class="diff-btn ${d === cur ? "active" : ""}" title="${names[d]}" onclick="setDifficulty(${d})">${d === 6 ? "∞" : d}</button>`)
     .join("");
 }
 async function setDifficulty(d) {

@@ -84,14 +84,23 @@ def _load_loc_tokens(raw_bytes_list: list[bytes]) -> dict[str, str]:
     for raw in raw_bytes_list:
         if not raw:
             continue
-        text = raw.decode("utf-8-sig", errors="replace")
+        if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            text = raw.decode("utf-16", errors="replace")
+        else:
+            text = raw.decode("utf-8-sig", errors="replace")
         parsed = parse_kv1(text)
         lang_block = parsed.get("lang") or next(iter(parsed.values()), {})
         tok_block = lang_block.get("Tokens", {}) if isinstance(lang_block, dict) else {}
         if isinstance(tok_block, dict):
             for k, v in tok_block.items():
                 if isinstance(v, str):
-                    tokens[k.lower()] = v
+                    clean_v = re.sub(r"^#\|[^|]+\|#", "", v)
+                    lk = k.lower()
+                    tokens[lk] = clean_v
+                    if len(lk) > 2 and lk[-2] == ":" and lk[-1] in "nfmp":
+                        base_k = lk[:-2]
+                        if base_k not in tokens:
+                            tokens[base_k] = clean_v
     return tokens
 
 
@@ -137,6 +146,7 @@ STAT_RU_EXACT = {
     "debuff amp": "Усиление дебаффов",
     "aoe bonus": "к радиусу заклинаний",
     "aoe armor": "к броне ауры",
+    "aoe mres": "% к сопр. магии ауры",
     "aoe radius": "радиус ауры",
     "spell damage": "к урону заклинаний",
     "physical damage": "к физ. урону",
@@ -277,11 +287,16 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
     ]
     vpk_data = read_vpk_files(str(vpk_path), vpk_targets)
 
+    addon_res = dota_root / "game" / "dota_addons" / "dark_carnival" / "resource"
+    addon_en_path = addon_res / "addon_english.txt"
+    addon_ru_path = addon_res / "addon_russian.txt"
+
     en_tokens = _load_loc_tokens(
         [
             vpk_data.get("resource/localization/dota_english.txt", b""),
             vpk_data.get("resource/localization/abilities_english.txt", b""),
             vpk_data.get("resource/localization/dark_carnival_game_mode_english.txt", b""),
+            addon_en_path.read_bytes() if addon_en_path.exists() else b"",
         ]
     )
     ru_tokens = _load_loc_tokens(
@@ -289,6 +304,7 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
             vpk_data.get("resource/localization/dota_russian.txt", b""),
             vpk_data.get("resource/localization/abilities_russian.txt", b""),
             vpk_data.get("resource/localization/dark_carnival_game_mode_russian.txt", b""),
+            addon_ru_path.read_bytes() if addon_ru_path.exists() else b"",
         ]
     )
 

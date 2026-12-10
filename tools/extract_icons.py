@@ -217,11 +217,21 @@ def _resolve_icon_vpk_path(
     else:
         # 1. Exact AbilityTextureName hint from Valve KV files
         if tex_hint:
-            th = tex_hint.lower().removeprefix("item_")
+            raw_th = tex_hint.strip().replace("\\", "/")
+            if raw_th.lower().startswith("file://{images}/"):
+                rel_pan = raw_th[len("file://{images}/"):].lower()
+                if rel_pan.endswith(".png"):
+                    rel_pan = rel_pan[:-4] + "_png.vtex_c"
+                elif not rel_pan.endswith(".vtex_c"):
+                    rel_pan = rel_pan + "_png.vtex_c"
+                cands.append(f"panorama/images/{rel_pan}")
+                # Also strip directories as fallback basename
+                raw_th = Path(raw_th).stem
+            th = raw_th.lower().removeprefix("item_")
             cands.extend([
                 f"panorama/images/items/{th}_png.vtex_c",
-                f"panorama/images/items/{tex_hint.lower()}_png.vtex_c",
-                f"panorama/images/spellicons/{tex_hint.lower()}_png.vtex_c",
+                f"panorama/images/items/{raw_th.lower()}_png.vtex_c",
+                f"panorama/images/spellicons/{raw_th.lower()}_png.vtex_c",
                 f"panorama/images/spellicons/{th}_png.vtex_c",
                 f"panorama/images/items/dark_carnival_game_mode/{th}_png.vtex_c",
                 f"panorama/images/econ/artifacts/{th}_png.vtex_c",

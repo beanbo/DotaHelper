@@ -1138,9 +1138,9 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     // Database stats footer
     if (core_.IsDbReady()) {
         auto c = core_.Db().Meta().value("counts", json::object());
-        std::string dbTxt = "База: " + std::to_string(c.value("heroes", 29)) + " героев · " +
-                            std::to_string(c.value("antiques", 22)) + " реликвий · " +
-                            std::to_string(c.value("souvenirs", 178)) + " сувениров · " +
+        std::string dbTxt = "База: " + std::to_string(c.value("heroes", 31)) + " героев · " +
+                            std::to_string(c.value("antiques", 25)) + " реликвий · " +
+                            std::to_string(c.value("souvenirs", 186)) + " сувениров · " +
                             std::to_string(c.value("blessings", 64)) + " шестерёнок";
         canvas_.DrawTextUtf8(dbTxt, x + 228.0f, svY + 10.0f, w - 246.0f, 18.0f, 11.5f, kMuted, false, UiCanvas::Align::Right);
     }

@@ -156,18 +156,27 @@ def decode_kv3_v5(block: bytes) -> Any:
     p += c_objs * 4
     bytes1 = dec1[p : p + c_bytes1]
     p += c_bytes1
-    if p % 2:
-        p += 1
-    shorts2 = struct.unpack_from(f"<{c_bytes2}H", dec1, p) if c_bytes2 else ()
-    p += c_bytes2 * 2
-    if p % 4:
-        p += 4 - (p % 4)
-    ints4 = struct.unpack_from(f"<{c_ints4}I", dec1, p) if c_ints4 else ()
-    p += c_ints4 * 4
-    if p % 8:
-        p += 8 - (p % 8)
-    ints8 = struct.unpack_from(f"<{c_ints8}Q", dec1, p) if c_ints8 else ()
-    p += c_ints8 * 8
+    if c_bytes2:
+        if p % 2:
+            p += 1
+        shorts2 = struct.unpack_from(f"<{c_bytes2}H", dec1, p)
+        p += c_bytes2 * 2
+    else:
+        shorts2 = ()
+    if c_ints4:
+        if p % 4:
+            p += 4 - (p % 4)
+        ints4 = struct.unpack_from(f"<{c_ints4}I", dec1, p)
+        p += c_ints4 * 4
+    else:
+        ints4 = ()
+    if c_ints8:
+        if p % 8:
+            p += 8 - (p % 8)
+        ints8 = struct.unpack_from(f"<{c_ints8}Q", dec1, p)
+        p += c_ints8 * 8
+    else:
+        ints8 = ()
     types = dec1[p : p + count_types]
 
     ti = oi = ii = bi = i8 = 0
