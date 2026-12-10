@@ -14,7 +14,7 @@ struct HeroProf {
     std::string role;
 };
 
-HeroProf GetHeroProfile(const GameDatabase& db, const std::string& hid) {
+HeroProf GetHeroProfile(const GameDatabase& db, const std::string& hid, Lang lang) {
     HeroProf p;
     if (db.rules.contains("hero_profiles") && db.rules["hero_profiles"].contains(hid)) {
         const auto& j = db.rules["hero_profiles"][hid];
@@ -22,7 +22,7 @@ HeroProf GetHeroProfile(const GameDatabase& db, const std::string& hid) {
         p.dps = j.value("dps", 1);
         p.aoe = j.value("aoe", 1);
         p.sup = j.value("support", 0);
-        p.role = j.value("role", "");
+        p.role = PickRuleStr(j, "role", lang, "");
     }
     return p;
 }
@@ -44,36 +44,39 @@ std::string JoinComma(const std::vector<std::string>& v, size_t maxN = 99) {
     return out;
 }
 
-std::string HumanizeAugmentStatRu(const std::string& raw) {
-    static const std::unordered_map<std::string, std::string> kMap = {
-        {"trooper_count", "доп. солдаты"},
-        {"cooldown", "перезарядка"},
-        {"damage", "урон"},
-        {"bonus_damage", "доп. урон"},
-        {"attack_damage", "урон с руки"},
-        {"radius", "радиус"},
-        {"duration", "длительность"},
-        {"heal", "лечение"},
-        {"health", "HP"},
-        {"armor", "броня"},
-        {"max_charges", "заряды"},
-        {"chance", "шанс"},
-        {"proc_chance", "шанс прока"},
-        {"lifesteal", "вампиризм"},
-        {"spell_amp", "урон скиллов"},
-        {"move_speed", "скорость бега"},
-        {"attack_speed", "скорость атаки"},
-        {"barrier", "барьер"},
-        {"shield", "щит"},
+std::string HumanizeAugmentStat(const std::string& raw, Lang lang) {
+    struct StatLbl { const char* ru; const char* en; const char* cn; const char* tw; };
+    static const std::unordered_map<std::string, StatLbl> kMap = {
+        {"trooper_count", {"доп. солдаты", "extra troopers", "额外士兵", "額外士兵"}},
+        {"cooldown", {"перезарядка", "cooldown", "冷却时间", "冷卻時間"}},
+        {"damage", {"урон", "damage", "伤害", "傷害"}},
+        {"bonus_damage", {"доп. урон", "bonus damage", "额外伤害", "額外傷害"}},
+        {"attack_damage", {"урон с руки", "attack damage", "攻击力", "攻擊力"}},
+        {"radius", {"радиус", "radius", "范围", "範圍"}},
+        {"duration", {"длительность", "duration", "持续时间", "持續時間"}},
+        {"heal", {"лечение", "heal", "治疗", "治療"}},
+        {"health", {"HP", "HP", "生命值", "生命值"}},
+        {"armor", {"броня", "armor", "护甲", "護甲"}},
+        {"max_charges", {"заряды", "charges", "充能点数", "充能點數"}},
+        {"chance", {"шанс", "chance", "几率", "機率"}},
+        {"proc_chance", {"шанс прока", "proc chance", "触发几率", "觸發機率"}},
+        {"lifesteal", {"вампиризм", "lifesteal", "吸血", "吸血"}},
+        {"spell_amp", {"урон скиллов", "spell amp", "技能增强", "技能增強"}},
+        {"move_speed", {"скорость бега", "move speed", "移动速度", "移動速度"}},
+        {"attack_speed", {"скорость атаки", "attack speed", "攻击速度", "攻擊速度"}},
+        {"barrier", {"барьер", "barrier", "护盾", "護盾"}},
+        {"shield", {"щит", "shield", "护盾", "護盾"}},
     };
-    if (auto it = kMap.find(raw); it != kMap.end()) return it->second;
+    if (auto it = kMap.find(raw); it != kMap.end()) {
+        return Tr(lang, it->second.ru, it->second.en, it->second.cn, it->second.tw);
+    }
     std::string out = raw;
     for (char& c : out) if (c == '_') c = ' ';
     return out;
 }
 
 void FormatOwnedSouvenirAugments(const GameDatabase& db, const std::vector<std::string>& ownedSouvs,
-                                 int& totalOut, std::vector<std::string>& linesOut) {
+                                 Lang lang, int& totalOut, std::vector<std::string>& linesOut) {
     totalOut = 0;
     linesOut.clear();
     for (const auto& sid : ownedSouvs) {
@@ -95,19 +98,95 @@ void FormatOwnedSouvenirAugments(const GameDatabase& db, const std::vector<std::
                         p = e + 1;
                     }
                     if (toks.size() >= 4) {
-                        chStrs.push_back(HumanizeAugmentStatRu(ch.value("stat", "")) + " +" + toks[2] + "/+" + toks[3]);
+                        chStrs.push_back(HumanizeAugmentStat(ch.value("stat", ""), lang) + " +" + toks[2] + "/+" + toks[3]);
                     }
                 }
             }
-            linesOut.push_back(s->value("name_en", sid) + ": " + (chStrs.empty() ? a.value("label", "") : JoinComma(chStrs)));
+            linesOut.push_back(db.SouvenirName(sid, lang) + ": " + (chStrs.empty() ? a.value("label", "") : JoinComma(chStrs)));
         }
     }
+}
+
+bool IsAghsSTierHero(const GameDatabase& db, const std::string& heroId) {
+    if (heroId.empty() || !db.rules.contains("aghs_scepter_tiers")) return false;
+    const auto& tiers = db.rules["aghs_scepter_tiers"];
+    if (tiers.contains("S") && tiers["S"].is_array()) {
+        for (const auto& x : tiers["S"]) {
+            if (x.is_string() && x.get<std::string>() == heroId) return true;
+        }
+    }
+    return false;
+}
+
+struct OwnedSouvContext {
+    std::vector<std::string> syn_items;                       // ordered, pool-filtered, no shard
+    std::unordered_map<std::string, std::string> item_to_souv; // item_id -> souvenir_id
+    bool wants_shard = false;
+    std::string shard_souv;
+    bool wants_aghs = false;
+    std::string aghs_souv;
+    bool has_gorgons_gem = false;
+};
+
+OwnedSouvContext AnalyzeOwnedSouvenirs(const GameDatabase& db, const std::vector<std::string>& ownedSouvs,
+                                       const std::unordered_set<std::string>& heroPool,
+                                       const std::unordered_set<std::string>& banned) {
+    OwnedSouvContext ctx;
+    const json synMap = db.rules.value("souvenir_build_synergies", json::object());
+    for (const auto& sid : ownedSouvs) {
+        if (sid == "item_dark_carnival_relic_gorgons_gem") ctx.has_gorgons_gem = true;
+        if (!synMap.contains(sid) || !synMap[sid].is_array()) continue;
+        for (const auto& x : synMap[sid]) {
+            if (!x.is_string()) continue;
+            std::string iid = x.get<std::string>();
+            if (iid == "item_aghanims_shard") {
+                ctx.wants_shard = true;
+                if (ctx.shard_souv.empty()) ctx.shard_souv = sid;
+                continue;
+            }
+            if (banned.count(iid)) continue;
+            if (!heroPool.empty() && !heroPool.count(iid)) continue;
+            if (iid == "item_ultimate_scepter") {
+                ctx.wants_aghs = true;
+                if (ctx.aghs_souv.empty()) ctx.aghs_souv = sid;
+            }
+            if (!ctx.item_to_souv.count(iid)) {
+                ctx.item_to_souv[iid] = sid;
+                ctx.syn_items.push_back(iid);
+            }
+        }
+    }
+    return ctx;
+}
+
+std::string FindComboPartnerSouv(const GameDatabase& db, const std::vector<std::string>& ownedSouvs,
+                                 const std::string& candSouvId) {
+    if (ownedSouvs.empty() || candSouvId.empty() || !db.rules.contains("souvenir_combos")) return "";
+    const auto& combos = db.rules["souvenir_combos"];
+    if (!combos.is_object()) return "";
+    for (auto it = combos.begin(); it != combos.end(); ++it) {
+        if (!it.value().is_array()) continue;
+        bool candIn = false;
+        std::string ownedHit;
+        for (const auto& v : it.value()) {
+            if (!v.is_string()) continue;
+            std::string s = v.get<std::string>();
+            if (s == candSouvId) candIn = true;
+            if (ownedHit.empty() && s != candSouvId &&
+                std::find(ownedSouvs.begin(), ownedSouvs.end(), s) != ownedSouvs.end()) {
+                ownedHit = s;
+            }
+        }
+        if (candIn && !ownedHit.empty()) return ownedHit;
+    }
+    return "";
 }
 
 json BuildTarget6Slots(const GameDatabase& db, const std::string& heroId,
                        const std::vector<std::string>& inventory, const json& runState,
                        const std::vector<DetectedShopColumn>& shopColumns,
-                       const std::string& buildFocus, const std::vector<std::string>& ownedSouvs) {
+                       const std::string& buildFocus, const std::vector<std::string>& ownedSouvs,
+                       Lang lang) {
     std::unordered_set<std::string> banned = db.trash_items;
     for (const auto& b : JsonStrVec(runState, "banned_items")) banned.insert(b);
 
@@ -123,7 +202,8 @@ json BuildTarget6Slots(const GameDatabase& db, const std::string& heroId,
     bool hasBoot = false;
 
     auto tryAdd = [&](const std::string& iid) {
-        if (chosen.size() >= 6 || iid.empty() || chosenSet.count(iid) || banned.count(iid) || !db.FindItem(iid)) return;
+        if (chosen.size() >= 6 || iid.empty() || iid == "item_aghanims_shard" ||
+            chosenSet.count(iid) || banned.count(iid) || !db.FindItem(iid)) return;
         if (db.boot_items.count(iid)) {
             if (hasBoot && !wishlistSet.count(iid) && !invSet.count(iid)) return;
             hasBoot = true;
@@ -150,7 +230,7 @@ json BuildTarget6Slots(const GameDatabase& db, const std::string& heroId,
         for (const auto& x : hero->value("pool_antiques", json::array())) heroPool.insert(x.get<std::string>());
         for (const auto& x : hero->value("pool_items", json::array())) heroPool.insert(x.get<std::string>());
     }
-    int myTank = GetHeroProfile(db, heroId).tank;
+    int myTank = GetHeroProfile(db, heroId, lang).tank;
 
     // 3a. Open shop columns with owned components
     if (!shopColumns.empty()) {
@@ -183,7 +263,7 @@ json BuildTarget6Slots(const GameDatabase& db, const std::string& heroId,
         }
         for (const auto& aid : cands) {
             if (banned.count(aid) || chosenSet.count(aid)) continue;
-            auto plan = db.ComputeWishlistPlan({aid}, inventory, heroId);
+            auto plan = db.ComputeWishlistPlan({aid}, inventory, heroId, lang);
             if (!plan["targets"].empty()) {
                 int pct = plan["targets"][0].value("progress_pct", 0);
                 bool isAnt = db.FindItem(aid)->value("is_antique", false);
@@ -196,21 +276,9 @@ json BuildTarget6Slots(const GameDatabase& db, const std::string& heroId,
         for (size_t i = 0; i < sc.size() && i < 3; i++) tryAdd(sc[i].second);
     }
 
-    // 4. Proven High-HP Curated PvE Core + Souvenir Synergy Pivot!
-    std::vector<std::string> synItems;
-    if (db.rules.contains("souvenir_build_synergies")) {
-        const auto& synMap = db.rules["souvenir_build_synergies"];
-        for (const auto& sid : ownedSouvs) {
-            if (!synMap.contains(sid)) continue;
-            for (const auto& x : synMap[sid]) {
-                std::string iid = x.get<std::string>();
-                if (std::find(synItems.begin(), synItems.end(), iid) == synItems.end() &&
-                    !banned.count(iid) && (heroPool.empty() || heroPool.count(iid))) {
-                    synItems.push_back(iid);
-                }
-            }
-        }
-    }
+    // 4. Souvenir-Driven Build Pivot + Curated High-HP PvE Core!
+    auto souvCtx = AnalyzeOwnedSouvenirs(db, ownedSouvs, heroPool, banned);
+    const auto& synItems = souvCtx.syn_items;
 
     if (!heroId.empty() && db.rules.contains("curated_pve_cores") && db.rules["curated_pve_cores"].contains(heroId)) {
         std::vector<std::string> coreList;
@@ -219,12 +287,24 @@ json BuildTarget6Slots(const GameDatabase& db, const std::string& heroId,
             if (heroPool.empty() || heroPool.count(iid)) coreList.push_back(iid);
         }
         if (!synItems.empty()) {
-            size_t maxPiv = (myTank >= 2 || buildFocus == "tank") ? 2 : std::min<size_t>(synItems.size(), 4);
-            size_t keepAnch = std::max<size_t>(2, 6 - maxPiv);
-            if (myTank >= 2 || buildFocus == "tank") keepAnch = std::max<size_t>(4, 6 - std::min<size_t>(synItems.size(), 2));
-            for (size_t i = 0; i < coreList.size() && i < keepAnch; i++) tryAdd(coreList[i]);
+            // Let equipped souvenirs actively steer up to 4 slots (keeping 2 core survival anchors first,
+            // or 1 anchor on Gorgon's Gem since Mana replaces HP as the survival bar!).
+            // If the souvenir explicitly recommends a boot (e.g. Force Boots / Slippers / Greaves),
+            // don't let a core anchor boot block it from taking the boot slot.
+            size_t keepAnch = souvCtx.has_gorgons_gem ? 1 : 2;
+            size_t maxPiv = std::min<size_t>(synItems.size(), 6 - keepAnch);
+            bool synWantsBoot = false;
+            for (size_t i = 0; i < synItems.size() && i < maxPiv; i++) {
+                if (db.boot_items.count(synItems[i])) { synWantsBoot = true; break; }
+            }
+            size_t addedAnch = 0;
+            for (size_t i = 0; i < coreList.size() && addedAnch < keepAnch; i++) {
+                if (synWantsBoot && db.boot_items.count(coreList[i])) continue;
+                tryAdd(coreList[i]);
+                addedAnch++;
+            }
             for (size_t i = 0; i < synItems.size() && i < maxPiv; i++) tryAdd(synItems[i]);
-            for (size_t i = keepAnch; i < coreList.size(); i++) tryAdd(coreList[i]);
+            for (size_t i = 0; i < coreList.size(); i++) tryAdd(coreList[i]);
         } else {
             for (const auto& iid : coreList) tryAdd(iid);
         }
@@ -240,9 +320,9 @@ json BuildTarget6Slots(const GameDatabase& db, const std::string& heroId,
         }
     }
 
-    // 6. Survival floor + focus + strategy fallback
+        // 6. Survival floor + focus + strategy fallback (skip HP floor on Gorgon's Gem since Mana replaces HP!)
     if (hero) {
-        int minSurv = (myTank >= 2 || buildFocus == "tank") ? 4 : 2;
+        int minSurv = souvCtx.has_gorgons_gem ? 0 : ((myTank >= 2 || buildFocus == "tank") ? 3 : 2);
         auto curSurv = [&]() {
             int c = 0;
             for (const auto& x : chosen) if (db.survival_core_items.count(x)) c++;
@@ -286,11 +366,12 @@ json BuildTarget6Slots(const GameDatabase& db, const std::string& heroId,
     for (size_t i = 0; i < chosen.size() && i < 6; i++) {
         const auto* it = db.FindItem(chosen[i]);
         if (!it) continue;
+        std::string locNm = PickLoc(*it, "name", lang, chosen[i]);
         res.push_back({
             {"id", chosen[i]},
-            {"name", it->value("name_en", chosen[i])},
-            {"name_ru", it->value("name_ru", chosen[i])},
-            {"role", db.InferItemRole(chosen[i])},
+            {"name", locNm},
+            {"name_ru", locNm},
+            {"role", db.InferItemRole(chosen[i], lang)},
             {"is_antique", it->value("is_antique", false)},
             {"total_cost", it->value("total_cost", 0)},
             {"cdn_image", it->contains("cdn_image") ? (*it)["cdn_image"] : json(nullptr)},
@@ -302,14 +383,16 @@ json BuildTarget6Slots(const GameDatabase& db, const std::string& heroId,
 }  // namespace
 
 json BuildUpgradeChain(const GameDatabase& db, const std::string& startId,
-                       const std::vector<std::string>& preferredTargets, int maxDepth) {
+                       const std::vector<std::string>& preferredTargets, int maxDepth, Lang lang) {
     if (startId.empty() || !db.FindItem(startId)) return json::array();
     std::unordered_set<std::string> prefSet(preferredTargets.begin(), preferredTargets.end());
     auto packStep = [&](const std::string& iid) -> json {
         const auto* it = db.FindItem(iid);
+        std::string locNm = it ? PickLoc(*it, "name", lang, iid) : iid;
         return {
             {"id", iid},
-            {"name_ru", it ? it->value("name_ru", iid) : iid},
+            {"name", locNm},
+            {"name_ru", locNm},
             {"cdn_image", (it && it->contains("cdn_image")) ? (*it)["cdn_image"] : json(nullptr)},
             {"is_antique", it ? it->value("is_antique", false) : false},
         };
@@ -361,7 +444,7 @@ json BuildUpgradeChain(const GameDatabase& db, const std::string& startId,
     return out;
 }
 
-json AnalyzeDraft(const GameDatabase& db, const std::string& heroId, const std::vector<std::string>& allies) {
+json AnalyzeDraft(const GameDatabase& db, const std::string& heroId, const std::vector<std::string>& allies, Lang lang) {
     std::vector<std::string> cleanAllies;
     for (const auto& a : allies) {
         if (!a.empty() && a != heroId && db.FindHero(a) &&
@@ -373,35 +456,61 @@ json AnalyzeDraft(const GameDatabase& db, const std::string& heroId, const std::
 
     int allyTank = 0, allyDps = 0, allyAoe = 0, allySup = 0;
     for (const auto& a : cleanAllies) {
-        auto p = GetHeroProfile(db, a);
+        auto p = GetHeroProfile(db, a, lang);
         allyTank += p.tank; allyDps += p.dps; allyAoe += p.aoe; allySup += p.sup;
     }
-    auto myP = GetHeroProfile(db, heroId);
+    auto myP = GetHeroProfile(db, heroId, lang);
 
     std::string buildFocus = "balanced";
-    std::string focusBadge = "⚖️ Баланс (Урон + Жир)";
-    std::string focusReason = "Команда сбалансирована — держи базу выживаемости + урон по боссам.";
+    std::string focusBadge = Tr(lang, "⚖️ Баланс (Урон + Жир)", "⚖️ Balanced (DPS + Bulk)", "⚖️ 均衡（输出 + 生存）", "⚖️ 均衡（輸出 + 生存）");
+    std::string focusReason = Tr(lang,
+                                 "Команда сбалансирована — держи базу выживаемости + урон по боссам.",
+                                 "Balanced squad — keep core survivability plus boss damage.",
+                                 "阵容均衡——保证基础生存的同时堆叠首领输出。",
+                                 "陣容均衡——保證基礎生存的同時堆疊首領輸出。");
 
     if (cleanAllies.empty()) {
         if (myP.tank >= 2) {
             buildFocus = "tank";
-            focusBadge = "🛡️ Уклон в Танка / Выживание";
-            focusReason = "Фронтлайн-герой: набирай HP, броню и вампиризм (Ristul's / Giant's Ring / Assault / Satanic).";
+            focusBadge = Tr(lang, "🛡️ Уклон в Танка / Выживание", "🛡️ Tank / Survival Focus", "🛡️ 偏坦克 / 生存路线", "🛡️ 偏坦克 / 生存路線");
+            focusReason = Tr(lang,
+                             "Фронтлайн-герой: набирай HP, броню и вампиризм (Ristul's / Giant's Ring / Assault / Satanic).",
+                             "Frontline hero: stack HP, armor and lifesteal (Ristul's / Giant's Ring / Assault / Satanic).",
+                             "前排英雄：优先堆生命、护甲和吸血（瑞斯图尔的奉献 / 巨人之戒 / 强袭 / 撒旦）。",
+                             "前排英雄：優先堆生命、護甲與吸血（瑞斯圖爾的奉獻 / 巨人之戒 / 強襲 / 撒旦）。");
         } else {
-            focusReason = "Держи 2+ слота на выживание и разгоняй профильный урон.";
+            focusReason = Tr(lang,
+                             "Держи 2+ слота на выживание и разгоняй профильный урон.",
+                             "Keep 2+ survival slots and scale your main damage.",
+                             "保留至少 2 个生存位，其余拉满核心输出。",
+                             "保留至少 2 個生存位，其餘拉滿核心輸出。");
         }
     } else if (allyTank <= 2 && myP.tank >= 2) {
         buildFocus = "tank";
-        focusBadge = "🛡️ Уклон в Танка";
-        focusReason = "В команде мало фронтлайна (" + std::to_string(allyTank) + ") — именно ты держишь волны и Кольяччи! Приоритет: HP, броня, вампиризм.";
+        focusBadge = Tr(lang, "🛡️ Уклон в Танка", "🛡️ Tank Focus", "🛡️ 坦克主抗", "🛡️ 坦克主抗");
+        focusReason = std::string(Tr(lang, "В команде мало фронтлайна (", "Team lacks frontline (", "队伍前排不足（", "隊伍前排不足（")) +
+                      std::to_string(allyTank) +
+                      Tr(lang,
+                         ") — именно ты держишь волны и Кольяччи! Приоритет: HP, броня, вампиризм.",
+                         ") — you anchor waves and Cogliacci! Priority: HP, armor, lifesteal.",
+                         "）——需要你顶住怪群与科里奥克奇！优先生命、护甲、吸血。",
+                         "）——需要你頂住怪群與齒輪里亞奇！優先生命、護甲、吸血。");
     } else if (allyDps <= 4 && myP.dps >= 2 && allyTank >= 4) {
         buildFocus = "dps";
-        focusBadge = "⚔️ Уклон в ДПС";
-        focusReason = "У команды уже сильный фронтлайн — разгоняй урон по боссам (после 2 базовых слотов на выживание).";
+        focusBadge = Tr(lang, "⚔️ Уклон в ДПС", "⚔️ DPS Focus", "⚔️ 输出主核", "⚔️ 輸出主核");
+        focusReason = Tr(lang,
+                         "У команды уже сильный фронтлайн — разгоняй урон по боссам (после 2 базовых слотов на выживание).",
+                         "Squad already has a strong frontline — push boss DPS after 2 core survival slots.",
+                         "队伍前排足够扎实——出完 2 件基础保命装后全力拉高首领输出。",
+                         "隊伍前排足夠紮實——出完 2 件基礎保命裝後全力拉高首領輸出。");
     } else if (allyTank <= 2) {
         buildFocus = "tank";
-        focusBadge = "🛡️ Больше выживания";
-        focusReason = "Команда хрупкая — добирай HP, уклонение и сейв-реликвии, чтобы не вайпаться на боссах.";
+        focusBadge = Tr(lang, "🛡️ Больше выживания", "🛡️ Extra Survivability", "🛡️ 加强生存", "🛡️ 加強生存");
+        focusReason = Tr(lang,
+                         "Команда хрупкая — добирай HP, уклонение и сейв-реликвии, чтобы не вайпаться на боссах.",
+                         "Squishy squad — add HP, evasion and defensive Antiques to avoid boss wipes.",
+                         "队伍整体偏脆——多补生命、闪避与保命古董，防止首领团灭。",
+                         "隊伍整體偏脆——多補生命、閃避與保命古董，防止首領團滅。");
     }
 
     bool needTank = allyTank <= 2;
@@ -417,11 +526,11 @@ json AnalyzeDraft(const GameDatabase& db, const std::string& heroId, const std::
     for (auto it = db.Heroes().begin(); it != db.Heroes().end(); ++it) {
         const std::string& hid = it.key();
         if (taken.count(hid)) continue;
-        auto p = GetHeroProfile(db, hid);
+        auto p = GetHeroProfile(db, hid, lang);
         std::string tLbl;
         int tBonus = 0;
         if (metaTiers.contains(hid)) {
-            tLbl = metaTiers[hid].value("label", "");
+            tLbl = PickRuleStr(metaTiers[hid], "label", lang, "");
             tBonus = metaTiers[hid].value("score", 0);
         }
         std::string pref = tLbl.empty() ? "" : ("[" + tLbl + "] ");
@@ -429,13 +538,13 @@ json AnalyzeDraft(const GameDatabase& db, const std::string& heroId, const std::
         std::string why = pref + p.role;
         if (needTank && p.tank >= 3) {
             sc += 65 + p.aoe * 4 + p.dps * 3;
-            why = pref + "Закроет фронт (" + p.role + ")";
+            why = pref + Tr(lang, "Закроет фронт (", "Anchors frontline (", "补足前排坦克（", "補足前排坦克（") + p.role + Tr(lang, ")", ")", "）", "）");
         } else if (needDps && (p.dps >= 3 || (p.dps >= 2 && p.aoe >= 3 && p.tank == 0))) {
             sc += 60 + p.dps * 5 + p.aoe * 4 + p.tank * 2;
-            why = pref + "Урон по боссам (" + p.role + ")";
+            why = pref + Tr(lang, "Урон по боссам (", "Boss damage (", "强力首领输出（", "強力首領輸出（") + p.role + Tr(lang, ")", ")", "）", "）");
         } else if (needSup && p.sup >= 3) {
             sc += 55 + p.aoe * 3;
-            why = pref + "Хил и сейв команды (" + p.role + ")";
+            why = pref + Tr(lang, "Хил и сейв команды (", "Team heal & saves (", "团队治疗保人（", "團隊治療保人（") + p.role + Tr(lang, ")", ")", "）", "）");
         } else {
             sc += p.tank * 5 + p.dps * 6 + p.aoe * 4 + p.sup * 3;
         }
@@ -445,9 +554,11 @@ json AnalyzeDraft(const GameDatabase& db, const std::string& heroId, const std::
     json recJson = json::array();
     for (size_t i = 0; i < recs.size() && i < 3; i++) {
         const auto* h = db.FindHero(recs[i].hid);
+        std::string hNm = h ? PickLoc(*h, "name", lang, recs[i].hid) : recs[i].hid;
         recJson.push_back({
             {"id", recs[i].hid},
-            {"name_ru", h ? h->value("name_ru", recs[i].hid) : recs[i].hid},
+            {"name", hNm},
+            {"name_ru", hNm},
             {"cdn_image", (h && h->contains("cdn_image")) ? (*h)["cdn_image"] : json(nullptr)},
             {"reason", recs[i].why},
         });
@@ -456,11 +567,13 @@ json AnalyzeDraft(const GameDatabase& db, const std::string& heroId, const std::
     json alliesDet = json::array();
     for (const auto& a : cleanAllies) {
         const auto* h = db.FindHero(a);
+        std::string hNm = h ? PickLoc(*h, "name", lang, a) : a;
         alliesDet.push_back({
             {"id", a},
-            {"name_ru", h ? h->value("name_ru", a) : a},
+            {"name", hNm},
+            {"name_ru", hNm},
             {"cdn_image", (h && h->contains("cdn_image")) ? (*h)["cdn_image"] : json(nullptr)},
-            {"role", GetHeroProfile(db, a).role},
+            {"role", GetHeroProfile(db, a, lang).role},
         });
     }
 
@@ -480,7 +593,8 @@ json AnalyzeDraft(const GameDatabase& db, const std::string& heroId, const std::
 }
 
 json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const std::vector<int>& skillLevels,
-                     const std::string& buildFocus, bool skillPointReady) {
+                     const std::string& buildFocus, bool skillPointReady, Lang lang,
+                     const std::vector<std::string>& ownedSouvs) {
     const json* hero = db.FindHero(heroId);
     if (!hero || !hero->contains("abilities") || !(*hero)["abilities"].is_array() || (*hero)["abilities"].size() < 4)
         return nullptr;
@@ -499,10 +613,10 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
     std::vector<std::string> maxOrder = {"Q", "W", "E"};
     std::vector<std::string> onePtEarly = {"Q", "W", "E"};
     json reasons = {
-        {"Q", "Основная способность для зачистки волн"},
-        {"W", "Усиливает темп и урон в PvE"},
-        {"E", "Ключевая пассивка/поддержка на скейл"},
-        {"R", "Ультимейт — качай сразу, как открывается"},
+        {"Q", Tr(lang, "Основная способность для зачистки волн", "Primary waveclear ability", "主力清波技能", "主力清波技能")},
+        {"W", Tr(lang, "Усиливает темп и урон в PvE", "Boosts PvE tempo and damage", "提升 PvE 节奏与伤害", "提升 PvE 節奏與傷害")},
+        {"E", Tr(lang, "Ключевая пассивка/поддержка на скейл", "Key scaling passive / utility", "核心成长被动/辅助技", "核心成長被動/輔助技")},
+        {"R", Tr(lang, "Ультимейт — качай сразу, как открывается", "Ultimate — level as soon as available", "终极技能——解锁立即升级", "終極技能——解鎖立即升級")},
     };
     if (db.rules.contains("hero_skill_plans") && db.rules["hero_skill_plans"].contains(heroId)) {
         const auto& pl = db.rules["hero_skill_plans"][heroId];
@@ -511,7 +625,54 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
         if (!mo.empty()) maxOrder = mo;
         auto ope = JsonStrVec(pl, "one_point_early");
         if (!ope.empty()) onePtEarly = ope;
-        if (pl.contains("reasons") && pl["reasons"].is_object()) reasons = pl["reasons"];
+        json locR = PickRuleObj(pl, "reasons", lang);
+        if (!locR.empty()) reasons = locR;
+    }
+
+    // Adapt skill order & level-1 ultimate unlocks from equipped souvenirs!
+    bool ultAtLevel1 = false;
+    bool ultMax4 = false;
+    std::string ultSouvName;
+    if (!ownedSouvs.empty() && db.rules.contains("souvenir_skill_synergies") && db.rules["souvenir_skill_synergies"].is_object()) {
+        const auto& ssk = db.rules["souvenir_skill_synergies"];
+        for (const auto& sid : ownedSouvs) {
+            if (!ssk.contains(sid) || !ssk[sid].is_object()) continue;
+            const auto& entry = ssk[sid];
+            std::string sNm = db.SouvenirName(sid, lang);
+            if (entry.value("ult_level_1", false)) {
+                ultAtLevel1 = true;
+                if (ultSouvName.empty()) ultSouvName = sNm;
+            }
+            if (entry.value("ult_max_4", false)) ultMax4 = true;
+            std::string fsk = entry.value("focus_skill", "");
+            if (fsk == "Q" || fsk == "W" || fsk == "E") {
+                maxOrder.erase(std::remove(maxOrder.begin(), maxOrder.end(), fsk), maxOrder.end());
+                maxOrder.insert(maxOrder.begin(), fsk);
+                onePtEarly.erase(std::remove(onePtEarly.begin(), onePtEarly.end(), fsk), onePtEarly.end());
+                onePtEarly.insert(onePtEarly.begin(), fsk);
+                reasons[fsk] = std::string(Tr(lang, "✨ Приоритет под сувенир ", "✨ Top priority for souvenir ", "✨ 纪念品「", "✨ 紀念品「")) +
+                               sNm + Tr(lang, " — максим первой!", " — max this first!", "」核心技能——优先点满！", "」核心技能——優先點滿！");
+            } else if (fsk == "R") {
+                bool isU1 = entry.value("ult_level_1", false);
+                reasons["R"] = std::string(Tr(lang, "✨ Сувенир ", "✨ Souvenir ", "✨ 纪念品「", "✨ 紀念品「")) +
+                               sNm + (isU1
+                                          ? Tr(lang, " усиливает ульту (доступна с 1-го уровня!) — качай сразу!",
+                                               " supercharges your ultimate (available at Lv.1!) — level immediately!",
+                                               "」强化终极技能（1 级可学！）——立即升级！",
+                                               "」強化終極技能（1 級可學！）——立即升級！")
+                                          : Tr(lang, " усиливает ульту — бери при каждом доступном уровне!",
+                                               " supercharges your ultimate — level it whenever available!",
+                                               "」大幅强化终极技能——每次可点时立刻升级！",
+                                               "」大幅強化終極技能——每次可點時立刻升級！"));
+            }
+        }
+        if (ultAtLevel1 && !ultSouvName.empty() && reasons["R"].get<std::string>().find(ultSouvName) == std::string::npos) {
+            reasons["R"] = std::string(Tr(lang, "✨ ", "✨ ", "✨ ", "✨ ")) + ultSouvName +
+                           Tr(lang, " открывает ульту с 1-го уровня — бери сразу!",
+                              " unlocks your ultimate at Lv.1 — grab it immediately!",
+                              " 解锁 1 级大招——立刻升级！",
+                              " 解鎖 1 級大招——立刻升級！");
+        }
     }
 
     static const char* kKeys[4] = {"Q", "W", "E", "R"};
@@ -520,12 +681,15 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
     for (int i = 0; i < 4; i++) {
         const auto& ab = (*hero)["abilities"][i];
         int mx = ab.value("max_level", i == 3 ? 3 : 4);
+        if (i == 3 && ultMax4) mx = std::max(mx, 4);
         int rk = std::min(mx, levels[i]);
         if (rk < mx) allMaxed = false;
+        std::string abNm = PickLoc(ab, "name", lang, ab.value("id", ""));
         abStatus.push_back({
             {"id", ab.value("id", "")},
             {"key", ab.value("key", kKeys[i])},
-            {"name_ru", ab.value("name_ru", ab.value("id", ""))},
+            {"name", abNm},
+            {"name_ru", abNm},
             {"cdn_image", ab.contains("cdn_image") ? ab["cdn_image"] : json(nullptr)},
             {"rank", rk},
             {"max", mx},
@@ -538,7 +702,11 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
         return {
             {"all_maxed", true}, {"skill_point_ready", skillPointReady}, {"next_key", nullptr},
             {"next_ability", nullptr},
-            {"reason", "Все 4 основные способности уже на максимуме — бери таланты или плюсы к статам."},
+            {"reason", Tr(lang,
+                          "Все 4 основные способности уже на максимуме — бери таланты или плюсы к статам.",
+                          "All 4 core abilities are maxed — pick talents or attribute bonuses.",
+                          "4 个核心技能已全部满级——选择天赋或全属性加成。",
+                          "4 個核心技能已全部滿級——選擇天賦或全屬性加成。")},
             {"order_summary", orderSum}, {"abilities", abStatus}, {"hero_level_est", std::max(15, totalPts)},
         };
     }
@@ -546,7 +714,9 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
     int nextLvl = totalPts + 1;
     int rRank = abStatus[3]["rank"].get<int>();
     int rMax = abStatus[3]["max"].get<int>();
-    bool rAllowed = (rRank == 0 && nextLvl >= 6) || (rRank == 1 && nextLvl >= 12) || (rRank == 2 && nextLvl >= 15);
+    bool rAllowed = ultAtLevel1
+                        ? ((rRank == 0) || (rRank == 1 && nextLvl >= 6) || (rRank == 2 && nextLvl >= 12) || (rRank == 3 && nextLvl >= 15))
+                        : ((rRank == 0 && nextLvl >= 6) || (rRank == 1 && nextLvl >= 12) || (rRank == 2 && nextLvl >= 15));
     int basicCap = std::min(4, (nextLvl + 1) / 2);
 
     std::string chosenKey;
@@ -586,7 +756,7 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
         {"next_key", ck},
         {"next_rank", nextRank},
         {"next_ability", chosenAb},
-        {"reason", reasons.value(ck, "Лучший прирост силы на текущем уровне.")},
+        {"reason", reasons.value(ck, std::string(Tr(lang, "Лучший прирост силы на текущем уровне.", "Strongest power spike at your current level.", "当前等级收益最高的技能。", "目前等級收益最高的技能。")))},
         {"order_summary", orderSum},
         {"abilities", abStatus},
         {"hero_level_est", std::max(1, totalPts + (skillPointReady ? 1 : 0))},
@@ -597,7 +767,7 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
 
 json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const json& runState,
                       const std::string& scanId, const std::string& captureSource,
-                      int capW, int capH, bool hasSavedImage) {
+                      int capW, int capH, bool hasSavedImage, Lang lang) {
     std::string heroId = !det.hero_id.empty() ? det.hero_id : runState.value("hero_id", "");
     std::vector<std::string> inventory = !det.inventory_ids.empty() ? det.inventory_ids : JsonStrVec(runState, "inventory");
     std::vector<std::string> ownedSouvs = JsonStrVec(runState, "owned_souvenirs");
@@ -616,7 +786,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
     }
     if (mergedAllies.size() > 3) mergedAllies.resize(3);
 
-    json draftAnalysis = AnalyzeDraft(db, heroId, mergedAllies);
+    json draftAnalysis = AnalyzeDraft(db, heroId, mergedAllies, lang);
     std::string buildFocus = draftAnalysis.value("build_focus", "balanced");
 
     int gold = det.gold >= 0 ? det.gold : (runState.contains("gold") && runState["gold"].is_number_integer() ? runState["gold"].get<int>() : -1);
@@ -633,37 +803,55 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
     std::unordered_set<std::string> wishlistSouvs;
     for (const auto& ws : JsonStrVec(runState, "wishlist_souvenirs")) wishlistSouvs.insert(ws);
 
-    json targetBuild = BuildTarget6Slots(db, heroId, inventory, runState, det.shop_columns, buildFocus, ownedSouvs);
+    json targetBuild = BuildTarget6Slots(db, heroId, inventory, runState, det.shop_columns, buildFocus, ownedSouvs, lang);
     std::vector<std::string> targetIds;
     for (const auto& s : targetBuild) if (s.contains("id") && s["id"].is_string()) targetIds.push_back(s["id"].get<std::string>());
     std::unordered_set<std::string> targetSet(targetIds.begin(), targetIds.end());
 
-    json tbPlan = db.ComputeWishlistPlan(targetIds, inventory, heroId);
+    json tbPlan = db.ComputeWishlistPlan(targetIds, inventory, heroId, lang);
     json tbWatch = tbPlan.value("watch_map", json::object());
-    json wishPlan = db.ComputeWishlistPlan(wishlistItems, inventory, heroId);
+    json wishPlan = db.ComputeWishlistPlan(wishlistItems, inventory, heroId, lang);
     json wishWatch = wishPlan.value("watch_map", json::object());
 
-    json skillAdvice = AdviseNextSkill(db, heroId, det.skill_levels, buildFocus, det.skill_point_ready);
+    json skillAdvice = AdviseNextSkill(db, heroId, det.skill_levels, buildFocus, det.skill_point_ready, lang, ownedSouvs);
     const json* hero = db.FindHero(heroId);
-    std::string heroName = hero ? hero->value("name_ru", heroId) : "Герой";
+    std::string heroName = hero ? PickLoc(*hero, "name", lang, heroId) : Tr(lang, "Герой", "Hero", "英雄", "英雄");
+
+    std::unordered_set<std::string> heroPoolSet;
+    if (hero) {
+        for (const auto& x : hero->value("pool_antiques", json::array())) heroPoolSet.insert(x.get<std::string>());
+        for (const auto& x : hero->value("pool_items", json::array())) heroPoolSet.insert(x.get<std::string>());
+    }
+    const auto globalSouvCtx = AnalyzeOwnedSouvenirs(db, ownedSouvs, heroPoolSet, banned);
 
     std::vector<std::string> antNames;
-    for (const auto& s : targetBuild) if (s.value("is_antique", false) && antNames.size() < 3) antNames.push_back(s.value("name_ru", ""));
+    for (const auto& s : targetBuild) if (s.value("is_antique", false) && antNames.size() < 3) antNames.push_back(s.value("name", ""));
     if (antNames.empty()) {
-        for (size_t i = 0; i < targetBuild.size() && i < 3; i++) antNames.push_back(targetBuild[i].value("name_ru", ""));
+        for (size_t i = 0; i < targetBuild.size() && i < 3; i++) antNames.push_back(targetBuild[i].value("name", ""));
     }
-    std::string longTermPlan = draftAnalysis.value("focus_badge", "") + ": " + JoinComma(antNames) + ". " +
+    std::string aghsHint;
+    if (globalSouvCtx.wants_shard) {
+        aghsHint = Tr(lang, " + 💎 Шард (0 слотов!)", " + 💎 Shard (0 slots!)", " + 💎 魔晶（不占格子！）", " + 💎 碎晶（不佔格子！）");
+    } else if (globalSouvCtx.wants_aghs || IsAghsSTierHero(db, heroId)) {
+        aghsHint = Tr(lang, " + 🔮 Аганим", " + 🔮 Aghs", " + 🔮 A杖", " + 🔮 A杖");
+    }
+    std::string longTermPlan = draftAnalysis.value("focus_badge", "") + ": " + JoinComma(antNames) + aghsHint + ". " +
         (ownedSouvs.size() == 1
-             ? ("Надет " + db.SouvenirName(ownedSouvs[0]) + " — не разбавляй пул, лови примочки именно на него!")
-             : draftAnalysis.value("focus_reason", ""));
+             ? (std::string(Tr(lang, "Надет ", "Equipped ", "已装备 ", "已裝備 ")) + db.SouvenirName(ownedSouvs[0], lang) +
+                Tr(lang, " — билд и скиллы перестроены под него, лови примочки именно на него!", " — build & skills adapted to it, stack augments on it!", "——出装与加点已围绕它调整，集中叠它的强化！", "——出裝與加點已圍繞它調整，集中疊它的強化！"))
+             : (!ownedSouvs.empty()
+                    ? (std::string(Tr(lang, "Сборка адаптирована под сувениры (", "Build adapted to souvenirs (", "出装已围绕纪念品（", "出裝已圍繞紀念品（")) +
+                       db.SouvenirName(ownedSouvs[0], lang) + Tr(lang, ")!", ")!", "）调整！", "）調整！"))
+                    : draftAnalysis.value("focus_reason", "")));
 
     std::vector<std::string> targetSouvs;
-    for (size_t i = 0; i < ownedSouvs.size() && i < 2; i++) targetSouvs.push_back(db.SouvenirName(ownedSouvs[i]));
+    for (size_t i = 0; i < ownedSouvs.size() && i < 2; i++) targetSouvs.push_back(db.SouvenirName(ownedSouvs[i], lang));
     if (ownedSouvs.size() == 1) {
         int totA = 0;
         std::vector<std::string> augLines;
-        FormatOwnedSouvenirAugments(db, ownedSouvs, totA, augLines);
-        if (totA > 0 && !augLines.empty()) targetSouvs.push_back("Примочка: " + augLines[0]);
+        FormatOwnedSouvenirAugments(db, ownedSouvs, lang, totA, augLines);
+        if (totA > 0 && !augLines.empty())
+            targetSouvs.push_back(std::string(Tr(lang, "Примочка: ", "Augment: ", "强化：", "強化：")) + augLines[0]);
     }
     if (hero) {
         std::vector<std::string> prioSouvs;
@@ -672,16 +860,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         for (const auto& x : hero->value("pool_souvenirs", json::array())) prioSouvs.push_back(x.get<std::string>());
         for (const auto& sid : prioSouvs) {
             if (!db.FindSouvenir(sid)) continue;
-            std::string nm = db.SouvenirName(sid);
+            std::string nm = db.SouvenirName(sid, lang);
             if (std::find(targetSouvs.begin(), targetSouvs.end(), nm) == targetSouvs.end() && targetSouvs.size() < 3)
                 targetSouvs.push_back(nm);
         }
-    }
-
-    std::unordered_set<std::string> heroPoolSet;
-    if (hero) {
-        for (const auto& x : hero->value("pool_antiques", json::array())) heroPoolSet.insert(x.get<std::string>());
-        for (const auto& x : hero->value("pool_items", json::array())) heroPoolSet.insert(x.get<std::string>());
     }
     std::unordered_set<std::string> heroSTierSouvs;
     std::string heroFirstSTierSouv;
@@ -725,7 +907,9 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             if (!invSet.count(t)) { unownedTargetSet.insert(t); prefChainTargets.push_back(t); }
         }
 
-        bool isMeleeFront = GetHeroProfile(db, heroId).tank >= 2;
+        bool isMeleeFront = GetHeroProfile(db, heroId, lang).tank >= 2;
+        auto souvCtx = AnalyzeOwnedSouvenirs(db, ownedSouvs, heroPoolSet, banned);
+        bool heroAghsSTier = IsAghsSTierHero(db, heroId);
         int ownedLateCoreCnt = 0;
         std::string bestSellName;
         int bestSellRank = 1 << 30;  // lower = better candidate to sell when 6/6 slots are full
@@ -737,10 +921,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             bool isCoreGoal = targetSet.count(iid) > 0 || wishlistSet.count(iid) > 0;
             bool isNeededComp = tbWatch.contains(iid) || wishWatch.contains(iid);
             if (db.temp_filler_items.count(iid) && !isCoreGoal && !isNeededComp) {
-                if (c < bestSellRank) { bestSellRank = c; bestSellName = db.ItemName(iid); }
+                if (c < bestSellRank) { bestSellRank = c; bestSellName = db.ItemName(iid, lang); }
             } else if (!isCoreGoal && !isNeededComp && c > 0 && c <= 2600) {
                 int rank = 3000 + c;
-                if (rank < bestSellRank) { bestSellRank = rank; bestSellName = db.ItemName(iid); }
+                if (rank < bestSellRank) { bestSellRank = rank; bestSellName = db.ItemName(iid, lang); }
             }
         }
         std::vector<std::pair<int, json>> scored;
@@ -754,16 +938,24 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             if (cm && cm->owned_dimmed) return;
             seenIds.insert(iid);
             const auto& it = *db.FindItem(iid);
+            std::string itName = PickLoc(it, "name", lang, iid);
             int baseCost = it.value("total_cost", 0);
+            if (iid == "item_ultimate_scepter_2" && invSet.count("item_ultimate_scepter") > 0) {
+                baseCost = 1600;  // Only the Blessing recipe is needed once Scepter is owned!
+            }
             bool hasAnyDisc = isLto || (cm && cm->has_discount);
             int estPrice = hasAnyDisc ? (int)(baseCost * 0.78) : baseCost;
             if (cm && cm->price_markup) estPrice = (int)(estPrice * 1.35);
 
             if (banned.count(iid)) {
                 scored.push_back({-100, {
-                    {"name", it.value("name_ru", iid)}, {"kind", kind}, {"verdict", "SKIP"},
+                    {"name", itName}, {"kind", kind}, {"verdict", "SKIP"},
                     {"priority_rank", 99}, {"price", estPrice},
-                    {"reason", "В бан-листе PvE-меты (BKB / блинк / скрыт тобой)."},
+                    {"reason", Tr(lang,
+                                  "В бан-листе PvE-меты (BKB / блинк / скрыт тобой).",
+                                  "In PvE ban list (BKB / Blink / hidden by you).",
+                                  "位于 PvE 禁用列表（BKB / 跳刀 / 已被你隐藏）。",
+                                  "位於 PvE 禁用清單（BKB / 跳刀 / 已被你隱藏）。")},
                     {"builds_into", json::array()}, {"matched_id", iid},
                     {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
                     {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
@@ -776,13 +968,13 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             if (wishWatch.contains(iid)) {
                 for (const auto& t : wishWatch[iid]) {
                     std::string tid = t.get<std::string>();
-                    if (tid != iid && !invSet.count(tid)) buildsWish.push_back(db.ItemName(tid));
+                    if (tid != iid && !invSet.count(tid)) buildsWish.push_back(db.ItemName(tid, lang));
                 }
             }
             if (tbWatch.contains(iid)) {
                 for (const auto& t : tbWatch[iid]) {
                     std::string tid = t.get<std::string>();
-                    if (tid != iid && !invSet.count(tid)) buildsTb.push_back(db.ItemName(tid));
+                    if (tid != iid && !invSet.count(tid)) buildsTb.push_back(db.ItemName(tid, lang));
                 }
             }
             std::vector<std::string> buildsDisp = buildsWish;
@@ -793,25 +985,27 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             bool inTb = unownedTargetSet.count(iid) > 0;
             bool neededForAnyGoal = inWish || inTb || !buildsWish.empty() || !buildsTb.empty();
 
-            // Never recommend buying an item/component already owned or for an already-completed item (unless needed by another unowned goal)!
             if (!neededForAnyGoal) {
                 std::string dupReason;
                 if (alreadyOwnItem) {
-                    dupReason = "Этот предмет уже есть в инвентаре.";
+                    dupReason = Tr(lang, "Этот предмет уже есть в инвентаре.", "Already owned in your inventory.", "物品栏中已拥有此物品。", "物品欄中已擁有此道具。");
                 } else if (parentTargetOwned) {
-                    dupReason = db.ItemName(parentTarget) + " уже собран в инвентаре — повторно не нужен.";
+                    dupReason = db.ItemName(parentTarget, lang) +
+                                Tr(lang, " уже собран в инвентаре — повторно не нужен.", " is already completed in your inventory.", " 已合成完毕，无需重复购买。", " 已合成完畢，無需重複購買。");
                 } else if (!parentTarget.empty() && !compNeededForParent) {
-                    dupReason = "Этот компонент для " + db.ItemName(parentTarget) + " уже есть в инвентаре.";
+                    dupReason = std::string(Tr(lang, "Этот компонент для ", "This component for ", "合成 ", "合成 ")) +
+                                db.ItemName(parentTarget, lang) +
+                                Tr(lang, " уже есть в инвентаре.", " is already in your inventory.", " 所需的该配件你已经拥有。", " 所需的該配件你已經擁有。");
                 } else if ((hasAnyBoot && db.boot_items.count(iid)) ||
                            (hasCompletedBoot && !parentTarget.empty() && db.boot_items.count(parentTarget))) {
-                    dupReason = "Ботинок уже есть в инвентаре — второй не нужен.";
+                    dupReason = Tr(lang, "Ботинок уже есть в инвентаре — второй не нужен.", "You already have boots — no need for a second pair.", "你已有鞋子，无需再买第二双。", "你已有鞋子，無需再買第二雙。");
                 }
                 if (!dupReason.empty()) {
                     scored.push_back({-45, {
-                        {"name", it.value("name_ru", iid)}, {"kind", kind}, {"verdict", "SKIP"},
+                        {"name", itName}, {"kind", kind}, {"verdict", "SKIP"},
                         {"priority_rank", 99}, {"price", estPrice}, {"reason", dupReason},
                         {"builds_into", json::array()}, {"upgrade_chain", json::array()},
-                        {"benefit_short", "Уже есть"}, {"matched_id", iid},
+                        {"benefit_short", Tr(lang, "Уже есть", "Owned", "已拥有", "已擁有")}, {"matched_id", iid},
                         {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
                         {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
                     }});
@@ -821,32 +1015,41 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
 
             int pts = 0;
             std::vector<std::string> reasons;
-            if (inWish) { pts += 110; reasons.push_back("Прямо из твоего Wishlist"); }
-            else if (inTb) { pts += 90; reasons.push_back("Ключевой слот итоговой 6-слотовой сборки"); }
+            if (inWish) {
+                pts += 110;
+                reasons.push_back(Tr(lang, "Прямо из твоего Wishlist", "Directly from your Wishlist", "来自你的心愿单目标", "來自你的願望清單目標"));
+            } else if (inTb) {
+                pts += 90;
+                reasons.push_back(Tr(lang, "Ключевой слот итоговой 6-слотовой сборки", "Core slot of your 6-item endgame build", "最终 6 格神装核心位", "最終 6 格神裝核心位"));
+            }
 
             bool parentUseful = !parentTarget.empty() && !parentTargetOwned && compNeededForParent;
             if (!buildsWish.empty()) {
                 pts += 85;
                 if (parentOwned == 0 && estPrice <= 2400) {
                     pts += 10;
-                    reasons.push_back("Нужный компонент для " + JoinComma(buildsWish, 2) + " + сидит лавку под этот рецепт!");
+                    reasons.push_back(std::string(Tr(lang, "Нужный компонент для ", "Key component for ", "合成 ", "合成 ")) + JoinComma(buildsWish, 2) +
+                                      Tr(lang, " + сидит лавку под этот рецепт!", " + seeds future shops for this recipe!", " 的关键配件，还能垫高后续商店刷新权重！", " 的關鍵配件，還能墊高後續商店出現機率！"));
                 } else {
-                    reasons.push_back("Нужный компонент для " + JoinComma(buildsWish, 2));
+                    reasons.push_back(std::string(Tr(lang, "Нужный компонент для ", "Key component for ", "合成 ", "合成 ")) + JoinComma(buildsWish, 2) +
+                                      Tr(lang, "", "", " 所需配件", " 所需配件"));
                 }
             } else if (!buildsTb.empty()) {
                 pts += 68;
                 if (parentUseful && unownedTargetSet.count(parentTarget) && parentOwned >= 1 && parentMissing <= 2) {
                     pts += 22;
-                    reasons.push_back("Сразу дособирает " + db.ItemName(parentTarget) + " (часть компонентов уже есть!)");
+                    reasons.push_back(std::string(Tr(lang, "Сразу дособирает ", "Finishes ", "直接补齐 ", "直接補齊 ")) + db.ItemName(parentTarget, lang) +
+                                      Tr(lang, " (часть компонентов уже есть!)", " (you already own other components!)", "（已有部分配件！）", "（已有部分配件！）"));
                 } else if (parentOwned == 0 && estPrice <= 2400) {
                     pts += 10;
-                    reasons.push_back("Идёт в " + JoinComma(buildsTb, 2) + " + подкручивает (сидит) будущие лавки!");
+                    reasons.push_back(std::string(Tr(lang, "Идёт в ", "Builds into ", "通往 ", "通往 ")) + JoinComma(buildsTb, 2) +
+                                      Tr(lang, " + подкручивает (сидит) будущие лавки!", " + seeds future shop rolls!", " 并提高后续商店出货率！", " 並提高後續商店出現率！"));
                 } else {
-                    reasons.push_back("Идёт в целевую сборку (" + JoinComma(buildsTb, 2) + ")");
+                    reasons.push_back(std::string(Tr(lang, "Идёт в целевую сборку (", "Builds into target (", "通往目标装备（", "通往目標裝備（")) + JoinComma(buildsTb, 2) +
+                                      Tr(lang, ")", ")", "）", "）"));
                 }
             }
 
-            // Survival-first PvE rule (never penalize a component that builds into ANY survival core item in target build/wishlist or current column!)
             bool buildsSurvivalParent = parentUseful && db.survival_core_items.count(parentTarget) > 0;
             bool buildsSurvivalGoal = buildsSurvivalParent;
             if (!buildsSurvivalGoal && tbWatch.contains(iid)) {
@@ -865,16 +1068,19 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 if ((db.early_survival_components.count(iid) || db.survival_core_items.count(iid)) &&
                     (pts >= 40 || (isMeleeFront && buildsSurvivalGoal))) {
                     pts += 20;
-                    if (reasons.empty()) reasons.push_back("Даёт ранние HP/броню/вампиризм для выживания");
+                    if (reasons.empty())
+                        reasons.push_back(Tr(lang, "Даёт ранние HP/броню/вампиризм для выживания", "Provides early HP / armor / lifesteal for survival", "提供前期关键生命/护甲/吸血保障生存", "提供前期關鍵生命/護甲/吸血保障生存"));
                 } else if (isMeleeFront && !buildsSurvivalGoal &&
                            (db.glass_cannon_early_traps.count(iid) || (parentUseful && db.glass_cannon_early_traps.count(parentTarget)))) {
                     pts -= 28;
-                    reasons.insert(reasons.begin(), "Без HP/брони — сначала добери выживаемость (Ristul's / Giant's Ring / Assault)");
+                    reasons.insert(reasons.begin(), Tr(lang,
+                                                       "Без HP/брони — сначала добери выживаемость (Ristul's / Giant's Ring / Assault)",
+                                                       "No HP/armor — build survivability first (Ristul's / Giant's Ring / Assault)",
+                                                       "无血量/护甲——先补足生存装（瑞斯图尔的奉献 / 巨人之戒 / 强袭）",
+                                                       "無血量/護甲——先補足生存裝（瑞斯圖爾的奉獻 / 巨人之戒 / 強襲）"));
                 }
             }
 
-            // Late-game mid-tier filler suppression: once you already own 3+ core slots (>=3500g),
-            // don't waste slots/gold on cheap <2600g midgame items (like Vampire Fangs) that aren't in target build!
             int parentCost = 0;
             if (parentUseful) {
                 if (const json* po = db.FindItem(parentTarget)) parentCost = po->value("total_cost", 0);
@@ -885,7 +1091,6 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 pts -= 40;
             }
 
-            // 22% Discount-first economy rule
             bool isCursed = cm && cm->has_curse;
             bool buildsIntoPool = false;
             if (it.contains("builds_into") && it["builds_into"].is_array()) {
@@ -899,19 +1104,102 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                               (parentUseful && (heroPoolSet.count(parentTarget) || db.survival_core_items.count(parentTarget))) ||
                               buildsIntoPool;
 
+            // Direct Souvenir Synergy & Aghanim's Scepter / Shard Intelligence!
+            bool isConsumableNoSlot = (iid == "item_aghanims_shard" || iid == "item_ultimate_scepter_2");
+            if (iid == "item_aghanims_shard" && !alreadyOwnItem && !isLto) {
+                if (souvCtx.wants_shard) {
+                    pts += 98;
+                    reasons.insert(reasons.begin(),
+                                   std::string(Tr(lang, "✨ Шард (0 слотов!) напрямую усиливает сувенир ", "✨ Shard (0 slots!) directly boosts souvenir ", "✨ 魔晶（不占格子！）直接强化纪念品 ", "✨ 碎晶（不佔格子！）直接強化紀念品 ")) +
+                                   db.SouvenirName(souvCtx.shard_souv, lang) + "!");
+                } else {
+                    pts += 76;
+                    reasons.insert(reasons.begin(),
+                                   Tr(lang, "💎 Aghanim's Shard — съедаемый бафф (не занимает слот!), стоит забрать!",
+                                      "💎 Aghanim's Shard — consumed buff (uses 0 slots!), great pickup!",
+                                      "💎 阿哈利姆魔晶——永久吞噬不占格子，性价比极高！",
+                                      "💎 阿哈利姆碎晶——永久吞噬不佔格子，性價比極高！"));
+                }
+            } else if (iid == "item_ultimate_scepter_2" && invSet.count("item_ultimate_scepter")) {
+                pts += invFull ? 96 : 68;
+                reasons.insert(reasons.begin(),
+                               Tr(lang, "💎 Съедает Aghanim's Scepter и освобождает слот под 6-ю реликвию!",
+                                  "💎 Consumes Aghanim's Scepter and frees an inventory slot for a 6th Antique!",
+                                  "💎 吞噬阿哈利姆神杖并永久腾出一个神装格子！",
+                                  "💎 吞噬阿哈利姆神杖並永久騰出一個神裝格子！"));
+            }
+
+            // Boost items & components that directly synergize with equipped souvenirs!
+            if (auto sit = souvCtx.item_to_souv.find(iid); sit != souvCtx.item_to_souv.end() && !alreadyOwnItem) {
+                pts += (inTb || inWish) ? 20 : 58;
+                std::string sNm = db.SouvenirName(sit->second, lang);
+                reasons.insert(reasons.begin(),
+                               std::string(Tr(lang, "🔥 Топ-синергия с сувениром ", "🔥 Top synergy with souvenir ", "🔥 与纪念品「", "🔥 與紀念品「")) +
+                               sNm + Tr(lang, "!", "!", "」完美联动！", "」完美聯動！"));
+            } else if (parentUseful && !parentTargetOwned && souvCtx.item_to_souv.count(parentTarget)) {
+                pts += (!buildsTb.empty() || !buildsWish.empty()) ? 16 : 48;
+                std::string sNm = db.SouvenirName(souvCtx.item_to_souv[parentTarget], lang);
+                reasons.insert(reasons.begin(),
+                               std::string(Tr(lang, "🔥 Компонент в ", "🔥 Component for ", "🔥 合成 ", "🔥 合成 ")) +
+                               db.ItemName(parentTarget, lang) +
+                               Tr(lang, " (синергия с ", " (synergy with ", "（联动纪念品 ", "（聯動紀念品 ") +
+                               sNm + Tr(lang, ")!", ")!", "）！", "）！"));
+            }
+
+            // Active Aghanim's Scepter farming support on S-tier Aghs heroes (even before a souvenir forces it!)
+            bool isAghsDirect = (iid == "item_ultimate_scepter" && !alreadyOwnItem);
+            bool isAghsComp = (parentUseful && !parentTargetOwned && parentTarget == "item_ultimate_scepter");
+            if ((isAghsDirect || isAghsComp) && !invSet.count("item_ultimate_scepter") && !souvCtx.item_to_souv.count("item_ultimate_scepter")) {
+                if (heroAghsSTier) {
+                    if (isAghsDirect && !inTb && !inWish) {
+                        pts += 56;
+                        reasons.push_back(Tr(lang, "✨ Сильный Аганим на этом герое — можно фармить в кор (позже съедается в Blessing)!",
+                                             "✨ Strong Aghanim's Scepter on this hero — great to farm (consumable later via Blessing)!",
+                                             "✨ 该英雄 A 杖收益极高——值得主动刷配件合成（后期可吞噬省格）！",
+                                             "✨ 該英雄 A 杖收益極高——值得主動刷配件合成（後期可吞噬省格）！"));
+                    } else if (isAghsComp && buildsTb.empty() && buildsWish.empty()) {
+                        pts += (parentOwned >= 1 || hasAnyDisc) ? 56 : 44;
+                        reasons.push_back(Tr(lang, "✨ Фарм Aghanim's Scepter (сильный апгрейд героя, сидит лавку под Аганим!)",
+                                             "✨ Farms Aghanim's Scepter (strong hero upgrade, seeds shop toward Aghs!)",
+                                             "✨ 筹备阿哈利姆神杖配件（强力英雄质变并垫高商店权重！）",
+                                             "✨ 籌備阿哈利姆神杖配件（強力英雄質變並墊高商店權重！）"));
+                    }
+                }
+            }
+
             if (isLto) {
                 if (iid == "item_aghanims_shard") {
-                    pts += 100;
-                    reasons.insert(reasons.begin(), "🏷️ Скидка 22% — Aghanim's Shard (нельзя закрепить, бери сейчас!)");
+                    pts += souvCtx.wants_shard ? 115 : 100;
+                    reasons.insert(reasons.begin(),
+                                   souvCtx.wants_shard
+                                       ? (std::string(Tr(lang, "🏷️ Скидка 22% — Aghanim's Shard (0 слотов + комбо с ", "🏷️ 22% Off — Aghanim's Shard (0 slots + combo with ", "🏷️ 22% 折扣——魔晶（不占格 + 联动 ", "🏷️ 22% 折扣——碎晶（不佔格 + 聯動 ")) +
+                                          db.SouvenirName(souvCtx.shard_souv, lang) + Tr(lang, ")!", ")!", "）！", "）！"))
+                                       : std::string(Tr(lang,
+                                                        "🏷️ Скидка 22% — Aghanim's Shard (не занимает слот, бери сейчас!)",
+                                                        "🏷️ 22% Off — Aghanim's Shard (uses 0 slots, grab now!)",
+                                                        "🏷️ 22% 折扣——阿哈利姆魔晶（不占格子，立刻拿下！）",
+                                                        "🏷️ 22% 折扣——阿哈利姆碎晶（不佔格子，立刻拿下！）")));
                 } else if (pts >= 40) {
                     pts += 40;
-                    reasons.insert(reasons.begin(), "🏷️ СКИДКА 22% (ограниченное предложение) — бери прямо сейчас, пока дёшево!");
+                    reasons.insert(reasons.begin(), Tr(lang,
+                                                       "🏷️ СКИДКА 22% (ограниченное предложение) — бери прямо сейчас, пока дёшево!",
+                                                       "🏷️ 22% OFF (Limited Offer) — buy now while it's cheap!",
+                                                       "🏷️ 22% 限时特惠——正好契合出装，趁便宜直接买！",
+                                                       "🏷️ 22% 限時優惠——正好契合出裝，趁便宜直接買！"));
                 } else if (heroUseful && !isCursed && (!isMeleeFront || db.survival_core_items.count(iid) || ownedSurvCnt >= 2)) {
                     pts += 62;
-                    reasons.insert(reasons.begin(), "🏷️ Скидка 22% (ограниченное предложение) — сильный слот под героя, сэкономит золото!");
+                    reasons.insert(reasons.begin(), Tr(lang,
+                                                       "🏷️ Скидка 22% (ограниченное предложение) — сильный слот под героя, сэкономит золото!",
+                                                       "🏷️ 22% Off (Limited Offer) — strong fit for your hero, saves gold!",
+                                                       "🏷️ 22% 限时特惠——非常适合当前英雄，大幅省钱！",
+                                                       "🏷️ 22% 限時優惠——非常適合目前英雄，大幅省錢！"));
                 } else {
                     pts += 12;
-                    reasons.push_back("Ограниченное предложение со скидкой 22%, но не подходит герою");
+                    reasons.push_back(Tr(lang,
+                                         "Ограниченное предложение со скидкой 22%, но не подходит герою",
+                                         "22% Off Limited Offer, but doesn't fit your hero",
+                                         "虽有 22% 限时折扣，但不契合当前英雄",
+                                         "雖有 22% 限時折扣，但不契合目前英雄"));
                 }
             }
 
@@ -919,40 +1207,62 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 if (cm->has_discount && !isCursed) {
                     if (pts >= 40) {
                         pts += 35;
-                        reasons.insert(reasons.begin(), "🏷️ СКИДКА 22% — забирай сейчас, пока дёшево!");
+                        reasons.insert(reasons.begin(), Tr(lang,
+                                                           "🏷️ СКИДКА 22% — забирай сейчас, пока дёшево!",
+                                                           "🏷️ 22% OFF — grab it now while discounted!",
+                                                           "🏷️ 22% 折扣——立刻趁打折拿下！",
+                                                           "🏷️ 22% 折扣——立刻趁打折拿下！"));
                     } else if (heroUseful && (!isMeleeFront || db.early_survival_components.count(iid) ||
                                               db.survival_core_items.count(iid) || (parentUseful && db.survival_core_items.count(parentTarget)) || ownedSurvCnt >= 2)) {
                         if (parentUseful && parentOwned >= 1) {
                             pts += 66;
-                            reasons.insert(reasons.begin(), "🏷️ Скидка 22% — сразу дособирает " + db.ItemName(parentTarget) + " со скидкой!");
+                            reasons.insert(reasons.begin(), std::string(Tr(lang, "🏷️ Скидка 22% — сразу дособирает ", "🏷️ 22% Off — finishes ", "🏷️ 22% 折扣——直接折价合成 ", "🏷️ 22% 折扣——直接折價合成 ")) +
+                                           db.ItemName(parentTarget, lang) +
+                                           Tr(lang, " со скидкой!", " at a discount!", "！", "！"));
                         } else {
                             pts += 54;
-                            std::string hint = parentUseful ? db.ItemName(parentTarget) : "сборку";
-                            reasons.insert(reasons.begin(), "🏷️ Скидка 22% — выгодно забрать сейчас под " + hint + "!");
+                            std::string hint = parentUseful ? db.ItemName(parentTarget, lang)
+                                                            : std::string(Tr(lang, "сборку", "your build", "当前出装", "目前出裝"));
+                            reasons.insert(reasons.begin(), std::string(Tr(lang, "🏷️ Скидка 22% — выгодно забрать сейчас под ", "🏷️ 22% Off — great value toward ", "🏷️ 22% 折扣——现在买下通往 ", "🏷️ 22% 折扣——現在買下通往 ")) +
+                                           hint + Tr(lang, "!", "!", " 很划算！", " 很划算！"));
                         }
                     } else {
                         pts += 22;
-                        reasons.push_back("Со скидкой 22% (но не входит в приоритетную сборку)");
+                        reasons.push_back(Tr(lang,
+                                             "Со скидкой 22% (но не входит в приоритетную сборку)",
+                                             "22% Off (outside your priority build)",
+                                             "打 22% 折（但不在核心出装内）",
+                                             "打 22% 折（但不在核心出裝內）"));
                     }
                 } else if (cm->has_discount && isCursed) {
                     pts += 12;
-                    reasons.push_back("Со скидкой 22%");
+                    reasons.push_back(Tr(lang, "Со скидкой 22%", "22% Off", "22% 折扣", "22% 折扣"));
                 }
                 if (cm->has_augment) {
                     if (pts >= 50) {
-                        std::string tr = cm->augment_tier == "rare" ? "редкая" : (cm->augment_tier == "uncommon" ? "необычная" : (cm->augment_tier == "common" ? "обычная" : ""));
+                        std::string tr = cm->augment_tier == "rare"
+                                             ? Tr(lang, "редкая", "Rare", "稀有", "稀有")
+                                             : (cm->augment_tier == "uncommon"
+                                                    ? Tr(lang, "необычная", "Uncommon", "罕见", "罕見")
+                                                    : (cm->augment_tier == "common" ? Tr(lang, "обычная", "Common", "普通", "普通") : ""));
                         if (cm->augment_tier == "rare") pts += 18;
                         else if (cm->price_markup && !cm->has_discount) pts += 2;
                         else pts += 10;
-                        reasons.push_back(tr.empty() ? "Встроенная примочка" : ("Встроенная примочка (" + tr + ")"));
+                        reasons.push_back(tr.empty()
+                                              ? std::string(Tr(lang, "Встроенная примочка", "Socketed Augment", "自带强化", "自帶強化"))
+                                              : (std::string(Tr(lang, "Встроенная примочка (", "Socketed Augment (", "自带强化（", "自帶強化（")) + tr + Tr(lang, ")", ")", "）", "）")));
                     } else if (cm->price_markup) {
                         pts -= 18;
-                        reasons.push_back("Переплата за встроенную примочку");
+                        reasons.push_back(Tr(lang, "Переплата за встроенную примочку", "Overpaying for socketed Augment", "自带强化溢价偏高", "自帶強化溢價偏高"));
                     }
                 }
                 if (cm->has_curse) {
                     pts -= 42;
-                    reasons.push_back("⚠️ Красное проклятие («Жуткая») — проверь дебафф!");
+                    reasons.push_back(Tr(lang,
+                                         "⚠️ Красное проклятие («Жуткая») — проверь дебафф!",
+                                         "⚠️ Eldritch Curse (red) — check the debuff!",
+                                         "⚠️ 邪异诅咒（红字）——注意检查负面效果！",
+                                         "⚠️ 異界詛咒（紅字）——注意檢查負面效果！"));
                 }
             }
 
@@ -965,43 +1275,46 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             }
             if (mergesSlot && pts >= 40 && !(parentUseful && parentOwned >= 1 && parentMissing <= 2)) {
                 pts += 12;
-                reasons.push_back("Объединяет компоненты из инвентаря");
+                reasons.push_back(Tr(lang, "Объединяет компоненты из инвентаря", "Combines components already in inventory", "可直接合并物品栏中的已有配件", "可直接合併物品欄中的已有配件"));
             }
-            if (invFull && !mergesSlot && pts > 0) {
+            if (invFull && !mergesSlot && !isConsumableNoSlot && pts > 0) {
                 pts -= hasAnyDisc ? 14 : 25;
                 if (!bestSellName.empty()) {
-                    reasons.push_back("Слоты 6/6 — можно продать " + bestSellName);
+                    reasons.push_back(std::string(Tr(lang, "Слоты 6/6 — можно продать ", "Slots 6/6 full — safe to sell ", "格子 6/6 已满——可先卖掉 ", "格子 6/6 已滿——可先賣掉 ")) + bestSellName);
                 } else {
-                    reasons.push_back("Слоты 6/6 забиты — нужно место");
+                    reasons.push_back(Tr(lang, "Слоты 6/6 забиты — нужно место", "Slots 6/6 full — need space", "物品栏 6/6 已满——需腾出空位", "物品欄 6/6 已滿——需騰出空位"));
                 }
             }
             bool affordable = (gold < 0) || (gold >= estPrice);
             if (!affordable && pts > 30) {
                 pts -= 20;
-                reasons.push_back("Пока не хватает " + std::to_string(estPrice - gold) + "g (можно закрепить 📌)");
+                reasons.push_back(std::string(Tr(lang, "Пока не хватает ", "Short by ", "还差 ", "還差 ")) + std::to_string(estPrice - gold) +
+                                  Tr(lang, "g (можно закрепить 📌)", "g (you can Pin 📌)", "g（可先锁定 📌）", "g（可先鎖定 📌）"));
             }
 
             std::string verdict = (pts >= 75 && affordable) ? "MUST_BUY"
                                 : (pts >= 50 && affordable) ? "BUY"
                                 : (pts >= 35) ? "CONSIDER" : "SKIP";
-            if (verdict == "SKIP" && reasons.empty()) reasons.push_back("Не входит в итоговую сборку — не трать золото.");
+            if (verdict == "SKIP" && reasons.empty())
+                reasons.push_back(Tr(lang, "Не входит в итоговую сборку — не трать золото.", "Outside target build — save your gold.", "不在最终神装路线内——省下金钱。", "不在最終神裝路線內——省下金錢。"));
 
-            json chain = BuildUpgradeChain(db, iid, prefChainTargets);
+            json chain = BuildUpgradeChain(db, iid, prefChainTargets, 4, lang);
             if (chain.empty() && parentUseful && db.FindItem(parentTarget) && parentTarget != iid)
-                chain = BuildUpgradeChain(db, iid, {parentTarget});
+                chain = BuildUpgradeChain(db, iid, {parentTarget}, 4, lang);
             std::string benefitId = !chain.empty() ? chain.back().value("id", iid) : iid;
             std::string reasonStr;
             for (size_t i = 0; i < reasons.size() && i < 2; i++) {
-                if (i) reasonStr += ". ";
+                if (i) reasonStr += (lang == Lang::ZhCn || lang == Lang::ZhTw) ? "。" : ". ";
                 reasonStr += reasons[i];
             }
-            if (!reasonStr.empty() && reasonStr.back() != '.' && reasonStr.back() != '!') reasonStr += ".";
+            if (!reasonStr.empty() && lang != Lang::ZhCn && lang != Lang::ZhTw && reasonStr.back() != '.' && reasonStr.back() != '!')
+                reasonStr += ".";
 
             scored.push_back({pts, {
-                {"name", it.value("name_ru", iid)}, {"kind", kind}, {"verdict", verdict},
+                {"name", itName}, {"kind", kind}, {"verdict", verdict},
                 {"priority_rank", 1}, {"price", estPrice}, {"reason", reasonStr},
                 {"builds_into", buildsDisp}, {"upgrade_chain", chain},
-                {"benefit_short", db.InferItemRole(benefitId)}, {"matched_id", iid},
+                {"benefit_short", db.InferItemRole(benefitId, lang)}, {"matched_id", iid},
                 {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
                 {"is_wishlist_direct", inWish}, {"builds_into_wishlist", buildsWish},
             }});
@@ -1011,9 +1324,14 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         if (lives == 1 && det.shop_can_buy_life) {
             bool canAff = (gold < 0) || (gold >= 595);
             scored.push_back({canAff ? 105 : 55, {
-                {"name", "+1 жизнь"}, {"kind", "other"}, {"verdict", canAff ? "MUST_BUY" : "CONSIDER"},
+                {"name", Tr(lang, "+1 жизнь", "+1 Extra Life", "+1 条生命", "+1 條生命")},
+                {"kind", "other"}, {"verdict", canAff ? "MUST_BUY" : "CONSIDER"},
                 {"priority_rank", 1}, {"price", 595},
-                {"reason", "Осталась 1 жизнь — страховка забега приоритетнее всего."},
+                {"reason", Tr(lang,
+                              "Осталась 1 жизнь — страховка забега приоритетнее всего.",
+                              "Only 1 life left — securing your run is top priority.",
+                              "仅剩 1 条命——保住这局通关比买装备更重要。",
+                              "僅剩 1 條命——保住這局通關比買裝備更重要。")},
                 {"builds_into", json::array()}, {"matched_id", nullptr}, {"cdn_image", nullptr},
                 {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
             }});
@@ -1023,26 +1341,31 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         if (!det.shop_lto_id.empty()) {
             if (det.shop_lto_kind == "souvenir" && db.FindSouvenir(det.shop_lto_id)) {
                 const auto& s = *db.FindSouvenir(det.shop_lto_id);
+                std::string sName = PickLoc(s, "name", lang, det.shop_lto_id);
                 bool already = std::find(ownedSouvs.begin(), ownedSouvs.end(), det.shop_lto_id) != ownedSouvs.end();
                 bool inWish = wishlistSouvs.count(det.shop_lto_id) > 0;
                 bool inHeroS = heroSTierSouvs.count(det.shop_lto_id) > 0;
                 bool inHeroPool = false;
                 if (hero) for (const auto& x : hero->value("pool_souvenirs", json::array())) if (x.get<std::string>() == det.shop_lto_id) inHeroPool = true;
                 int pts = 24;
-                std::string rsn = "Ограниченный сувенир со скидкой 22% — не разбавляй пул, лучше вложись в кор-артефакты.";
-                if (already) { pts = -40; rsn = "Этот сувенир уже надет."; }
-                else if (inWish) { pts = 95; rsn = "Сувенир из твоего Wishlist со скидкой 22% (ограниченное предложение)!"; }
-                else if (inHeroS) { pts = ownedSouvs.empty() ? 92 : 72; rsn = "S-тир сигнатурный сувенир героя со скидкой 22%!"; }
+                std::string rsn = Tr(lang,
+                                     "Ограниченный сувенир со скидкой 22% — не разбавляй пул, лучше вложись в кор-артефакты.",
+                                     "22% Off Limited Souvenir — avoid diluting your pool, invest in core items instead.",
+                                     "22% 折扣限时纪念品——避免稀释强化池，优先投资核心装备。",
+                                     "22% 折扣限時紀念品——避免稀釋強化池，優先投資核心裝備。");
+                if (already) { pts = -40; rsn = Tr(lang, "Этот сувенир уже надет.", "You already own this souvenir.", "你已拥有该纪念品。", "你已擁有該紀念品。"); }
+                else if (inWish) { pts = 95; rsn = Tr(lang, "Сувенир из твоего Wishlist со скидкой 22% (ограниченное предложение)!", "Wishlist souvenir at 22% Off (Limited Offer)!", "心愿单纪念品 22% 限时特惠！", "願望清單紀念品 22% 限時優惠！"); }
+                else if (inHeroS) { pts = ownedSouvs.empty() ? 92 : 72; rsn = Tr(lang, "S-тир сигнатурный сувенир героя со скидкой 22%!", "S-tier signature hero souvenir at 22% Off!", "英雄 S 级核心专属纪念品 22% 折扣！", "英雄 S 級核心專屬紀念品 22% 折扣！"); }
                 else if (univSouvs.contains(det.shop_lto_id)) {
                     int up = univSouvs[det.shop_lto_id].value("pts", 20);
                     pts = 56 + up - (!ownedSouvs.empty() && up < 36 ? 12 : 0);
-                    rsn = "Скидка 22% — " + univSouvs[det.shop_lto_id].value("tag", "");
+                    rsn = std::string(Tr(lang, "Скидка 22% — ", "22% Off — ", "22% 折扣——", "22% 折扣——")) + PickRuleStr(univSouvs[det.shop_lto_id], "tag", lang, "");
                 } else if (inHeroPool) {
                     pts = 48 - (!ownedSouvs.empty() ? 14 : 0);
-                    rsn = "Профильный сувенир со скидкой 22%.";
+                    rsn = Tr(lang, "Профильный сувенир со скидкой 22%.", "Hero-pool souvenir at 22% Off.", "英雄专属池纪念品 22% 折扣。", "英雄專屬池紀念品 22% 折扣。");
                 }
                 scored.push_back({pts, {
-                    {"name", s.value("name_ru", det.shop_lto_id)}, {"kind", "souvenir"},
+                    {"name", sName}, {"kind", "souvenir"},
                     {"verdict", pts >= 78 ? "MUST_BUY" : (pts >= 62 ? "BUY" : (pts >= 44 ? "CONSIDER" : "SKIP"))},
                     {"priority_rank", 1}, {"price", nullptr}, {"reason", rsn},
                     {"builds_into", json::array()}, {"matched_id", det.shop_lto_id},
@@ -1052,18 +1375,25 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             } else if (det.shop_lto_kind == "augment") {
                 bool isLeg = (det.shop_lto_id == "evt_random_augment_legendary");
                 bool isRare = (det.shop_lto_id == "evt_random_augment_rare");
-                std::string nm = isLeg ? "Легендарная случайная примочка" : (isRare ? "Редкая случайная примочка" : "Случайная примочка");
+                std::string nm = isLeg
+                                     ? Tr(lang, "Легендарная случайная примочка", "Legendary Random Augment", "传奇随机强化", "傳奇隨機強化")
+                                     : (isRare
+                                            ? Tr(lang, "Редкая случайная примочка", "Rare Random Augment", "稀有随机强化", "稀有隨機強化")
+                                            : Tr(lang, "Случайная примочка", "Random Augment", "随机强化", "隨機強化"));
                 int pts = isLeg ? 92 : (isRare ? 76 : 58);
-                std::string rsn = "🏷️ Скидка 22% (ограниченное предложение) — " +
-                                  std::string(isLeg ? "легендарная случайная примочка, бери если хватает на кор!"
-                                                    : (isRare ? "редкая случайная примочка со скидкой 22%."
-                                                              : "случайная примочка со скидкой 22%."));
+                std::string rsn = std::string(Tr(lang, "🏷️ Скидка 22% (ограниченное предложение) — ", "🏷️ 22% Off (Limited Offer) — ", "🏷️ 22% 限时特惠——", "🏷️ 22% 限時優惠——")) +
+                                  std::string(isLeg
+                                                  ? Tr(lang, "легендарная случайная примочка, бери если хватает на кор!", "Legendary random augment — grab if your core is covered!", "传奇随机强化，核心装够钱时强烈推荐！", "傳奇隨機強化，核心裝夠錢時強烈推薦！")
+                                                  : (isRare
+                                                         ? Tr(lang, "редкая случайная примочка со скидкой 22%.", "Rare random augment at 22% Off.", "22% 折扣稀有随机强化。", "22% 折扣稀有隨機強化。")
+                                                         : Tr(lang, "случайная примочка со скидкой 22%.", "Random augment at 22% Off.", "22% 折扣随机强化。", "22% 折扣隨機強化。")));
                 scored.push_back({pts, {
                     {"name", nm}, {"kind", "augment"},
                     {"verdict", pts >= 75 ? "MUST_BUY" : (pts >= 55 ? "BUY" : "CONSIDER")},
                     {"priority_rank", 1}, {"price", nullptr}, {"reason", rsn},
                     {"builds_into", json::array()}, {"upgrade_chain", json::array()},
-                    {"benefit_short", "Случайная примочка со скидкой"}, {"matched_id", nullptr},
+                    {"benefit_short", Tr(lang, "Случайная примочка со скидкой", "Discounted Random Augment", "折扣随机强化", "折扣隨機強化")},
+                    {"matched_id", nullptr},
                     {"cdn_image", "/icons/events/" + det.shop_lto_id + ".png"},
                     {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
                 }});
@@ -1072,7 +1402,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             }
         }
 
-        // 3. Shop columns (with full recipe-tree inventory check for each column target!)
+        // 3. Shop columns
         struct ColMeta {
             int col_index = 0;
             std::string target_id;
@@ -1095,7 +1425,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         for (const auto& col : det.shop_columns) {
             const json* ti = db.FindItem(col.target_id);
             bool colOwned = invSet.count(col.target_id) > 0;
-            json colPlan = ti ? db.ComputeWishlistPlan({col.target_id}, inventory, heroId) : json::object();
+            json colPlan = ti ? db.ComputeWishlistPlan({col.target_id}, inventory, heroId, lang) : json::object();
             json colWatch = colPlan.value("watch_map", json::object());
             if (colPlan.contains("targets") && colPlan["targets"].is_array() && !colPlan["targets"].empty()) {
                 colOwned = colOwned || colPlan["targets"][0].value("owned", false);
@@ -1133,7 +1463,13 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             cm.miss_c = missC;
             colMetas.push_back(std::move(cm));
 
-            if (ti && !colOwned && (banned.count(col.target_id) || (col.components.empty() && (unownedWishSet.count(col.target_id) || unownedTargetSet.count(col.target_id))))) {
+            bool souvWantsCol = souvCtx.item_to_souv.count(col.target_id) > 0 ||
+                                col.target_id == "item_aghanims_shard" ||
+                                (col.target_id == "item_ultimate_scepter" && heroAghsSTier) ||
+                                (col.target_id == "item_ultimate_scepter_2" &&
+                                 (invSet.count("item_ultimate_scepter") > 0 || heroAghsSTier || souvCtx.wants_aghs));
+            if (ti && !colOwned && (banned.count(col.target_id) ||
+                                    (col.components.empty() && (unownedWishSet.count(col.target_id) || unownedTargetSet.count(col.target_id) || souvWantsCol)))) {
                 scoreItem(col.target_id, ti->value("is_antique", false) ? "antique" : "item", false, nullptr, "", ownedC, missC, false, true);
             }
             for (const auto& comp : col.components) {
@@ -1165,32 +1501,34 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             offers.push_back(std::move(obj));
         }
 
-        // 4. Smart Pin / Lock (📌 Закреп) Advisor per shop column!
+        // 4. Smart Pin / Lock Advisor per shop column
         int goldAfterBuys = (gold >= 0) ? std::max(0, gold - spendNow) : -1;
         bool willReroll = buyable.empty() && gold >= 850;
         std::vector<std::pair<int, json>> pinScored;
         for (const auto& cm : colMetas) {
             const json* ti = db.FindItem(cm.target_id);
             if (!ti) continue;
-            std::string tName = ti->value("name_ru", cm.target_id);
+            std::string tName = PickLoc(*ti, "name", lang, cm.target_id);
             json tImg = ti->contains("cdn_image") ? (*ti)["cdn_image"] : json(nullptr);
 
-            // Count how many missing components remain in this column AFTER buying affordable picks this turn
             int leftoverMiss = 0;
             for (const auto& cid : cm.missing_comp_ids) {
                 if (!boughtIdsNow.count(cid)) leftoverMiss++;
             }
 
-            // Case A: Already pinned column that should be UNPINNED!
+            bool souvWantsPin = souvCtx.item_to_souv.count(cm.target_id) > 0 ||
+                                cm.target_id == "item_aghanims_shard" ||
+                                (cm.target_id == "item_ultimate_scepter" && heroAghsSTier) ||
+                                (cm.target_id == "item_ultimate_scepter_2" && invSet.count("item_ultimate_scepter") > 0);
             if (cm.is_pinned && (cm.col_owned || cm.is_banned || cm.is_boot_dup ||
-                                 (!cm.in_wish && !cm.in_tb && !(cm.owned_c >= 1 && cm.in_pool) && !cm.has_great_deal))) {
+                                 (!cm.in_wish && !cm.in_tb && !souvWantsPin && !(cm.owned_c >= 1 && cm.in_pool) && !cm.has_great_deal))) {
                 std::string rsn = cm.col_owned
-                                      ? "Уже собран в инвентаре — сними закреп 🔓, освободи колонку!"
+                                      ? Tr(lang, "Уже собран в инвентаре — сними закреп 🔓, освободи колонку!", "Already completed in inventory — unpin 🔓 to free the column!", "物品栏已合成——取消锁定 🔓 腾出栏位！", "物品欄已合成——取消鎖定 🔓 騰出欄位！")
                                       : (cm.is_banned
-                                             ? "В бан-листе PvE (BKB/блинк) — сними закреп 🔓!"
+                                             ? Tr(lang, "В бан-листе PvE (BKB/блинк) — сними закреп 🔓!", "In PvE ban list (BKB/Blink) — unpin 🔓!", "PvE 禁用装备（BKB/跳刀）——取消锁定 🔓！", "PvE 禁用裝備（BKB/跳刀）——取消鎖定 🔓！")
                                              : (cm.is_boot_dup
-                                                    ? "Финальный ботинок уже надет — сними закреп 🔓!"
-                                                    : "Не входит в целевую сборку — сними закреп 🔓 ради новых товаров!"));
+                                                    ? Tr(lang, "Финальный ботинок уже надет — сними закреп 🔓!", "Endgame boots already equipped — unpin 🔓!", "已有毕业鞋——取消锁定 🔓！", "已有畢業鞋——取消鎖定 🔓！")
+                                                    : Tr(lang, "Не входит в целевую сборку — сними закреп 🔓 ради новых товаров!", "Outside your target build — unpin 🔓 for fresh offers!", "不在目标出装内——取消锁定 🔓 刷新新货！", "不在目標出裝內——取消鎖定 🔓 重骰新貨！")));
                 pinScored.push_back({100, {
                     {"action", "UNPIN"}, {"col_index", cm.col_index}, {"item_id", cm.target_id},
                     {"name", tName}, {"cdn_image", tImg}, {"is_antique", cm.is_antique}, {"reason", rsn},
@@ -1199,37 +1537,45 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             }
 
             if (cm.col_owned || cm.is_banned || cm.is_boot_dup) continue;
-            if (leftoverMiss <= 0 && !cm.missing_comp_ids.empty()) continue;  // Already finishing all shown components this turn!
+            if (leftoverMiss <= 0 && !cm.missing_comp_ids.empty()) continue;
 
-            bool wantCol = cm.in_wish || cm.in_tb || (cm.owned_c >= 1 && cm.in_pool);
+            bool souvWantsCol = souvCtx.item_to_souv.count(cm.target_id) > 0 ||
+                                cm.target_id == "item_aghanims_shard" ||
+                                (cm.target_id == "item_ultimate_scepter" && heroAghsSTier) ||
+                                (cm.target_id == "item_ultimate_scepter_2" && invSet.count("item_ultimate_scepter") > 0);
+            bool wantCol = cm.in_wish || cm.in_tb || souvWantsCol || (cm.owned_c >= 1 && cm.in_pool);
             if (!wantCol) continue;
 
             bool cantAffordLeft = (goldAfterBuys >= 0 && cm.min_miss_price < (1 << 29) && cm.min_miss_price > goldAfterBuys);
-            bool needPin = cm.in_wish || cm.in_tb || cm.is_antique || cm.has_great_deal || cantAffordLeft || invFull || willReroll || cm.owned_c >= 1;
+            bool needPin = cm.in_wish || cm.in_tb || souvWantsCol || cm.is_antique || cm.has_great_deal || cantAffordLeft || invFull || willReroll || cm.owned_c >= 1;
             if (!needPin) continue;
 
-            int pScore = (cm.in_wish ? 95 : (cm.in_tb ? 80 : 55)) + (cm.is_antique ? 18 : 0) + (cm.owned_c >= 1 ? 14 : 0) + (cm.has_great_deal ? 12 : 0);
+            int pScore = (cm.in_wish ? 95 : (cm.in_tb ? 80 : (souvWantsCol ? 74 : 55))) + (cm.is_antique ? 18 : 0) + (cm.owned_c >= 1 ? 14 : 0) + (cm.has_great_deal ? 12 : 0);
             std::string act = cm.is_pinned ? "KEEP_PIN" : "PIN";
             std::string rsn;
             if (cm.is_pinned) {
-                rsn = cm.is_antique ? "Реликвия уже закреплена 📌 — держи до полной сборки."
-                                    : "Уже закреплена 📌 — отлично, доберёшь в следующей лавке.";
-                pScore -= 25;  // Show actionable PIN / UNPIN first!
+                rsn = cm.is_antique
+                          ? Tr(lang, "Реликвия уже закреплена 📌 — держи до полной сборки.", "Antique is already pinned 📌 — keep it until completed.", "该古董已锁定 📌——保持锁定直到合成完毕。", "該古董已鎖定 📌——保持鎖定直到合成完畢。")
+                          : Tr(lang, "Уже закреплена 📌 — отлично, доберёшь в следующей лавке.", "Already pinned 📌 — great, finish it in the next shop.", "已锁定 📌——下回合商店继续补齐。", "已鎖定 📌——下回合商店繼續補齊。");
+                pScore -= 25;
             } else if (cm.is_antique) {
-                rsn = cantAffordLeft ? "Редкая целевая реликвия — закрепи 📌, пока копишь золото!"
-                                     : (willReroll ? "Редкая целевая реликвия — закрепи 📌 перед рероллом!"
-                                                   : "Редкая целевая реликвия — закрепи 📌, чтобы не потерять на следующем раунде.");
+                rsn = cantAffordLeft
+                          ? Tr(lang, "Редкая целевая реликвия — закрепи 📌, пока копишь золото!", "Rare target Antique — pin 📌 while saving gold!", "稀有目标古董——先锁定 📌 攒钱！", "稀有目標古董——先鎖定 📌 存錢！")
+                          : (willReroll
+                                 ? Tr(lang, "Редкая целевая реликвия — закрепи 📌 перед рероллом!", "Rare target Antique — pin 📌 before rerolling!", "稀有目标古董——刷新前务必先锁定 📌！", "稀有目標古董——重骰前務必先鎖定 📌！")
+                                 : Tr(lang, "Редкая целевая реликвия — закрепи 📌, чтобы не потерять на следующем раунде.", "Rare target Antique — pin 📌 so you don't lose it next round.", "稀有目标古董——先锁定 📌 防止下回合刷掉。", "稀有目標古董——先鎖定 📌 防止下回合刷掉。"));
             } else if (cm.has_great_deal) {
-                rsn = "В колонке скидка 22% / редкая примочка под твою сборку — закрепи 📌!";
+                rsn = Tr(lang, "В колонке скидка 22% / редкая примочка под твою сборку — закрепи 📌!", "22% discount / Rare augment for your build in this column — pin 📌!", "本栏含 22% 折扣或稀有强化且契合出装——先锁定 📌！", "本欄含 22% 折扣或稀有強化且契合出裝——先鎖定 📌！");
             } else if (cm.owned_c >= 1) {
-                rsn = "Часть компонентов уже куплена — закрепи 📌, чтобы спокойно дособрать слот.";
+                rsn = Tr(lang, "Часть компонентов уже куплена — закрепи 📌, чтобы спокойно дособрать слот.", "Some components already owned — pin 📌 to finish the item cleanly.", "已有部分配件——锁定 📌 稳步合成。", "已有部分配件——鎖定 📌 穩步合成。");
             } else if (invFull) {
-                rsn = "Слоты 6/6 забиты — закрепи 📌 колонку, пока не объединишь слот.";
+                rsn = Tr(lang, "Слоты 6/6 забиты — закрепи 📌 колонку, пока не объединишь слот.", "Slots 6/6 full — pin 📌 this column until you combine a slot.", "物品栏 6/6 已满——先锁定 📌 等腾出格子。", "物品欄 6/6 已滿——先鎖定 📌 等騰出格子。");
             } else if (willReroll) {
-                rsn = "Нужный слот сборки — закрепи 📌 перед нажатием «Заменить товары»!";
+                rsn = Tr(lang, "Нужный слот сборки — закрепи 📌 перед нажатием «Заменить товары»!", "Needed build slot — pin 📌 before hitting Re-roll Shop!", "目标核心装——点「刷新商店」前先锁定 📌！", "目標核心裝——點「重骰商店」前先鎖定 📌！");
             } else {
-                rsn = cantAffordLeft ? "Ключевой слот итоговой сборки — закрепи 📌, пока копишь золото."
-                                     : "Целевой слот сборки — закрепи 📌, чтобы добрать на следующем раунде.";
+                rsn = cantAffordLeft
+                          ? Tr(lang, "Ключевой слот итоговой сборки — закрепи 📌, пока копишь золото.", "Key endgame slot — pin 📌 while saving gold.", "核心目标装——先锁定 📌 等攒够钱。", "核心目標裝——先鎖定 📌 等存夠錢。")
+                          : Tr(lang, "Целевой слот сборки — закрепи 📌, чтобы добрать на следующем раунде.", "Target build slot — pin 📌 to finish next round.", "目标装备栏——锁定 📌 下回合继续买。", "目標裝備欄——鎖定 📌 下回合繼續買。");
             }
             pinScored.push_back({pScore, {
                 {"action", act}, {"col_index", cm.col_index}, {"item_id", cm.target_id},
@@ -1252,43 +1598,86 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             int p0 = top["price"].is_number_integer() ? top["price"].get<int>() : 0;
             int p1 = (buyable.size() >= 2 && buyable[1]["price"].is_number_integer()) ? buyable[1]["price"].get<int>() : 0;
             if (buyable.size() >= 2 && (gold < 0 || gold >= p0 + p1)) {
-                headline = "Бери " + top.value("name", "") + " и " + buyable[1].value("name", "");
+                headline = std::string(Tr(lang, "Бери ", "Buy ", "购买 ", "購買 ")) + top.value("name", "") +
+                           Tr(lang, " и ", " & ", " 和 ", " 與 ") + buyable[1].value("name", "");
             } else {
-                headline = p0 > 0 ? ("Бери " + top.value("name", "") + " (" + std::to_string(p0) + "g)") : ("Бери " + top.value("name", ""));
+                headline = p0 > 0
+                               ? (std::string(Tr(lang, "Бери ", "Buy ", "购买 ", "購買 ")) + top.value("name", "") + " (" + std::to_string(p0) + "g)")
+                               : (std::string(Tr(lang, "Бери ", "Buy ", "购买 ", "購買 ")) + top.value("name", ""));
             }
             summary = top.value("reason", "");
-            rerollReason = "В лавке уже есть нужные предметы под твою сборку.";
-            for (size_t i = 0; i < buyable.size() && i < 2; i++) nextSteps.push_back("Купи " + buyable[i].value("name", ""));
-            if (!topPinName.empty()) nextSteps.push_back("📌 Закрепи колонку «" + topPinName + "» на следующий раунд.");
-            if (!topUnpinName.empty()) nextSteps.push_back("🔓 Сними закреп с «" + topUnpinName + "».");
+            rerollReason = Tr(lang,
+                              "В лавке уже есть нужные предметы под твою сборку.",
+                              "Shop already has priority items for your build.",
+                              "当前商店已有契合你出装的优先商品。",
+                              "目前商店已有契合你出裝的優先商品。");
+            for (size_t i = 0; i < buyable.size() && i < 2; i++)
+                nextSteps.push_back(std::string(Tr(lang, "Купи ", "Buy ", "购买 ", "購買 ")) + buyable[i].value("name", ""));
+            if (!topPinName.empty())
+                nextSteps.push_back(std::string(Tr(lang, "📌 Закрепи колонку «", "📌 Pin column \"", "📌 锁定「", "📌 鎖定「")) + topPinName +
+                                    Tr(lang, "» на следующий раунд.", "\" for the next round.", "」栏位留到下回合。", "」欄位留到下回合。"));
+            if (!topUnpinName.empty())
+                nextSteps.push_back(std::string(Tr(lang, "🔓 Сними закреп с «", "🔓 Unpin \"", "🔓 取消锁定「", "🔓 取消鎖定「")) + topUnpinName +
+                                    Tr(lang, "».", "\".", "」。", "」。"));
         } else if (gold >= 850) {
             actionMode = "REROLL_FIRST";
             headline = !topPinName.empty()
-                           ? ("Закрепи 📌 " + topPinName + " и жми реролл")
-                           : "Ничего не бери — жми реролл (Заменить товары)";
+                           ? (std::string(Tr(lang, "Закрепи 📌 ", "Pin 📌 ", "先锁定 📌 ", "先鎖定 📌 ")) + topPinName +
+                              Tr(lang, " и жми реролл", " then Re-roll", " 再刷新商店", " 再重骰商店"))
+                           : Tr(lang,
+                                "Ничего не бери — жми реролл (Заменить товары)",
+                                "Skip buying — hit Re-roll Shop",
+                                "暂不购买——直接点击「刷新商店」",
+                                "暫不購買——直接點擊「重骰商店」");
             summary = !topPinName.empty()
-                          ? ("Сначала закрепи «" + topPinName + "», затем обнови остальные колонки (банк " + std::to_string(gold) + "g).")
-                          : ("Текущая лавка не усиливает твои 6 целевых слотов. При банке " + std::to_string(gold) + "g выгоднее заменить товары.");
+                          ? (std::string(Tr(lang, "Сначала закрепи «", "Pin \"", "先锁定「", "先鎖定「")) + topPinName +
+                             Tr(lang, "», затем обнови остальные колонки (банк ", "\", then reroll the remaining columns (bank ", "」，再刷新其余栏位（当前 ", "」，再重骰其餘欄位（目前 ") +
+                             std::to_string(gold) + Tr(lang, "g).", "g).", "g）。", "g）。"))
+                          : (std::string(Tr(lang, "Текущая лавка не усиливает твои 6 целевых слотов. При банке ", "Current shop doesn't upgrade your 6 target slots. With ", "当前商店商品无法推进 6 格目标神装。手握 ", "目前商店商品無法推進 6 格目標神裝。手握 ")) +
+                             std::to_string(gold) +
+                             Tr(lang, "g выгоднее заменить товары.", "g it's better to reroll.", "g 直接刷新更划算。", "g 直接重骰更划算。"));
             shouldReroll = true;
             rerollReason = !topPinName.empty()
-                               ? ("Закрепи «" + topPinName + "» и реролль остальные слоты.")
-                               : "Нет сильных покупок под сборку, а с " + std::to_string(gold) + "g хватит и на реролл, и на покупку.";
-            if (!topUnpinName.empty()) nextSteps.push_back("🔓 Сначала сними закреп с «" + topUnpinName + "».");
-            if (!topPinName.empty()) nextSteps.push_back("📌 Закрепи колонку «" + topPinName + "» перед рероллом.");
-            else if (!considerable.empty()) nextSteps.push_back("При желании закрепи 📌 " + considerable[0].value("name", "") + " перед рероллом.");
-            nextSteps.push_back("Нажми «Заменить товары».");
+                               ? (std::string(Tr(lang, "Закрепи «", "Pin \"", "锁定「", "鎖定「")) + topPinName +
+                                  Tr(lang, "» и реролль остальные слоты.", "\" and reroll the rest.", "」并刷新其余栏位。", "」並重骰其餘欄位。"))
+                               : (std::string(Tr(lang, "Нет сильных покупок под сборку, а с ", "No strong buys for your build, and ", "没有适合当前出装的商品，", "沒有適合目前出裝的商品，")) +
+                                  std::to_string(gold) +
+                                  Tr(lang, "g хватит и на реролл, и на покупку.", "g is plenty to reroll and still buy.", "g 足够刷新后再买。", "g 足夠重骰後再買。"));
+            if (!topUnpinName.empty())
+                nextSteps.push_back(std::string(Tr(lang, "🔓 Сначала сними закреп с «", "🔓 First unpin \"", "🔓 先取消锁定「", "🔓 先取消鎖定「")) + topUnpinName + Tr(lang, "».", "\".", "」。", "」。"));
+            if (!topPinName.empty())
+                nextSteps.push_back(std::string(Tr(lang, "📌 Закрепи колонку «", "📌 Pin \"", "📌 刷新前先锁定「", "📌 重骰前先鎖定「")) + topPinName + Tr(lang, "» перед рероллом.", "\" before rerolling.", "」。", "」。"));
+            else if (!considerable.empty())
+                nextSteps.push_back(std::string(Tr(lang, "При желании закрепи 📌 ", "Optionally pin 📌 ", "需要的话可先锁定 📌 ", "需要的話可先鎖定 📌 ")) + considerable[0].value("name", "") + Tr(lang, " перед рероллом.", " before rerolling.", " 再刷新。", " 再重骰。"));
+            nextSteps.push_back(Tr(lang, "Нажми «Заменить товары».", "Click Re-roll Shop.", "点击「刷新商店」。", "點擊「重骰商店」。"));
         } else {
             actionMode = "SKIP_AND_SAVE";
             headline = !topPinName.empty()
-                           ? ("Закрепи 📌 " + topPinName + (gold >= 0 ? (" и копи (" + std::to_string(gold) + "g)") : " и копи золото"))
-                           : (gold >= 0 ? ("Ничего не покупай — копи золото (" + std::to_string(gold) + "g)") : "Ничего не покупай — копи золото");
+                           ? (std::string(Tr(lang, "Закрепи 📌 ", "Pin 📌 ", "锁定 📌 ", "鎖定 📌 ")) + topPinName +
+                              (gold >= 0 ? (std::string(Tr(lang, " и копи (", " & save (", " 并攒钱 (", " 並存錢 (")) + std::to_string(gold) + "g)")
+                                         : std::string(Tr(lang, " и копи золото", " & save gold", " 并攒钱", " 並存錢"))))
+                           : (gold >= 0
+                                  ? (std::string(Tr(lang, "Ничего не покупай — копи золото (", "Skip & save gold (", "暂不购买——攒钱 (", "暫不購買——存錢 (")) + std::to_string(gold) + "g)")
+                                  : std::string(Tr(lang, "Ничего не покупай — копи золото", "Skip & save gold", "暂不购买——攒钱", "暫不購買——存錢")));
             summary = !topPinName.empty()
-                          ? ("Пока не хватает золота на «" + topPinName + "» — закрепи колонку и доберёшь после следующего зала!")
-                          : "В лавке нет приоритетных компонентов под твою сборку. Золото переносится на следующий раунд.";
-            rerollReason = "Небольшой запас золота — лучше сохранить его до следующей лавки.";
-            if (!topPinName.empty()) nextSteps.push_back("📌 Закрепи колонку «" + topPinName + "» и переходи к следующему залу.");
-            else nextSteps.push_back("Закрой лавку без покупок и переходи к следующему залу.");
-            if (!topUnpinName.empty()) nextSteps.push_back("🔓 Сними закреп с «" + topUnpinName + "».");
+                          ? (std::string(Tr(lang, "Пока не хватает золота на «", "Not enough gold for \"", "暂时买不起「", "暫時買不起「")) + topPinName +
+                             Tr(lang, "» — закрепи колонку и доберёшь после следующего зала!", "\" yet — pin it and buy after the next room!", "」——先锁定栏位，打完下一关再来买！", "」——先鎖定欄位，打完下一關再來買！"))
+                          : Tr(lang,
+                               "В лавке нет приоритетных компонентов под твою сборку. Золото переносится на следующий раунд.",
+                               "No priority components in shop. Unused gold carries over to the next round.",
+                               "商店中没有优先配件。未花完的金钱会保留到下回合。",
+                               "商店中沒有優先配件。未花完的金錢會保留到下回合。");
+            rerollReason = Tr(lang,
+                              "Небольшой запас золота — лучше сохранить его до следующей лавки.",
+                              "Low gold reserve — better to save for the next shop.",
+                              "金钱不多——留到下一轮商店更稳妥。",
+                              "金錢不多——留到下一輪商店更穩妥。");
+            if (!topPinName.empty())
+                nextSteps.push_back(std::string(Tr(lang, "📌 Закрепи колонку «", "📌 Pin \"", "📌 锁定「", "📌 鎖定「")) + topPinName + Tr(lang, "» и переходи к следующему залу.", "\" and move to the next room.", "」并前往下一关。", "」並前往下一關。"));
+            else
+                nextSteps.push_back(Tr(lang, "Закрой лавку без покупок и переходи к следующему залу.", "Close shop without buying and enter the next room.", "直接关闭商店前往下一关。", "直接關閉商店前往下一關。"));
+            if (!topUnpinName.empty())
+                nextSteps.push_back(std::string(Tr(lang, "🔓 Сними закреп с «", "🔓 Unpin \"", "🔓 取消锁定「", "🔓 取消鎖定「")) + topUnpinName + Tr(lang, "».", "\".", "」。", "」。"));
         }
     } else if (det.screen_type == "souvenir_choice") {
         std::unordered_set<std::string> primSet;
@@ -1297,14 +1686,16 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         for (const auto& s : ownedSouvs) if (heroSTierSouvs.count(s) || univSouvs.contains(s)) ownedHasDef = true;
         int totAugs = 0;
         std::vector<std::string> augLines;
-        FormatOwnedSouvenirAugments(db, ownedSouvs, totAugs, augLines);
+        FormatOwnedSouvenirAugments(db, ownedSouvs, lang, totAugs, augLines);
 
         std::vector<std::pair<int, json>> scored;
         for (const auto& card : det.souvenir_cards) {
             if (card.kind == "random_souvenir_augment" || card.kind == "random_souvenir_augment_rare" || card.kind == "random_souvenir_augment_legendary") {
                 bool isLeg = (card.kind == "random_souvenir_augment_legendary");
                 bool isRare = (card.kind == "random_souvenir_augment_rare");
-                std::string tierLbl = isLeg ? "Легендарная" : (isRare ? "Редкая" : "Случайная");
+                std::string tierLbl = isLeg
+                                          ? Tr(lang, "Легендарная", "Legendary", "传奇", "傳奇")
+                                          : (isRare ? Tr(lang, "Редкая", "Rare", "稀有", "稀有") : Tr(lang, "Случайная", "Random", "随机", "隨機"));
                 std::string icoUrl = isLeg ? "/icons/events/evt_random_augment_legendary.png"
                                            : (isRare ? "/icons/events/evt_random_augment_rare.png" : "/icons/events/evt_random_augment.png");
                 int tBonus = isLeg ? 20 : (isRare ? 8 : -4);
@@ -1313,57 +1704,82 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 if (ownedSouvs.size() == 1 && totAugs >= 1) {
                     pts = (ownedHasDef ? 142 : 132) + tBonus;
                     int ch = std::max(1, (int)std::lround(100.0 / totAugs));
-                    rsn = "100% на твой единственный сувенир (" + augLines[0] + " — шанс " + std::to_string(ch) + "%!). По мете качай 1 топ-сувенир!";
+                    rsn = std::string(Tr(lang, "100% на твой единственный сувенир (", "100% hits your only souvenir (", "100% 强化你唯一的纪念品（", "100% 強化你唯一的紀念品（")) +
+                          augLines[0] + Tr(lang, " — шанс ", " — ", "——命中率 ", "——命中率 ") + std::to_string(ch) +
+                          Tr(lang, "%!). По мете качай 1 топ-сувенир!", "% chance!). Meta rule: stack 1 top souvenir!", "%！）。版本铁律：专精 1 个核心纪念品！", "%！）。版本鐵律：專精 1 個核心紀念品！");
                 } else if (ownedSouvs.size() >= 2 && ownedSouvs.size() <= 3 && totAugs >= 1) {
                     pts = 90 + tBonus;
-                    rsn = "Роллит строго на твои " + std::to_string(ownedSouvs.size()) + " сувенира (" + JoinComma(augLines, 2) + ").";
+                    rsn = std::string(Tr(lang, "Роллит строго на твои ", "Rolls strictly for your ", "定向强化你的 ", "定向強化你的 ")) +
+                          std::to_string(ownedSouvs.size()) + Tr(lang, " сувенира (", " souvenirs (", " 个纪念品（", " 個紀念品（") +
+                          JoinComma(augLines, 2) + Tr(lang, ").", ").", "）。", "）。");
                 } else if (ownedSouvs.empty()) {
                     pts = -50;
-                    rsn = "У тебя ещё нет сувениров — сначала возьми сувенир.";
+                    rsn = Tr(lang, "У тебя ещё нет сувениров — сначала возьми сувенир.", "You don't own any souvenirs yet — pick a souvenir first.", "你还没有纪念品——先拿一个纪念品。", "你還沒有紀念品——先拿一個紀念品。");
                 } else {
-                    rsn = "Усилит один из твоих " + std::to_string(ownedSouvs.size()) + " сувениров.";
+                    rsn = std::string(Tr(lang, "Усилит один из твоих ", "Upgrades one of your ", "强化你已拥有的 ", "強化你已擁有的 ")) +
+                          std::to_string(ownedSouvs.size()) + Tr(lang, " сувениров.", " souvenirs.", " 个纪念品之一。", " 個紀念品之一。");
                 }
-                if (card.has_curse) { pts -= 8; rsn += " (Есть небольшой красный дебафф.)"; }
+                if (card.has_curse) {
+                    pts -= 8;
+                    rsn += Tr(lang, " (Есть небольшой красный дебафф.)", " (Includes a minor Eldritch debuff.)", "（附带轻微红字诅咒。）", "（附帶輕微紅字詛咒。）");
+                }
                 scored.push_back({pts, {
-                    {"name", tierLbl + " примочка для сувенира"}, {"kind", "augment"},
+                    {"name", tierLbl + Tr(lang, " примочка для сувенира", " Souvenir Augment", "纪念品强化", "紀念品強化")},
+                    {"kind", "augment"},
                     {"verdict", pts >= 90 ? "MUST_BUY" : (pts >= 60 ? "BUY" : "SKIP")},
                     {"priority_rank", 1}, {"price", nullptr}, {"reason", rsn},
                     {"builds_into", json::array()}, {"upgrade_chain", json::array()},
-                    {"benefit_short", (ownedSouvs.size() == 1 && !augLines.empty()) ? augLines[0] : "Усилит надетый сувенир"},
+                    {"benefit_short", (ownedSouvs.size() == 1 && !augLines.empty()) ? augLines[0] : std::string(Tr(lang, "Усилит надетый сувенир", "Boosts equipped souvenir", "强化已装备纪念品", "強化已裝備紀念品"))},
                     {"matched_id", nullptr}, {"cdn_image", icoUrl},
                     {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
                 }});
             } else if (card.kind == "souvenir" && db.FindSouvenir(card.souvenir_id)) {
                 const auto& s = *db.FindSouvenir(card.souvenir_id);
+                std::string sName = PickLoc(s, "name", lang, card.souvenir_id);
                 int pts = 42;
                 std::vector<std::string> rsns;
                 std::string btag;
-                if (wishlistSouvs.count(card.souvenir_id)) { pts += 90; rsns.push_back("Из твоего Wishlist сувениров"); }
+                if (wishlistSouvs.count(card.souvenir_id)) {
+                    pts += 90;
+                    rsns.push_back(Tr(lang, "Из твоего Wishlist сувениров", "From your Souvenir Wishlist", "来自你的纪念品心愿单", "來自你的紀念品願望清單"));
+                }
                 if (heroSTierSouvs.count(card.souvenir_id)) {
                     pts += (card.souvenir_id == heroFirstSTierSouv ? 52 : 42);
-                    rsns.push_back("S+ сигнатурный сувенир героя — строй билд и стакай примочки в него!");
-                    btag = "S+ билд-определяющий сувенир героя";
+                    rsns.push_back(Tr(lang, "S+ сигнатурный сувенир героя — строй билд и стакай примочки в него!", "S+ signature hero souvenir — build around it and stack augments!", "S+ 英雄质变专属纪念品——围绕它构筑并集中叠强化！", "S+ 英雄質變專屬紀念品——圍繞它構築並集中疊強化！"));
+                    btag = Tr(lang, "S+ билд-определяющий сувенир героя", "S+ Build-Defining Hero Souvenir", "S+ 核心质变纪念品", "S+ 核心質變紀念品");
                 } else if (univSouvs.contains(card.souvenir_id)) {
                     int up = univSouvs[card.souvenir_id].value("pts", 20);
-                    std::string ut = univSouvs[card.souvenir_id].value("tag", "");
+                    std::string ut = PickRuleStr(univSouvs[card.souvenir_id], "tag", lang, "");
                     pts += up; rsns.push_back(ut); btag = ut;
                 } else if (primSet.count(card.souvenir_id)) {
-                    pts += 22; rsns.push_back("Родной сувенир героя");
+                    pts += 22;
+                    rsns.push_back(Tr(lang, "Родной сувенир героя", "Hero's signature souvenir", "英雄专属纪念品", "英雄專屬紀念品"));
                 }
                 if (s.contains("augments") && s["augments"].is_array() && !s["augments"].empty()) pts += 8;
+                std::string comboPartner = FindComboPartnerSouv(db, ownedSouvs, card.souvenir_id);
+                if (!comboPartner.empty()) {
+                    pts += 32;
+                    std::string pNm = db.SouvenirName(comboPartner, lang);
+                    std::string cTag = std::string(Tr(lang, "🔥 Комбо с ", "🔥 Combo with ", "🔥 与「", "🔥 與「")) +
+                                       pNm + Tr(lang, "!", "!", "」强力联动！", "」強力聯動！");
+                    rsns.insert(rsns.begin(), cTag);
+                    btag = cTag;
+                }
                 bool isElite = wishlistSouvs.count(card.souvenir_id) || heroSTierSouvs.count(card.souvenir_id) ||
+                               !comboPartner.empty() ||
                                (univSouvs.contains(card.souvenir_id) && univSouvs[card.souvenir_id].value("pts", 0) >= 34);
                 if (!ownedSouvs.empty() && ownedHasDef && !isElite) {
                     pts -= 22;
-                    rsns.insert(rsns.begin(), "Разбавит пул примочек для " + db.SouvenirName(ownedSouvs[0]));
+                    rsns.insert(rsns.begin(), std::string(Tr(lang, "Разбавит пул примочек для ", "Dilutes augment pool for ", "会稀释 ", "會稀釋 ")) +
+                                db.SouvenirName(ownedSouvs[0], lang) + Tr(lang, "", "", " 的强化池", " 的強化池"));
                 }
                 if (card.has_curse) pts -= 12;
-                std::string dshort = s.value("description_ru", s.value("description_en", ""));
+                std::string dshort = PickLoc(s, "description", lang, "");
                 for (char& c : dshort) if (c == '\n') c = ' ';
                 dshort = TruncateUtf8(dshort, 160);
                 if (!dshort.empty() && rsns.size() < 2) rsns.push_back(dshort);
                 scored.push_back({pts, {
-                    {"name", s.value("name_ru", card.souvenir_id)}, {"kind", "souvenir"}, {"verdict", "BUY"},
+                    {"name", sName}, {"kind", "souvenir"}, {"verdict", "BUY"},
                     {"priority_rank", 1}, {"price", nullptr}, {"reason", JoinComma(rsns, 2)},
                     {"builds_into", json::array()}, {"upgrade_chain", json::array()},
                     {"benefit_short", !btag.empty() ? btag : dshort},
@@ -1384,11 +1800,11 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         actionMode = "PICK_CARD";
         if (!offers.empty()) {
             topPick = offers[0]["name"];
-            headline = "Бери: " + offers[0].value("name", "");
+            headline = std::string(Tr(lang, "Бери: ", "Pick: ", "推荐选择：", "推薦選擇：")) + offers[0].value("name", "");
             summary = offers[0].value("reason", "");
-            nextSteps.push_back("Выбери " + offers[0].value("name", ""));
+            nextSteps.push_back(std::string(Tr(lang, "Выбери ", "Pick ", "选择 ", "選擇 ")) + offers[0].value("name", ""));
         } else {
-            headline = "Выбери награду";
+            headline = Tr(lang, "Выбери награду", "Pick a reward", "选择奖励", "選擇獎勵");
         }
     } else if (det.screen_type == "augment_choice") {
         std::vector<std::pair<int, json>> scored;
@@ -1397,28 +1813,46 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             if (seen.count(iid) || !db.FindItem(iid)) continue;
             seen.insert(iid);
             const auto& it = *db.FindItem(iid);
+            std::string itName = PickLoc(it, "name", lang, iid);
             std::vector<std::string> upgs;
             if (tbWatch.contains(iid))
-                for (const auto& t : tbWatch[iid]) if (t.get<std::string>() != iid) upgs.push_back(db.ItemName(t.get<std::string>()));
+                for (const auto& t : tbWatch[iid]) if (t.get<std::string>() != iid) upgs.push_back(db.ItemName(t.get<std::string>(), lang));
             int pts = 55;
             std::string verdict = "BUY";
-            std::string rsn = "Хороший слот, но проверь, не планируешь ли продавать позже.";
+            std::string rsn = Tr(lang,
+                                 "Хороший слот, но проверь, не планируешь ли продавать позже.",
+                                 "Decent slot, just make sure you won't sell it later.",
+                                 "不错的装备位，注意确认后期不会卖掉它。",
+                                 "不錯的裝備位，注意確認後期不會賣掉它。");
             if (it.value("is_antique", false) || targetSet.count(iid)) {
                 pts = 110; verdict = "MUST_BUY";
-                rsn = "Постоянный финальный слот — примочка останется с тобой до конца забега.";
+                rsn = Tr(lang,
+                         "Постоянный финальный слот — примочка останется с тобой до конца забега.",
+                         "Permanent endgame slot — the Augment stays with you all run.",
+                         "常驻毕业格——强化将伴随你直到通关。",
+                         "常駐畢業格——強化將伴隨你直到通關。");
             } else if (!upgs.empty()) {
                 pts = 95; verdict = "MUST_BUY";
-                rsn = "При улучшении в " + JoinComma(upgs, 2) + " примочка сохранится!";
+                rsn = std::string(Tr(lang, "При улучшении в ", "Augment transfers when upgrading into ", "合成升级为 ", "合成升級為 ")) +
+                      JoinComma(upgs, 2) + Tr(lang, " примочка сохранится!", "!", " 时强化会完整保留！", " 時強化會完整保留！");
             } else if (db.temp_filler_items.count(iid)) {
                 pts = -20; verdict = "SKIP";
-                rsn = "Временный предмет — при продаже примочка пропадёт.";
+                rsn = Tr(lang,
+                         "Временный предмет — при продаже примочка пропадёт.",
+                         "Temporary filler item — selling it destroys the Augment.",
+                         "过渡装——出售后强化会一起消失。",
+                         "過渡裝——出售後強化會一起消失。");
             }
-            json ch = BuildUpgradeChain(db, iid, targetIds);
+            json ch = BuildUpgradeChain(db, iid, targetIds, 4, lang);
             scored.push_back({pts, {
-                {"name", it.value("name_ru", iid)}, {"kind", "item"}, {"verdict", verdict},
+                {"name", itName}, {"kind", "item"}, {"verdict", verdict},
                 {"priority_rank", 1}, {"price", it.value("total_cost", 0)}, {"reason", rsn},
                 {"builds_into", upgs}, {"upgrade_chain", ch},
-                {"benefit_short", ch.size() > 1 ? "Примочка сохранится при апе" : (pts >= 100 ? "Постоянный слот" : "Временный предмет")},
+                {"benefit_short", ch.size() > 1
+                                      ? Tr(lang, "Примочка сохранится при апе", "Transfers on upgrade", "升级保留强化", "升級保留強化")
+                                      : (pts >= 100
+                                             ? Tr(lang, "Постоянный слот", "Permanent slot", "毕业格", "畢業格")
+                                             : Tr(lang, "Временный предмет", "Temporary item", "过渡装", "過渡裝"))},
                 {"matched_id", iid}, {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
                 {"is_wishlist_direct", false}, {"builds_into_wishlist", upgs},
             }});
@@ -1432,18 +1866,19 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         actionMode = "SOCKET_AUGMENT";
         if (!offers.empty()) {
             topPick = offers[0]["name"];
-            headline = "Вставь примочку в " + offers[0].value("name", "");
+            headline = std::string(Tr(lang, "Вставь примочку в ", "Socket Augment into ", "将强化镶嵌到 ", "將強化鑲嵌到 ")) + offers[0].value("name", "");
             summary = offers[0].value("reason", "");
-            nextSteps.push_back("Нажми на пустую ячейку в " + offers[0].value("name", "") + ".");
+            nextSteps.push_back(std::string(Tr(lang, "Нажми на пустую ячейку в ", "Click an empty socket on ", "点击 ", "點擊 ")) +
+                                offers[0].value("name", "") + Tr(lang, ".", ".", " 的空镶孔。", " 的空鑲孔。"));
         } else {
-            headline = "Вставь примочку в постоянный предмет";
-            summary = "Избегай вставки во временные предметы вроде Bracer.";
+            headline = Tr(lang, "Вставь примочку в постоянный предмет", "Socket Augment into a permanent item", "将强化镶嵌到毕业装备上", "將強化鑲嵌到畢業裝備上");
+            summary = Tr(lang, "Избегай вставки во временные предметы вроде Bracer.", "Avoid socketing temporary items like Bracer.", "避免镶嵌到护腕等前期过渡装上。", "避免鑲嵌到護腕等前期過渡裝上。");
         }
     } else if (det.screen_type == "event_choice") {
         std::unordered_set<std::string> iconSet;
         for (const auto& c : det.event_cards) iconSet.insert(c.icon_id);
         std::string attr = hero ? hero->value("attribute", "all") : "all";
-        bool isMeleeTank = GetHeroProfile(db, heroId).tank >= 2 || attr == "str";
+        bool isMeleeTank = GetHeroProfile(db, heroId, lang).tank >= 2 || attr == "str";
         static const std::unordered_set<std::string> kCasters = {
             "lina", "invoker", "crystal_maiden", "keeper_of_the_light", "techies", "void_spirit",
             "venomancer", "dark_seer", "dazzle", "oracle"};
@@ -1457,159 +1892,358 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         bool isSplashy = iconSet.count("evt_plunge") > 0 || iconSet.count("evt_splash") > 0;
         for (const auto& c : det.event_cards) {
             const std::string& eid = c.icon_id;
-            std::string posRu;
-            if (det.event_cards.size() == 1) posRu = "карта";
-            else if (det.event_cards.size() == 2) posRu = (c.slot_index == 0 ? "левая карта" : "правая карта");
-            else if (det.event_cards.size() == 3) posRu = (c.slot_index == 0 ? "левая карта" : (c.slot_index == 1 ? "средняя карта" : "правая карта"));
-            else posRu = "карта #" + std::to_string(c.slot_index + 1);
+            std::string posLbl;
+            if (det.event_cards.size() == 1) posLbl = Tr(lang, "карта", "card", "选项", "選項");
+            else if (det.event_cards.size() == 2) posLbl = (c.slot_index == 0 ? Tr(lang, "левая карта", "left card", "左卡", "左卡") : Tr(lang, "правая карта", "right card", "右卡", "右卡"));
+            else if (det.event_cards.size() == 3) posLbl = (c.slot_index == 0 ? Tr(lang, "левая карта", "left card", "左卡", "左卡") : (c.slot_index == 1 ? Tr(lang, "средняя карта", "middle card", "中卡", "中卡") : Tr(lang, "правая карта", "right card", "右卡", "右卡")));
+            else posLbl = std::string(Tr(lang, "карта #", "card #", "选项 #", "選項 #")) + std::to_string(c.slot_index + 1);
             json imgUrl = (eid != "unknown" && eid != "evt_item") ? json("/icons/events/" + eid + ".png") : json(nullptr);
             int pts = 0;
             std::string nm, rsn, ben;
 
             if (eid == "evt_precious_egg") {
-                if (hasEgg) { pts = 120; nm = "Сдать яйцо (Яйкин)"; rsn = "Гарантированные +500g каждому в команде (+2000g на пачку!), не рискуй двойной ставкой."; ben = "+500g всей команде"; }
-                else if (lives == 1) { pts = 15; nm = "Взять яйцо (Яйкин)"; rsn = "Осталась 1 жизнь — яйцо режет хил и разобьётся при смерти!"; ben = "Опасно при 1 жизни"; }
-                else { pts = 110; nm = "Взять яйцо (Яйкин)"; rsn = "При 2+ жизнях бери смело: после босса каждый в команде получит по 500g!"; ben = "+500g каждому союзнику"; }
-            } else if (eid == "evt_gold") {
-                if (isAsmodel) { pts = (lives < 0 || lives <= 2) ? -30 : 20; nm = "800 золота за –1 жизнь (Асмодель)"; rsn = "Отдавать максимум жизней ради 800g невыгодно — жизни дороже!"; ben = "–1 максимум жизней"; }
-                else if (isFortunechest) { pts = 55; nm = "Не рисковать (300g)"; rsn = "Шкатулка даёт в среднем 550g — математически лучше рискнуть."; ben = "300g без риска"; }
-                else if (isSplashy) {
-                    pts = 86;
-                    nm = "Золото (+250g)";
-                    rsn = "Чистые 250 золота без потери HP и маны — надёжный выбор, если обмен статов невыгоден.";
-                    ben = "+250g без штрафов";
+                if (hasEgg) {
+                    pts = 120;
+                    nm = Tr(lang, "Сдать яйцо (Яйкин)", "Turn in Egg (Eggmund)", "交还金蛋（蛋叔）", "交還金蛋（蛋蒙德）");
+                    rsn = Tr(lang, "Гарантированные +500g каждому в команде (+2000g на пачку!), не рискуй двойной ставкой.", "Guaranteed +500g for every teammate (+2000g team total!) — don't risk double-or-nothing.", "稳拿全队每人 +500g（全队共 +2000g！），别冒双倍风险。", "穩拿全隊每人 +500g（全隊共 +2000g！），別冒雙倍風險。");
+                    ben = Tr(lang, "+500g всей команде", "+500g to whole team", "全队 +500g", "全隊 +500g");
+                } else if (lives == 1) {
+                    pts = 15;
+                    nm = Tr(lang, "Взять яйцо (Яйкин)", "Take Egg (Eggmund)", "拿取金蛋（蛋叔）", "拿取金蛋（蛋蒙德）");
+                    rsn = Tr(lang, "Осталась 1 жизнь — яйцо режет хил и разобьётся при смерти!", "Only 1 life left — the egg cuts healing and breaks on death!", "仅剩 1 条命——金蛋削弱治疗且阵亡即碎！", "僅剩 1 條命——金蛋削弱治療且陣亡即碎！");
+                    ben = Tr(lang, "Опасно при 1 жизни", "Risky at 1 life", "1 命时高风险", "1 命時高風險");
                 } else {
-                    if (iconSet.count("evt_grow")) { pts = 60; rsn = "500g надёжно, но «Рост» (+25% макс. HP) намного сильнее."; }
-                    else if (iconSet.count("evt_magic_resist") || iconSet.count("evt_spell_amp")) { pts = 55; rsn = "Примочка Электрика без минусов даёт постоянный стат."; }
-                    else if (iconSet.count("evt_cdr")) { pts = isCaster ? 75 : 95; rsn = "Чистые 500g без штрафов к радиусу и КД."; }
-                    else { pts = 95; rsn = "Чистые 500 золота без вредных дебаффов — самый надёжный выбор."; }
-                    nm = "Золото (+500g)"; ben = "+500g без штрафов";
+                    pts = 110;
+                    nm = Tr(lang, "Взять яйцо (Яйкин)", "Take Egg (Eggmund)", "拿取金蛋（蛋叔）", "拿取金蛋（蛋蒙德）");
+                    rsn = Tr(lang, "При 2+ жизнях бери смело: после босса каждый в команде получит по 500g!", "Safe pick at 2+ lives: after the boss, every ally receives 500g!", "2+ 条命放心拿：击败首领后全队每人获得 500g！", "2+ 條命放心拿：擊敗首領後全隊每人獲得 500g！");
+                    ben = Tr(lang, "+500g каждому союзнику", "+500g per teammate", "全队每人 +500g", "全隊每人 +500g");
+                }
+            } else if (eid == "evt_gold") {
+                if (isAsmodel) {
+                    pts = (lives < 0 || lives <= 2) ? -30 : 20;
+                    nm = Tr(lang, "800 золота за –1 жизнь (Асмодель)", "800 Gold for -1 Max Life (Asmodeal)", "800 金换 -1 生命上限（阿斯摩蒂尔）", "800 金換 -1 生命上限（阿斯莫迪爾）");
+                    rsn = Tr(lang, "Отдавать максимум жизней ради 800g невыгодно — жизни дороже!", "Trading max life for 800g is a bad deal — lives are far more valuable!", "用生命上限换 800g 血亏——命比钱珍贵得多！", "用生命上限換 800g 血虧——命比錢珍貴得多！");
+                    ben = Tr(lang, "–1 максимум жизней", "-1 Max Life", "-1 生命上限", "-1 生命上限");
+                } else if (isFortunechest) {
+                    pts = 55;
+                    nm = Tr(lang, "Не рисковать (300g)", "Play Safe (300g)", "稳拿 300g", "穩拿 300g");
+                    rsn = Tr(lang, "Шкатулка даёт в среднем 550g — математически лучше рискнуть.", "The chest averages 550g — mathematically better to open it.", "宝箱平均期望 550g——数学期望上开箱更赚。", "寶箱平均期望 550g——數學期望上開箱更賺。");
+                    ben = Tr(lang, "300g без риска", "Safe 300g", "无风险 300g", "無風險 300g");
+                } else if (isSplashy) {
+                    pts = 86;
+                    nm = Tr(lang, "Золото (+250g)", "Take Gold (+250g)", "拿走金钱 (+250g)", "拿走金錢 (+250g)");
+                    rsn = Tr(lang, "Чистые 250 золота без потери HP и маны — надёжный выбор, если обмен статов невыгоден.", "Clean 250g with no HP or mana loss — safe choice when stat swaps are bad.", "白拿 250g 不掉血蓝——属性互换不划算时的稳健选择。", "白拿 250g 不掉血魔——屬性互換不划算時的穩健選擇。");
+                    ben = Tr(lang, "+250g без штрафов", "+250g, no downside", "+250g 无副作用", "+250g 無副作用");
+                } else {
+                    if (iconSet.count("evt_grow")) {
+                        pts = 60;
+                        rsn = Tr(lang, "500g надёжно, но «Рост» (+25% макс. HP) намного сильнее.", "500g is safe, but Grow (+25% Max HP) is far stronger.", "500g 很稳，但「变大」(+25% 最大生命) 强得多。", "500g 很穩，但「變大」(+25% 最大生命) 強得多。");
+                    } else if (iconSet.count("evt_magic_resist") || iconSet.count("evt_spell_amp")) {
+                        pts = 55;
+                        rsn = Tr(lang, "Примочка Электрика без минусов даёт постоянный стат.", "Zappy's downside-free Augment gives a permanent stat boost.", "闪闪的无副作用强化能提供永久属性。", "小閃的無副作用強化能提供永久屬性。");
+                    } else if (iconSet.count("evt_cdr")) {
+                        pts = isCaster ? 75 : 95;
+                        rsn = Tr(lang, "Чистые 500g без штрафов к радиусу и КД.", "Clean 500g with no AoE or cooldown penalty.", "白拿 500g，无范围或冷却惩罚。", "白拿 500g，無範圍或冷卻懲罰。");
+                    } else {
+                        pts = 95;
+                        rsn = Tr(lang, "Чистые 500 золота без вредных дебаффов — самый надёжный выбор.", "Clean 500g with zero downsides — the safest pick.", "白拿 500g 无任何负面效果——最稳选择。", "白拿 500g 無任何負面效果——最穩選擇。");
+                    }
+                    nm = Tr(lang, "Золото (+500g)", "Take Gold (+500g)", "拿走金钱 (+500g)", "拿走金錢 (+500g)");
+                    ben = Tr(lang, "+500g без штрафов", "+500g, no downside", "+500g 无副作用", "+500g 無副作用");
                 }
             } else if (eid == "evt_leave") {
-                if (isAsmodel) { pts = 115; nm = "Уйти (сохранить жизни)"; rsn = "Не отдавай максимум жизней Асмоделю — сохрани запас на боссов!"; ben = "Сохраняет жизни"; }
-                else if (iconSet.count("evt_precious_egg") && lives == 1 && !hasEgg) { pts = 105; nm = "Уйти (не брать яйцо)"; rsn = "При 1 жизни лучше уйти без дебаффа на хил."; ben = "Без дебаффа"; }
-                else if (iconSet.count("evt_support_all") || iconSet.count("evt_extra_charge")) {
+                if (isAsmodel) {
+                    pts = 115;
+                    nm = Tr(lang, "Уйти (сохранить жизни)", "Leave (Keep Lives)", "离开（保住生命）", "離開（保住生命）");
+                    rsn = Tr(lang, "Не отдавай максимум жизней Асмоделю — сохрани запас на боссов!", "Never sacrifice max life to Asmodeal — save your lives for bosses!", "绝不把生命上限交给阿斯摩蒂尔——留着打首领！", "絕不把生命上限交給阿斯莫迪爾——留著打首領！");
+                    ben = Tr(lang, "Сохраняет жизни", "Keeps your lives", "保留生命", "保留生命");
+                } else if (iconSet.count("evt_precious_egg") && lives == 1 && !hasEgg) {
+                    pts = 105;
+                    nm = Tr(lang, "Уйти (не брать яйцо)", "Leave (Skip Egg)", "离开（不拿金蛋）", "離開（不拿金蛋）");
+                    rsn = Tr(lang, "При 1 жизни лучше уйти без дебаффа на хил.", "At 1 life it's safer to leave without the healing debuff.", "仅剩 1 命时离开避免减治疗负面。", "僅剩 1 命時離開避免減治療負面。");
+                    ben = Tr(lang, "Без дебаффа", "No debuff", "无负面效果", "無負面效果");
+                } else if (iconSet.count("evt_support_all") || iconSet.count("evt_extra_charge")) {
                     bool lowG = (gold >= 0 && gold < 1500);
                     pts = (lowG || lives == 1) ? 90 : 45;
-                    nm = "Уйти (сохранить золото)"; rsn = lowG ? "Золота немного — лучше потратить его в лавке." : "Уходи, если не хочешь тратить 1000–2000g."; ben = "Экономит золото";
-                } else { pts = 35; nm = "Уйти"; rsn = "Выйти без обмена."; ben = "Пропустить"; }
-            } else if (eid == "evt_grow") { pts = 130; nm = "Рост (+25% макс. HP)"; rsn = "IMBA для PvE: +25% макс. HP всего за –25 MS — бери не думая!"; ben = "+25% макс. HP"; }
-            else if (eid == "evt_shrink") { pts = -20; nm = "Сушка (–15% HP)"; rsn = "Терять 15% макс. HP в PvE очень опасно — пропускай."; ben = "–15% макс. HP"; }
-            else if (eid == "evt_cdr") { pts = isCaster ? 95 : 62; nm = "Быстрые перезарядки (–9% КД)"; rsn = isCaster ? "–9% КД отлично сидит на кастере." : "–45 радиуса режет АоЕ — на милишнике 500g надёжнее."; ben = "–9% КД, –45 AoE"; }
-            else if (eid == "evt_aoe") { pts = 42; nm = "Большие радиусы (+60 AoE)"; rsn = "Штраф +11% к КД слишком болезненный — лучше 500g или –9% КД."; ben = "+60 AoE, +11% КД"; }
-            else if (eid == "evt_extra_charge") { bool cb = (gold < 0 || gold >= 2400); pts = cb ? 68 : 20; nm = "Примочка +1 заряд (2000g)"; rsn = cb ? "Сильна для активного слота при запасе золота." : "Дорого (2000g) — лучше кор-артефакт в лавке."; ben = "+1 заряд (2000g)"; }
-            else if (eid == "evt_support_all") { bool cb = (gold < 0 || gold >= 1500); pts = (cb && lives != 1) ? 98 : 35; nm = "Усилитель примочек (1000g)"; rsn = cb ? "Стакай лучшие примочки в ОДИН слот и вставляй Усилитель — бафнет их все разом!" : "Сначала обеспечь базу и жизни."; ben = "Баф ВСЕХ примочек слота"; }
-            else if (eid == "evt_reach_for_chest") { pts = 115; nm = "Открыть шкатулку (100–1000g)"; rsn = "Средний дроп 550g против 300g — почти в 2 раза выгоднее!"; ben = "Среднее 550g"; }
-            else if (eid == "evt_glass_cannon") { pts = (isMeleeTank || lives == 1) ? 10 : 72; nm = "Стеклянная пушка (+10%/+10%)"; rsn = isMeleeTank ? "+10% входящего урона на милишнике смертельно — бери 500g!" : "Опасно на боссах."; ben = "+10% урона / +10% вх."; }
-            else if (eid == "evt_magic_resist") { pts = isMeleeTank ? 120 : 85; nm = "Сопротивление магии (+15%)"; rsn = "Чистые +15% маг. резиста БЕЗ минусов — топ выживаемость!"; ben = "+15% магреза"; }
-            else if (eid == "evt_spell_amp") { pts = isCaster ? 115 : 60; nm = "Урон от заклинаний (+8%)"; rsn = isCaster ? "Чистые +8% к урону всех скиллов без штрафов!" : "Милишнику +15% магреза важнее."; ben = "+8% маг. урона"; }
-            else if (eid == "evt_plunge" || eid == "evt_splash") {
+                    nm = Tr(lang, "Уйти (сохранить золото)", "Leave (Save Gold)", "离开（留钱）", "離開（留錢）");
+                    rsn = lowG ? Tr(lang, "Золота немного — лучше потратить его в лавке.", "Gold is tight — save it for the shop.", "金钱不多——留着进商店更划算。", "金錢不多——留著進商店更划算。")
+                               : Tr(lang, "Уходи, если не хочешь тратить 1000–2000g.", "Leave if you don't want to spend 1000–2000g.", "若不想花 1000–2000g 可直接离开。", "若不想花 1000–2000g 可直接離開。");
+                    ben = Tr(lang, "Экономит золото", "Saves gold", "省下金钱", "省下金錢");
+                } else {
+                    pts = 35;
+                    nm = Tr(lang, "Уйти", "Leave", "离开", "離開");
+                    rsn = Tr(lang, "Выйти без обмена.", "Exit without trading.", "直接离开不做交换。", "直接離開不做交換。");
+                    ben = Tr(lang, "Пропустить", "Skip", "跳过", "跳過");
+                }
+            } else if (eid == "evt_grow") {
+                pts = 130;
+                nm = Tr(lang, "Рост (+25% макс. HP)", "Grow (+25% Max HP)", "变大 (+25% 最大生命)", "變大 (+25% 最大生命)");
+                rsn = Tr(lang, "IMBA для PvE: +25% макс. HP всего за –25 MS — бери не думая!", "OP in PvE: +25% Max HP for just -25 MS — instant snap-pick!", "PvE 神级奖励：仅扣 25 移速换 +25% 最大生命——无脑必拿！", "PvE 神級獎勵：僅扣 25 移速換 +25% 最大生命——無腦必拿！");
+                ben = Tr(lang, "+25% макс. HP", "+25% Max HP", "+25% 最大生命", "+25% 最大生命");
+            } else if (eid == "evt_shrink") {
+                pts = -20;
+                nm = Tr(lang, "Сушка (–15% HP)", "Shrink (-15% Max HP)", "缩小 (-15% 最大生命)", "縮小 (-15% 最大生命)");
+                rsn = Tr(lang, "Терять 15% макс. HP в PvE очень опасно — пропускай.", "Losing 15% Max HP in PvE is lethal — skip it.", "PvE 中失去 15% 最大生命非常致命——跳过。", "PvE 中失去 15% 最大生命非常致命——跳過。");
+                ben = Tr(lang, "–15% макс. HP", "-15% Max HP", "-15% 最大生命", "-15% 最大生命");
+            } else if (eid == "evt_cdr") {
+                pts = isCaster ? 95 : 62;
+                nm = Tr(lang, "Быстрые перезарядки (–9% КД)", "Fast Cooldowns (-9% CDR)", "快速冷却 (-9% 冷却)", "快速冷卻 (-9% 冷卻)");
+                rsn = isCaster ? Tr(lang, "–9% КД отлично сидит на кастере.", "-9% cooldown reduction is huge on casters.", "-9% 冷却缩减非常适合法师。", "-9% 冷卻縮減非常適合法師。")
+                               : Tr(lang, "–45 радиуса режет АоЕ — на милишнике 500g надёжнее.", "-45 AoE hurts melee — 500g is safer here.", "-45 范围影响近战清怪——拿 500g 更稳。", "-45 範圍影響近戰清怪——拿 500g 更穩。");
+                ben = Tr(lang, "–9% КД, –45 AoE", "-9% CDR, -45 AoE", "-9% 冷却, -45 范围", "-9% 冷卻, -45 範圍");
+            } else if (eid == "evt_aoe") {
+                pts = 42;
+                nm = Tr(lang, "Большие радиусы (+60 AoE)", "Bigger AoE (+60 AoE)", "扩大范围 (+60 范围)", "擴大範圍 (+60 範圍)");
+                rsn = Tr(lang, "Штраф +11% к КД слишком болезненный — лучше 500g или –9% КД.", "+11% cooldown penalty hurts too much — prefer 500g or -9% CDR.", "+11% 冷却惩罚太伤——宁拿 500g 或 -9% 冷却。", "+11% 冷卻懲罰太傷——寧拿 500g 或 -9% 冷卻。");
+                ben = Tr(lang, "+60 AoE, +11% КД", "+60 AoE, +11% CD", "+60 范围, +11% 冷却", "+60 範圍, +11% 冷卻");
+            } else if (eid == "evt_extra_charge") {
+                bool cb = (gold < 0 || gold >= 2400);
+                pts = cb ? 68 : 20;
+                nm = Tr(lang, "Примочка +1 заряд (2000g)", "+1 Charge Augment (2000g)", "+1 充能强化 (2000g)", "+1 充能強化 (2000g)");
+                rsn = cb ? Tr(lang, "Сильна для активного слота при запасе золота.", "Strong on active slots when you have spare gold.", "金钱充裕时配合核心主动装很强。", "金錢充裕時配合核心主動裝很強。")
+                         : Tr(lang, "Дорого (2000g) — лучше кор-артефакт в лавке.", "Too pricey (2000g) — buy a core item in shop instead.", "太贵 (2000g)——留着去商店买核心装更好。", "太貴 (2000g)——留著去商店買核心裝更好。");
+                ben = Tr(lang, "+1 заряд (2000g)", "+1 Charge (2000g)", "+1 充能 (2000g)", "+1 充能 (2000g)");
+            } else if (eid == "evt_support_all") {
+                bool cb = (gold < 0 || gold >= 1500);
+                pts = (cb && lives != 1) ? 98 : 35;
+                nm = Tr(lang, "Усилитель примочек (1000g)", "Augment Booster (1000g)", "全强化增幅器 (1000g)", "全強化增幅器 (1000g)");
+                rsn = cb ? Tr(lang, "Стакай лучшие примочки в ОДИН слот и вставляй Усилитель — бафнет их все разом!", "Stack your best Augments in ONE item and socket Booster — amplifies all of them at once!", "把最强强化集中镶到同一件装备再插增幅器——一次性全部翻倍增强！", "把最強強化集中鑲到同一件裝備再插增幅器——一次性全部加倍增強！")
+                         : Tr(lang, "Сначала обеспечь базу и жизни.", "Secure core items and lives first.", "先确保基础装备和生命数。", "先確保基礎裝備與生命數。");
+                ben = Tr(lang, "Баф ВСЕХ примочек слота", "Buffs ALL Augments in slot", "增幅该装备所有强化", "增幅該裝備所有強化");
+            } else if (eid == "evt_reach_for_chest") {
+                pts = 115;
+                nm = Tr(lang, "Открыть шкатулку (100–1000g)", "Open Chest (100–1000g)", "打开宝箱 (100–1000g)", "開啟寶箱 (100–1000g)");
+                rsn = Tr(lang, "Средний дроп 550g против 300g — почти в 2 раза выгоднее!", "Averages 550g vs 300g — nearly 2× expected value!", "平均产出 550g 对比稳拿 300g——期望接近翻倍！", "平均產出 550g 對比穩拿 300g——期望接近翻倍！");
+                ben = Tr(lang, "Среднее 550g", "Avg 550g", "平均 550g", "平均 550g");
+            } else if (eid == "evt_glass_cannon") {
+                pts = (isMeleeTank || lives == 1) ? 10 : 72;
+                nm = Tr(lang, "Стеклянная пушка (+10%/+10%)", "Glass Cannon (+10% / +10%)", "玻璃大炮 (+10% / +10%)", "玻璃大砲 (+10% / +10%)");
+                rsn = isMeleeTank ? Tr(lang, "+10% входящего урона на милишнике смертельно — бери 500g!", "+10% damage taken is fatal on melee — take 500g instead!", "近战多受 10% 伤害极易暴毙——选 500g！", "近戰多受 10% 傷害極易暴斃——選 500g！")
+                                  : Tr(lang, "Опасно на боссах.", "Risky against boss bursts.", "首领战高风险。", "首領戰高風險。");
+                ben = Tr(lang, "+10% урона / +10% вх.", "+10% dmg / +10% taken", "+10% 伤害 / +10% 易伤", "+10% 傷害 / +10% 易傷");
+            } else if (eid == "evt_magic_resist") {
+                pts = isMeleeTank ? 120 : 85;
+                nm = Tr(lang, "Сопротивление магии (+15%)", "Magic Resistance (+15%)", "魔法抗性 (+15%)", "魔法抗性 (+15%)");
+                rsn = Tr(lang, "Чистые +15% маг. резиста БЕЗ минусов — топ выживаемость!", "Pure +15% Magic Resistance with ZERO downsides — top survival!", "纯白赚 +15% 魔抗无任何副作用——顶级生存！", "純白賺 +15% 魔抗無任何副作用——頂級生存！");
+                ben = Tr(lang, "+15% магреза", "+15% Magic Resist", "+15% 魔抗", "+15% 魔抗");
+            } else if (eid == "evt_spell_amp") {
+                pts = isCaster ? 115 : 60;
+                nm = Tr(lang, "Урон от заклинаний (+8%)", "Spell Amplification (+8%)", "技能增强 (+8%)", "技能增強 (+8%)");
+                rsn = isCaster ? Tr(lang, "Чистые +8% к урону всех скиллов без штрафов!", "Free +8% Spell Amp with zero penalties!", "无副作用白赚 +8% 全技能增伤！", "無副作用白賺 +8% 全技能增傷！")
+                               : Tr(lang, "Милишнику +15% магреза важнее.", "+15% Magic Resist is better on melee.", "近战更需要 +15% 魔抗。", "近戰更需要 +15% 魔抗。");
+                ben = Tr(lang, "+8% маг. урона", "+8% Spell Amp", "+8% 技能增强", "+8% 技能增強");
+            } else if (eid == "evt_plunge" || eid == "evt_splash") {
                 bool isPl = (eid == "evt_plunge");
                 int amt = c.stat_amount > 0 ? c.stat_amount : (isPl ? 30 : 10);
-                std::string baseNm = isPl ? "Погружение" : "Всплеск";
-                auto statGenRu = [](const std::string& st) -> std::string {
-                    if (st == "str") return "силы";
-                    if (st == "agi") return "ловкости";
-                    if (st == "int") return "интеллекта";
+                std::string baseNm = isPl ? Tr(lang, "Погружение", "Plunge", "跳水强化", "跳水強化")
+                                          : Tr(lang, "Всплеск", "Splash", "水花强化", "水花強化");
+                auto statNm = [&](const std::string& st) -> std::string {
+                    if (st == "str") return Tr(lang, "силы", "STR", "力量", "力量");
+                    if (st == "agi") return Tr(lang, "ловкости", "AGI", "敏捷", "敏捷");
+                    if (st == "int") return Tr(lang, "интеллекта", "INT", "智力", "智力");
                     return "";
                 };
-                auto statShortRu = [](const std::string& st) -> std::string {
-                    if (st == "str") return "Сил";
-                    if (st == "agi") return "Ловк";
-                    if (st == "int") return "Инт";
+                auto statShort = [&](const std::string& st) -> std::string {
+                    if (st == "str") return Tr(lang, "Сил", "STR", "力", "力");
+                    if (st == "agi") return Tr(lang, "Ловк", "AGI", "敏", "敏");
+                    if (st == "int") return Tr(lang, "Инт", "INT", "智", "智");
                     return "?";
                 };
                 if (!c.stat_gain.empty() && !c.stat_loss.empty()) {
                     std::string g = c.stat_gain, l = c.stat_loss;
-                    nm = baseNm + " (+" + std::to_string(amt) + " " + statGenRu(g) + " / –" + std::to_string(amt) + " " + statGenRu(l) + ")";
-                    ben = "+" + std::to_string(amt) + " " + statShortRu(g) + " / –" + std::to_string(amt) + " " + statShortRu(l);
+                    nm = baseNm + " (+" + std::to_string(amt) + " " + statNm(g) + " / –" + std::to_string(amt) + " " + statNm(l) + ")";
+                    ben = "+" + std::to_string(amt) + " " + statShort(g) + " / –" + std::to_string(amt) + " " + statShort(l);
                     int hpDelta = amt * 22;
                     int manaDelta = amt * 12;
-                    if (l == "str") {
-                        // Losing Strength directly cuts Max HP (-660 HP for -30, -220 HP for -10) — lethal in PvE!
+                    if (globalSouvCtx.has_gorgons_gem && g == "int") {
+                        pts = isPl ? 132 : 112;
+                        rsn = std::string(Tr(lang, "🔥 IMBA под Gorgon's Gem: +", "🔥 OP with Gorgon's Gem: +", "🔥 戈尔贡宝石神级收益：+", "🔥 戈爾貢寶石神級收益：+")) +
+                              std::to_string(amt) + Tr(lang, " Интеллекта (+", " INT (+", " 智力（+", " 智力（+") +
+                              std::to_string(manaDelta) + Tr(lang, " маны = Щит Маны вместо HP)!", " mana = Mana Shield HP)!", " 蓝量 = 魔法护盾血量）！", " 魔量 = 魔法護盾血量）！");
+                        ben = "+" + std::to_string(manaDelta) + Tr(lang, " маны (Gorgon's Gem)", " MP (Gorgon's Gem)", " 蓝（戈尔贡宝石）", " 魔（戈爾貢寶石）");
+                    } else if (globalSouvCtx.has_gorgons_gem && l == "int") {
+                        pts = isPl ? -40 : -18;
+                        rsn = std::string(Tr(lang, "⚠️ ОПАСНО под Gorgon's Gem: срезает –", "⚠️ DANGER with Gorgon's Gem: cuts -", "⚠️ 戈尔贡宝石致命惩罚：扣 -", "⚠️ 戈爾貢寶石致命懲罰：扣 -")) +
+                              std::to_string(manaDelta) + Tr(lang, " маны (твой главный щит выживания)!", " mana (your main survival shield)!", " 蓝量（你的核心生存护盾）！", " 魔量（你的核心生存護盾）！");
+                        ben = "–" + std::to_string(manaDelta) + Tr(lang, " маны (пропускай!)", " MP (skip!)", " 蓝（跳过！）", " 魔（跳過！）");
+                    } else if (l == "str") {
                         pts = isPl ? (isMeleeTank ? -35 : -15) : (isMeleeTank ? 5 : 22);
-                        rsn = "⚠️ ОПАСНО: срезает –" + std::to_string(amt) + " Силы (–" + std::to_string(hpDelta) + " макс. HP)! В PvE терять HP критично — лучше бери золото!";
-                        ben = "–" + std::to_string(hpDelta) + " HP (пропускай!)";
+                        rsn = std::string(Tr(lang, "⚠️ ОПАСНО: срезает –", "⚠️ DANGER: cuts -", "⚠️ 危险：直接扣除 -", "⚠️ 危險：直接扣除 -")) +
+                              std::to_string(amt) + Tr(lang, " Силы (–", " STR (-", " 力量（-", " 力量（-") + std::to_string(hpDelta) +
+                              Tr(lang, " макс. HP)! В PvE терять HP критично — лучше бери золото!", " Max HP)! Losing HP in PvE is brutal — take gold instead!", " 最大生命）！PvE 掉血上限很致命——拿钱更稳！", " 最大生命）！PvE 掉血上限很致命——拿錢更穩！");
+                        ben = "–" + std::to_string(hpDelta) + Tr(lang, " HP (пропускай!)", " HP (skip!)", " 生命（跳过！）", " 生命（跳過！）");
                     } else if (g == "str") {
                         if (l == "int") {
                             pts = isCaster ? (isPl ? 72 : 84) : (isPl ? 124 : 104);
                             rsn = isCaster
-                                      ? ("Даёт +" + std::to_string(hpDelta) + " HP, но срезает –" + std::to_string(manaDelta) + " маны — бери, только если хватает маны.")
-                                      : ("IMBA для PvE: +" + std::to_string(amt) + " Силы (+" + std::to_string(hpDelta) + " макс. HP) без потери урона/брони!");
-                            ben = "+" + std::to_string(hpDelta) + " HP / –" + std::to_string(manaDelta) + " маны";
-                        } else {  // gain str, lose agi
+                                      ? (std::string(Tr(lang, "Даёт +", "Grants +", "获得 +", "獲得 +")) + std::to_string(hpDelta) +
+                                         Tr(lang, " HP, но срезает –", " HP, but cuts -", " 生命，但扣除 -", " 生命，但扣除 -") + std::to_string(manaDelta) +
+                                         Tr(lang, " маны — бери, только если хватает маны.", " mana — only take if your mana pool is comfortable.", " 魔法——蓝量充足时再拿。", " 魔力——魔量充足時再拿。"))
+                                      : (std::string(Tr(lang, "IMBA для PvE: +", "OP in PvE: +", "PvE 超赚：+", "PvE 超賺：+")) + std::to_string(amt) +
+                                         Tr(lang, " Силы (+", " STR (+", " 力量（+", " 力量（+") + std::to_string(hpDelta) +
+                                         Tr(lang, " макс. HP) без потери урона/брони!", " Max HP) with zero DPS/armor loss!", " 最大生命），完全不掉输出和护甲！", " 最大生命），完全不掉輸出與護甲！"));
+                            ben = "+" + std::to_string(hpDelta) + " HP / –" + std::to_string(manaDelta) + Tr(lang, " маны", " MP", " 蓝", " 魔");
+                        } else {
                             bool isAgiHero = (attr == "agi");
                             pts = isAgiHero ? (isPl ? 48 : 65) : (isPl ? 118 : 102);
                             rsn = isAgiHero
-                                      ? ("Даёт +" + std::to_string(hpDelta) + " HP, но режет твой основной стат (Ловкость) — 250g спокойнее.")
-                                      : ("Отличный буст выживаемости: +" + std::to_string(amt) + " Силы (+" + std::to_string(hpDelta) + " макс. HP) за некритичную потерю ловкости!");
+                                      ? (std::string(Tr(lang, "Даёт +", "Grants +", "获得 +", "獲得 +")) + std::to_string(hpDelta) +
+                                         Tr(lang, " HP, но режет твой основной стат (Ловкость) — 250g спокойнее.", " HP, but cuts your primary stat (Agility) — 250g is safer.", " 生命，但会削减你的主属性（敏捷）——拿 250g 更稳。", " 生命，但會削減你的主屬性（敏捷）——拿 250g 更穩。"))
+                                      : (std::string(Tr(lang, "Отличный буст выживаемости: +", "Huge survival boost: +", "极佳生存收益：+", "極佳生存收益：+")) + std::to_string(amt) +
+                                         Tr(lang, " Силы (+", " STR (+", " 力量（+", " 力量（+") + std::to_string(hpDelta) +
+                                         Tr(lang, " макс. HP) за некритичную потерю ловкости!", " Max HP) for a minor Agility trade!", " 最大生命），损失敏捷几乎无伤！", " 最大生命），損失敏捷幾乎無傷！"));
                             ben = "+" + std::to_string(hpDelta) + " HP";
                         }
                     } else if (g == "agi" && l == "int") {
                         bool isAgiHero = (attr == "agi");
                         if (isAgiHero) {
                             pts = isPl ? 116 : 98;
-                            rsn = "Топ для ловкача: +" + std::to_string(amt) + " урона, брони и скорости атаки без потери HP!";
-                            ben = "+" + std::to_string(amt) + " урона/АС (без потери HP)";
+                            rsn = std::string(Tr(lang, "Топ для ловкача: +", "Top pick for Agi hero: +", "敏核必拿：+", "敏核必拿：+")) +
+                                  std::to_string(amt) + Tr(lang, " урона, брони и скорости атаки без потери HP!", " damage, armor & attack speed with zero HP loss!", " 攻击力、护甲与攻速且不掉血！", " 攻擊力、護甲與攻速且不掉血！");
+                            ben = "+" + std::to_string(amt) + Tr(lang, " урона/АС (без потери HP)", " dmg/AS (no HP loss)", " 攻速/护甲（不掉血）", " 攻速/護甲（不掉血）");
                         } else if (isCaster) {
                             pts = isPl ? 10 : 25;
-                            rsn = "Срезает –" + std::to_string(manaDelta) + " маны и основной стат кастера — пропускай, бери золото!";
+                            rsn = std::string(Tr(lang, "Срезает –", "Cuts -", "扣除 -", "扣除 -")) + std::to_string(manaDelta) +
+                                  Tr(lang, " маны и основной стат кастера — пропускай, бери золото!", " mana and your main caster stat — skip and take gold!", " 魔法并削弱法师主属性——跳过拿钱！", " 魔力並削弱法師主屬性——跳過拿錢！");
                         } else {
                             pts = isPl ? 56 : 64;
-                            rsn = "Даёт броню и скорость атаки, но режет –" + std::to_string(manaDelta) + " маны (на ранней стадии можешь остаться без маны — 250g надёжнее).";
-                            ben = "+" + std::to_string(amt) + " АС / –" + std::to_string(manaDelta) + " маны";
+                            rsn = std::string(Tr(lang, "Даёт броню и скорость атаки, но режет –", "Gives armor & AS, but cuts -", "提供护甲与攻速，但扣 -", "提供護甲與攻速，但扣 -")) +
+                                  std::to_string(manaDelta) + Tr(lang, " маны (на ранней стадии можешь остаться без маны — 250g надёжнее).", " mana (can starve early mana — 250g is safer).", " 魔法（前期容易缺蓝，250g 更稳）。", " 魔力（前期容易缺魔，250g 更穩）。");
+                            ben = "+" + std::to_string(amt) + Tr(lang, " АС / –", " AS / -", " 攻速 / -", " 攻速 / -") + std::to_string(manaDelta) + Tr(lang, " маны", " MP", " 蓝", " 魔");
                         }
                     } else if (g == "int" && l == "agi") {
                         if (isCaster) {
                             pts = isPl ? 104 : 94;
-                            rsn = "Много маны (+" + std::to_string(manaDelta) + ") и урона для кастера без потери HP!";
-                            ben = "+" + std::to_string(manaDelta) + " маны (без потери HP)";
+                            rsn = std::string(Tr(lang, "Много маны (+", "Tons of mana (+", "大量蓝量（+", "大量魔量（+")) + std::to_string(manaDelta) +
+                                  Tr(lang, ") и урона для кастера без потери HP!", ") and spell power for casters without losing HP!", "）与法系输出，且不掉生命值！", "）與法系輸出，且不掉生命值！");
+                            ben = "+" + std::to_string(manaDelta) + Tr(lang, " маны (без потери HP)", " MP (no HP loss)", " 蓝量（不掉血）", " 魔量（不掉血）");
                         } else {
                             pts = isPl ? 22 : 35;
-                            rsn = "Терять броню и скорость атаки ради интеллекта на этом герое невыгодно — лучше 250g.";
+                            rsn = Tr(lang, "Терять броню и скорость атаки ради интеллекта на этом герое невыгодно — лучше 250g.", "Trading armor & attack speed for Int isn't worth it on this hero — take 250g.", "这个英雄用护甲攻速换智力不划算——拿 250g 更好。", "這個英雄用護甲攻速換智力不划算——拿 250g 更好。");
                         }
                     } else {
                         pts = 45;
-                        rsn = "Обмен статов ±" + std::to_string(amt) + " — оцени, не просядут ли HP или мана.";
+                        rsn = std::string(Tr(lang, "Обмен статов ±", "Stat swap ±", "属性互换 ±", "屬性互換 ±")) + std::to_string(amt) +
+                              Tr(lang, " — оцени, не просядут ли HP или мана.", " — check if HP or mana suffers.", "——注意别掉太多血量或蓝量。", "——注意別掉太多血量或魔量。");
                     }
                 } else {
                     pts = 35;
-                    nm = baseNm + " (±" + std::to_string(amt) + " стата)";
-                    rsn = "Обмен статов у Брызгуна: бери только если даёт Силу (+HP) или твой главный стат без потери Силы.";
-                    ben = "Обмен ±" + std::to_string(amt) + " стата";
+                    nm = baseNm + " (±" + std::to_string(amt) + Tr(lang, " стата)", " attr)", " 属性)", " 屬性)");
+                    rsn = Tr(lang,
+                             "Обмен статов у Брызгуна: бери только если даёт Силу (+HP) или твой главный стат без потери Силы.",
+                             "Splashy stat swap: only take if it gives Strength (+HP) or your primary stat without losing Strength.",
+                             "斯小拉属性交换：仅在增加力量（血量）或不扣力量换主属性时拿取。",
+                             "小潑屬性交換：僅在增加力量（血量）或不扣力量換主屬性時拿取。");
+                    ben = std::string(Tr(lang, "Обмен ±", "Swap ±", "互换 ±", "互換 ±")) + std::to_string(amt);
                 }
-            }
-            else if (eid == "evt_hexed_bargain") { pts = 5; nm = "Заклятая сделка (–1 жизнь)"; rsn = "Отдавать максимум жизней ради скидки не стоит — жми «Уйти»."; ben = "–1 макс. жизнь"; }
-            else if (eid == "evt_unwavering_condition") { pts = -40; nm = "Unwavering Condition (–1 жизнь)"; rsn = "Ограничивает HP и забирает жизнь — жми «Уйти»!"; ben = "Мусор"; }
-            else if (eid == "evt_fill_slots") { pts = 95; nm = "Заполнить ячейки (Проносчик)"; rsn = "Отдай второстепенный слот — через 3 зала вернёт со всеми примочками!"; ben = "Все ячейки за 3 зала"; }
-            else if (eid == "evt_convert_augments") { pts = 80; nm = "Наладить примочки (Ковщик)"; rsn = "Сфокусирует примочки предмета в 1 способность с сохранением редкости."; ben = "Фокус примочек"; }
-            else if (eid == "evt_scrap") { pts = 85; nm = "Разбить предмет (Переработус)"; rsn = "Извлечёт все примочки побочного предмета в твой главный слот!"; ben = "Перенос примочек"; }
-            else if (eid == "evt_upgrade_duplicate") { pts = 115; nm = "Дублировать примочку (Копирка)"; rsn = "Создаст копию лучшей Редкой/Легендарной примочки в главном слоте!"; ben = "Копия примочки"; }
-            else if (eid == "evt_random_augment_legendary") { pts = 128; nm = "Легендарная случайная примочка"; rsn = "Легендарная примочка даёт максимальный скейлинг на всю игру — почти всегда топ-1 выбор!"; ben = "Легендарная примочка"; }
-            else if (eid == "evt_random_augment_rare") { pts = 104; nm = "Редкая случайная примочка"; rsn = "Сильная редкая примочка — отличный бесплатный буст, вставляй в постоянный слот!"; ben = "Редкая примочка"; }
-            else if (eid == "evt_random_augment") { pts = 82; nm = "Случайная примочка"; rsn = "Полезная случайная примочка — хорошо, если нет более сильной награды вроде +25% HP или легендарки."; ben = "Случайная примочка"; }
-            else if (eid == "evt_souvenir_upgrader") { pts = ownedSouvs.empty() ? 20 : 112; nm = "Улучшение сувенира"; rsn = ownedSouvs.empty() ? "Сначала нужен хотя бы 1 сувенир." : "Апает твой ключевой сувенир без разбавления пула — топ выбор!"; ben = "Апгрейд сувенира"; }
-            else if (eid == "evt_tool_duplicate") { pts = 114; nm = "Дубликатор примочки"; rsn = "Позволяет скопировать твою лучшую Редкую/Легендарную примочку!"; ben = "Копия примочки"; }
-            else if (eid == "evt_tool_upgrade") { pts = 106; nm = "Повышение редкости примочки"; rsn = "Повышает редкость выбранной примочки (до Редкой / Легендарной)!"; ben = "Ап редкости"; }
-            else if (eid == "evt_tool_extract") { pts = 78; nm = "Экстрактор примочек"; rsn = "Достанет ценную примочку из временного слота, чтобы переставить в кор."; ben = "Перенос примочки"; }
-            else if (eid == "evt_support_adjacent") { pts = 84; nm = "Усилитель соседних примочек"; rsn = "Усиливает соседние примочки в том же предмете."; ben = "Баф соседних примочек"; }
-            else if (eid == "evt_stat_bonus") { pts = 76; nm = "Примочка на статы предмета"; rsn = "Усиливает базовые характеристики слота."; ben = "+статы слота"; }
-            else if (eid == "evt_tome_aghanim") { pts = 92; nm = "Книга Аганима (опыт / усиление)"; rsn = "Даёт мощный ранний буст уровня и темпа."; ben = "Опыт / буст"; }
-            else if (eid == "evt_attack_range") { pts = isMeleeTank ? 58 : 96; nm = "Дальность атаки"; rsn = isMeleeTank ? "Милишнику полезнее HP/магрез или 500g." : "Отличный буст кайта и безопасности для дальника!"; ben = "+дальность атаки"; }
-            else if (eid == "evt_cast_range") { pts = isCaster ? 96 : 55; nm = "Дальность заклинаний"; rsn = isCaster ? "Сильный буст безопасности и радиуса кастов!" : "Не кастеру лучше золото или выживаемость."; ben = "+дальность скиллов"; }
-            else if (eid == "evt_item" && !c.item_id.empty()) {
+            } else if (eid == "evt_hexed_bargain") {
+                pts = 5;
+                nm = Tr(lang, "Заклятая сделка (–1 жизнь)", "Hexed Bargain (-1 Max Life)", "诅咒交易 (-1 生命上限)", "詛咒交易 (-1 生命上限)");
+                rsn = Tr(lang, "Отдавать максимум жизней ради скидки не стоит — жми «Уйти».", "Sacrificing max life for a discount is not worth it — choose Leave.", "用生命上限换折扣不划算——选择离开。", "用生命上限換折扣不划算——選擇離開。");
+                ben = Tr(lang, "–1 макс. жизнь", "-1 Max Life", "-1 生命上限", "-1 生命上限");
+            } else if (eid == "evt_unwavering_condition") {
+                pts = -40;
+                nm = Tr(lang, "Unwavering Condition (–1 жизнь)", "Unwavering Condition (-1 Max Life)", "坚定条件 (-1 生命上限)", "堅定條件 (-1 生命上限)");
+                rsn = Tr(lang, "Ограничивает HP и забирает жизнь — жми «Уйти»!", "Caps your HP and takes a life — hit Leave!", "限制血量还扣命——立刻离开！", "限制血量還扣命——立刻離開！");
+                ben = Tr(lang, "Мусор", "Skip", "陷阱", "陷阱");
+            } else if (eid == "evt_fill_slots") {
+                pts = 95;
+                nm = Tr(lang, "Заполнить ячейки (Проносчик)", "Fill Sockets (Shifty)", "填满镶孔（老滑头）", "填滿鑲孔（小滑）");
+                rsn = Tr(lang, "Отдай второстепенный слот — через 3 зала вернёт со всеми примочками!", "Hand over a secondary slot — returns in 3 rooms with every socket filled!", "交出一件副装备——3 关后全部镶满强化返还！", "交出一件副裝備——3 關後全部鑲滿強化返還！");
+                ben = Tr(lang, "Все ячейки за 3 зала", "Full sockets in 3 rooms", "3 关后满孔返还", "3 關後滿孔返還");
+            } else if (eid == "evt_convert_augments") {
+                pts = 80;
+                nm = Tr(lang, "Наладить примочки (Ковщик)", "Tune Augments (Smitty)", "调整强化（老铁）", "轉化強化（小鐵）");
+                rsn = Tr(lang, "Сфокусирует примочки предмета в 1 способность с сохранением редкости.", "Focuses an item's augments onto one ability while keeping their rarities.", "将装备上所有强化集中转化为同一技能且保留稀有度。", "將裝備上所有強化集中轉化為同一技能且保留稀有度。");
+                ben = Tr(lang, "Фокус примочек", "Focus Augments", "定向聚焦强化", "定向聚焦強化");
+            } else if (eid == "evt_scrap") {
+                pts = 85;
+                nm = Tr(lang, "Разбить предмет (Переработус)", "Scrap Item (Recycleseus)", "拆解物品（破烂王）", "拆解道具（垃斯）");
+                rsn = Tr(lang, "Извлечёт все примочки побочного предмета в твой главный слот!", "Extracts all Augments from a spare item to socket into your main carry slot!", "拆出过渡装上的所有强化，转移到你的毕业装上！", "拆出過渡裝上的所有強化，轉移到你的畢業裝上！");
+                ben = Tr(lang, "Перенос примочек", "Transfer Augments", "转移强化", "轉移強化");
+            } else if (eid == "evt_upgrade_duplicate") {
+                pts = 115;
+                nm = Tr(lang, "Дублировать примочку (Копирка)", "Duplicate Augment (Ditto)", "复制强化（复印哥）", "複製強化（小同）");
+                rsn = Tr(lang, "Создаст копию лучшей Редкой/Легендарной примочки в главном слоте!", "Creates a copy of your best Rare/Legendary Augment in your core item!", "复制你最强的一颗稀有/传奇强化！", "複製你最強的一顆稀有/傳奇強化！");
+                ben = Tr(lang, "Копия примочки", "Copy Augment", "复制最强强化", "複製最強強化");
+            } else if (eid == "evt_random_augment_legendary") {
+                pts = 128;
+                nm = Tr(lang, "Легендарная случайная примочка", "Legendary Random Augment", "传奇随机强化", "傳奇隨機強化");
+                rsn = Tr(lang, "Легендарная примочка даёт максимальный скейлинг на всю игру — почти всегда топ-1 выбор!", "Legendary Augment gives peak scaling for the entire run — almost always #1 pick!", "传奇强化提供全游戏最高成长收益——几乎永远是第一选择！", "傳奇強化提供全遊戲最高成長收益——幾乎永遠是第一選擇！");
+                ben = Tr(lang, "Легендарная примочка", "Legendary Augment", "传奇强化", "傳奇強化");
+            } else if (eid == "evt_random_augment_rare") {
+                pts = 104;
+                nm = Tr(lang, "Редкая случайная примочка", "Rare Random Augment", "稀有随机强化", "稀有隨機強化");
+                rsn = Tr(lang, "Сильная редкая примочка — отличный бесплатный буст, вставляй в постоянный слот!", "Strong Rare Augment — awesome free boost, socket into a permanent item!", "强力稀有强化——优质免费提升，请镶到毕业装上！", "強力稀有強化——優質免費提升，請鑲到畢業裝上！");
+                ben = Tr(lang, "Редкая примочка", "Rare Augment", "稀有强化", "稀有強化");
+            } else if (eid == "evt_random_augment") {
+                pts = 82;
+                nm = Tr(lang, "Случайная примочка", "Random Augment", "随机强化", "隨機強化");
+                rsn = Tr(lang, "Полезная случайная примочка — хорошо, если нет более сильной награды вроде +25% HP или легендарки.", "Useful random Augment — solid when no stronger reward like +25% HP or Legendary is offered.", "实用的免费强化——没有 +25% 生命或传奇强化时很不错。", "實用的免費強化——沒有 +25% 生命或傳奇強化時很不錯。");
+                ben = Tr(lang, "Случайная примочка", "Random Augment", "随机强化", "隨機強化");
+            } else if (eid == "evt_souvenir_upgrader") {
+                pts = ownedSouvs.empty() ? 20 : 112;
+                nm = Tr(lang, "Улучшение сувенира", "Souvenir Upgrader", "纪念品升级", "紀念品升級");
+                rsn = ownedSouvs.empty()
+                          ? Tr(lang, "Сначала нужен хотя бы 1 сувенир.", "You need at least 1 souvenir first.", "需先拥有至少 1 件纪念品。", "需先擁有至少 1 件紀念品。")
+                          : Tr(lang, "Апает твой ключевой сувенир без разбавления пула — топ выбор!", "Upgrades your key souvenir without diluting the pool — top pick!", "不稀释强化池直接强化核心纪念品——顶级选择！", "不稀釋強化池直接強化核心紀念品——頂級選擇！");
+                ben = Tr(lang, "Апгрейд сувенира", "Souvenir Upgrade", "升级纪念品", "升級紀念品");
+            } else if (eid == "evt_tool_duplicate") {
+                pts = 114;
+                nm = Tr(lang, "Дубликатор примочки", "Augment Duplicator", "强化复制工具", "強化複製工具");
+                rsn = Tr(lang, "Позволяет скопировать твою лучшую Редкую/Легендарную примочку!", "Lets you copy your best Rare or Legendary Augment!", "可复制你最强的稀有或传奇强化！", "可複製你最強的稀有或傳奇強化！");
+                ben = Tr(lang, "Копия примочки", "Copy Augment", "复制强化", "複製強化");
+            } else if (eid == "evt_tool_upgrade") {
+                pts = 106;
+                nm = Tr(lang, "Повышение редкости примочки", "Augment Rarity Upgrader", "强化品质升级工具", "強化品質升級工具");
+                rsn = Tr(lang, "Повышает редкость выбранной примочки (до Редкой / Легендарной)!", "Upgrades a chosen Augment's rarity (up to Rare / Legendary)!", "提升指定强化的稀有度（最高可升至传奇）！", "提升指定強化的稀有度（最高可升至傳奇）！");
+                ben = Tr(lang, "Ап редкости", "Rarity Upgrade", "品质升级", "品質升級");
+            } else if (eid == "evt_tool_extract") {
+                pts = 78;
+                nm = Tr(lang, "Экстрактор примочек", "Augment Extractor", "强化拆卸工具", "強化拆卸工具");
+                rsn = Tr(lang, "Достанет ценную примочку из временного слота, чтобы переставить в кор.", "Extracts a valuable Augment from a temporary slot to move onto a core item.", "从过渡装中拆出强力强化，移到毕业装上。", "從過渡裝中拆出強力強化，移到畢業裝上。");
+                ben = Tr(lang, "Перенос примочки", "Move Augment", "拆卸转移", "拆卸轉移");
+            } else if (eid == "evt_support_adjacent") {
+                pts = 84;
+                nm = Tr(lang, "Усилитель соседних примочек", "Adjacent Augment Booster", "相邻强化增幅器", "相鄰強化增幅器");
+                rsn = Tr(lang, "Усиливает соседние примочки в том же предмете.", "Boosts adjacent Augments socketed in the same item.", "增强同一装备中相邻镶孔的强化效果。", "增強同一裝備中相鄰鑲孔的強化效果。");
+                ben = Tr(lang, "Баф соседних примочек", "Buffs adjacent Augments", "增幅相邻强化", "增幅相鄰強化");
+            } else if (eid == "evt_stat_bonus") {
+                pts = 76;
+                nm = Tr(lang, "Примочка на статы предмета", "Item Stat Augment", "物品属性强化", "道具屬性強化");
+                rsn = Tr(lang, "Усиливает базовые характеристики слота.", "Boosts the item's base stats.", "提升该装备的基础属性。", "提升該裝備的基礎屬性。");
+                ben = Tr(lang, "+статы слота", "+Item stats", "+装备属性", "+裝備屬性");
+            } else if (eid == "evt_tome_aghanim") {
+                pts = 92;
+                nm = Tr(lang, "Книга Аганима (опыт / усиление)", "Tome of Aghanim (XP / Boost)", "阿哈利姆之书（经验 / 强化）", "阿哈利姆之書（經驗 / 強化）");
+                rsn = Tr(lang, "Даёт мощный ранний буст уровня и темпа.", "Gives a strong early level and tempo boost.", "提供强力的前期等级与节奏加成。", "提供強力的前期等級與節奏加成。");
+                ben = Tr(lang, "Опыт / буст", "XP / Boost", "经验加成", "經驗加成");
+            } else if (eid == "evt_attack_range") {
+                pts = isMeleeTank ? 58 : 96;
+                nm = Tr(lang, "Дальность атаки", "Attack Range", "攻击距离", "攻擊距離");
+                rsn = isMeleeTank ? Tr(lang, "Милишнику полезнее HP/магрез или 500g.", "Melee heroes prefer HP / Magic Resist or 500g.", "近战优先生命/魔抗或 500g。", "近戰優先生命/魔抗或 500g。")
+                                  : Tr(lang, "Отличный буст кайта и безопасности для дальника!", "Great kiting and safety boost for ranged heroes!", "远程英雄绝佳风筝与安全输出加成！", "遠程英雄絕佳風箏與安全輸出加成！");
+                ben = Tr(lang, "+дальность атаки", "+Attack Range", "+攻击距离", "+攻擊距離");
+            } else if (eid == "evt_cast_range") {
+                pts = isCaster ? 96 : 55;
+                nm = Tr(lang, "Дальность заклинаний", "Cast Range", "施法距离", "施法距離");
+                rsn = isCaster ? Tr(lang, "Сильный буст безопасности и радиуса кастов!", "Huge safety and casting reach boost!", "极大提升法师施法安全距离！", "極大提升法師施法安全距離！")
+                               : Tr(lang, "Не кастеру лучше золото или выживаемость.", "Non-casters prefer gold or survivability.", "非法师优先金钱或生存。", "非法師優先金錢或生存。");
+                ben = Tr(lang, "+дальность скиллов", "+Cast Range", "+施法距离", "+施法距離");
+            } else if (eid == "evt_item" && !c.item_id.empty()) {
                 const json* it = db.FindItem(c.item_id);
-                nm = it ? ("Забрать: " + it->value("name_ru", c.item_id)) : ("Предмет: " + c.item_id);
+                std::string itNm = it ? PickLoc(*it, "name", lang, c.item_id) : c.item_id;
+                nm = std::string(Tr(lang, "Забрать: ", "Collect: ", "取回：", "取回：")) + itNm;
                 if (it && it->contains("cdn_image")) imgUrl = (*it)["cdn_image"];
                 pts = 118;
-                rsn = "Готовый предмет со всеми заполненными ячейками примочек — забирай обратно в инвентарь!";
-                ben = "Вернуть предмет";
+                rsn = Tr(lang, "Готовый предмет со всеми заполненными ячейками примочек — забирай обратно в инвентарь!", "Finished item with all Augment sockets filled — claim it back!", "已镶满全部强化的成品装备——立刻取回物品栏！", "已鑲滿全部強化的成品裝備——立刻取回物品欄！");
+                ben = Tr(lang, "Вернуть предмет", "Claim item", "取回装备", "取回裝備");
             }
             else continue;
 
             json pr = (eid == "evt_extra_charge") ? json(2000) : ((eid == "evt_support_all") ? json(1000) : json(nullptr));
             scored.push_back({pts, {
-                {"name", nm + " (" + posRu + ")"}, {"kind", "other"}, {"verdict", "CONSIDER"},
+                {"name", nm + " (" + posLbl + ")"}, {"kind", "other"}, {"verdict", "CONSIDER"},
                 {"priority_rank", 1}, {"price", pr}, {"reason", rsn},
                 {"builds_into", json::array()}, {"upgrade_chain", json::array()},
                 {"benefit_short", ben}, {"matched_id", nullptr}, {"cdn_image", imgUrl},
@@ -1618,8 +2252,16 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         }
         actionMode = "PICK_CARD";
         if (scored.empty()) {
-            headline = "Событие NPC — выбери выгодный бонус без потери HP/жизней";
-            summary = "Если карточки незнакомые, нажми 🧠 справа внизу для точного разбора текста.";
+            headline = Tr(lang,
+                          "Событие NPC — выбери выгодный бонус без потери HP/жизней",
+                          "NPC Event — pick a safe bonus without losing HP or lives",
+                          "NPC 事件——优先无副作用增益，避免扣血扣命",
+                          "NPC 事件——優先無副作用增益，避免扣血扣命");
+            summary = Tr(lang,
+                         "Если карточки незнакомые, нажми 🧠 справа внизу для точного разбора текста.",
+                         "If the cards are unfamiliar, tap 🧠 at bottom-right for full AI analysis.",
+                         "若遇到陌生选项，可点击右下角 🧠 让 AI 识别文本。",
+                         "若遇到陌生選項，可點擊右下角 🧠 讓 AI 識別文字。");
         } else {
             std::sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
             for (size_t i = 0; i < scored.size(); i++) {
@@ -1629,35 +2271,44 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 offers.push_back(std::move(obj));
             }
             topPick = offers[0]["name"];
-            headline = "Выбирай: " + offers[0].value("name", "");
+            headline = std::string(Tr(lang, "Выбирай: ", "Pick: ", "推荐选择：", "推薦選擇：")) + offers[0].value("name", "");
             summary = offers[0].value("reason", "");
             nextSteps.push_back(headline);
         }
     } else if (det.screen_type == "strange_exchange") {
         actionMode = "META_UPGRADE";
         int cnt = (int)det.detected_unlocked_nodes.size();
-        headline = "⚙️ Странный обмен синхронизирован (" + std::to_string(cnt) + "/64 узлов)";
+        headline = std::string(Tr(lang, "⚙️ Странный обмен синхронизирован (", "⚙️ Strange Exchange synced (", "⚙️ 奇特交换已同步 (", "⚙️ 奇異交換已同步 (")) +
+                   std::to_string(cnt) + Tr(lang, "/64 узлов)", "/64 nodes)", "/64 节点)", "/64 節點)");
         summary = det.strange_exchange_has_unspent
-                      ? "На экране есть свободные очки — смотри топ-рекомендации ниже и на вкладке «Шестерёнки»."
-                      : "Дерево прокачки автоматически прочитано с экрана Dota 2.";
-        nextSteps.push_back("Открой вкладку «Шестерёнки» или следуй советам на экране Live.");
+                      ? Tr(lang, "На экране есть свободные очки — смотри топ-рекомендации ниже и на вкладке «Шестерёнки».", "Unspent points detected — see top recommendations below or in the Cogs tab.", "检测到未使用的点数——查看下方或「齿轮」页的最优推荐。", "偵測到未使用的點數——查看下方或「齒輪」頁的最優推薦。")
+                      : Tr(lang, "Дерево прокачки автоматически прочитано с экрана Dota 2.", "Upgrade tree automatically read from Dota 2.", "已自动从 Dota 2 画面读取天赋树进度。", "已自動從 Dota 2 畫面讀取天賦樹進度。");
+        nextSteps.push_back(Tr(lang, "Открой вкладку «Шестерёнки» или следуй советам на экране Live.", "Open the Cogs tab or follow recommendations on the Live screen.", "打开「齿轮」标签页或按实时界面建议点亮。", "開啟「齒輪」分頁或按即時介面建議點亮。"));
     } else {
         std::vector<std::string> invNames;
-        for (const auto& i : inventory) invNames.push_back(db.ItemName(i));
-        headline = gold >= 0 ? ("Инвентарь и золото обновлены (" + std::to_string(gold) + "g)") : "Игровой экран обновлён";
-        summary = "Текущий инвентарь (" + std::to_string(inventory.size()) + "/6): " + (invNames.empty() ? "пока пуст" : JoinComma(invNames)) + ".";
-        nextSteps.push_back("Открой лавку или Помятыша — совет появится автоматически.");
+        for (const auto& i : inventory) invNames.push_back(db.ItemName(i, lang));
+        headline = gold >= 0
+                       ? (std::string(Tr(lang, "Инвентарь и золото обновлены (", "Inventory & gold updated (", "物品栏与金钱已更新 (", "物品欄與金錢已更新 (")) + std::to_string(gold) + "g)")
+                       : std::string(Tr(lang, "Игровой экран обновлён", "Game screen updated", "游戏画面已更新", "遊戲畫面已更新"));
+        summary = std::string(Tr(lang, "Текущий инвентарь (", "Current inventory (", "当前物品栏 (", "目前物品欄 (")) +
+                  std::to_string(inventory.size()) + "/6): " +
+                  (invNames.empty() ? std::string(Tr(lang, "пока пуст", "empty", "暂无物品", "暫無道具")) : JoinComma(invNames)) + ".";
+        nextSteps.push_back(Tr(lang,
+                               "Открой лавку или Помятыша — совет появится автоматически.",
+                               "Open the Shop or Crumpy — advice appears automatically.",
+                               "打开商店或炸毛怪——建议将自动弹出。",
+                               "開啟商店或小皮——建議將自動彈出。"));
     }
 
-    json detAlliesRu = json::array(), detInvRu = json::array(), detSouvsRu = json::array();
-    for (const auto& a : mergedAllies) detAlliesRu.push_back(db.HeroName(a));
-    for (const auto& i : inventory) detInvRu.push_back(db.ItemName(i));
-    for (const auto& s : ownedSouvs) detSouvsRu.push_back(db.SouvenirName(s));
+    json detAlliesLoc = json::array(), detInvLoc = json::array(), detSouvsLoc = json::array();
+    for (const auto& a : mergedAllies) detAlliesLoc.push_back(db.HeroName(a, lang));
+    for (const auto& i : inventory) detInvLoc.push_back(db.ItemName(i, lang));
+    for (const auto& s : ownedSouvs) detSouvsLoc.push_back(db.SouvenirName(s, lang));
 
     json recAntNames = json::array(), recAntIds = json::array();
     for (const auto& s : targetBuild) {
         if (s.value("is_antique", false)) {
-            recAntNames.push_back(s.value("name_ru", ""));
+            recAntNames.push_back(s.value("name", ""));
             if (s.contains("id") && s["id"].is_string()) recAntIds.push_back(s["id"]);
         }
     }
@@ -1678,16 +2329,16 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         {"screen_type", det.screen_type},
         {"action_mode", actionMode},
         {"confidence", det.needs_ai_fallback ? 0.65 : 0.95},
-        {"stage_info", hasSavedImage ? "Локальный скан" : "Live"},
+        {"stage_info", hasSavedImage ? Tr(lang, "Локальный скан", "Local Scan", "本地扫描", "本地掃描") : "Live"},
         {"detected_hero", hero ? json(heroName) : json(nullptr)},
         {"detected_hero_id", heroId.empty() ? json(nullptr) : json(heroId)},
-        {"detected_allies", detAlliesRu},
+        {"detected_allies", detAlliesLoc},
         {"detected_ally_ids", mergedAllies},
         {"detected_gold", gold >= 0 ? json(gold) : json(nullptr)},
         {"detected_lives", lives >= 0 ? json(lives) : json(nullptr)},
-        {"detected_inventory", detInvRu},
+        {"detected_inventory", detInvLoc},
         {"detected_inventory_ids", inventory},
-        {"detected_souvenirs", detSouvsRu},
+        {"detected_souvenirs", detSouvsLoc},
         {"detected_souvenir_ids", ownedSouvs},
         {"detected_skill_levels", det.skill_levels},
         {"skill_point_ready", det.skill_point_ready},

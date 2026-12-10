@@ -89,6 +89,13 @@ bool UiCanvas::Init() {
     return true;
 }
 
+void UiCanvas::SetLang(Lang lang) {
+    if (lang_ == lang) return;
+    lang_ = lang;
+    for (auto& [_, fmt] : formats_) if (fmt) fmt->Release();
+    formats_.clear();
+}
+
 void UiCanvas::Resize(int widthPx, int heightPx, float dpiScale) {
     if (!fac_ && !Init()) return;
     w_ = std::max(1, widthPx);
@@ -165,6 +172,16 @@ void UiCanvas::PopClip() {
             DeleteObject(rgn);
         }
     }
+}
+
+bool UiCanvas::CurrentClipDip(float& l, float& t, float& r, float& b) const {
+    if (clips_.empty()) return false;
+    const auto& c = clips_.back();
+    l = c.l / scale_;
+    t = c.t / scale_;
+    r = c.r / scale_;
+    b = c.b / scale_;
+    return true;
 }
 
 void UiCanvas::ClipPx(int& x0, int& y0, int& x1, int& y1) const {
@@ -297,12 +314,13 @@ IDWriteTextFormat* UiCanvas::GetFormat(float sizeDip, bool bold, Align align, bo
     if (!fac_) return nullptr;
 
     IDWriteTextFormat* fmt = nullptr;
-    const wchar_t* family = mono ? L"Cascadia Mono" : L"Segoe UI";
+    const wchar_t* family = mono ? L"Cascadia Mono" : LangUiFont(lang_);
+    const wchar_t* loc = LangDWriteLocale(lang_);
     DWRITE_FONT_WEIGHT wt = bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL;
     if (FAILED(fac_->CreateTextFormat(family, nullptr, wt, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                                      sizeDip, L"ru-RU", &fmt))) {
+                                      sizeDip, loc, &fmt))) {
         fac_->CreateTextFormat(L"Segoe UI", nullptr, wt, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                               sizeDip, L"ru-RU", &fmt);
+                               sizeDip, loc, &fmt);
     }
     if (fmt) {
         fmt->SetTextAlignment(align == Align::Center ? DWRITE_TEXT_ALIGNMENT_CENTER
@@ -322,15 +340,77 @@ IDWriteTextFormat* UiCanvas::GetFormat(float sizeDip, bool bold, Align align, bo
 
 void UiCanvas::DrawTextW(const std::wstring& text, float x, float y, float maxW, float maxH,
                          float sizeDip, uint32_t rgb, bool bold, Align align, bool wrap, bool mono) {
-    if (!fac_ || !brt_ || text.empty() || maxW <= 1.0f || maxH <= 1.0f) return;
+    if (!fac_ || !brt_ || !bits_ || text.empty() || maxW <= 1.0f || maxH <= 1.0f) return;
     auto* fmt = GetFormat(sizeDip, bold, align, wrap, mono);
     if (!fmt) return;
     IDWriteTextLayout* layout = nullptr;
     if (SUCCEEDED(fac_->CreateTextLayout(text.c_str(), (UINT32)text.size(), fmt, maxW, maxH, &layout)) && layout) {
         PushClip(x - 1.0f, y - 1.0f, x + maxW + 1.0f, y + maxH + 2.0f);
-        if (!clips_.empty() && clips_.back().r > clips_.back().l && clips_.back().b > clips_.back().t) {
-            SimpleDWriteRenderer r(brt_, params_, rgb);
-            layout->Draw(nullptr, &r, x, y);
+        const auto& clip = clips_.back();
+        if (clip.r > clip.l && clip.b > clip.t) {
+            DWRITE_TEXT_METRICS m{};
+            DWRITE_OVERHANG_METRICS oh{};
+            layout->GetMetrics(&m);
+            layout->GetOverhangMetrics(&oh);
+
+            // Compute full ink bounding box in pixels (covers wrapped overflow + emoji/ClearType overhangs)
+            float inkL = x + std::min({0.0f, m.left, -oh.left});
+            float inkT = y + std::min({0.0f, m.top, -oh.top});
+            float inkR = x + std::max({maxW, m.left + m.widthIncludingTrailingWhitespace, maxW + oh.right});
+            float inkB = y + std::max({maxH, m.top + m.height, maxH + oh.bottom});
+            int pad = (int)std::ceil(10.0f * scale_) + 4;
+            int bx0 = std::max(0, (int)std::floor(inkL * scale_) - pad);
+            int by0 = std::max(0, (int)std::floor(inkT * scale_) - pad);
+            int bx1 = std::min(w_, (int)std::ceil(inkR * scale_) + pad);
+            int by1 = std::min(h_, (int)std::ceil(inkB * scale_) + pad);
+
+            if (bx1 > clip.l && bx0 < clip.r && by1 > clip.t && by0 < clip.b) {
+                SimpleDWriteRenderer r(brt_, params_, rgb);
+                if (bx0 >= clip.l && by0 >= clip.t && bx1 <= clip.r && by1 <= clip.b) {
+                    // Fast path: ink lies completely inside the active clip rect
+                    layout->Draw(nullptr, &r, x, y);
+                } else {
+                    // Pixel-exact clipping: IDWriteBitmapRenderTarget::DrawGlyphRun bypasses GDI SelectClipRgn,
+                    // so back up the exterior strips (B \ C) in DIB memory, render glyphs, then restore them!
+                    int ix0 = std::max(bx0, clip.l), iy0 = std::max(by0, clip.t);
+                    int ix1 = std::min(bx1, clip.r), iy1 = std::min(by1, clip.b);
+                    struct Strip { int x0, y0, x1, y1; };
+                    Strip strips[4] = {
+                        {bx0, by0, bx1, iy0},  // top
+                        {bx0, iy1, bx1, by1},  // bottom
+                        {bx0, iy0, ix0, iy1},  // left
+                        {ix1, iy0, bx1, iy1},  // right
+                    };
+                    size_t totalPx = 0;
+                    for (const auto& s : strips) {
+                        if (s.x1 > s.x0 && s.y1 > s.y0) totalPx += (size_t)(s.x1 - s.x0) * (size_t)(s.y1 - s.y0);
+                    }
+                    clipBackup_.resize(totalPx);
+                    GdiFlush();
+                    uint32_t* dst = clipBackup_.data();
+                    for (const auto& s : strips) {
+                        int sw = s.x1 - s.x0;
+                        if (sw <= 0 || s.y1 <= s.y0) continue;
+                        for (int yy = s.y0; yy < s.y1; yy++) {
+                            memcpy(dst, Row(yy) + s.x0, (size_t)sw * sizeof(uint32_t));
+                            dst += sw;
+                        }
+                    }
+
+                    layout->Draw(nullptr, &r, x, y);
+                    GdiFlush();
+
+                    const uint32_t* src = clipBackup_.data();
+                    for (const auto& s : strips) {
+                        int sw = s.x1 - s.x0;
+                        if (sw <= 0 || s.y1 <= s.y0) continue;
+                        for (int yy = s.y0; yy < s.y1; yy++) {
+                            memcpy(Row(yy) + s.x0, src, (size_t)sw * sizeof(uint32_t));
+                            src += sw;
+                        }
+                    }
+                }
+            }
         }
         PopClip();
         layout->Release();

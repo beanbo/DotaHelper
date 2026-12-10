@@ -64,12 +64,15 @@ private:
     QrMatrix cachedQr_;
     json cachedMetaTree_ = json::object();
     double lastMetaRefresh_ = -10.0;
+    bool heroPickerOpen_ = false;
 
     // Live toast notification
     std::string toastMsg_;
     double toastUntilSec_ = 0.0;
     bool portBusy_ = false;
     bool updateBusy_ = false;
+    Lang lastAppliedLang_ = Lang::En;
+    bool langInitialized_ = false;
 
     // Native Win32 Edit boxes for Tab 3 (hidden on Tabs 1 & 2)
     HWND edApiKey_ = nullptr;
@@ -80,7 +83,9 @@ private:
     bool editPopulated_ = false;
 
     void ShowToast(const std::string& msg, double durSec = 2.8);
+    void SyncLanguageUi();
     void SetupTray();
+    void UpdateTrayTip();
     void RemoveTray();
     void ShowTrayMenu();
     void CreateSettingsEdits();

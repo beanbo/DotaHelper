@@ -354,9 +354,31 @@ std::string DetectDotaPath() {
     return "C:\\Program Files (x86)\\Steam\\steamapps\\common\\dota 2 beta";
 }
 
+Lang DetectSystemLang() {
+    wchar_t loc[LOCALE_NAME_MAX_LENGTH]{};
+    if (GetUserDefaultLocaleName(loc, LOCALE_NAME_MAX_LENGTH) > 0) {
+        std::string s = ToLowerAscii(WideToUtf8(loc));
+        if (s.rfind("ru", 0) == 0) return Lang::Ru;
+        if (s.rfind("zh-tw", 0) == 0 || s.rfind("zh-hk", 0) == 0 ||
+            s.rfind("zh-mo", 0) == 0 || s.rfind("zh-hant", 0) == 0) return Lang::ZhTw;
+        if (s.rfind("zh", 0) == 0) return Lang::ZhCn;
+    }
+    LANGID lid = GetUserDefaultUILanguage();
+    WORD prim = PRIMARYLANGID(lid);
+    WORD sub = SUBLANGID(lid);
+    if (prim == LANG_RUSSIAN) return Lang::Ru;
+    if (prim == LANG_CHINESE) {
+        if (sub == SUBLANG_CHINESE_TRADITIONAL || sub == SUBLANG_CHINESE_HONGKONG || sub == SUBLANG_CHINESE_MACAU)
+            return Lang::ZhTw;
+        return Lang::ZhCn;
+    }
+    return Lang::En;
+}
+
 Settings Settings::Load() {
     Settings s;
     s.dota_path = DetectDotaPath();
+    s.language = LangCode(DetectSystemLang());
     // Optional .env key in dev folder or UserDataDir
     auto tryEnv = [&](const std::filesystem::path& ep) {
         std::string txt;
@@ -377,6 +399,7 @@ Settings Settings::Load() {
             else if (k == "OPENAI_MODEL" && !v.empty()) s.openai_model = v;
             else if (k == "OPENAI_PROXY" && !v.empty()) s.openai_proxy = v;
             else if (k == "HOTKEY" && !v.empty()) s.hotkey = v;
+            else if (k == "LANGUAGE" && !v.empty()) s.language = LangCode(ParseLang(v));
             else if (k == "PORT" && !v.empty()) { try { s.port = std::stoi(v); } catch (...) {} }
         }
     };
@@ -403,6 +426,7 @@ Settings Settings::Load() {
             gs("openai_proxy", s.openai_proxy, true);
             gs("hotkey", s.hotkey, false);
             gs("dota_path", s.dota_path, false);
+            gs("language", s.language, false);
             gs("capture_mode", s.capture_mode, false);
             gb("smart_crop", s.smart_crop);
             gb("auto_sync_inventory", s.auto_sync_inventory);
@@ -415,7 +439,7 @@ Settings Settings::Load() {
         } catch (...) {}
     }
     s.live_interval_sec = std::clamp(s.live_interval_sec, 0.5, 5.0);
-    s.language = "ru";
+    s.language = LangCode(ParseLang(s.language));
     return s;
 }
 
@@ -430,7 +454,7 @@ void Settings::Save() const {
         {"port", port},
         {"hotkey", hotkey},
         {"dota_path", dota_path},
-        {"language", "ru"},
+        {"language", LangCode(ParseLang(language))},
         {"capture_mode", capture_mode},
         {"smart_crop", smart_crop},
         {"auto_sync_inventory", auto_sync_inventory},
@@ -459,7 +483,7 @@ json Settings::PublicJson() const {
         {"port", port},
         {"hotkey", hotkey},
         {"dota_path", dota_path},
-        {"language", "ru"},
+        {"language", LangCode(ParseLang(language))},
         {"capture_mode", capture_mode},
         {"smart_crop", smart_crop},
         {"auto_sync_inventory", auto_sync_inventory},

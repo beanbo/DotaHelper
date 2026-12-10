@@ -633,7 +633,7 @@ def extract_event_icons(dota_path: str = DEFAULT_DOTA_PATH, icons_dir: Path | No
 
 
 def build_splashy_stats_atlas(dota_path: str = DEFAULT_DOTA_PATH, out_path: Path | None = None) -> bool:
-    """Build 12-template float32 atlas (156x16 each) using Dota 2's official reaver-regular.otf for Splashy (+/-30 & +/-10)."""
+    """Build 24-template float32 atlas (156x16 each: 12 RU + 12 EN) using Dota 2's reaver-regular.otf for Splashy."""
     from PIL import ImageFont
 
     font_path = Path(dota_path) / "game" / "dota" / "panorama" / "fonts" / "reaver-regular.otf"
@@ -641,6 +641,7 @@ def build_splashy_stats_atlas(dota_path: str = DEFAULT_DOTA_PATH, out_path: Path
         return False
     target = out_path or (DATA_DIR / "splashy_stats.bin")
     lines = [
+        # Bank 0: Russian [0..11]
         # [0..2] Plunge Line 1 (str, agi, int)
         "Получить +30 к силе,",
         "Получить +30 к ловкости,",
@@ -657,6 +658,23 @@ def build_splashy_stats_atlas(dota_path: str = DEFAULT_DOTA_PATH, out_path: Path
         "но потерять 10 силы",
         "но потерять 10 ловкости",
         "но потерять 10 интеллекта",
+        # Bank 1: English [12..23]
+        # [12..14] Plunge Line 1 (str, agi, int)
+        "Gain 30 Strength",
+        "Gain 30 Agility",
+        "Gain 30 Intelligence",
+        # [15..17] Plunge Line 2 (str, agi, int)
+        "and lose 20 Strength",
+        "and lose 20 Agility",
+        "and lose 20 Intelligence",
+        # [18..20] Splash Line 1 (str, agi, int)
+        "Gain 10 Strength",
+        "Gain 10 Agility",
+        "Gain 10 Intelligence",
+        # [21..23] Splash Line 2 (str, agi, int)
+        "and lose 5 Strength",
+        "and lose 5 Agility",
+        "and lose 5 Intelligence",
     ]
     W, H = 156, 16
     font = ImageFont.truetype(str(font_path), 23)

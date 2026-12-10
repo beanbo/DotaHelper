@@ -20,8 +20,8 @@ struct UpdateInfo {
     json ToJson() const;
 };
 
-UpdateInfo CheckForUpdates(const std::string& repo = kGithubRepo, const std::string& curVer = kAppVersion);
-bool DownloadAndLaunchInstaller(const std::string& downloadUrl, const std::string& assetName, std::string& outErr);
+UpdateInfo CheckForUpdates(const std::string& repo = kGithubRepo, const std::string& curVer = kAppVersion, Lang lang = Lang::En);
+bool DownloadAndLaunchInstaller(const std::string& downloadUrl, const std::string& assetName, std::string& outErr, Lang lang = Lang::En);
 
 // Optional 🧠 AI Vision request via native WinHTTP (supports optional HTTP proxy, zero OpenSSL!)
 bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, int imgH,

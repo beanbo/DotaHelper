@@ -1,12 +1,12 @@
 {
-  "name": "DotaHelper — Балаган безумия",
+  "name": "DotaHelper — Midway of Madness",
   "short_name": "DotaHelper",
-  "description": "Помощник в реальном времени для Dota 2 «Балаган безумия»",
+  "description": "Real-time companion HUD for Dota 2 Midway of Madness",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0b0e14",
   "theme_color": "#0b0e14",
-  "lang": "ru",
+  "lang": "en",
   "icons": [
     {
       "src": "/icon-192.png",

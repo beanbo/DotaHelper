@@ -97,8 +97,12 @@ std::string CleanReleaseNotes(const std::string& raw) {
         if (line.empty()) continue;
 
         // Skip boilerplate install/update footer section in release notes
-        if (line.find("Обновление") != std::string::npos && line[0] == '#') break;
-        if (line.find("Установка") != std::string::npos && line[0] == '#') break;
+        if (line[0] == '#' &&
+            (line.find("Обновление") != std::string::npos || line.find("Установка") != std::string::npos ||
+             line.find("Update") != std::string::npos || line.find("Install") != std::string::npos ||
+             line.find("更新") != std::string::npos || line.find("安装") != std::string::npos ||
+             line.find("安裝") != std::string::npos))
+            break;
 
         // Strip leading markdown heading markers (#, ##, ###)
         bool isHeading = false;
@@ -180,7 +184,8 @@ bool DesktopAppWindow::Create(HINSTANCE hInst, bool startMinimized, bool benchMo
     int posX = workRc.left + std::max(0, (workW - winW) / 2);
     int posY = workRc.top + std::max(0, (workH - winH) / 2);
 
-    std::wstring title = std::wstring(kAppTitleW) + L" v" + Utf8ToWide(kAppVersion);
+    Lang initLang = core_.GetLang();
+    std::wstring title = Utf8ToWide(std::string(ModeTitleUtf8(initLang)) + " v" + kAppVersion);
     hwnd_ = CreateWindowExW(
         0, wc.lpszClassName, title.c_str(),
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
@@ -197,6 +202,9 @@ bool DesktopAppWindow::Create(HINSTANCE hInst, bool startMinimized, bool benchMo
     DwmSetWindowAttribute(hwnd_, 38 /*DWMWA_SYSTEMBACKDROP_TYPE*/, &backdrop, sizeof(backdrop));
 
     canvas_.Init();
+    canvas_.SetLang(initLang);
+    lastAppliedLang_ = initLang;
+    langInitialized_ = true;
     RECT rc{};
     GetClientRect(hwnd_, &rc);
     float sc = (float)GetDpiForWindow(hwnd_) / 96.0f;
@@ -269,6 +277,20 @@ void DesktopAppWindow::ShowToast(const std::string& msg, double durSec) {
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+void DesktopAppWindow::SyncLanguageUi() {
+    Lang lang = core_.GetLang();
+    if (langInitialized_ && lang == lastAppliedLang_) return;
+    lastAppliedLang_ = lang;
+    langInitialized_ = true;
+    canvas_.SetLang(lang);
+    if (hwnd_) {
+        std::wstring title = Utf8ToWide(std::string(ModeTitleUtf8(lang)) + " v" + kAppVersion);
+        SetWindowTextW(hwnd_, title.c_str());
+    }
+    UpdateTrayTip();
+    lastMetaRefresh_ = -10.0;
+}
+
 void DesktopAppWindow::SetupTray() {
     if (trayAdded_ || !hwnd_) return;
     NOTIFYICONDATAW nid{};
@@ -278,9 +300,21 @@ void DesktopAppWindow::SetupTray() {
     nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     nid.uCallbackMessage = WM_APP_TRAY;
     nid.hIcon = hIconSmall_ ? hIconSmall_ : hIconBig_;
-    std::wstring tip = std::wstring(kAppTitleW) + L" v" + Utf8ToWide(kAppVersion);
+    std::wstring tip = Utf8ToWide(std::string(ModeTitleUtf8(core_.GetLang())) + " v" + kAppVersion);
     wcsncpy_s(nid.szTip, tip.c_str(), _TRUNCATE);
     trayAdded_ = Shell_NotifyIconW(NIM_ADD, &nid) != FALSE;
+}
+
+void DesktopAppWindow::UpdateTrayTip() {
+    if (!trayAdded_ || !hwnd_) return;
+    NOTIFYICONDATAW nid{};
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = hwnd_;
+    nid.uID = 1;
+    nid.uFlags = NIF_TIP;
+    std::wstring tip = Utf8ToWide(std::string(ModeTitleUtf8(core_.GetLang())) + " v" + kAppVersion);
+    wcsncpy_s(nid.szTip, tip.c_str(), _TRUNCATE);
+    Shell_NotifyIconW(NIM_MODIFY, &nid);
 }
 
 void DesktopAppWindow::RemoveTray() {
@@ -294,13 +328,18 @@ void DesktopAppWindow::RemoveTray() {
 }
 
 void DesktopAppWindow::ShowTrayMenu() {
+    Lang lang = core_.GetLang();
     HMENU m = CreatePopupMenu();
-    AppendMenuW(m, MF_STRING, kCmdShow, L"Открыть DotaHelper");
-    AppendMenuW(m, MF_STRING, kCmdOpenHud, L"Открыть Live HUD в браузере");
+    AppendMenuW(m, MF_STRING, kCmdShow, Utf8ToWide(Tr(lang, "Открыть DotaHelper", "Open DotaHelper", "打开 DotaHelper", "開啟 DotaHelper")).c_str());
+    AppendMenuW(m, MF_STRING, kCmdOpenHud, Utf8ToWide(Tr(lang, "Открыть Live HUD в браузере", "Open Live HUD in Browser", "在浏览器中打开 Live HUD", "在瀏覽器中開啟 Live HUD")).c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, kCmdPause, core_.IsLivePaused() ? L"Возобновить автоскан" : L"Пауза автоскана");
+    AppendMenuW(m, MF_STRING, kCmdPause,
+                Utf8ToWide(core_.IsLivePaused()
+                               ? Tr(lang, "Возобновить автоскан", "Resume Auto-Scan", "恢复实时扫描", "恢復即時掃描")
+                               : Tr(lang, "Пауза автоскана", "Pause Auto-Scan", "暂停实时扫描", "暫停即時掃描"))
+                    .c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, kCmdQuit, L"Выход");
+    AppendMenuW(m, MF_STRING, kCmdQuit, Utf8ToWide(Tr(lang, "Выход", "Exit", "退出", "結束")).c_str());
     SetMenuDefaultItem(m, kCmdShow, FALSE);
 
     POINT pt{};
@@ -368,6 +407,14 @@ void DesktopAppWindow::PositionSettingsEdits(float mainL, float mainW, float yBa
 
 void DesktopAppWindow::AddHit(float l, float t, float r, float b, const std::string& id,
                               std::function<void()> fn, const std::string& tip) {
+    float cl, ct, cr, cb;
+    if (canvas_.CurrentClipDip(cl, ct, cr, cb)) {
+        l = std::max(l, cl);
+        t = std::max(t, ct);
+        r = std::min(r, cr);
+        b = std::min(b, cb);
+        if (r <= l || b <= t) return;
+    }
     hits_.push_back({l, t, r, b, id, tip, std::move(fn)});
 }
 
@@ -412,6 +459,7 @@ void DesktopAppWindow::ToggleCogNode(const std::string& nodeId) {
 // --- Rendering ---
 
 void DesktopAppWindow::Paint() {
+    SyncLanguageUi();
     hits_.clear();
     float W = canvas_.WidthDip();
     float H = canvas_.HeightDip();
@@ -426,10 +474,7 @@ void DesktopAppWindow::Paint() {
     canvas_.Begin();
     canvas_.Clear(kBg);
 
-    PaintHeader(W);
-    PaintSidebar(H);
-
-    // Main content viewport (clipped + scrollable)
+    // Main content viewport (clipped + scrollable, painted BEFORE fixed Header/Sidebar chrome so chrome always stays on top)
     float mainX = kSidebarW;
     float mainY = kHeaderH;
     float mainW = W - kSidebarW;
@@ -460,14 +505,19 @@ void DesktopAppWindow::Paint() {
     }
     canvas_.PopClip();
 
+    // Fixed chrome painted last (both visually and in hit-test priority above scrolled content)
+    PaintHeader(W);
+    PaintSidebar(H);
+
     // Hover tooltip bar at bottom-right when hovering a Cog node
     if (!hoveredTooltip_.empty()) {
         float tw = std::min(560.0f, W - kSidebarW - 36.0f);
-        float th = canvas_.MeasureTextHeightUtf8(hoveredTooltip_, tw - 24.0f, 12.0f) + 18.0f;
+        float measuredH = canvas_.MeasureTextHeightUtf8(hoveredTooltip_, tw - 24.0f, 12.0f);
+        float th = measuredH + 20.0f;
         float tx = W - tw - 16.0f, ty = H - th - 14.0f;
         canvas_.FillRoundRect(tx, ty, tx + tw, ty + th, 10.0f, 0x0f1522, 0.96f);
         canvas_.StrokeRoundRect(tx, ty, tx + tw, ty + th, 10.0f, 1.2f, kGold);
-        canvas_.DrawTextUtf8(hoveredTooltip_, tx + 12.0f, ty + 9.0f, tw - 24.0f, th - 14.0f, 12.0f, kText, false, UiCanvas::Align::Left, true);
+        canvas_.DrawTextUtf8(hoveredTooltip_, tx + 12.0f, ty + 9.0f, tw - 24.0f, measuredH + 6.0f, 12.0f, kText, false, UiCanvas::Align::Left, true);
     }
 
     // Toast notification pill
@@ -483,6 +533,7 @@ void DesktopAppWindow::Paint() {
 }
 
 void DesktopAppWindow::PaintHeader(float W) {
+    Lang lang = core_.GetLang();
     canvas_.FillRect(0, 0, W, kHeaderH, 0x0e131d);
     canvas_.Line(0, kHeaderH, W, kHeaderH, 1.0f, kBorder);
 
@@ -498,7 +549,8 @@ void DesktopAppWindow::PaintHeader(float W) {
     canvas_.FillRoundRect(156.0f, 12.0f, 212.0f, 30.0f, 9.0f, kGoldDark);
     canvas_.StrokeRoundRect(156.0f, 12.0f, 212.0f, 30.0f, 9.0f, 1.0f, kGold, 0.7f);
     canvas_.DrawTextUtf8(std::string("v") + kAppVersion, 156.0f, 13.5f, 56.0f, 16.0f, 11.0f, kGoldBright, true, UiCanvas::Align::Center);
-    canvas_.DrawTextUtf8("Балаган безумия · Нативный C++20", 60.0f, 32.0f, 240.0f, 18.0f, 11.5f, kText2);
+    canvas_.DrawTextUtf8(Tr(lang, "Балаган безумия · Нативный C++20", "Midway of Madness · Native C++20", "迷乱奇境 · 原生 C++20", "瘋狂遊樂園 · 原生 C++20"),
+                         60.0f, 32.0f, 236.0f, 18.0f, 11.5f, kText2);
 
     // Right controls (laid out right-to-left)
     float rx = W - 14.0f;
@@ -526,12 +578,12 @@ void DesktopAppWindow::PaintHeader(float W) {
     }
 
     // 3. Live CPU / RAM pill (hide cleanly only if window is narrow AND update badge is shown)
-    float stW = 158.0f;
+    float stW = 162.0f;
     float resW = 140.0f;
-    if (rx - resW - 8.0f - stW >= 292.0f) {
+    if (rx - resW - 8.0f - stW >= 304.0f) {
         auto res = GetResourceStats();
         char resBuf[64];
-        snprintf(resBuf, sizeof(resBuf), "CPU %.1f%% · %.0f МБ", res.cpu_pct, res.ram_mb);
+        snprintf(resBuf, sizeof(resBuf), "CPU %.1f%% · %.0f %s", res.cpu_pct, res.ram_mb, Tr(lang, "МБ", "MB", "MB", "MB"));
         float resX = rx - resW;
         canvas_.FillRoundRect(resX, 13.0f, rx, 43.0f, 15.0f, kSurface2);
         canvas_.StrokeRoundRect(resX, 13.0f, rx, 43.0f, 15.0f, 1.0f, kBorder);
@@ -545,13 +597,24 @@ void DesktopAppWindow::PaintHeader(float W) {
     std::string heroNm = core_.GetHeroName();
     int unlHdr = cachedMetaTree_.is_object() ? cachedMetaTree_.value("unlocked_count", 0) : 0;
     uint32_t dotCol = kMuted;
-    std::string stText = "Ждём Dota 2...";
-    if (core_.IsLivePaused() || !set.live_watch) { dotCol = kGold; stText = "Пауза скана"; }
-    else if (st == "in_game") { dotCol = kGreen; stText = heroNm.empty() ? "В игре · Dota 2" : ("В игре · " + heroNm); }
-    else if (st == "in_exchange") { dotCol = kPurple; stText = "Обмен · " + std::to_string(unlHdr) + "/64"; }
-    else if (st == "in_menu") { dotCol = kSky; stText = "Dota 2 · В меню"; }
+    std::string stText = Tr(lang, "Ждём Dota 2...", "Waiting for Dota 2...", "等待 Dota 2...", "等待 Dota 2...");
+    if (core_.IsLivePaused() || !set.live_watch) {
+        dotCol = kGold;
+        stText = Tr(lang, "Пауза скана", "Scan Paused", "已暂停扫描", "已暫停掃描");
+    } else if (st == "in_game") {
+        dotCol = kGreen;
+        stText = heroNm.empty()
+                     ? std::string(Tr(lang, "В игре · Dota 2", "In Game · Dota 2", "游戏中 · Dota 2", "遊戲中 · Dota 2"))
+                     : (std::string(Tr(lang, "В игре · ", "In Game · ", "游戏中 · ", "遊戲中 · ")) + heroNm);
+    } else if (st == "in_exchange") {
+        dotCol = kPurple;
+        stText = std::string(Tr(lang, "Обмен · ", "Exchange · ", "交换 · ", "交換 · ")) + std::to_string(unlHdr) + "/64";
+    } else if (st == "in_menu") {
+        dotCol = kSky;
+        stText = Tr(lang, "Dota 2 · В меню", "Dota 2 · Menu", "Dota 2 · 菜单", "Dota 2 · 選單");
+    }
 
-    float stX = std::max(296.0f, rx - stW);
+    float stX = std::max(304.0f, rx - stW);
     stW = rx - stX;
     bool stHov = (hoveredId_ == "hdr_status");
     canvas_.FillRoundRect(stX, 13.0f, rx, 43.0f, 15.0f, stHov ? kSurfaceHov : kSurface2);
@@ -560,11 +623,15 @@ void DesktopAppWindow::PaintHeader(float W) {
     canvas_.DrawTextUtf8(stText, stX + 26.0f, 20.0f, stW - 34.0f, 18.0f, 12.0f, kText, true);
     AddHit(stX, 13.0f, rx, 43.0f, "hdr_status", [this]() {
         core_.ToggleLivePause();
-        ShowToast(core_.IsLivePaused() ? "Автоскан на паузе" : "Автоскан возобновлён");
+        Lang l = core_.GetLang();
+        ShowToast(core_.IsLivePaused()
+                      ? Tr(l, "Автоскан на паузе", "Auto-scan paused", "实时扫描已暂停", "即時掃描已暫停")
+                      : Tr(l, "Автоскан возобновлён", "Auto-scan resumed", "实时扫描已恢复", "即時掃描已恢復"));
     });
 }
 
 void DesktopAppWindow::PaintSidebar(float H) {
+    Lang lang = core_.GetLang();
     canvas_.FillRect(0, kHeaderH, kSidebarW, H, 0x0e131d);
     canvas_.Line(kSidebarW, kHeaderH, kSidebarW, H, 1.0f, kBorder);
 
@@ -572,9 +639,9 @@ void DesktopAppWindow::PaintSidebar(float H) {
     int unl = cachedMetaTree_.is_object() ? cachedMetaTree_.value("unlocked_count", 0) : 0;
     int tot = cachedMetaTree_.is_object() ? cachedMetaTree_.value("total_nodes", 64) : 64;
     NavItem items[3] = {
-        {TAB_PHONE,   "📱 Телефон и Сеть", ""},
-        {TAB_COGS,    "⚙️ Шестерёнки",     std::to_string(unl) + "/" + std::to_string(tot)},
-        {TAB_UPDATES, "🔄 Обновления и ИИ", ""},
+        {TAB_PHONE,   Tr(lang, "📱 Телефон и Сеть", "📱 Phone & Network", "📱 手机与网络", "📱 手機與網路"), ""},
+        {TAB_COGS,    Tr(lang, "⚙️ Шестерёнки",     "⚙️ Cogs Tree",       "⚙️ 奇特交换",   "⚙️ 奇異交換"),   std::to_string(unl) + "/" + std::to_string(tot)},
+        {TAB_UPDATES, Tr(lang, "🔄 Обновления и ИИ","🔄 Updates & AI",    "🔄 更新与 AI",  "🔄 更新與 AI"),  ""},
     };
 
     float y = kHeaderH + 14.0f;
@@ -588,7 +655,7 @@ void DesktopAppWindow::PaintSidebar(float H) {
         } else if (hov) {
             canvas_.FillRoundRect(10.0f, y, kSidebarW - 10.0f, y + 38.0f, 9.0f, kSurface2);
         }
-        canvas_.DrawTextUtf8(it.label, 20.0f, y + 10.0f, kSidebarW - (it.badge.empty() ? 36.0f : 72.0f), 20.0f, 13.0f,
+        canvas_.DrawTextUtf8(it.label, 18.0f, y + 10.0f, kSidebarW - (it.badge.empty() ? 32.0f : 72.0f), 20.0f, 12.5f,
                              active ? kGoldBright : kText, active);
         if (!it.badge.empty()) {
             canvas_.FillRoundRect(kSidebarW - 56.0f, y + 9.0f, kSidebarW - 18.0f, y + 29.0f, 8.0f, kSurface2);
@@ -603,27 +670,78 @@ void DesktopAppWindow::PaintSidebar(float H) {
         y += 46.0f;
     }
 
+    // Compact 4-language switcher card right above footer
+    float langY = H - 156.0f;
+    if (langY > y + 8.0f) {
+        canvas_.FillRoundRect(12.0f, langY, kSidebarW - 12.0f, langY + 70.0f, 10.0f, kSurface);
+        canvas_.StrokeRoundRect(12.0f, langY, kSidebarW - 12.0f, langY + 70.0f, 10.0f, 1.0f, kBorder);
+        canvas_.DrawTextUtf8(Tr(lang, "🌐 Язык интерфейса", "🌐 Language", "🌐 界面语言", "🌐 介面語言"),
+                             20.0f, langY + 7.0f, kSidebarW - 40.0f, 16.0f, 10.5f, kText2, true);
+        struct LangBtn { Lang l; const char* code; const char* label; const char* toast; };
+        static const LangBtn kLangs[4] = {
+            {Lang::En,   "en",    "EN",  "Language: English"},
+            {Lang::Ru,   "ru",    "RU",  "Язык: Русский"},
+            {Lang::ZhCn, "zh-CN", "简体", "语言：简体中文"},
+            {Lang::ZhTw, "zh-TW", "繁體", "語言：繁體中文"},
+        };
+        float bgap = 5.0f;
+        float bw = (kSidebarW - 40.0f - bgap * 3.0f) / 4.0f;
+        float bx = 20.0f;
+        float by = langY + 29.0f;
+        for (int i = 0; i < 4; i++) {
+            bool act = (lang == kLangs[i].l);
+            std::string hid = "lang_" + std::to_string(i);
+            bool hov = (hoveredId_ == hid);
+            canvas_.FillRoundRect(bx, by, bx + bw, by + 30.0f, 6.0f, act ? kGoldDark : (hov ? kSurfaceHov : kSurface2));
+            canvas_.StrokeRoundRect(bx, by, bx + bw, by + 30.0f, 6.0f, act ? 1.3f : 1.0f, act ? kGold : kBorder);
+            canvas_.DrawTextUtf8(kLangs[i].label, bx, by + 7.5f, bw, 16.0f, 11.0f, act ? kGoldBright : kText, act, UiCanvas::Align::Center);
+            const char* code = kLangs[i].code;
+            const char* toast = kLangs[i].toast;
+            AddHit(bx, by, bx + bw, by + 30.0f, hid, [this, code, toast]() {
+                core_.UpdateSettings({{"language", code}});
+                SyncLanguageUi();
+                cachedMetaTree_ = core_.GetMetaTreeJson();
+                lastMetaRefresh_ = MonotonicSec();
+                ShowToast(toast);
+            });
+            bx += bw + bgap;
+        }
+    }
+
     // Bottom info card
     float footY = H - 76.0f;
     canvas_.FillRoundRect(12.0f, footY, kSidebarW - 12.0f, H - 14.0f, 10.0f, kSurface);
     canvas_.StrokeRoundRect(12.0f, footY, kSidebarW - 12.0f, H - 14.0f, 10.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("100% локально · C++20\nVAC-Safe · 0% GPU\nКлиентов HUD: " + std::to_string(core_.WsClientCount()),
+    canvas_.DrawTextUtf8(std::string(Tr(lang,
+                                        "100% локально · C++20\nVAC-Safe · 0% GPU\nКлиентов HUD: ",
+                                        "100% Local · C++20\nVAC-Safe · 0% GPU\nHUD Clients: ",
+                                        "100% 本地运行 · C++20\nVAC 安全 · 0% GPU\n已连手机 HUD：",
+                                        "100% 本地運行 · C++20\nVAC 安全 · 0% GPU\n已連手機 HUD：")) +
+                             std::to_string(core_.WsClientCount()),
                          22.0f, footY + 9.0f, kSidebarW - 44.0f, 48.0f, 11.0f, kText2, false, UiCanvas::Align::Left, true);
 }
 
 void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
+    Lang lang = core_.GetLang();
     float startY = y;
     auto set = core_.GetSettings();
-    // Non-blocking peek: never stall the UI thread on COM Firewall / network queries!
     auto addrs = core_.PeekLanAddressesCached();
     auto ps = core_.PeekPortStatusCached();
 
     std::string lanUrl = "http://127.0.0.1:" + std::to_string(set.port);
-    std::string lanHint = "Проверь подключение ПК к Wi-Fi / роутеру";
+    std::string lanHint = Tr(lang,
+                             "Проверь подключение ПК к Wi-Fi / роутеру",
+                             "Check your PC's Wi-Fi / router connection",
+                             "请检查电脑的 Wi-Fi / 路由器连接",
+                             "請檢查電腦的 Wi-Fi / 路由器連線");
     for (const auto& a : addrs) {
         if (a.kind == "lan") {
             lanUrl = a.url;
-            lanHint = a.label + " · Телефон и ПК должны быть в одном Wi-Fi";
+            lanHint = a.label + Tr(lang,
+                                   " · Телефон и ПК должны быть в одном Wi-Fi",
+                                   " · Keep phone & PC on the same Wi-Fi",
+                                   " · 手机和电脑需在同一 Wi-Fi 下",
+                                   " · 手機與電腦須在同一 Wi-Fi 下");
             break;
         }
     }
@@ -640,7 +758,8 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     // --- Left Card: QR Code for Phone ---
     canvas_.FillRoundRect(x, y, x + colW, y + row1H, 12.0f, kSurface);
     canvas_.StrokeRoundRect(x, y, x + colW, y + row1H, 12.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("📱 Подключение телефона (Wi-Fi)", x + 16.0f, y + 14.0f, colW - 32.0f, 22.0f, 14.5f, kText, true);
+    canvas_.DrawTextUtf8(Tr(lang, "📱 Подключение телефона (Wi-Fi)", "📱 Phone Connection (Wi-Fi)", "📱 连接手机 (Wi-Fi)", "📱 連接手機 (Wi-Fi)"),
+                         x + 16.0f, y + 14.0f, colW - 32.0f, 22.0f, 14.5f, kText, true);
 
     float qrSz = 142.0f;
     float qrX = x + (colW - qrSz) * 0.5f;
@@ -652,16 +771,19 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     float bY = y + 228.0f;
     canvas_.FillRoundRect(x + 14.0f, bY, x + 14.0f + bW, bY + 26.0f, 7.0f, hoveredId_ == "btn_copy" ? kSurfaceHov : kSurface2);
     canvas_.StrokeRoundRect(x + 14.0f, bY, x + 14.0f + bW, bY + 26.0f, 7.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("📋 Копировать", x + 14.0f, bY + 5.0f, bW, 18.0f, 11.5f, kText, true, UiCanvas::Align::Center);
+    canvas_.DrawTextUtf8(Tr(lang, "📋 Копировать", "📋 Copy URL", "📋 复制链接", "📋 複製連結"),
+                         x + 14.0f, bY + 5.0f, bW, 18.0f, 11.5f, kText, true, UiCanvas::Align::Center);
     AddHit(x + 14.0f, bY, x + 14.0f + bW, bY + 26.0f, "btn_copy", [this, lanUrl]() {
         CopyUtf8ToClipboard(hwnd_, lanUrl);
-        ShowToast("Ссылка скопирована: " + lanUrl);
+        Lang l = core_.GetLang();
+        ShowToast(std::string(Tr(l, "Ссылка скопирована: ", "Copied URL: ", "已复制链接：", "已複製連結：")) + lanUrl);
     });
 
     float b2X = x + 26.0f + bW;
     canvas_.FillRoundRect(b2X, bY, b2X + bW, bY + 26.0f, 7.0f, hoveredId_ == "btn_net" ? kSurfaceHov : kSurface2);
     canvas_.StrokeRoundRect(b2X, bY, b2X + bW, bY + 26.0f, 7.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("🔄 Обновить сеть", b2X, bY + 5.0f, bW, 18.0f, 11.5f, kText, true, UiCanvas::Align::Center);
+    canvas_.DrawTextUtf8(Tr(lang, "🔄 Обновить сеть", "🔄 Refresh LAN", "🔄 刷新网络", "🔄 重新整理網路"),
+                         b2X, bY + 5.0f, bW, 18.0f, 11.5f, kText, true, UiCanvas::Align::Center);
     AddHit(b2X, bY, b2X + bW, bY + 26.0f, "btn_net", [this]() {
         std::thread([this]() {
             core_.GetLanAddressesCached(true);
@@ -669,23 +791,26 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
             core_.NotifyUi();
         }).detach();
         cachedQrUrl_.clear();
-        ShowToast("Обновляем сеть и QR...");
+        Lang l = core_.GetLang();
+        ShowToast(Tr(l, "Обновляем сеть и QR...", "Refreshing network & QR...", "正在刷新网络与二维码...", "正在重新整理網路與 QR Code..."));
     });
 
     // --- Right Card: Firewall Port Status + 1-Click Open ---
     float rx = x + colW + gap;
     canvas_.FillRoundRect(rx, y, rx + colW, y + row1H, 12.0f, kSurface);
     canvas_.StrokeRoundRect(rx, y, rx + colW, y + row1H, 12.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("🛡️ Доступ с телефона (Порт " + std::to_string(set.port) + ")", rx + 16.0f, y + 14.0f, colW - 32.0f, 22.0f, 14.5f, kText, true);
+    canvas_.DrawTextUtf8(std::string(Tr(lang, "🛡️ Доступ с телефона (Порт ", "🛡️ Phone Access (Port ", "🛡️ 手机访问权限（端口 ", "🛡️ 手機存取權限（連接埠 ")) +
+                             std::to_string(set.port) + Tr(lang, ")", ")", "）", "）"),
+                         rx + 16.0f, y + 14.0f, colW - 32.0f, 22.0f, 14.5f, kText, true);
 
     uint32_t pBg = ps.open ? kGreenDark : kRedDark;
     uint32_t pCol = ps.open ? kGreen : kRed;
     canvas_.FillRoundRect(rx + 16.0f, y + 46.0f, rx + colW - 16.0f, y + 132.0f, 10.0f, pBg);
     canvas_.StrokeRoundRect(rx + 16.0f, y + 46.0f, rx + colW - 16.0f, y + 132.0f, 10.0f, 1.2f, pCol);
     canvas_.FillCircle(rx + 32.0f, y + 66.0f, 5.0f, pCol);
-    canvas_.DrawTextUtf8(ps.status_ru.empty() ? "Проверка порта..." : ps.status_ru,
+    canvas_.DrawTextUtf8(ps.status_text.empty() ? Tr(lang, "Проверка порта...", "Checking port...", "正在检测端口...", "正在偵測連接埠...") : ps.status_text,
                          rx + 44.0f, y + 57.0f, colW - 68.0f, 22.0f, 13.5f, kText, true);
-    canvas_.DrawTextUtf8(ps.detail_ru, rx + 28.0f, y + 83.0f, colW - 56.0f, 44.0f, 11.5f, kText2, false, UiCanvas::Align::Left, true);
+    canvas_.DrawTextUtf8(ps.detail_text, rx + 28.0f, y + 83.0f, colW - 56.0f, 44.0f, 11.5f, kText2, false, UiCanvas::Align::Left, true);
 
     // 1-Click Open Port Button
     float opY = y + 146.0f;
@@ -694,9 +819,14 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     uint32_t opTxt = (!portBusy_ && !ps.open) ? 0x0b0e14 : kText;
     canvas_.FillRoundRect(rx + 16.0f, opY, rx + colW - 16.0f, opY + 38.0f, 9.0f, opBg);
     if (ps.open || portBusy_) canvas_.StrokeRoundRect(rx + 16.0f, opY, rx + colW - 16.0f, opY + 38.0f, 9.0f, 1.0f, kBorder);
-    std::string opLbl = portBusy_ ? "⏳ Подтверди окно Windows (UAC)..."
-                                  : (ps.open ? ("✅ Порт " + std::to_string(set.port) + " открыт (пересоздать)")
-                                             : ("🛡️ Открыть порт " + std::to_string(set.port) + " для телефона"));
+    std::string pStr = std::to_string(set.port);
+    std::string opLbl = portBusy_
+                            ? std::string(Tr(lang, "⏳ Подтверди окно Windows (UAC)...", "⏳ Confirm Windows prompt (UAC)...", "⏳ 请确认 Windows 权限弹窗 (UAC)...", "⏳ 請確認 Windows 權限視窗 (UAC)..."))
+                            : (ps.open
+                                   ? (std::string(Tr(lang, "✅ Порт ", "✅ Port ", "✅ 端口 ", "✅ 連接埠 ")) + pStr +
+                                      Tr(lang, " открыт (пересоздать)", " open (recreate rule)", " 已开放（重新创建）", " 已開放（重新建立）"))
+                                   : (std::string(Tr(lang, "🛡️ Открыть порт ", "🛡️ Open Port ", "🛡️ 为手机开放端口 ", "🛡️ 為手機開放連接埠 ")) + pStr +
+                                      Tr(lang, " для телефона", " for Phone", "", "")));
     canvas_.DrawTextUtf8(opLbl, rx + 16.0f, opY + 10.0f, colW - 32.0f, 20.0f, 12.5f, opTxt, true, UiCanvas::Align::Center);
     if (!portBusy_) {
         AddHit(rx + 16.0f, opY, rx + colW - 16.0f, opY + 38.0f, "btn_port", [this]() {
@@ -705,7 +835,10 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
             std::thread([this]() {
                 auto res = core_.OpenPortUac();
                 portBusy_ = false;
-                toastMsg_ = res.open ? "✅ Порт открыт! Можно сканировать QR." : (res.error.empty() ? "Порт не открыт." : res.error);
+                Lang l = core_.GetLang();
+                toastMsg_ = res.open
+                                ? Tr(l, "✅ Порт открыт! Можно сканировать QR.", "✅ Port opened! Scan the QR code now.", "✅ 端口已开放！现在可以扫码连接。", "✅ 連接埠已開放！現在可掃描 QR Code。")
+                                : (res.error.empty() ? Tr(l, "Порт не открыт.", "Port could not be opened.", "端口未能开放。", "連接埠未能開放。") : res.error);
                 toastUntilSec_ = MonotonicSec() + 3.2;
                 PostMessageW(hwnd_, WM_APP_REFRESH, 0, 0);
             }).detach();
@@ -715,16 +848,22 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     float chkY = y + 194.0f;
     canvas_.FillRoundRect(rx + 16.0f, chkY, rx + colW - 16.0f, chkY + 30.0f, 8.0f, hoveredId_ == "btn_chkport" ? kSurfaceHov : kSurface2);
     canvas_.StrokeRoundRect(rx + 16.0f, chkY, rx + colW - 16.0f, chkY + 30.0f, 8.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("🔍 Проверить состояние порта", rx + 16.0f, chkY + 7.0f, colW - 32.0f, 18.0f, 12.0f, kText2, true, UiCanvas::Align::Center);
+    canvas_.DrawTextUtf8(Tr(lang, "🔍 Проверить состояние порта", "🔍 Check Port Status", "🔍 检测端口状态", "🔍 檢查連接埠狀態"),
+                         rx + 16.0f, chkY + 7.0f, colW - 32.0f, 18.0f, 12.0f, kText2, true, UiCanvas::Align::Center);
     AddHit(rx + 16.0f, chkY, rx + colW - 16.0f, chkY + 30.0f, "btn_chkport", [this]() {
         std::thread([this]() {
             core_.GetPortStatusCached(true);
             core_.NotifyUi();
         }).detach();
-        ShowToast("Состояние порта проверено");
+        Lang l = core_.GetLang();
+        ShowToast(Tr(l, "Состояние порта проверено", "Port status checked", "端口状态已刷新", "連接埠狀態已重新整理"));
     });
 
-    canvas_.DrawTextUtf8("Только домашняя сеть (Private/Domain) · Никаких VPN/Tailscale",
+    canvas_.DrawTextUtf8(Tr(lang,
+                            "Только домашняя сеть (Private/Domain) · Никаких VPN/Tailscale",
+                            "Home network only (Private/Domain) · No VPN / Tailscale",
+                            "仅限家庭局域网 (Private/Domain) · 无需 VPN / Tailscale",
+                            "僅限家用區域網路 (Private/Domain) · 無需 VPN / Tailscale"),
                          rx + 16.0f, y + 234.0f, colW - 32.0f, 18.0f, 10.5f, kMuted, false, UiCanvas::Align::Center);
 
     y += row1H + 14.0f;
@@ -733,10 +872,11 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     float freqH = 114.0f;
     canvas_.FillRoundRect(x, y, x + w, y + freqH, 12.0f, kSurface);
     canvas_.StrokeRoundRect(x, y, x + w, y + freqH, 12.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("⚡ Частота скана экрана Dota 2", x + 16.0f, y + 13.0f, w - 32.0f, 20.0f, 14.0f, kText, true);
+    canvas_.DrawTextUtf8(Tr(lang, "⚡ Частота скана экрана Dota 2", "⚡ Dota 2 Screen Scan Interval", "⚡ Dota 2 画面扫描频率", "⚡ Dota 2 畫面掃描頻率"),
+                         x + 16.0f, y + 13.0f, w - 32.0f, 20.0f, 14.0f, kText, true);
 
     static const double kFreqs[5] = {0.5, 1.0, 1.5, 2.0, 3.0};
-    static const char* kFreqLbl[5] = {"0.5 сек", "1.0 сек ★", "1.5 сек", "2.0 сек", "3.0 сек"};
+    const char* unit = Tr(lang, " сек", "s", " 秒", " 秒");
     float fg = 8.0f;
     float fw = (w - 32.0f - fg * 4.0f) / 5.0f;
     float fy = y + 42.0f;
@@ -745,46 +885,70 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
         bool act = std::fabs(set.live_interval_sec - kFreqs[i]) < 0.05;
         std::string hid = "freq_" + std::to_string(i);
         bool hov = (hoveredId_ == hid);
+        char lbl[32];
+        snprintf(lbl, sizeof(lbl), "%.1f%s%s", kFreqs[i], unit, i == 1 ? " ★" : "");
         canvas_.FillRoundRect(fx, fy, fx + fw, fy + 34.0f, 8.0f, act ? kGoldDark : (hov ? kSurfaceHov : kSurface2));
         canvas_.StrokeRoundRect(fx, fy, fx + fw, fy + 34.0f, 8.0f, act ? 1.5f : 1.0f, act ? kGold : kBorder);
-        canvas_.DrawTextUtf8(kFreqLbl[i], fx, fy + 8.5f, fw, 18.0f, 12.5f, act ? kGoldBright : kText, act, UiCanvas::Align::Center);
+        canvas_.DrawTextUtf8(lbl, fx, fy + 8.5f, fw, 18.0f, 12.5f, act ? kGoldBright : kText, act, UiCanvas::Align::Center);
         double sec = kFreqs[i];
         AddHit(fx, fy, fx + fw, fy + 34.0f, hid, [this, sec]() {
             core_.UpdateSettings({{"live_interval_sec", sec}});
-            char msg[64];
-            snprintf(msg, sizeof(msg), "Частота скана: каждые %.1f сек", sec);
+            Lang l = core_.GetLang();
+            char msg[96];
+            snprintf(msg, sizeof(msg), Tr(l, "Частота скана: каждые %.1f сек", "Scan interval: every %.1fs", "扫描间隔：每 %.1f 秒", "掃描間隔：每 %.1f 秒"), sec);
             ShowToast(msg);
         });
     }
 
-    std::string note = "Нативный C++ SIMD + пропуск статичных кадров: ~0.1–0.4% CPU, 0% GPU, 0 потерь FPS.";
-    if (set.live_interval_sec <= 0.6) note = "Максимальная отзывчивость (2 кадра/сек): мгновенная реакция на лавку (<0.6% CPU, 0% GPU).";
-    else if (set.live_interval_sec >= 2.0) note = "Ультра-экономный режим (<0.15% CPU, ~20 МБ RAM): идеально для ноутбуков и слабых ПК.";
+    std::string note = Tr(lang,
+                          "Нативный C++ SIMD + пропуск статичных кадров: ~0.1–0.4% CPU, 0% GPU, 0 потерь FPS.",
+                          "Native C++ SIMD + static frame-skip: ~0.1–0.4% CPU, 0% GPU, 0 FPS impact.",
+                          "原生 C++ SIMD + 静止帧跳过：约 0.1–0.4% CPU、0% GPU、零帧率损耗。",
+                          "原生 C++ SIMD + 靜止幀跳過：約 0.1–0.4% CPU、0% GPU、零幀率損耗。");
+    if (set.live_interval_sec <= 0.6)
+        note = Tr(lang,
+                  "Максимальная отзывчивость (2 кадра/сек): мгновенная реакция на лавку (<0.6% CPU, 0% GPU).",
+                  "Maximum responsiveness (2 FPS): instant reaction to shop changes (<0.6% CPU, 0% GPU).",
+                  "最高响应速度（2 帧/秒）：商店刷新瞬间响应（<0.6% CPU，0% GPU）。",
+                  "最高回應速度（2 幀/秒）：商店重骰瞬間回應（<0.6% CPU，0% GPU）。");
+    else if (set.live_interval_sec >= 2.0)
+        note = Tr(lang,
+                  "Ультра-экономный режим (<0.15% CPU, ~48 МБ RAM): идеально для ноутбуков и слабых ПК.",
+                  "Ultra-light mode (<0.15% CPU, ~48 MB RAM): ideal for laptops and low-power PCs.",
+                  "超省电模式（<0.15% CPU，约 48 MB 内存）：非常适合笔记本与低配电脑。",
+                  "超省電模式（<0.15% CPU，約 48 MB 記憶體）：非常適合筆電與低配電腦。");
     canvas_.DrawTextUtf8(note, x + 16.0f, y + 84.0f, w - 32.0f, 20.0f, 11.5f, kText2);
 
     y += freqH + 14.0f;
 
-    // Row 3: System Toggles (Autostart, Start Minimized, Live Watch, Auto Update)
+    // Row 3: System Toggles
     float togH = 166.0f;
     canvas_.FillRoundRect(x, y, x + w, y + togH, 12.0f, kSurface);
     canvas_.StrokeRoundRect(x, y, x + w, y + togH, 12.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("⚙️ Поведение приложения", x + 16.0f, y + 13.0f, w - 32.0f, 20.0f, 14.0f, kText, true);
+    canvas_.DrawTextUtf8(Tr(lang, "⚙️ Поведение приложения", "⚙️ App Behavior", "⚙️ 应用行为设置", "⚙️ 應用程式行為設定"),
+                         x + 16.0f, y + 13.0f, w - 32.0f, 20.0f, 14.0f, kText, true);
 
     bool autoStart = GetAutostart();
     struct TogRow { const char* id; const char* title; bool val; std::function<void()> click; };
     TogRow rows[4] = {
-        {"tog_live", "Автоскан Dota 2 в реальном времени (ждёт запуска игры в фоне)", set.live_watch, [this, set]() {
+        {"tog_live", Tr(lang, "Автоскан Dota 2 в реальном времени (ждёт запуска игры в фоне)", "Real-time Dota 2 auto-scan (waits for game in background)", "实时自动扫描 Dota 2（后台等待游戏启动）", "即時自動掃描 Dota 2（背景等待遊戲啟動）"), set.live_watch, [this, set]() {
             core_.UpdateSettings({{"live_watch", !set.live_watch}});
-            ShowToast(!set.live_watch ? "Автоскан включён" : "Автоскан выключен");
+            Lang l = core_.GetLang();
+            ShowToast(!set.live_watch
+                          ? Tr(l, "Автоскан включён", "Auto-scan enabled", "已开启自动扫描", "已開啟自動掃描")
+                          : Tr(l, "Автоскан выключен", "Auto-scan disabled", "已关闭自动扫描", "已關閉自動掃描"));
         }},
-        {"tog_as", "Запускать вместе с Windows (автозагрузка в системный трей)", autoStart, [this, autoStart]() {
+        {"tog_as", Tr(lang, "Запускать вместе с Windows (автозагрузка в системный трей)", "Start with Windows (launch minimized to system tray)", "随 Windows 开机自启（最小化至系统托盘）", "隨 Windows 開機自動啟動（最小化至系統匣）"), autoStart, [this, autoStart]() {
             bool en = SetAutostart(!autoStart);
-            ShowToast(en ? "🚀 Автозагрузка с Windows включена" : "Автозагрузка отключена");
+            Lang l = core_.GetLang();
+            ShowToast(en
+                          ? Tr(l, "🚀 Автозагрузка с Windows включена", "🚀 Start with Windows enabled", "🚀 已开启开机自启", "🚀 已開啟開機自動啟動")
+                          : Tr(l, "Автозагрузка отключена", "Start with Windows disabled", "已关闭开机自启", "已關閉開機自動啟動"));
         }},
-        {"tog_min", "Сворачивать в трей сразу при запуске", set.start_minimized, [this, set]() {
+        {"tog_min", Tr(lang, "Сворачивать в трей сразу при запуске", "Start minimized to system tray", "启动时直接最小化到托盘", "啟動時直接最小化至系統匣"), set.start_minimized, [this, set]() {
             core_.UpdateSettings({{"start_minimized", !set.start_minimized}});
         }},
-        {"tog_upd", "Автоматически проверять обновления на GitHub Releases", set.auto_check_updates, [this, set]() {
+        {"tog_upd", Tr(lang, "Автоматически проверять обновления на GitHub Releases", "Automatically check for updates on GitHub Releases", "自动检查 GitHub Releases 更新", "自動檢查 GitHub Releases 更新"), set.auto_check_updates, [this, set]() {
             core_.UpdateSettings({{"auto_check_updates", !set.auto_check_updates}});
         }},
     };
@@ -806,10 +970,12 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
 }
 
 void DesktopAppWindow::PaintTabCogs(float x, float y, float w) {
+    Lang lang = core_.GetLang();
     float startY = y;
     const auto& mt = cachedMetaTree_;
     if (mt.empty() || !mt.contains("branches") || mt["branches"].empty()) {
-        canvas_.DrawTextUtf8("Загружаем дерево Странного обмена (64 узла)...", x, y, w, 30.0f, 14.0f, kText2);
+        canvas_.DrawTextUtf8(Tr(lang, "Загружаем дерево Странного обмена (64 узла)...", "Loading Strange Exchange tree (64 nodes)...", "正在加载奇特交换天赋树（64 节点）...", "正在載入奇異交換天賦樹（64 節點）..."),
+                             x, y, w, 30.0f, 14.0f, kText2);
         contentHeight_[TAB_COGS] = 100.0f;
         return;
     }
@@ -821,66 +987,256 @@ void DesktopAppWindow::PaintTabCogs(float x, float y, float w) {
     std::string respecTip = mt.value("respec_tip", "");
     bool liveExchange = (core_.GetDotaStatus() == "in_exchange");
 
+    // --- Hero & Build Type Selector Card (drives all tree recommendations!) ---
+    std::string selHeroId = mt.value("selected_hero_id", "");
+    std::string effHeroId = mt.value("effective_hero_id", "");
+    std::string effHeroName = mt.value("effective_hero_name", "");
+    std::string heroSource = mt.value("hero_source", "none");
+    std::string selBuild = mt.value("selected_build_type", "auto");
+    std::string effBuild = mt.value("effective_build_type", "magic");
+    std::string recBuild = mt.value("recommended_build_type", "magic");
+    std::string heroNote = mt.value("hero_tree_note", "");
+    const auto& availBuilds = mt.value("available_builds", json::array());
+
+    std::string noteLine = !heroNote.empty()
+                               ? (std::string("💡 ") + heroNote)
+                               : Tr(lang,
+                                    "💡 Выбери героя и тип сборки (Маг / Физ / Танк / Саппорт / Гибрид) — дерево и советы перестроятся под него.",
+                                    "💡 Pick a hero and build type (Magic / Phys / Tank / Support / Hybrid) — tree order & respec tips adapt live.",
+                                    "💡 选择英雄与流派（法师/物理/坦克/辅助/混合）——天赋树加点顺序与洗点建议将实时重排。",
+                                    "💡 選擇英雄與流派（法師/物理/坦克/輔助/混合）——天賦樹加點順序與洗點建議將即時重排。");
+
+    float heroBtnW = std::min(212.0f, std::max(172.0f, w * 0.28f));
+    float remForBuilds = (w - 28.0f) - heroBtnW - 10.0f;
+    bool twoRowControls = (remForBuilds < 450.0f);
+    float controlsH = twoRowControls ? 74.0f : 34.0f;
+    float noteH = canvas_.MeasureTextHeightUtf8(noteLine, w - 36.0f, 11.5f);
+
+    // Optional inline 31-hero picker grid height
+    struct HeroOpt { std::string id; std::string name; };
+    std::vector<HeroOpt> heroOpts;
+    int pickerCols = std::max(4, (int)std::floor((w - 32.0f) / 118.0f));
+    float pickerH = 0.0f;
+    if (heroPickerOpen_ && core_.IsDbReady()) {
+        heroOpts.push_back({"", Tr(lang, "✨ Авто / Общий", "✨ Auto / General", "✨ 自动 / 通用", "✨ 自動 / 通用")});
+        std::vector<HeroOpt> sortedH;
+        for (auto it = core_.Db().Heroes().begin(); it != core_.Db().Heroes().end(); ++it) {
+            sortedH.push_back({it.key(), PickLoc(it.value(), "name", lang, it.key())});
+        }
+        std::sort(sortedH.begin(), sortedH.end(), [](const HeroOpt& a, const HeroOpt& b) { return a.name < b.name; });
+        heroOpts.insert(heroOpts.end(), sortedH.begin(), sortedH.end());
+        int rows = ((int)heroOpts.size() + pickerCols - 1) / pickerCols;
+        pickerH = (float)rows * 30.0f + (float)std::max(0, rows - 1) * 4.0f + 16.0f;
+    }
+
+    float selCardH = 12.0f + controlsH + 10.0f + noteH + 12.0f + (heroPickerOpen_ ? (pickerH + 8.0f) : 0.0f);
+    canvas_.FillRoundRect(x, y, x + w, y + selCardH, 12.0f, kSurface);
+    canvas_.StrokeRoundRect(x, y, x + w, y + selCardH, 12.0f, 1.0f, !effHeroId.empty() ? kGold : kBorder, !effHeroId.empty() ? 0.65f : 1.0f);
+
+    // Hero selector button
+    float hbX = x + 14.0f, hbY = y + 12.0f, hbH = 34.0f;
+    float drawHeroBtnW = twoRowControls ? std::min(260.0f, w - 28.0f) : heroBtnW;
+    bool hbHov = (hoveredId_ == "cog_hero_btn");
+    canvas_.FillRoundRect(hbX, hbY, hbX + drawHeroBtnW, hbY + hbH, 8.0f, heroPickerOpen_ ? kGoldDark : (hbHov ? kSurfaceHov : kSurface2));
+    canvas_.StrokeRoundRect(hbX, hbY, hbX + drawHeroBtnW, hbY + hbH, 8.0f, 1.0f, (heroPickerOpen_ || !effHeroId.empty()) ? kGold : kBorder);
+
+    float hTextX = hbX + 10.0f;
+    if (!effHeroId.empty()) {
+        if (auto* im = GetHeroThumb(effHeroId)) {
+            canvas_.DrawImage(*im, hbX + 6.0f, hbY + 6.0f, hbX + 42.0f, hbY + 28.0f);
+            hTextX = hbX + 48.0f;
+        }
+    }
+    std::string heroBtnLabel = effHeroName.empty()
+                                   ? std::string(Tr(lang, "🦸 Выбрать героя", "🦸 Select Hero", "🦸 选择英雄", "🦸 選擇英雄"))
+                                   : (heroSource == "live" ? ("⚡ " + effHeroName) : effHeroName);
+    canvas_.DrawTextUtf8(heroBtnLabel, hTextX, hbY + 8.5f, drawHeroBtnW - (hTextX - hbX) - 22.0f, 18.0f, 12.0f,
+                         !effHeroId.empty() ? kGoldBright : kText, true);
+    canvas_.DrawTextUtf8(heroPickerOpen_ ? "▴" : "▾", hbX + drawHeroBtnW - 20.0f, hbY + 8.5f, 14.0f, 18.0f, 12.0f, kText2, true, UiCanvas::Align::Center);
+    AddHit(hbX, hbY, hbX + drawHeroBtnW, hbY + hbH, "cog_hero_btn", [this]() {
+        heroPickerOpen_ = !heroPickerOpen_;
+        InvalidateRect(hwnd_, nullptr, FALSE);
+    });
+
+    if (twoRowControls) {
+        std::string bBadge = mt.value("build_label", "");
+        float bBadgeX = hbX + drawHeroBtnW + 10.0f;
+        float bBadgeW = (x + w - 14.0f) - bBadgeX;
+        if (bBadgeW > 80.0f && !bBadge.empty()) {
+            canvas_.DrawTextUtf8(bBadge, bBadgeX, hbY + 9.0f, bBadgeW, 18.0f, 11.5f, kGoldBright, true, UiCanvas::Align::Right);
+        }
+    }
+
+    // 6 Build Type pills (★ Auto, 🔮 Magic, ⚔️ Phys, 🛡️ Tank, 💚 Support, ⚡ Hybrid)
+    float bpX = twoRowControls ? (x + 14.0f) : (hbX + drawHeroBtnW + 10.0f);
+    float bpY = twoRowControls ? (hbY + hbH + 6.0f) : hbY;
+    float bpTotalW = (x + w - 14.0f) - bpX;
+    int nb = (int)availBuilds.size();
+    if (nb > 0) {
+        float bgap = 5.0f;
+        float pw = (bpTotalW - bgap * (nb - 1)) / (float)nb;
+        for (int i = 0; i < nb; i++) {
+            const auto& bo = availBuilds[i];
+            std::string bid = bo.value("id", "auto");
+            std::string lbl = bo.value("short_label", bid);
+            float px = bpX + i * (pw + bgap);
+            bool isSel = (selBuild == bid);
+            bool isAutoResolved = (selBuild == "auto" && bid == effBuild);
+            std::string hid = "cog_bld_" + bid;
+            bool hov = (hoveredId_ == hid);
+
+            uint32_t bg = isSel ? kGoldDark : (isAutoResolved ? kGreenDark : (hov ? kSurfaceHov : kSurface2));
+            uint32_t bd = isSel ? kGold : (isAutoResolved ? kGreen : kBorder);
+            uint32_t tc = isSel ? kGoldBright : (isAutoResolved ? 0xa7f3d0 : kText2);
+            canvas_.FillRoundRect(px, bpY, px + pw, bpY + hbH, 8.0f, bg);
+            canvas_.StrokeRoundRect(px, bpY, px + pw, bpY + hbH, 8.0f, (isSel || isAutoResolved) ? 1.3f : 1.0f, bd);
+            canvas_.DrawTextUtf8(lbl, px + 2.0f, bpY + 9.0f, pw - 4.0f, 17.0f, 11.2f, tc, isSel || isAutoResolved, UiCanvas::Align::Center);
+
+            std::string bTip = bo.value("label", lbl);
+            if (bid == "auto" && !effHeroName.empty()) {
+                bTip += std::string(" → ") + mt.value("build_label", "");
+            } else if (bid == recBuild && !effHeroName.empty()) {
+                bTip += Tr(lang, " (рекомендуется для героя)", " (recommended for hero)", "（英雄推荐）", "（英雄推薦）");
+            }
+            AddHit(px, bpY, px + pw, bpY + hbH, hid, [this, selHeroId, bid]() {
+                cachedMetaTree_ = core_.SetMetaProfile(selHeroId, bid);
+                lastMetaRefresh_ = MonotonicSec();
+                InvalidateRect(hwnd_, nullptr, FALSE);
+            }, bTip);
+        }
+    }
+
+    // Inline expandable 31-hero grid
+    float nextInnerY = hbY + controlsH + 10.0f;
+    if (heroPickerOpen_ && !heroOpts.empty()) {
+        float gx = x + 12.0f, gw = w - 24.0f;
+        canvas_.FillRoundRect(gx, nextInnerY, gx + gw, nextInnerY + pickerH, 9.0f, kBg);
+        canvas_.StrokeRoundRect(gx, nextInnerY, gx + gw, nextInnerY + pickerH, 9.0f, 1.0f, kBorder);
+        float cellGap = 4.0f;
+        float cwCell = (gw - 16.0f - cellGap * (pickerCols - 1)) / (float)pickerCols;
+        for (size_t i = 0; i < heroOpts.size(); i++) {
+            int col = (int)(i % pickerCols);
+            int row = (int)(i / pickerCols);
+            float cx0 = gx + 8.0f + col * (cwCell + cellGap);
+            float cy0 = nextInnerY + 8.0f + row * 34.0f;
+            const auto& ho = heroOpts[i];
+            bool act = (selHeroId == ho.id) || (ho.id.empty() && selHeroId.empty());
+            std::string hid = "hp_" + (ho.id.empty() ? std::string("auto") : ho.id);
+            bool hov = (hoveredId_ == hid);
+            canvas_.FillRoundRect(cx0, cy0, cx0 + cwCell, cy0 + 30.0f, 6.0f, act ? kGoldDark : (hov ? kSurfaceHov : kSurface2));
+            canvas_.StrokeRoundRect(cx0, cy0, cx0 + cwCell, cy0 + 30.0f, 6.0f, 1.0f, act ? kGold : kBorder);
+            float txOff = cx0 + 6.0f;
+            if (!ho.id.empty()) {
+                if (auto* im = GetHeroThumb(ho.id)) {
+                    canvas_.DrawImage(*im, cx0 + 4.0f, cy0 + 5.0f, cx0 + 36.0f, cy0 + 25.0f);
+                    txOff = cx0 + 40.0f;
+                }
+            }
+            canvas_.DrawTextUtf8(ho.name, txOff, cy0 + 7.5f, cwCell - (txOff - cx0) - 4.0f, 16.0f, 10.5f, act ? kGoldBright : kText, act);
+            std::string pickId = ho.id;
+            std::string pickNm = ho.name;
+            AddHit(cx0, cy0, cx0 + cwCell, cy0 + 30.0f, hid, [this, pickId, pickNm]() {
+                heroPickerOpen_ = false;
+                cachedMetaTree_ = core_.SetMetaProfile(pickId, "auto");
+                lastMetaRefresh_ = MonotonicSec();
+                Lang l = core_.GetLang();
+                ShowToast(pickId.empty()
+                              ? std::string(Tr(l, "Дерево: Авто (по матчу / общий)", "Tree: Auto (live hero / general)", "天赋树：自动（跟随对局/通用）", "天賦樹：自動（跟隨對戰/通用）"))
+                              : (std::string(Tr(l, "Дерево под: ", "Tree tailored for: ", "天赋树已适配：", "天賦樹已適配：")) + pickNm));
+                InvalidateRect(hwnd_, nullptr, FALSE);
+            });
+        }
+        nextInnerY += pickerH + 8.0f;
+    }
+
+    // Hero-specific tree note
+    canvas_.FillRect(x + 14.0f, nextInnerY + 1.0f, x + 17.0f, nextInnerY + noteH - 1.0f, !heroNote.empty() ? kGold : kSky);
+    canvas_.DrawTextUtf8(noteLine, x + 23.0f, nextInnerY, w - 38.0f, noteH + 4.0f, 11.5f, !heroNote.empty() ? kText : kText2, false, UiCanvas::Align::Left, true);
+    y += selCardH + 10.0f;
+
     // Header + Phase banner card
-    float phH = canvas_.MeasureTextHeightUtf8(phase, w - 32.0f, 12.5f) + 56.0f;
+    float phH = canvas_.MeasureTextHeightUtf8(phase, w - 32.0f, 12.5f) + 58.0f;
     canvas_.FillRoundRect(x, y, x + w, y + phH, 12.0f, kSurface);
     canvas_.StrokeRoundRect(x, y, x + w, y + phH, 12.0f, 1.0f, liveExchange ? kPurple : kGold, liveExchange ? 0.85f : 0.55f);
-    canvas_.DrawTextUtf8(liveExchange ? "⚙️ Странный обмен · ⚡ Читается с экрана Dota 2" : "⚙️ Странный обмен — авточтение с экрана Dota 2",
-                         x + 16.0f, y + 12.0f, w - 330.0f, 22.0f, 14.0f, liveExchange ? 0xd8b4fe : kText, true);
 
-    std::string statLbl = "Потрачено: " + std::to_string(ptsSpent) + "/" + std::to_string(ptsTot) +
-                          " очк. · след. = " + std::to_string(nextCog) + " ⚙️";
-    canvas_.DrawTextUtf8(statLbl, x + w - 310.0f, y + 14.0f, 210.0f, 18.0f, 11.5f, kGoldBright, true, UiCanvas::Align::Right);
+    float rstW = 78.0f;
+    float rstX = x + w - 14.0f - rstW;
+    float statW = 228.0f;
+    float statX = rstX - 8.0f - statW;
+    float titleW = std::max(120.0f, statX - (x + 16.0f) - 10.0f);
+    canvas_.DrawTextUtf8(liveExchange
+                             ? Tr(lang, "⚙️ Странный обмен · ⚡ Читается с экрана Dota 2", "⚙️ Strange Exchange · ⚡ Reading from Dota 2", "⚙️ 奇特交换 · ⚡ 正在自动读取 Dota 2 画面", "⚙️ 奇異交換 · ⚡ 正在自動讀取 Dota 2 畫面")
+                             : Tr(lang, "⚙️ Странный обмен — авточтение с экрана Dota 2", "⚙️ Strange Exchange — auto-reads from Dota 2", "⚙️ 奇特交换——打开 Dota 2 界面自动读取", "⚙️ 奇異交換——開啟 Dota 2 介面自動讀取"),
+                         x + 16.0f, y + 12.0f, titleW, 22.0f, 14.0f, liveExchange ? 0xd8b4fe : kText, true);
 
-    canvas_.FillRoundRect(x + w - 92.0f, y + 10.0f, x + w - 14.0f, y + 34.0f, 7.0f, hoveredId_ == "cog_rst" ? kRedDark : kSurface2);
-    canvas_.StrokeRoundRect(x + w - 92.0f, y + 10.0f, x + w - 14.0f, y + 34.0f, 7.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("Сбросить", x + w - 92.0f, y + 14.0f, 78.0f, 18.0f, 11.5f, kText2, true, UiCanvas::Align::Center);
-    AddHit(x + w - 92.0f, y + 10.0f, x + w - 14.0f, y + 34.0f, "cog_rst", [this]() {
+    std::string statLbl = std::string(Tr(lang, "Потрачено: ", "Spent: ", "已用：", "已用：")) +
+                          std::to_string(ptsSpent) + "/" + std::to_string(ptsTot) +
+                          Tr(lang, " очк. · след. = ", " pts · next = ", " 点 · 下点 = ", " 點 · 下點 = ") +
+                          std::to_string(nextCog) + " ⚙️";
+    canvas_.DrawTextUtf8(statLbl, statX, y + 14.0f, statW, 18.0f, 11.5f, kGoldBright, true, UiCanvas::Align::Right);
+
+    canvas_.FillRoundRect(rstX, y + 10.0f, rstX + rstW, y + 34.0f, 7.0f, hoveredId_ == "cog_rst" ? kRedDark : kSurface2);
+    canvas_.StrokeRoundRect(rstX, y + 10.0f, rstX + rstW, y + 34.0f, 7.0f, 1.0f, kBorder);
+    canvas_.DrawTextUtf8(Tr(lang, "Сбросить", "Reset", "重置", "重設"), rstX, y + 14.0f, rstW, 18.0f, 11.5f, kText2, true, UiCanvas::Align::Center);
+    AddHit(rstX, y + 10.0f, rstX + rstW, y + 34.0f, "cog_rst", [this]() {
         cachedMetaTree_ = core_.SetMetaUnlocked({});
-        ShowToast("Отметки шестерёнок сброшены");
+        Lang l = core_.GetLang();
+        ShowToast(Tr(l, "Отметки шестерёнок сброшены", "Cogs progress reset", "已重置天赋点亮记录", "已重設天賦點亮紀錄"));
     });
 
     canvas_.DrawTextUtf8(phase, x + 16.0f, y + 40.0f, w - 32.0f, phH - 46.0f, 12.5f, kText, false, UiCanvas::Align::Left, true);
     y += phH + 10.0f;
 
     if (!respecTip.empty()) {
-        float rtH = canvas_.MeasureTextHeightUtf8(respecTip, w - 32.0f, 12.0f) + 22.0f;
+        float rtMeasured = canvas_.MeasureTextHeightUtf8(respecTip, w - 32.0f, 12.0f, true);
+        float rtH = rtMeasured + 22.0f;
         canvas_.FillRoundRect(x, y, x + w, y + rtH, 10.0f, kGoldDark);
         canvas_.StrokeRoundRect(x, y, x + w, y + rtH, 10.0f, 1.2f, kGold);
-        canvas_.DrawTextUtf8(respecTip, x + 16.0f, y + 11.0f, w - 32.0f, rtH - 16.0f, 12.0f, kGoldBright, true, UiCanvas::Align::Left, true);
+        canvas_.DrawTextUtf8(respecTip, x + 16.0f, y + 10.0f, w - 32.0f, rtMeasured + 6.0f, 12.0f, kGoldBright, true, UiCanvas::Align::Left, true);
         y += rtH + 10.0f;
     }
 
-    // Top 3 Next Recommendations Cards
+    // Top 3 Next Recommendations Cards (dynamically sized so reason text never overlaps Cost/Mark row!)
     const auto& recs = mt.value("next_recommendations", json::array());
     if (!recs.empty()) {
         float gap = 10.0f;
         int n = (int)std::min<size_t>(3, recs.size());
         float cw = (w - gap * (n - 1)) / (float)n;
-        float ch = 128.0f;
+        float maxRsnH = 44.0f;
+        for (int i = 0; i < n; i++) {
+            std::string ndRsn = recs[i].value("reason", recs[i].value("description", ""));
+            float rh = canvas_.MeasureTextHeightUtf8(ndRsn, cw - 24.0f, 11.0f);
+            maxRsnH = std::max(maxRsnH, rh + 4.0f);
+        }
+        float ch = 48.0f + maxRsnH + 38.0f;
         for (int i = 0; i < n; i++) {
             const auto& r = recs[i];
             float rx = x + i * (cw + gap);
             std::string nid = r.value("node_id", "");
             std::string ptier = r.value("priority_tier", "A");
+            std::string brNm = r.value("branch_name", r.value("branch_ru", ""));
+            std::string ndNm = r.value("name", r.value("name_ru", ""));
+            std::string ndRsn = r.value("reason", r.value("description", ""));
             canvas_.FillRoundRect(rx, y, rx + cw, y + ch, 11.0f, kSurface);
             canvas_.StrokeRoundRect(rx, y, rx + cw, y + ch, 11.0f, 1.2f, i == 0 ? kGreen : kBorder);
 
-            canvas_.DrawTextUtf8("#" + std::to_string(i + 1) + " · " + r.value("branch_ru", "") + " T" + std::to_string(r.value("tier", 1)),
+            canvas_.DrawTextUtf8("#" + std::to_string(i + 1) + " · " + brNm + " T" + std::to_string(r.value("tier", 1)),
                                  rx + 12.0f, y + 10.0f, cw - 60.0f, 16.0f, 11.0f, kGoldBright, true);
-            uint32_t tc = (ptier == "S+") ? kGold : kSky;
+            uint32_t tc = (ptier == "S+" || ptier == "S") ? kGold : kSky;
             canvas_.FillRoundRect(rx + cw - 42.0f, y + 8.0f, rx + cw - 10.0f, y + 25.0f, 6.0f, kSurface2);
             canvas_.DrawTextUtf8(ptier, rx + cw - 42.0f, y + 9.5f, 32.0f, 15.0f, 10.5f, tc, true, UiCanvas::Align::Center);
 
-            canvas_.DrawTextUtf8(r.value("name_ru", ""), rx + 12.0f, y + 28.0f, cw - 24.0f, 18.0f, 13.0f, kText, true);
-            canvas_.DrawTextUtf8(r.value("reason_ru", r.value("description_ru", "")),
-                                 rx + 12.0f, y + 48.0f, cw - 24.0f, 44.0f, 11.0f, kText2, false, UiCanvas::Align::Left, true);
+            canvas_.DrawTextUtf8(ndNm, rx + 12.0f, y + 28.0f, cw - 24.0f, 18.0f, 13.0f, kText, true);
+            canvas_.DrawTextUtf8(ndRsn, rx + 12.0f, y + 48.0f, cw - 24.0f, maxRsnH + 2.0f, 11.0f, kText2, false, UiCanvas::Align::Left, true);
 
-            canvas_.DrawTextUtf8("Цена: " + std::to_string(r.value("cost", 1)) + " очк.", rx + 12.0f, y + ch - 26.0f, 90.0f, 16.0f, 11.0f, kMuted);
+            canvas_.DrawTextUtf8(std::string(Tr(lang, "Цена: ", "Cost: ", "花费：", "花費：")) + std::to_string(r.value("cost", 1)) +
+                                     Tr(lang, " очк.", " pts", " 点", " 點"),
+                                 rx + 12.0f, y + ch - 26.0f, std::max(60.0f, cw - 110.0f), 16.0f, 11.0f, kMuted);
             std::string bid = "rec_" + nid;
             canvas_.FillRoundRect(rx + cw - 92.0f, y + ch - 30.0f, rx + cw - 10.0f, y + ch - 8.0f, 6.0f,
                                   hoveredId_ == bid ? kGoldBright : kGold);
-            canvas_.DrawTextUtf8("✓ Отметить", rx + cw - 92.0f, y + ch - 26.5f, 82.0f, 16.0f, 11.0f, 0x0b0e14, true, UiCanvas::Align::Center);
+            canvas_.DrawTextUtf8(Tr(lang, "✓ Отметить", "✓ Mark", "✓ 标记已点", "✓ 標記已點"),
+                                 rx + cw - 92.0f, y + ch - 26.5f, 82.0f, 16.0f, 11.0f, 0x0b0e14, true, UiCanvas::Align::Center);
             AddHit(rx + cw - 92.0f, y + ch - 30.0f, rx + cw - 10.0f, y + ch - 8.0f, bid, [this, nid]() { ToggleCogNode(nid); });
         }
         y += ch + 14.0f;
@@ -897,7 +1253,12 @@ void DesktopAppWindow::PaintTabCogs(float x, float y, float w) {
     float treeH = 38.0f + (float)branches.size() * (rowH + rowGap) + 8.0f;
     canvas_.FillRoundRect(x, y, x + w, y + treeH, 12.0f, kSurface);
     canvas_.StrokeRoundRect(x, y, x + w, y + treeH, 12.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("Дерево 8×8 (клик отмечает узел и все требования · наведи для совета)", x + 14.0f, y + 11.0f, w - 28.0f, 18.0f, 12.5f, kText, true);
+    canvas_.DrawTextUtf8(Tr(lang,
+                            "Дерево 8×8 (клик отмечает узел и все требования · наведи для совета)",
+                            "8×8 Tree (click to toggle node & prerequisites · hover for tip)",
+                            "8×8 天赋树（点击标记节点及前置 · 悬停查看建议）",
+                            "8×8 天賦樹（點擊標記節點及前置 · 懸停查看建議）"),
+                         x + 14.0f, y + 11.0f, w - 28.0f, 18.0f, 12.5f, kText, true);
 
     float lblW = 108.0f;
     float cg = 4.0f;
@@ -910,7 +1271,7 @@ void DesktopAppWindow::PaintTabCogs(float x, float y, float w) {
         for (const auto& id : nids) if (unl.count(id.get<std::string>())) done++;
 
         canvas_.FillRect(x + 14.0f, by + 3.0f, x + 17.5f, by + rowH - 3.0f, bCol);
-        canvas_.DrawTextUtf8(br.value("name_ru", ""), x + 23.0f, by + 5.0f, lblW - 12.0f, 16.0f, 12.0f, kText, true);
+        canvas_.DrawTextUtf8(br.value("name", br.value("name_ru", "")), x + 23.0f, by + 5.0f, lblW - 12.0f, 16.0f, 12.0f, kText, true);
         canvas_.DrawTextUtf8(std::to_string(done) + "/8 · " + br.value("rank_tag", ""),
                              x + 23.0f, by + 23.0f, lblW - 12.0f, 15.0f, 9.5f, kText2);
 
@@ -925,61 +1286,98 @@ void DesktopAppWindow::PaintTabCogs(float x, float y, float w) {
             std::string hid = "cog_" + nid;
             bool hov = (hoveredId_ == hid);
 
-            uint32_t bg = isU ? kGreenDark : (hov ? kSurfaceHov : kSurface2);
-            uint32_t bd = isU ? kGreen : (isR ? kGold : (ptier == "TRAP" ? 0x5c2b33 : kBorder));
+            uint32_t bg = isU ? kGreenDark : (hov ? kSurfaceHov : (ptier == "C" ? 0x131823 : kSurface2));
+            uint32_t bd = isU ? kGreen : (isR ? kGold : (ptier == "TRAP" ? 0x5c2b33 : (ptier == "C" ? 0x1d2536 : kBorder)));
             canvas_.FillRoundRect(nx, by, nx + cellW, by + rowH, 7.0f, bg);
             canvas_.StrokeRoundRect(nx, by, nx + cellW, by + rowH, 7.0f, (isR || isU) ? 1.4f : 1.0f, bd);
 
-            std::string title = (isU ? "✓ " : "") + n.value("name_ru", "");
-            canvas_.DrawTextUtf8(title, nx + 5.0f, by + 4.0f, cellW - 10.0f, 16.0f, 10.0f, isU ? 0xa7f3d0 : kText, isU || isR);
-            canvas_.DrawTextUtf8("T" + std::to_string(n.value("tier", 1)) + " · " + std::to_string(n.value("cost", 1)) + "оч",
+            std::string ndNm = n.value("name", n.value("name_ru", ""));
+            std::string title = (isU ? "✓ " : "") + ndNm;
+            uint32_t titleCol = isU ? 0xa7f3d0 : (ptier == "C" ? kMuted : kText);
+            canvas_.DrawTextUtf8(title, nx + 5.0f, by + 4.0f, cellW - 10.0f, 16.0f, 10.0f, titleCol, isU || isR);
+            canvas_.DrawTextUtf8("T" + std::to_string(n.value("tier", 1)) + " · " + std::to_string(n.value("cost", 1)) +
+                                     Tr(lang, "оч", "pt", "点", "點"),
                                  nx + 5.0f, by + 25.0f, cellW - 10.0f, 14.0f, 9.5f, isR ? kGoldBright : kMuted);
 
-            std::string tip = n.value("branch_ru", "") + " T" + std::to_string(n.value("tier", 1)) + " · " +
-                              n.value("name_ru", "") + " (" + std::to_string(n.value("cost", 1)) + " очк., " + ptier + ")\n" +
-                              n.value("description_ru", "") + "\n" + n.value("reason_ru", "");
+            std::string tip = n.value("branch_name", n.value("branch_ru", "")) + " T" + std::to_string(n.value("tier", 1)) + " · " +
+                              ndNm + " (" + std::to_string(n.value("cost", 1)) + Tr(lang, " очк., ", " pts, ", " 点, ", " 點, ") + ptier + ")\n" +
+                              n.value("description", n.value("description_ru", "")) + "\n" + n.value("reason", n.value("reason_ru", ""));
             AddHit(nx, by, nx + cellW, by + rowH, hid, [this, nid]() { ToggleCogNode(nid); }, tip);
         }
         by += rowH + rowGap;
     }
     y += treeH + 14.0f;
 
-    // Hero Unlocks Priority + Farming Tips side-by-side
+    // Hero Unlocks Priority + Farming Tips side-by-side (dynamically measured rows so descriptions never overlap!)
     const auto& heroes = mt.value("hero_unlock_guide", json::array());
     const auto& tips = mt.value("farming_tips", json::array());
     float halfW = (w - 14.0f) * 0.5f;
 
-    float hCardH = 42.0f + (float)std::min<size_t>(8, heroes.size()) * 48.0f + 8.0f;
-    canvas_.FillRoundRect(x, y, x + halfW, y + hCardH, 12.0f, kSurface);
-    canvas_.StrokeRoundRect(x, y, x + halfW, y + hCardH, 12.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("🦸 Кого открывать за 100 ⚙️", x + 14.0f, y + 12.0f, halfW - 28.0f, 20.0f, 13.5f, kText, true);
-
-    float hy = y + 38.0f;
-    for (size_t i = 0; i < heroes.size() && i < 8; i++) {
-        const auto& h = heroes[i];
-        std::string hid = h.value("hero_id", "");
-        if (auto* im = GetHeroThumb(hid)) canvas_.DrawImage(*im, x + 14.0f, hy + 4.0f, x + 64.0f, hy + 34.0f);
-        canvas_.DrawTextUtf8(h.value("name_ru", hid), x + 72.0f, hy + 2.0f, halfW - 130.0f, 16.0f, 12.0f, kText, true);
-        canvas_.DrawTextUtf8(h.value("reason_ru", ""), x + 72.0f, hy + 18.0f, halfW - 125.0f, 26.0f, 10.2f, kText2, false, UiCanvas::Align::Left, true);
-        std::string tier = h.value("tier", "A");
-        uint32_t tc = (tier == "S+" || tier == "S") ? kGoldBright : (tier == "TRAP" ? kRed : kSky);
-        canvas_.FillRoundRect(x + halfW - 50.0f, hy + 8.0f, x + halfW - 12.0f, hy + 28.0f, 6.0f, kSurface2);
-        canvas_.DrawTextUtf8(tier, x + halfW - 50.0f, hy + 10.5f, 38.0f, 15.0f, 10.5f, tc, true, UiCanvas::Align::Center);
-        hy += 48.0f;
+    size_t heroShow = std::min<size_t>(8, heroes.size());
+    float heroTextW = std::max(80.0f, halfW - 132.0f);
+    std::vector<float> heroRsnHeights(heroShow, 26.0f);
+    std::vector<float> heroRowHeights(heroShow, 48.0f);
+    float hContentH = 42.0f;
+    for (size_t i = 0; i < heroShow; i++) {
+        std::string rsn = heroes[i].value("reason", heroes[i].value("reason_ru", ""));
+        float rh = canvas_.MeasureTextHeightUtf8(rsn, heroTextW, 10.5f);
+        heroRsnHeights[i] = rh + 4.0f;
+        heroRowHeights[i] = std::max(46.0f, 20.0f + rh + 12.0f);
+        hContentH += heroRowHeights[i];
     }
+    float hCardH = hContentH + 8.0f;
 
     float tx = x + halfW + 14.0f;
     float tCurY = y + 40.0f;
     std::vector<float> tipHeights;
     for (const auto& t : tips) {
-        float th = canvas_.MeasureTextHeightUtf8(t.get<std::string>(), halfW - 28.0f, 11.5f) + 10.0f;
+        float th = canvas_.MeasureTextHeightUtf8(t.get<std::string>(), halfW - 28.0f, 11.5f) + 12.0f;
         tipHeights.push_back(th);
         tCurY += th;
     }
-    float tCardH = std::max(hCardH, (tCurY - y) + 10.0f);
-    canvas_.FillRoundRect(tx, y, tx + halfW, y + tCardH, 12.0f, kSurface);
-    canvas_.StrokeRoundRect(tx, y, tx + halfW, y + tCardH, 12.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("💡 Фарм шестерёнок и лайфхаки", tx + 14.0f, y + 12.0f, halfW - 28.0f, 20.0f, 13.5f, kText, true);
+    float bottomCardH = std::max(hCardH, (tCurY - y) + 12.0f);
+
+    canvas_.FillRoundRect(x, y, x + halfW, y + bottomCardH, 12.0f, kSurface);
+    canvas_.StrokeRoundRect(x, y, x + halfW, y + bottomCardH, 12.0f, 1.0f, kBorder);
+    canvas_.DrawTextUtf8(Tr(lang, "🦸 Кого открывать за 100 ⚙️", "🦸 Best Hero Unlocks (100 ⚙️)", "🦸 100 ⚙️ 英雄解锁推荐", "🦸 100 ⚙️ 英雄解鎖推薦"),
+                         x + 14.0f, y + 12.0f, halfW - 28.0f, 20.0f, 13.5f, kText, true);
+
+    float hy = y + 40.0f;
+    for (size_t i = 0; i < heroShow; i++) {
+        const auto& h = heroes[i];
+        std::string hid = h.value("hero_id", "");
+        std::string hNm = h.value("name", h.value("name_ru", hid));
+        float rh = heroRowHeights[i];
+        std::string rowHitId = "uh_" + hid;
+        bool rowHov = (hoveredId_ == rowHitId);
+        if (i > 0) canvas_.Line(x + 14.0f, hy - 4.0f, x + halfW - 14.0f, hy - 4.0f, 1.0f, 0x1c2537);
+        if (rowHov || effHeroId == hid) {
+            canvas_.FillRoundRect(x + 8.0f, hy - 2.0f, x + halfW - 8.0f, hy + rh - 6.0f, 7.0f, effHeroId == hid ? kGoldDark : kSurface2);
+        }
+        if (auto* im = GetHeroThumb(hid)) canvas_.DrawImage(*im, x + 14.0f, hy + 4.0f, x + 64.0f, hy + 34.0f);
+        canvas_.DrawTextUtf8(hNm, x + 72.0f, hy + 1.0f, heroTextW, 17.0f, 12.0f, effHeroId == hid ? kGoldBright : kText, true);
+        canvas_.DrawTextUtf8(h.value("reason", h.value("reason_ru", "")), x + 72.0f, hy + 19.0f, heroTextW, heroRsnHeights[i], 10.5f, kText2, false, UiCanvas::Align::Left, true);
+        std::string tier = h.value("tier", "A");
+        uint32_t tc = (tier == "S+" || tier == "S") ? kGoldBright : (tier == "TRAP" ? kRed : kSky);
+        canvas_.FillRoundRect(x + halfW - 50.0f, hy + 6.0f, x + halfW - 12.0f, hy + 26.0f, 6.0f, kSurface2);
+        canvas_.DrawTextUtf8(tier, x + halfW - 50.0f, hy + 8.5f, 38.0f, 15.0f, 10.5f, tc, true, UiCanvas::Align::Center);
+        std::string tipTxt = std::string(Tr(lang, "Нажми, чтобы перестроить дерево шестерёнок под ", "Click to tailor the Cogs tree for ", "点击按此英雄重排天赋树：", "點擊依此英雄重排天賦樹：")) + hNm;
+        AddHit(x + 8.0f, hy - 2.0f, x + halfW - 8.0f, hy + rh - 6.0f, rowHitId, [this, hid, hNm]() {
+            heroPickerOpen_ = false;
+            cachedMetaTree_ = core_.SetMetaProfile(hid, "auto");
+            lastMetaRefresh_ = MonotonicSec();
+            scrollY_[TAB_COGS] = 0.0f;
+            Lang l = core_.GetLang();
+            ShowToast(std::string(Tr(l, "Дерево под: ", "Tree tailored for: ", "天赋树已适配：", "天賦樹已適配：")) + hNm);
+            InvalidateRect(hwnd_, nullptr, FALSE);
+        }, tipTxt);
+        hy += rh;
+    }
+
+    canvas_.FillRoundRect(tx, y, tx + halfW, y + bottomCardH, 12.0f, kSurface);
+    canvas_.StrokeRoundRect(tx, y, tx + halfW, y + bottomCardH, 12.0f, 1.0f, kBorder);
+    canvas_.DrawTextUtf8(Tr(lang, "💡 Фарм шестерёнок и лайфхаки", "💡 Cog Farming & Pro Tips", "💡 齿轮速刷与技巧", "💡 齒輪速刷與技巧"),
+                         tx + 14.0f, y + 12.0f, halfW - 28.0f, 20.0f, 13.5f, kText, true);
 
     float ty2 = y + 40.0f;
     for (size_t i = 0; i < tips.size(); i++) {
@@ -987,15 +1385,16 @@ void DesktopAppWindow::PaintTabCogs(float x, float y, float w) {
         ty2 += tipHeights[i];
     }
 
-    contentHeight_[TAB_COGS] = (y + std::max(hCardH, tCardH)) - startY + 24.0f;
+    contentHeight_[TAB_COGS] = (y + bottomCardH) - startY + 24.0f;
 }
 
 void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
+    Lang lang = core_.GetLang();
     float startY = y;
     auto upd = core_.GetUpdateInfo();
     auto set = core_.GetSettings();
 
-    // Card 1: GitHub Releases Auto-Updater (dynamic height so notes NEVER overflow card border!)
+    // Card 1: GitHub Releases Auto-Updater
     std::string cleanNotes = (upd.available && !upd.notes.empty()) ? CleanReleaseNotes(upd.notes) : "";
     float notesBoxH = 0.0f;
     if (!cleanNotes.empty()) {
@@ -1005,20 +1404,33 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     float uCardH = !cleanNotes.empty() ? (122.0f + notesBoxH + 14.0f) : 124.0f;
     canvas_.FillRoundRect(x, y, x + w, y + uCardH, 12.0f, kSurface);
     canvas_.StrokeRoundRect(x, y, x + w, y + uCardH, 12.0f, 1.0f, upd.available ? kGold : kBorder, upd.available ? 0.55f : 1.0f);
-    canvas_.DrawTextUtf8("🔄 Автообновления через GitHub Releases", x + 16.0f, y + 14.0f, w - 190.0f, 22.0f, 14.5f, kText, true);
-    canvas_.DrawTextUtf8(std::string("Текущая версия: v") + kAppVersion, x + w - 180.0f, y + 16.0f, 164.0f, 18.0f, 12.0f, kGoldBright, true, UiCanvas::Align::Right);
+    canvas_.DrawTextUtf8(Tr(lang, "🔄 Автообновления через GitHub Releases", "🔄 Auto-Updates via GitHub Releases", "🔄 GitHub Releases 自动更新", "🔄 GitHub Releases 自動更新"),
+                         x + 16.0f, y + 14.0f, w - 190.0f, 22.0f, 14.5f, kText, true);
+    canvas_.DrawTextUtf8(std::string(Tr(lang, "Текущая версия: v", "Current version: v", "当前版本：v", "目前版本：v")) + kAppVersion,
+                         x + w - 180.0f, y + 16.0f, 164.0f, 18.0f, 12.0f, kGoldBright, true, UiCanvas::Align::Right);
 
-    std::string msg = "Нажми «Проверить обновления», чтобы свериться с GitHub.";
+    std::string msg = Tr(lang,
+                         "Нажми «Проверить обновления», чтобы свериться с GitHub.",
+                         "Click \"Check Updates\" to check GitHub for a new release.",
+                         "点击「检查更新」查看 GitHub 最新版本。",
+                         "點擊「檢查更新」查看 GitHub 最新版本。");
     uint32_t msgCol = kText2;
-    if (updateBusy_) { msg = "⏳ Скачиваем / проверяем обновление на GitHub Releases..."; msgCol = kSky; }
-    else if (!upd.error.empty()) { msg = upd.error; msgCol = kRed; }
-    else if (upd.available) {
+    if (updateBusy_) {
+        msg = Tr(lang, "⏳ Скачиваем / проверяем обновление на GitHub Releases...", "⏳ Checking / downloading update from GitHub Releases...", "⏳ 正在检查 / 下载 GitHub 更新...", "⏳ 正在檢查 / 下載 GitHub 更新...");
+        msgCol = kSky;
+    } else if (!upd.error.empty()) {
+        msg = upd.error;
+        msgCol = kRed;
+    } else if (upd.available) {
         char buf[160];
-        snprintf(buf, sizeof(buf), "🎉 Доступна новая версия v%s (%.1f МБ)!", upd.latest_version.c_str(), upd.asset_size_mb);
+        snprintf(buf, sizeof(buf),
+                 Tr(lang, "🎉 Доступна новая версия v%s (%.1f МБ)!", "🎉 New version v%s available (%.1f MB)!", "🎉 发现新版本 v%s (%.1f MB)！", "🎉 發現新版本 v%s (%.1f MB)！"),
+                 upd.latest_version.c_str(), upd.asset_size_mb);
         msg = buf;
         msgCol = kGreen;
     } else if (upd.checked) {
-        msg = "✅ У тебя установлена актуальная версия v" + upd.current_version + ".";
+        msg = std::string(Tr(lang, "✅ У тебя установлена актуальная версия v", "✅ You are on the latest version v", "✅ 已是最新版本 v", "✅ 已是最新版本 v")) +
+              upd.current_version + ".";
         msgCol = kGreen;
     }
     canvas_.DrawTextUtf8(msg, x + 16.0f, y + 46.0f, w - 32.0f, 22.0f, 13.0f, msgCol, true);
@@ -1027,7 +1439,8 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     float btnCheckW = std::min(176.0f, (w - 52.0f) * 0.33f);
     canvas_.FillRoundRect(bx, by, bx + btnCheckW, by + 32.0f, 8.0f, hoveredId_ == "upd_chk" ? kSurfaceHov : kSurface2);
     canvas_.StrokeRoundRect(bx, by, bx + btnCheckW, by + 32.0f, 8.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("🔍 Проверить обновления", bx, by + 7.5f, btnCheckW, 18.0f, 12.0f, kText, true, UiCanvas::Align::Center);
+    canvas_.DrawTextUtf8(Tr(lang, "🔍 Проверить обновления", "🔍 Check Updates", "🔍 检查更新", "🔍 檢查更新"),
+                         bx, by + 7.5f, btnCheckW, 18.0f, 12.0f, kText, true, UiCanvas::Align::Center);
     AddHit(bx, by, bx + btnCheckW, by + 32.0f, "upd_chk", [this]() {
         if (updateBusy_) return;
         updateBusy_ = true;
@@ -1043,18 +1456,23 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     if (upd.available && !upd.download_url.empty()) {
         float btnInstW = std::min(188.0f, (w - 52.0f) * 0.36f);
         canvas_.FillRoundRect(bx, by, bx + btnInstW, by + 32.0f, 8.0f, hoveredId_ == "upd_inst" ? kGoldBright : kGold);
-        canvas_.DrawTextUtf8("⬇️ Установить v" + upd.latest_version, bx, by + 7.5f, btnInstW, 18.0f, 12.0f, 0x0b0e14, true, UiCanvas::Align::Center);
+        canvas_.DrawTextUtf8(std::string(Tr(lang, "⬇️ Установить v", "⬇️ Install v", "⬇️ 安装 v", "⬇️ 安裝 v")) + upd.latest_version,
+                             bx, by + 7.5f, btnInstW, 18.0f, 12.0f, 0x0b0e14, true, UiCanvas::Align::Center);
         AddHit(bx, by, bx + btnInstW, by + 32.0f, "upd_inst", [this, upd]() {
             if (updateBusy_) return;
             updateBusy_ = true;
-            ShowToast("⬇️ Скачиваю v" + upd.latest_version + " — приложение обновится и перезапустится...", 8.0);
+            Lang l = core_.GetLang();
+            ShowToast(std::string(Tr(l, "⬇️ Скачиваю v", "⬇️ Downloading v", "⬇️ 正在下载 v", "⬇️ 正在下載 v")) + upd.latest_version +
+                          Tr(l, " — приложение обновится и перезапустится...", " — app will update and relaunch...", " ——更新后将自动重启...", " ——更新後將自動重新啟動..."),
+                      8.0);
             InvalidateRect(hwnd_, nullptr, FALSE);
             std::thread([this, upd]() {
                 std::string err;
                 bool ok = core_.InstallUpdateNow(upd.download_url, upd.asset_name, err);
                 updateBusy_ = false;
                 if (!ok) {
-                    toastMsg_ = "Ошибка обновления: " + err;
+                    Lang l2 = core_.GetLang();
+                    toastMsg_ = std::string(Tr(l2, "Ошибка обновления: ", "Update error: ", "更新失败：", "更新失敗：")) + err;
                     toastUntilSec_ = MonotonicSec() + 5.0;
                 }
                 PostMessageW(hwnd_, WM_APP_REFRESH, 0, 0);
@@ -1066,7 +1484,8 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     float btnGhW = std::min(148.0f, std::max(116.0f, x + w - 16.0f - bx));
     canvas_.FillRoundRect(bx, by, bx + btnGhW, by + 32.0f, 8.0f, hoveredId_ == "upd_gh" ? kSurfaceHov : kSurface2);
     canvas_.StrokeRoundRect(bx, by, bx + btnGhW, by + 32.0f, 8.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("🌐 Открыть GitHub", bx, by + 7.5f, btnGhW, 18.0f, 12.0f, kText2, true, UiCanvas::Align::Center);
+    canvas_.DrawTextUtf8(Tr(lang, "🌐 Открыть GitHub", "🌐 Open GitHub", "🌐 打开 GitHub", "🌐 開啟 GitHub"),
+                         bx, by + 7.5f, btnGhW, 18.0f, 12.0f, kText2, true, UiCanvas::Align::Center);
     AddHit(bx, by, bx + btnGhW, by + 32.0f, "upd_gh", []() {
         OpenUrlBrowser(std::string("https://github.com/") + kGithubRepo);
     });
@@ -1080,30 +1499,43 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
 
     y += uCardH + 14.0f;
 
-    // Card 2: Optional AI & Hotkey Settings (uses real native Win32 EDIT boxes!)
+    // Card 2: Optional AI & Hotkey Settings
     float aiH = 262.0f;
     canvas_.FillRoundRect(x, y, x + w, y + aiH, 12.0f, kSurface);
     canvas_.StrokeRoundRect(x, y, x + w, y + aiH, 12.0f, 1.0f, kBorder);
-    canvas_.DrawTextUtf8("🧠 Опциональный ИИ (кнопка 🧠 на телефоне) и Хоткей", x + 16.0f, y + 14.0f, w - 32.0f, 22.0f, 14.0f, kText, true);
+    canvas_.DrawTextUtf8(Tr(lang,
+                            "🧠 Опциональный ИИ (кнопка 🧠 на телефоне) и Хоткей",
+                            "🧠 Optional AI (🧠 button on phone) & Hotkey",
+                            "🧠 可选 AI 分析（手机端 🧠 按钮）与快捷键",
+                            "🧠 選用 AI 分析（手機端 🧠 按鈕）與快捷鍵"),
+                         x + 16.0f, y + 14.0f, w - 32.0f, 22.0f, 14.0f, kText, true);
 
     auto pub = set.PublicJson();
     std::string keyLbl = pub.value("openai_api_key_set", false)
-                             ? ("OpenAI API Key (задан: " + pub.value("openai_api_key_masked", "") + " — оставь пустым, чтобы не менять):")
-                             : "OpenAI API Key (не задан — весь локальный режим 100% бесплатен!):";
+                             ? (std::string(Tr(lang, "OpenAI API Key (задан: ", "OpenAI API Key (set: ", "OpenAI API Key（已配置：", "OpenAI API Key（已設定：")) +
+                                pub.value("openai_api_key_masked", "") +
+                                Tr(lang, " — оставь пустым, чтобы не менять):", " — leave empty to keep):", " ——留空则保持不变）：", " ——留空則保持不變）："))
+                             : Tr(lang,
+                                  "OpenAI API Key (не задан — весь локальный режим 100% бесплатен!):",
+                                  "OpenAI API Key (not set — local engine is 100% free & offline!):",
+                                  "OpenAI API Key（未配置——所有本地分析均 100% 免费离线运行！）：",
+                                  "OpenAI API Key（未設定——所有本地分析均 100% 免費離線運行！）：");
     canvas_.DrawTextUtf8(keyLbl, x + 16.0f, y + 46.0f, w - 32.0f, 18.0f, 11.5f, kText2);
 
     float halfW = (w - 46.0f) * 0.5f;
-    canvas_.DrawTextUtf8("HTTP прокси для OpenAI (опционально):", x + 16.0f, y + 106.0f, halfW, 18.0f, 11.5f, kText2);
-    canvas_.DrawTextUtf8("Горячая клавиша ручного скана (например F8):", x + 16.0f + halfW + 14.0f, y + 106.0f, halfW, 18.0f, 11.5f, kText2);
+    canvas_.DrawTextUtf8(Tr(lang, "HTTP прокси для OpenAI (опционально):", "HTTP proxy for OpenAI (optional):", "OpenAI HTTP 代理（可选）：", "OpenAI HTTP 代理（選填）："),
+                         x + 16.0f, y + 106.0f, halfW, 18.0f, 11.5f, kText2);
+    canvas_.DrawTextUtf8(Tr(lang, "Горячая клавиша ручного скана (например F8):", "Manual scan hotkey (e.g. F8):", "手动扫描全局快捷键（如 F8）：", "手動掃描全域快捷鍵（如 F8）："),
+                         x + 16.0f + halfW + 14.0f, y + 106.0f, halfW, 18.0f, 11.5f, kText2);
 
     PositionSettingsEdits(x, w, y);
 
-    // Model selector pills (responsive width so they never clip at 780 DIP!)
-    canvas_.DrawTextUtf8("Модель ИИ:", x + 16.0f, y + 168.0f, 86.0f, 20.0f, 12.0f, kText2);
+    // Model selector pills
+    canvas_.DrawTextUtf8(Tr(lang, "Модель ИИ:", "AI Model:", "AI 模型：", "AI 模型："), x + 16.0f, y + 168.0f, 84.0f, 20.0f, 12.0f, kText2);
     static const char* kModels[4] = {"gpt-6.2-sol", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-astra"};
     float modGap = 8.0f;
-    float modW = std::min(108.0f, std::max(84.0f, (w - 118.0f - modGap * 3.0f) / 4.0f));
-    float mx = x + 102.0f;
+    float modW = std::min(108.0f, std::max(84.0f, (w - 122.0f - modGap * 3.0f) / 4.0f));
+    float mx = x + 106.0f;
     for (int i = 0; i < 4; i++) {
         bool act = (set.openai_model == kModels[i]);
         std::string hid = "mod_" + std::to_string(i);
@@ -1113,7 +1545,8 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
         std::string mname = kModels[i];
         AddHit(mx, y + 164.0f, mx + modW, y + 190.0f, hid, [this, mname]() {
             core_.UpdateSettings({{"openai_model", mname}});
-            ShowToast("Модель ИИ: " + mname);
+            Lang l = core_.GetLang();
+            ShowToast(std::string(Tr(l, "Модель ИИ: ", "AI Model: ", "AI 模型：", "AI 模型：")) + mname);
         });
         mx += modW + modGap;
     }
@@ -1121,7 +1554,8 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     // Save button
     float svY = y + 208.0f;
     canvas_.FillRoundRect(x + 16.0f, svY, x + 210.0f, svY + 36.0f, 8.0f, hoveredId_ == "btn_save" ? kGoldBright : kGold);
-    canvas_.DrawTextUtf8("💾 Сохранить настройки", x + 16.0f, svY + 9.0f, 194.0f, 18.0f, 12.5f, 0x0b0e14, true, UiCanvas::Align::Center);
+    canvas_.DrawTextUtf8(Tr(lang, "💾 Сохранить настройки", "💾 Save Settings", "💾 保存设置", "💾 儲存設定"),
+                         x + 16.0f, svY + 9.0f, 194.0f, 18.0f, 12.5f, 0x0b0e14, true, UiCanvas::Align::Center);
     AddHit(x + 16.0f, svY, x + 210.0f, svY + 36.0f, "btn_save", [this]() {
         json patch = {
             {"openai_proxy", Trim(GetEditUtf8(edProxy_))},
@@ -1132,16 +1566,18 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
         core_.UpdateSettings(patch);
         SetEditUtf8(edApiKey_, "");
         RegisterGlobalHotkey();
-        ShowToast("✅ Настройки сохранены");
+        Lang l = core_.GetLang();
+        ShowToast(Tr(l, "✅ Настройки сохранены", "✅ Settings saved", "✅ 设置已保存", "✅ 設定已儲存"));
     });
 
     // Database stats footer
     if (core_.IsDbReady()) {
         auto c = core_.Db().Meta().value("counts", json::object());
-        std::string dbTxt = "База: " + std::to_string(c.value("heroes", 31)) + " героев · " +
-                            std::to_string(c.value("antiques", 25)) + " реликвий · " +
-                            std::to_string(c.value("souvenirs", 186)) + " сувениров · " +
-                            std::to_string(c.value("blessings", 64)) + " шестерёнок";
+        std::string dbTxt = std::string(Tr(lang, "База: ", "DB: ", "数据库：", "資料庫：")) +
+                            std::to_string(c.value("heroes", 31)) + Tr(lang, " героев · ", " heroes · ", " 英雄 · ", " 英雄 · ") +
+                            std::to_string(c.value("antiques", 25)) + Tr(lang, " реликвий · ", " antiques · ", " 古董 · ", " 古董 · ") +
+                            std::to_string(c.value("souvenirs", 186)) + Tr(lang, " сувениров · ", " souvenirs · ", " 纪念品 · ", " 紀念品 · ") +
+                            std::to_string(c.value("blessings", 64)) + Tr(lang, " шестерёнок", " cogs", " 节点", " 節點");
         canvas_.DrawTextUtf8(dbTxt, x + 228.0f, svY + 10.0f, w - 246.0f, 18.0f, 11.5f, kMuted, false, UiCanvas::Align::Right);
     }
 

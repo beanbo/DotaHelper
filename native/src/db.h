@@ -40,10 +40,10 @@ public:
     const json* FindItem(const std::string& id) const;
     const json* FindSouvenir(const std::string& id) const;
 
-    std::string ItemName(const std::string& id, bool ru = true) const;
-    std::string SouvenirName(const std::string& id, bool ru = true) const;
-    std::string HeroName(const std::string& id, bool ru = true) const;
-    std::string InferItemRole(const std::string& id) const;
+    std::string ItemName(const std::string& id, Lang lang = Lang::En) const;
+    std::string SouvenirName(const std::string& id, Lang lang = Lang::En) const;
+    std::string HeroName(const std::string& id, Lang lang = Lang::En) const;
+    std::string InferItemRole(const std::string& id, Lang lang = Lang::En) const;
 
     std::string MatchItemId(const std::string& query) const;
     std::string MatchSouvenirId(const std::string& query) const;
@@ -51,13 +51,15 @@ public:
 
     json ComputeWishlistPlan(const std::vector<std::string>& targets,
                              const std::vector<std::string>& inventory,
-                             const std::string& heroId) const;
+                             const std::string& heroId,
+                             Lang lang = Lang::En) const;
     json GetItemTree(const std::string& itemId,
                      const std::vector<std::string>& inventory,
-                     const std::string& heroId) const;
-    json GetStrategiesForHero(const std::string& heroId) const;
-    json BuildHeroDetailJson(const std::string& heroId) const;
-    json BuildCatalogItems(const std::string& query, bool antiquesOnly) const;
+                     const std::string& heroId,
+                     Lang lang = Lang::En) const;
+    json GetStrategiesForHero(const std::string& heroId, Lang lang = Lang::En) const;
+    json BuildHeroDetailJson(const std::string& heroId, Lang lang = Lang::En) const;
+    json BuildCatalogItems(const std::string& query, bool antiquesOnly, Lang lang = Lang::En) const;
 
 private:
     json heroes_ = json::object();
@@ -81,8 +83,8 @@ private:
         json direct_steps = json::array();
     };
 
-    ExpandResult ExpandNeeded(const std::string& itemId, std::map<std::string, int>& invCounter, int depth) const;
-    json BuildTreeNode(const std::string& itemId, std::map<std::string, int>& invCounter, int depth) const;
+    ExpandResult ExpandNeeded(const std::string& itemId, std::map<std::string, int>& invCounter, int depth, Lang lang) const;
+    json BuildTreeNode(const std::string& itemId, std::map<std::string, int>& invCounter, int depth, Lang lang) const;
     void BuildIndexes();
 };
 
@@ -91,11 +93,16 @@ public:
     void Load();
     std::vector<std::string> GetUnlocked() const;
     std::vector<std::string> SetUnlocked(const std::vector<std::string>& nodeIds, const GameDatabase& db);
-    json BuildMetaTreePayload(const GameDatabase& db) const;
+    void SetProfile(const std::string& heroId, const std::string& buildType, const GameDatabase& db);
+    std::string GetSelectedHero() const;
+    std::string GetSelectedBuildType() const;
+    json BuildMetaTreePayload(const GameDatabase& db, Lang lang = Lang::En, const std::string& liveHeroId = "") const;
 
 private:
     mutable std::mutex mu_;
     std::set<std::string> unlocked_;
+    std::string selected_hero_id_;            // empty = Auto (follows live/run hero, or general meta)
+    std::string selected_build_type_ = "auto"; // auto | magic | physical | tank | support | hybrid
     void SaveLocked() const;
 };
 

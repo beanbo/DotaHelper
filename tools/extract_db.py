@@ -104,13 +104,30 @@ def _load_loc_tokens(raw_bytes_list: list[bytes]) -> dict[str, str]:
     return tokens
 
 
-def _loc(ru: dict[str, str], en: dict[str, str], key: str, default: str = "") -> tuple[str, str]:
+def _loc_one(primary: dict[str, str], fallbacks: tuple[dict[str, str], ...], key: str, default: str = "") -> str:
     lk = key.lower()
-    v_en = en.get(lk, "")
-    v_ru = ru.get(lk, "") or v_en
-    if not v_en and v_ru:
-        v_en = v_ru
-    return (v_ru or default, v_en or default)
+    v = primary.get(lk, "")
+    if v:
+        return v
+    for fb in fallbacks:
+        v = fb.get(lk, "")
+        if v:
+            return v
+    return default
+
+
+def _loc4(
+    toks: dict[str, dict[str, str]], key: str, default: str = ""
+) -> tuple[str, str, str, str]:
+    en = toks["en"]
+    ru = toks["ru"]
+    zh_cn = toks["zh_cn"]
+    zh_tw = toks["zh_tw"]
+    v_en = _loc_one(en, (ru,), key, default)
+    v_ru = _loc_one(ru, (en,), key, default)
+    v_cn = _loc_one(zh_cn, (zh_tw, en), key, default)
+    v_tw = _loc_one(zh_tw, (zh_cn, en), key, default)
+    return (v_ru, v_en, v_cn, v_tw)
 
 
 def _pretty_id(raw_id: str, prefixes: tuple[str, ...]) -> str:
@@ -183,17 +200,141 @@ STAT_RU_EXACT = {
 }
 
 
-def _translate_stat_label(label: str) -> str:
-    low = label.strip().lower()
-    if low in STAT_RU_EXACT:
-        return STAT_RU_EXACT[low]
-    return label
+STAT_EXACT_BY_LANG = {
+    "ru": STAT_RU_EXACT,
+    "en": {
+        "attack speed pct": "Attack Speed (%)",
+        "movement speed pct": "Move Speed (%)",
+        "magical armor": "Magic Resistance (%)",
+        "spell resist": "Magic Resistance",
+        "debuff amp": "Debuff Amp",
+        "aoe bonus": "AoE Bonus",
+        "aoe armor": "Aura Armor",
+        "aoe mres": "% Aura Magic Resist",
+        "aoe radius": "Aura Radius",
+        "spell damage": "Spell Damage",
+        "physical damage": "Physical Damage",
+        "damage per kill": "Damage per Kill",
+        "damage per assist": "Damage per Assist",
+        "damage (ranged)": "Damage (Ranged)",
+        "damage (melee)": "Damage (Melee)",
+        "damage": "Damage",
+        "heal": "Heal",
+        "health regen": "HP Regen",
+        "mana regen": "Mana Regen",
+        "health": "Health",
+        "armor": "Armor",
+        "intellect": "Intelligence",
+        "strength": "Strength",
+        "agility": "Agility",
+        "agi active": "Agility (Active)",
+        "attack speed": "Attack Speed",
+        "movement": "Move Speed",
+        "selected attrib": "Selected Attribute",
+        "selected health": "Health (Selected)",
+        "selected health regen": "HP Regen (Selected)",
+        "selected mana regen": "Mana Regen (Selected)",
+        "selected max mana percentage": "% Max Mana (Selected)",
+        "max mana percentage": "% Max Mana",
+        "max mana": "Max Mana",
+        "projectile speed": "Projectile Speed",
+        "passenger radius": "Grab Radius",
+        "ms duration": "Haste Duration (s)",
+        "chance": "% Proc Chance",
+        "chance damage": "Proc Damage",
+        "chance damage illu": "Illusion Proc Damage",
+        "mistwoods wayfarer redirect chance": "Attack Redirect Chance",
+    },
+    "zh_cn": {
+        "attack speed pct": "攻击速度 (%)",
+        "movement speed pct": "移动速度 (%)",
+        "magical armor": "魔法抗性 (%)",
+        "spell resist": "魔法抗性",
+        "debuff amp": "负面状态增强",
+        "aoe bonus": "作用范围加成",
+        "aoe armor": "光环护甲",
+        "aoe mres": "% 光环魔抗",
+        "aoe radius": "光环范围",
+        "spell damage": "技能伤害",
+        "physical damage": "物理伤害",
+        "damage per kill": "每次击杀攻击力",
+        "damage per assist": "每次助攻攻击力",
+        "damage (ranged)": "攻击力（远程）",
+        "damage (melee)": "攻击力（近战）",
+        "damage": "攻击力",
+        "heal": "治疗量",
+        "health regen": "生命恢复",
+        "mana regen": "魔法恢复",
+        "health": "生命值",
+        "armor": "护甲",
+        "intellect": "智力",
+        "strength": "力量",
+        "agility": "敏捷",
+        "agi active": "敏捷（主动）",
+        "attack speed": "攻击速度",
+        "movement": "移动速度",
+        "selected attrib": "所选属性",
+        "selected health": "生命值（所选）",
+        "selected health regen": "生命恢复（所选）",
+        "selected mana regen": "魔法恢复（所选）",
+        "selected max mana percentage": "% 最大魔法值（所选）",
+        "max mana percentage": "% 最大魔法值",
+        "max mana": "最大魔法值",
+        "projectile speed": "弹道速度",
+        "passenger radius": "抓取范围",
+        "ms duration": "加速持续时间",
+        "chance": "% 触发几率",
+        "chance damage": "触发伤害",
+        "chance damage illu": "幻象触发伤害",
+        "mistwoods wayfarer redirect chance": "攻击偏转几率",
+    },
+    "zh_tw": {
+        "attack speed pct": "攻擊速度 (%)",
+        "movement speed pct": "移動速度 (%)",
+        "magical armor": "魔法抗性 (%)",
+        "spell resist": "魔法抗性",
+        "debuff amp": "負面狀態增強",
+        "aoe bonus": "作用範圍加成",
+        "aoe armor": "光環護甲",
+        "aoe mres": "% 光環魔抗",
+        "aoe radius": "光環範圍",
+        "spell damage": "技能傷害",
+        "physical damage": "物理傷害",
+        "damage per kill": "每次擊殺攻擊力",
+        "damage per assist": "每次助攻攻擊力",
+        "damage (ranged)": "攻擊力（遠程）",
+        "damage (melee)": "攻擊力（近戰）",
+        "damage": "攻擊力",
+        "heal": "治療量",
+        "health regen": "生命回復",
+        "mana regen": "魔力回復",
+        "health": "生命值",
+        "armor": "護甲",
+        "intellect": "智力",
+        "strength": "力量",
+        "agility": "敏捷",
+        "agi active": "敏捷（主動）",
+        "attack speed": "攻擊速度",
+        "movement": "移動速度",
+        "selected attrib": "所選屬性",
+        "selected health": "生命值（所選）",
+        "selected health regen": "生命回復（所選）",
+        "selected mana regen": "魔力回復（所選）",
+        "selected max mana percentage": "% 最大魔力值（所選）",
+        "max mana percentage": "% 最大魔力值",
+        "max mana": "最大魔力值",
+        "projectile speed": "投射物速度",
+        "passenger radius": "抓取範圍",
+        "ms duration": "加速持續時間",
+        "chance": "% 觸發機率",
+        "chance damage": "觸發傷害",
+        "chance damage illu": "幻象觸發傷害",
+        "mistwoods wayfarer redirect chance": "攻擊偏轉機率",
+    },
+}
 
-
-def _summarize_stats(entry: dict[str, Any], values: dict[str, str], ru: dict[str, str], en: dict[str, str], item_id: str) -> list[str]:
-    stats: list[str] = []
-    # Map common Valve $stat tokens (longest first so $mana doesn't clobber $mana_regen)
-    dollar_map = {
+DOLLAR_MAP_BY_LANG = {
+    "ru": {
         "$cooldown_reduction": "Снижение перезарядки",
         "$status_resistance": "Сопротивление эффектам",
         "$spell_lifesteal": "Вампиризм заклинаниями",
@@ -217,7 +358,103 @@ def _summarize_stats(entry: dict[str, Any], values: dict[str, str], ru: dict[str
         "$int": "Интеллект",
         "$all": "Ко всем атрибутам",
         "$cdr": "Снижение перезарядки",
-    }
+    },
+    "en": {
+        "$cooldown_reduction": "Cooldown Reduction",
+        "$status_resistance": "Status Resistance",
+        "$spell_lifesteal": "Spell Lifesteal",
+        "$restoration_amp": "Restoration Amp",
+        "$slow_resistance": "Slow Resistance",
+        "$attack_range": "Attack Range",
+        "$move_speed": "Move Speed",
+        "$cast_range": "Cast Range",
+        "$mana_regen": "Mana Regen",
+        "$spell_amp": "Spell Amp",
+        "$lifesteal": "Lifesteal",
+        "$hp_regen": "HP Regen",
+        "$evasion": "Evasion",
+        "$damage": "Damage",
+        "$health": "Health",
+        "$attack": "Attack Speed",
+        "$armor": "Armor",
+        "$mana": "Mana",
+        "$str": "Strength",
+        "$agi": "Agility",
+        "$int": "Intelligence",
+        "$all": "All Attributes",
+        "$cdr": "Cooldown Reduction",
+    },
+    "zh_cn": {
+        "$cooldown_reduction": "冷却时间减少",
+        "$status_resistance": "状态抗性",
+        "$spell_lifesteal": "技能吸血",
+        "$restoration_amp": "回复增强",
+        "$slow_resistance": "减速抗性",
+        "$attack_range": "攻击距离",
+        "$move_speed": "移动速度",
+        "$cast_range": "施法距离",
+        "$mana_regen": "魔法恢复",
+        "$spell_amp": "技能增强",
+        "$lifesteal": "吸血",
+        "$hp_regen": "生命恢复",
+        "$evasion": "闪避",
+        "$damage": "攻击力",
+        "$health": "生命值",
+        "$attack": "攻击速度",
+        "$armor": "护甲",
+        "$mana": "魔法值",
+        "$str": "力量",
+        "$agi": "敏捷",
+        "$int": "智力",
+        "$all": "全属性",
+        "$cdr": "冷却时间减少",
+    },
+    "zh_tw": {
+        "$cooldown_reduction": "冷卻時間縮減",
+        "$status_resistance": "狀態抗性",
+        "$spell_lifesteal": "技能吸血",
+        "$restoration_amp": "回復增強",
+        "$slow_resistance": "緩速抗性",
+        "$attack_range": "攻擊距離",
+        "$move_speed": "移動速度",
+        "$cast_range": "施法距離",
+        "$mana_regen": "魔力回復",
+        "$spell_amp": "技能增強",
+        "$lifesteal": "吸血",
+        "$hp_regen": "生命回復",
+        "$evasion": "閃避",
+        "$damage": "攻擊力",
+        "$health": "生命值",
+        "$attack": "攻擊速度",
+        "$armor": "護甲",
+        "$mana": "魔力值",
+        "$str": "力量",
+        "$agi": "敏捷",
+        "$int": "智力",
+        "$all": "全屬性",
+        "$cdr": "冷卻時間縮減",
+    },
+}
+
+
+def _translate_stat_label(label: str, lang: str = "ru") -> str:
+    low = label.strip().lower()
+    exact = STAT_EXACT_BY_LANG.get(lang, STAT_RU_EXACT)
+    if low in exact:
+        return exact[low]
+    return label
+
+
+def _summarize_stats(
+    entry: dict[str, Any],
+    values: dict[str, str],
+    primary_toks: dict[str, str],
+    fallback_toks: tuple[dict[str, str], ...],
+    item_id: str,
+    lang: str = "ru",
+) -> list[str]:
+    stats: list[str] = []
+    dollar_map = DOLLAR_MAP_BY_LANG.get(lang, DOLLAR_MAP_BY_LANG["en"])
     sorted_dollars = sorted(dollar_map.items(), key=lambda x: len(x[0]), reverse=True)
     prefix = f"dota_tooltip_ability_{item_id.lower()}_"
     seen: set[str] = set()
@@ -225,8 +462,7 @@ def _summarize_stats(entry: dict[str, Any], values: dict[str, str], ru: dict[str
         if not raw_v or raw_v == "0":
             continue
         v = _format_num_str(raw_v)
-        tok_ru, tok_en = _loc(ru, en, prefix + k)
-        label = tok_ru or tok_en
+        label = _loc_one(primary_toks, fallback_toks, prefix + k)
         if label:
             clean = label.strip()
             for d_tok, nice in sorted_dollars:
@@ -234,25 +470,25 @@ def _summarize_stats(entry: dict[str, Any], values: dict[str, str], ru: dict[str
                     clean = clean.replace(d_tok, nice)
             clean = re.sub(r"\$([a-z_]+)", lambda m: m.group(1).replace("_", " "), clean)
             if clean.startswith("+%") or clean.startswith("%+"):
-                rest = _translate_stat_label(clean[2:].strip())
+                rest = _translate_stat_label(clean[2:].strip(), lang)
                 line = f"+{v}% {rest}"
             elif clean.startswith("+"):
-                rest = _translate_stat_label(clean[1:].strip())
+                rest = _translate_stat_label(clean[1:].strip(), lang)
                 line = f"+{v} {rest}"
             elif clean.startswith("%"):
-                rest = _translate_stat_label(clean[1:].strip())
+                rest = _translate_stat_label(clean[1:].strip(), lang)
                 line = f"{rest} {v}%"
             elif clean.endswith(":"):
-                rest = _translate_stat_label(clean[:-1].strip())
+                rest = _translate_stat_label(clean[:-1].strip(), lang)
                 line = f"{rest}: {v}"
             else:
-                rest = _translate_stat_label(clean)
+                rest = _translate_stat_label(clean, lang)
                 line = f"{rest}: {v}"
             if line not in seen:
                 seen.add(line)
                 stats.append(line)
         elif k.startswith("bonus_"):
-            nice_k = _translate_stat_label(k[6:].replace("_", " "))
+            nice_k = _translate_stat_label(k[6:].replace("_", " "), lang)
             line = f"+{v} {nice_k}"
             if line not in seen:
                 seen.add(line)
@@ -280,33 +516,37 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
         "scripts/npc/npc_heroes.txt",
         "resource/localization/dota_english.txt",
         "resource/localization/dota_russian.txt",
+        "resource/localization/dota_schinese.txt",
+        "resource/localization/dota_tchinese.txt",
         "resource/localization/abilities_english.txt",
         "resource/localization/abilities_russian.txt",
+        "resource/localization/abilities_schinese.txt",
+        "resource/localization/abilities_tchinese.txt",
         "resource/localization/dark_carnival_game_mode_english.txt",
         "resource/localization/dark_carnival_game_mode_russian.txt",
+        "resource/localization/dark_carnival_game_mode_schinese.txt",
+        "resource/localization/dark_carnival_game_mode_tchinese.txt",
     ]
     vpk_data = read_vpk_files(str(vpk_path), vpk_targets)
 
     addon_res = dota_root / "game" / "dota_addons" / "dark_carnival" / "resource"
-    addon_en_path = addon_res / "addon_english.txt"
-    addon_ru_path = addon_res / "addon_russian.txt"
 
-    en_tokens = _load_loc_tokens(
-        [
-            vpk_data.get("resource/localization/dota_english.txt", b""),
-            vpk_data.get("resource/localization/abilities_english.txt", b""),
-            vpk_data.get("resource/localization/dark_carnival_game_mode_english.txt", b""),
-            addon_en_path.read_bytes() if addon_en_path.exists() else b"",
-        ]
-    )
-    ru_tokens = _load_loc_tokens(
-        [
-            vpk_data.get("resource/localization/dota_russian.txt", b""),
-            vpk_data.get("resource/localization/abilities_russian.txt", b""),
-            vpk_data.get("resource/localization/dark_carnival_game_mode_russian.txt", b""),
-            addon_ru_path.read_bytes() if addon_ru_path.exists() else b"",
-        ]
-    )
+    def _load_lang(valve_name: str) -> dict[str, str]:
+        ap = addon_res / f"addon_{valve_name}.txt"
+        return _load_loc_tokens(
+            [
+                vpk_data.get(f"resource/localization/dota_{valve_name}.txt", b""),
+                vpk_data.get(f"resource/localization/abilities_{valve_name}.txt", b""),
+                vpk_data.get(f"resource/localization/dark_carnival_game_mode_{valve_name}.txt", b""),
+                ap.read_bytes() if ap.exists() else b"",
+            ]
+        )
+
+    en_tokens = _load_lang("english")
+    ru_tokens = _load_lang("russian")
+    zh_cn_tokens = _load_lang("schinese")
+    zh_tw_tokens = _load_lang("tchinese")
+    all_toks = {"en": en_tokens, "ru": ru_tokens, "zh_cn": zh_cn_tokens, "zh_tw": zh_tw_tokens}
 
     # 1. Decode Hero Item Pools from VDATA
     raw_pools = decode_vdata_file(vpk_data["scripts/dark_carnival_game_mode_item_pool.vdata_c"])
@@ -391,7 +631,7 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
 
         attr_raw = cust_h.get("AttributePrimary") or base_h.get("AttributePrimary") or ""
         attr = ATTR_MAP.get(attr_raw, "all")
-        name_ru, name_en = _loc(ru_tokens, en_tokens, npc_name, _pretty_id(hero_id, ()))
+        name_ru, name_en, name_zh_cn, name_zh_tw = _loc4(all_toks, npc_name, _pretty_id(hero_id, ()))
 
         p_items = list((pool_obj.get("m_Items") or {}).get("m_vecItemNames") or [])
         p_antiques = list((pool_obj.get("m_Antiques") or {}).get("m_vecItemNames") or [])
@@ -416,13 +656,17 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
             if not ab_id or ab_id == "generic_hidden" or ab_id.startswith("special_bonus"):
                 continue
             ab_base_id = ab_id[:-3] if ab_id.endswith("_dc") else ab_id
-            ab_ru, ab_en = _loc(ru_tokens, en_tokens, f"DOTA_Tooltip_ability_{ab_id}", "")
-            if not ab_ru and ab_base_id != ab_id:
-                ab_ru, ab_en = _loc(ru_tokens, en_tokens, f"DOTA_Tooltip_ability_{ab_base_id}", "")
-            if not ab_ru:
-                ab_ru = ab_en or _pretty_id(ab_base_id, (hero_id + "_", "darkcarnival_"))
-            if not ab_en:
-                ab_en = _pretty_id(ab_base_id, (hero_id + "_", "darkcarnival_"))
+            k_ab = f"dota_tooltip_ability_{ab_id}".lower()
+            k_base = f"dota_tooltip_ability_{ab_base_id}".lower()
+            ab_en = en_tokens.get(k_ab) or (en_tokens.get(k_base) if ab_base_id != ab_id else "") or ""
+            ab_ru = ru_tokens.get(k_ab) or (ru_tokens.get(k_base) if ab_base_id != ab_id else "") or ""
+            ab_cn = zh_cn_tokens.get(k_ab) or (zh_cn_tokens.get(k_base) if ab_base_id != ab_id else "") or ""
+            ab_tw = zh_tw_tokens.get(k_ab) or (zh_tw_tokens.get(k_base) if ab_base_id != ab_id else "") or ""
+            pretty_ab = _pretty_id(ab_base_id, (hero_id + "_", "darkcarnival_"))
+            ab_en = ab_en or pretty_ab
+            ab_ru = ab_ru or ab_en
+            ab_cn = ab_cn or ab_en
+            ab_tw = ab_tw or ab_cn or ab_en
             tex = str((custom_abilities_kv.get(ab_id) or {}).get("AbilityTextureName") or ab_base_id).strip()
             abilities.append(
                 {
@@ -432,6 +676,8 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
                     "max_level": 3 if slot == 6 else 4,
                     "name_ru": ab_ru,
                     "name_en": ab_en,
+                    "name_zh_cn": ab_cn,
+                    "name_zh_tw": ab_tw,
                     "texture": tex,
                 }
             )
@@ -441,6 +687,8 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
             "npc_name": npc_name,
             "name_ru": name_ru,
             "name_en": name_en,
+            "name_zh_cn": name_zh_cn,
+            "name_zh_tw": name_zh_tw,
             "attribute": attr,
             "abilities": abilities,
             "pool_items": p_items,
@@ -536,16 +784,22 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
             continue
 
         values = _extract_ability_values(entry)
-        name_ru, name_en = _loc(
-            ru_tokens,
-            en_tokens,
+        name_ru, name_en, name_zh_cn, name_zh_tw = _loc4(
+            all_toks,
             f"DOTA_Tooltip_Ability_{item_id}",
             _pretty_id(item_id, ("item_dc_", "item_")),
         )
-        desc_ru_raw, desc_en_raw = _loc(ru_tokens, en_tokens, f"DOTA_Tooltip_Ability_{item_id}_Description", "")
+        desc_ru_raw, desc_en_raw, desc_cn_raw, desc_tw_raw = _loc4(
+            all_toks, f"DOTA_Tooltip_Ability_{item_id}_Description", ""
+        )
         desc_ru = _interpolate(desc_ru_raw, values)
         desc_en = _interpolate(desc_en_raw, values)
-        stats = _summarize_stats(entry, values, ru_tokens, en_tokens, item_id)
+        desc_zh_cn = _interpolate(desc_cn_raw, values)
+        desc_zh_tw = _interpolate(desc_tw_raw, values)
+        stats_ru = _summarize_stats(entry, values, ru_tokens, (en_tokens,), item_id, "ru")
+        stats_en = _summarize_stats(entry, values, en_tokens, (), item_id, "en")
+        stats_zh_cn = _summarize_stats(entry, values, zh_cn_tokens, (zh_tw_tokens, en_tokens), item_id, "zh_cn")
+        stats_zh_tw = _summarize_stats(entry, values, zh_tw_tokens, (zh_cn_tokens, en_tokens), item_id, "zh_tw")
 
         base_cost = _parse_int(entry.get("ItemCost", 0))
         rec = canonical_recipes.get(item_id)
@@ -561,6 +815,8 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
             "id": item_id,
             "name_ru": name_ru,
             "name_en": name_en,
+            "name_zh_cn": name_zh_cn,
+            "name_zh_tw": name_zh_tw,
             "cost": base_cost,
             "total_cost": base_cost,
             "is_antique": is_antique,
@@ -570,7 +826,13 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
             "heroes_pool": sorted(set(item_heroes_pool.get(item_id, []))),
             "description_ru": desc_ru,
             "description_en": desc_en,
-            "stats": stats,
+            "description_zh_cn": desc_zh_cn,
+            "description_zh_tw": desc_zh_tw,
+            "stats": stats_ru,
+            "stats_ru": stats_ru,
+            "stats_en": stats_en,
+            "stats_zh_cn": stats_zh_cn,
+            "stats_zh_tw": stats_zh_tw,
             "cdn_image": f"{CDN_ITEM_BASE}/{icon_slug}.png",
         }
 
@@ -667,19 +929,24 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
         if not isinstance(entry, dict) or not souv_id.startswith("item_dark_carnival_relic_"):
             continue
         values = _extract_ability_values(entry)
-        name_ru, name_en = _loc(
-            ru_tokens,
-            en_tokens,
+        name_ru, name_en, name_zh_cn, name_zh_tw = _loc4(
+            all_toks,
             f"DOTA_Tooltip_Ability_{souv_id}",
             _pretty_id(souv_id, ("item_dark_carnival_relic_",)),
         )
-        desc_ru_raw, desc_en_raw = _loc(ru_tokens, en_tokens, f"DOTA_Tooltip_Ability_{souv_id}_Description", "")
+        desc_ru_raw, desc_en_raw, desc_cn_raw, desc_tw_raw = _loc4(
+            all_toks, f"DOTA_Tooltip_Ability_{souv_id}_Description", ""
+        )
         souvenirs_out[souv_id] = {
             "id": souv_id,
             "name_ru": name_ru,
             "name_en": name_en,
+            "name_zh_cn": name_zh_cn,
+            "name_zh_tw": name_zh_tw,
             "description_ru": _interpolate(desc_ru_raw, values),
             "description_en": _interpolate(desc_en_raw, values),
+            "description_zh_cn": _interpolate(desc_cn_raw, values),
+            "description_zh_tw": _interpolate(desc_tw_raw, values),
             "heroes_primary": sorted(set(souvenir_heroes_primary.get(souv_id, []))),
             "heroes_flex": sorted(set(souvenir_heroes_flex.get(souv_id, []))),
             "augments": augments_by_souvenir.get(souv_id, []),
@@ -696,14 +963,18 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
     )
     for tk in tarot_keys:
         tid = tk[len("darkcarnival_tarot_") :]
-        name_ru, name_en = _loc(ru_tokens, en_tokens, tk, _pretty_id(tid, ()))
-        desc_ru, desc_en = _loc(ru_tokens, en_tokens, tk + "_description", "")
+        name_ru, name_en, name_zh_cn, name_zh_tw = _loc4(all_toks, tk, _pretty_id(tid, ()))
+        desc_ru, desc_en, desc_zh_cn, desc_zh_tw = _loc4(all_toks, tk + "_description", "")
         tarots_out[tid] = {
             "id": tid,
             "name_ru": _clean_dota_html(name_ru),
             "name_en": _clean_dota_html(name_en),
+            "name_zh_cn": _clean_dota_html(name_zh_cn),
+            "name_zh_tw": _clean_dota_html(name_zh_tw),
             "description_ru": _clean_dota_html(desc_ru),
             "description_en": _clean_dota_html(desc_en),
+            "description_zh_cn": _clean_dota_html(desc_zh_cn),
+            "description_zh_tw": _clean_dota_html(desc_zh_tw),
         }
 
     # 8. Parse Official Strange Exchange / Cog Tree (blessings.vdata_c — 8 branches × 8 tiers = 64 nodes + 21 hero unlocks)
@@ -715,28 +986,87 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
             bmap = bless.get("m_mapBlessings") or {}
             btypes = bless.get("m_mapBlessingTypes") or {}
 
-            def _fmt_blessing_desc(raw_s: str, val: float, cost: int) -> str:
+            def _fmt_blessing_desc(raw_s: str, val: float, cost: int, lang: str = "ru") -> str:
                 if not raw_s:
                     return ""
                 val_str = str(int(val)) if abs(val - round(val)) < 1e-6 else f"{val:g}"
-                s = raw_s.replace("{s:instance_amount}", val_str)
-                # Resolve ICU plural blocks like {instance_amount_count, plural, one{жизнь} few {жизни} other{жизней}}
-                def _plural_repl(m: re.Match[str]) -> str:
+                s = raw_s.replace("{s:instance_amount}", val_str).replace("{d:instance_value}", val_str)
+
+                # Properly parse balanced ICU plural blocks: {var, plural, one{...} few{...} other{...}}
+                while True:
+                    m = re.search(r"\{([a-zA-Z0-9_]+)\s*,\s*plural\s*,", s)
+                    if not m:
+                        break
+                    start = m.start()
                     var_name = m.group(1).strip()
-                    body = m.group(2)
+                    i = m.end()
+                    depth = 1
+                    while i < len(s) and depth > 0:
+                        if s[i] == "{":
+                            depth += 1
+                        elif s[i] == "}":
+                            depth -= 1
+                        i += 1
+                    body = s[m.end() : i - 1]
                     n = cost if "cost" in var_name else int(round(val))
+                    chosen = ""
                     eq_m = re.search(rf"={n}\s*\{{([^}}]*)\}}", body)
                     if eq_m:
-                        return eq_m.group(1)
-                    mod10, mod100 = n % 10, n % 100
-                    form = "one" if (mod10 == 1 and mod100 != 11) else ("few" if (2 <= mod10 <= 4 and not (12 <= mod100 <= 14)) else "other")
-                    for cand in (form, "other", "one"):
-                        fm = re.search(rf"\b{cand}\s*\{{([^}}]*)\}}", body)
-                        if fm:
-                            return fm.group(1)
-                    return ""
-                s = re.sub(r"\{([a-zA-Z0-9_]+)\s*,\s*plural\s*,\s*(.*?)\}\s*", _plural_repl, s)
+                        chosen = eq_m.group(1)
+                    else:
+                        if lang == "ru":
+                            mod10, mod100 = n % 10, n % 100
+                            form = (
+                                "one"
+                                if (mod10 == 1 and mod100 != 11)
+                                else ("few" if (2 <= mod10 <= 4 and not (12 <= mod100 <= 14)) else "other")
+                            )
+                        elif lang == "en":
+                            form = "one" if n == 1 else "other"
+                        else:
+                            form = "other"
+                        for cand in (form, "other", "one"):
+                            fm = re.search(rf"\b{cand}\s*\{{([^}}]*)\}}", body)
+                            if fm:
+                                chosen = fm.group(1)
+                                break
+                    s = s[:start] + chosen + s[i:]
                 return _clean_dota_html(s)
+
+            # Simple high-accuracy Simplified -> Traditional converter for Valve tokens missing from tchinese
+            _S2T_MAP = str.maketrans(
+                {
+                    "强": "強", "属": "屬", "全": "全", "获": "獲", "则": "則", "个": "個", "随": "隨", "机": "機",
+                    "开": "開", "局": "局", "时": "時", "升": "升", "级": "級", "稀": "稀", "药": "藥", "剂": "劑",
+                    "额": "額", "条": "條", "挑": "挑", "战": "戰", "数": "數", "击": "擊", "伤": "傷", "距": "距",
+                    "离": "離", "战": "戰", "近": "近", "英": "英", "雄": "雄", "减": "減", "冷": "冷", "却": "卻",
+                    "间": "間", "范": "範", "围": "圍", "护": "護", "闪": "閃", "移": "移", "动": "動", "钱": "錢",
+                    "费": "費", "限": "限", "优": "優", "惠": "惠", "免": "免", "栏": "欄", "买": "買", "卖": "賣",
+                    "价": "價", "还": "還", "运": "運", "气": "氣", "传": "傳", "奇": "奇", "变": "變", "为": "為",
+                    "几": "幾", "翻": "翻", "双": "雙", "拥": "擁", "件": "件", "关": "關", "资": "資", "源": "源",
+                    "进": "進", "攻": "攻", "单": "單", "点": "點", "节": "節", "齿": "齒", "轮": "輪", "纪": "紀",
+                    "念": "念", "复": "復", "杂": "雜", "敌": "敵", "对": "對", "让": "讓", "当": "當", "后": "後",
+                    "发": "發", "现": "現", "实": "實", "际": "際", "总": "總", "计": "計", "显": "顯", "示": "示",
+                    "选": "選", "择": "擇", "设": "設", "置": "置", "语": "語", "言": "言", "网": "網", "络": "絡",
+                    "连": "連", "接": "接", "端": "端", "口": "口", "检": "檢", "测": "測", "更": "更", "新": "新",
+                    "版": "版", "本": "本", "无": "無", "法": "法", "读": "讀", "取": "取", "图": "圖", "标": "標",
+                    "并": "並", "与": "與", "从": "從", "这": "這", "个": "個", "们": "們", "来": "來", "会": "會",
+                    "经": "經", "过": "過", "满": "滿", "层": "層", "叠": "疊", "续": "續", "持": "持", "效": "效",
+                    "果": "果", "额": "額", "外": "外", "最": "最", "大": "大", "生": "生", "命": "命", "魔": "魔",
+                    "每": "每", "次": "次", "打": "打", "折": "折", "商": "商", "店": "店", "物": "物", "品": "品",
+                    "配": "配", "备": "備", "刷": "刷", "护": "護", "身": "身", "符": "符", "要": "要", "多": "多",
+                }
+            )
+            _TW_BRANCH_OVERRIDE = {
+                "power": "強化",
+                "resources": "相關資源",
+                "attack": "攻擊",
+                "spells": "技能",
+                "survival": "生存",
+                "shop": "商店",
+                "discounts": "折扣",
+                "fortune": "運氣",
+            }
 
             # Group 64 nodes by branch row (y coordinate)
             rows_by_y: dict[float, list[tuple[float, str, dict[str, Any]]]] = {}
@@ -760,8 +1090,9 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
                 row = sorted(rows_by_y[y_val], key=lambda t: t[0])
                 cat_tok = (row[0][2].get("strLocPathTitle") or "").lstrip("#").lower()
                 b_slug = branch_slug_map.get(y_val, f"branch_{int(y_val)}")
-                b_ru = ru_tokens.get(cat_tok) or en_tokens.get(cat_tok) or b_slug
-                b_en = en_tokens.get(cat_tok) or b_ru
+                b_ru, b_en, b_cn, b_tw = _loc4(all_toks, cat_tok, b_slug)
+                if b_slug in _TW_BRANCH_OVERRIDE:
+                    b_tw = _TW_BRANCH_OVERRIDE[b_slug]
                 col_rgb = row[0][2].get("color") or [218, 165, 32]
                 color_hex = "#{:02x}{:02x}{:02x}".format(*(int(c) for c in col_rgb[:3]))
                 branch_node_ids: list[str] = []
@@ -772,15 +1103,34 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
                     cost = int(nd.get("nCost") or 1)
                     val = float(nd.get("flValue") or 0.0)
                     cum_cost += cost
-                    nm_ru = ru_tokens.get(f"dota_labyrinthblessing_{bt}_name:f") or ru_tokens.get(f"dota_labyrinthblessing_{bt}_name") or _pretty_id(bt, ("bonus_",))
-                    nm_en = en_tokens.get(f"dota_labyrinthblessing_{bt}_name:f") or en_tokens.get(f"dota_labyrinthblessing_{bt}_name") or nm_ru
-                    ds_ru_raw = ru_tokens.get(f"dota_labyrinthblessing_{bt}_desc:f") or ru_tokens.get(f"dota_labyrinthblessing_{bt}_desc") or ""
-                    ds_en_raw = en_tokens.get(f"dota_labyrinthblessing_{bt}_desc:f") or en_tokens.get(f"dota_labyrinthblessing_{bt}_desc") or ""
+
+                    def _b_tok(tmap: dict[str, str], fallbacks: tuple[dict[str, str], ...], suffix: str, dft: str) -> str:
+                        for kcand in (f"dota_labyrinthblessing_{bt}_{suffix}:f", f"dota_labyrinthblessing_{bt}_{suffix}"):
+                            v = _loc_one(tmap, fallbacks, kcand, "")
+                            if v:
+                                return v
+                        return dft
+
+                    dft_nm = _pretty_id(bt, ("bonus_",))
+                    nm_en = _fmt_blessing_desc(_b_tok(en_tokens, (ru_tokens,), "name", dft_nm), val, cost, "en")
+                    nm_ru = _fmt_blessing_desc(_b_tok(ru_tokens, (en_tokens,), "name", nm_en), val, cost, "ru")
+                    nm_cn = _fmt_blessing_desc(_b_tok(zh_cn_tokens, (zh_tw_tokens, en_tokens), "name", nm_en), val, cost, "zh_cn")
+                    nm_tw_raw = _b_tok(zh_tw_tokens, (), "name", "")
+                    nm_tw = _fmt_blessing_desc(nm_tw_raw, val, cost, "zh_tw") if nm_tw_raw else nm_cn.translate(_S2T_MAP)
+                    ds_en_raw = _b_tok(en_tokens, (), "desc", "")
+                    ds_ru_raw = _b_tok(ru_tokens, (en_tokens,), "desc", "")
+                    ds_cn_raw = _b_tok(zh_cn_tokens, (zh_tw_tokens, en_tokens), "desc", "")
+                    ds_tw_raw = _b_tok(zh_tw_tokens, (), "desc", "")
+                    ds_cn = _fmt_blessing_desc(ds_cn_raw, val, cost, "zh_cn")
+                    ds_tw = _fmt_blessing_desc(ds_tw_raw, val, cost, "zh_tw") if ds_tw_raw else ds_cn.translate(_S2T_MAP)
                     icon_svg = str((btypes.get(bt) or {}).get("szIconImage") or "")
                     blessings_out["nodes"][nid] = {
                         "id": nid,
                         "branch": b_slug,
                         "branch_ru": b_ru,
+                        "branch_en": b_en,
+                        "branch_zh_cn": b_cn,
+                        "branch_zh_tw": b_tw,
                         "tier": tier_idx,
                         "type": bt,
                         "cost": cost,
@@ -790,8 +1140,12 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
                         "is_keystone": tier_idx in (4, 8),
                         "name_ru": nm_ru,
                         "name_en": nm_en,
-                        "description_ru": _fmt_blessing_desc(ds_ru_raw, val, cost),
-                        "description_en": _fmt_blessing_desc(ds_en_raw, val, cost),
+                        "name_zh_cn": nm_cn,
+                        "name_zh_tw": nm_tw,
+                        "description_ru": _fmt_blessing_desc(ds_ru_raw, val, cost, "ru"),
+                        "description_en": _fmt_blessing_desc(ds_en_raw, val, cost, "en"),
+                        "description_zh_cn": ds_cn,
+                        "description_zh_tw": ds_tw,
                         "color": color_hex,
                         "icon_hint": Path(icon_svg).stem if icon_svg else "",
                     }
@@ -802,6 +1156,8 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
                         "id": b_slug,
                         "name_ru": b_ru,
                         "name_en": b_en,
+                        "name_zh_cn": b_cn,
+                        "name_zh_tw": b_tw,
                         "color": color_hex,
                         "total_cost": cum_cost,
                         "node_ids": branch_node_ids,

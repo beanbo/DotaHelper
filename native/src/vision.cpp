@@ -640,18 +640,19 @@ bool DetectStrangeExchange(const RgbaImage& rawImg, const GameDatabase& db, Loca
     return true;
 }
 
-// Offline pure-C++ Splashy (+/-30 & +/-10 stat swap) Russian text reader using Dota 2's reaver-regular.otf atlas (<0.2 ms!)
+// Offline pure-C++ Splashy (+/-30 & +/-10 stat swap) RU+EN text reader using Dota 2's reaver-regular.otf atlas (<0.4 ms!)
 bool ReadSplashyStats(const RgbaImage& img, int cx, bool isPlunge, const std::vector<float>& atlas,
                       std::string& outGain, std::string& outLoss) {
     constexpr int kW = 156, kH = 16, kDim = kW * kH;
-    if (atlas.size() != (size_t)12 * kDim) return false;
+    constexpr size_t kBankFloats = (size_t)12 * kDim;
+    if (atlas.empty() || (atlas.size() % kBankFloats) != 0) return false;
+    const size_t numBanks = atlas.size() / kBankFloats;
     static const char* kStats[3] = {"str", "agi", "int"};
-    const int base = isPlunge ? 0 : 6;
     std::vector<float> patch(kDim);
 
-    auto matchRow = [&](int yCenter, int tplBase, float outSc[3]) {
+    auto matchRow = [&](int yCenter, size_t tplBase, float outSc[3]) {
         for (int s = 0; s < 3; s++) {
-            const float* tpl = atlas.data() + (size_t)(tplBase + s) * kDim;
+            const float* tpl = atlas.data() + (tplBase + (size_t)s) * kDim;
             float best = -1.0f;
             int bdx = 0, bdy = 0;
             auto eval = [&](int dx, int dy) -> float {
@@ -682,17 +683,19 @@ bool ReadSplashyStats(const RgbaImage& img, int cx, bool isPlunge, const std::ve
         }
     };
 
-    float s1[3] = {-1, -1, -1}, s2[3] = {-1, -1, -1};
-    matchRow(349, base + 0, s1);
-    matchRow(365, base + 3, s2);
-
     float bestPair = -2.0f;
     int bestG = -1, bestL = -1;
-    for (int g = 0; g < 3; g++) {
-        for (int l = 0; l < 3; l++) {
-            if (g == l) continue;
-            float sc = s1[g] + s2[l];
-            if (sc > bestPair) { bestPair = sc; bestG = g; bestL = l; }
+    for (size_t bank = 0; bank < numBanks; bank++) {
+        size_t base = bank * 12 + (isPlunge ? 0 : 6);
+        float s1[3] = {-1, -1, -1}, s2[3] = {-1, -1, -1};
+        matchRow(349, base + 0, s1);
+        matchRow(365, base + 3, s2);
+        for (int g = 0; g < 3; g++) {
+            for (int l = 0; l < 3; l++) {
+                if (g == l) continue;
+                float sc = s1[g] + s2[l];
+                if (sc > bestPair) { bestPair = sc; bestG = g; bestL = l; }
+            }
         }
     }
     if (bestG >= 0 && bestL >= 0 && bestPair >= 0.85f) {
@@ -829,8 +832,9 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
 
     std::vector<float> splashyAtlas;
     std::vector<uint8_t> sbytes;
-    if (ReadFileBytes(SplashyStatsPath(), sbytes) && sbytes.size() == (size_t)12 * 156 * 16 * sizeof(float)) {
-        splashyAtlas.resize((size_t)12 * 156 * 16);
+    constexpr size_t kSplashyBankBytes = (size_t)12 * 156 * 16 * sizeof(float);
+    if (ReadFileBytes(SplashyStatsPath(), sbytes) && !sbytes.empty() && (sbytes.size() % kSplashyBankBytes) == 0) {
+        splashyAtlas.resize(sbytes.size() / sizeof(float));
         memcpy(splashyAtlas.data(), sbytes.data(), sbytes.size());
     }
 

@@ -37,9 +37,9 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
     auto settings = dh::Settings::Load();
     bool startMin = !argShow && (argMinimized || (!argBench && settings.start_minimized));
 
-    // Single-instance Windows Mutex (skip only in custom-port headless test/bench mode)
+    // Single-instance Windows Mutex (skip only in custom-port test or bench mode)
     HANDLE hMutex = nullptr;
-    if (!(argHeadless && argPort > 0) && !argBench) {
+    if (argPort == 0 && !argBench) {
         hMutex = CreateMutexW(nullptr, FALSE, L"Local\\DotaHelper_SingleInstance_v2");
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
             if (HWND existing = FindWindowW(L"DotaHelper.Main", nullptr)) {

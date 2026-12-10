@@ -30,6 +30,7 @@ public:
 
     // Thread-safe accessors for native UI & HTTP endpoints
     Settings GetSettings() const;
+    Lang GetLang() const { return GetSettings().LangEnum(); }
     void UpdateSettings(const json& patch);
     std::string GetDotaStatus() const;
     std::string GetHeroName() const;
@@ -49,6 +50,7 @@ public:
 
     json GetMetaTreeJson() const;
     json SetMetaUnlocked(const std::vector<std::string>& ids);
+    json SetMetaProfile(const std::string& heroId, const std::string& buildType);
 
     json StateEnvelope() const;
     json RunManualScan(const std::string& trigger, const std::string& userNote,
@@ -65,6 +67,8 @@ public:
 private:
     mutable std::mutex settingsMu_;
     Settings settings_;
+    int persisted_port_ = 8210;
+    bool has_port_override_ = false;
 
     GameDatabase db_;
     LocalBitmapVision vision_;

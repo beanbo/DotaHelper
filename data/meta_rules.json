@@ -58,6 +58,26 @@
         "bolt",
         "coil",
         "mana"
+      ],
+      "name_zh_cn": "法术爆发与冷却缩减 (Spell & CDR)",
+      "name_zh_tw": "法術爆發與冷卻縮減 (Spell & CDR)",
+      "summary_en": "Maximize ability damage, cooldown reduction (Spell Prism + Octarine Core), cast range, and mana sustain for fast room clears.",
+      "summary_zh_cn": "最大化技能伤害、冷却缩减（法术棱镜 + 玲珑心）、施法距离与回蓝续航，实现高速清场。",
+      "summary_zh_tw": "最大化技能傷害、冷卻縮減（法術稜鏡 + 玲瓏心）、施法距離與回魔續航，實現高速清場。",
+      "priorities_en": [
+        "Cooldown reduction (Spell Prism + Octarine Core stack!)",
+        "Spell amplification (Timeless Relic, Trident, Kaya upgrades, Wand of the Brine)",
+        "Cast range & AoE (Telescope, Aether Lens, class damage/radius/CDR augments)"
+      ],
+      "priorities_zh_cn": [
+        "冷却时间减少（法术棱镜 + 玲珑心可叠加！）",
+        "技能增强（永恒遗物、三叉戟、慧光合成装、沧海魔杖）",
+        "施法距离与作用范围（望远镜、以太透镜、技能伤害/范围/冷却强化）"
+      ],
+      "priorities_zh_tw": [
+        "冷卻時間縮減（法術稜鏡 + 玲瓏心可疊加！）",
+        "技能增強（永恆遺物、三叉戟、慧光合成裝、滄海魔杖）",
+        "施法距離與作用範圍（望遠鏡、以太透鏡、技能傷害/範圍/冷卻強化）"
       ]
     },
     {
@@ -115,6 +135,26 @@
         "crit",
         "attack",
         "arrow"
+      ],
+      "name_zh_cn": "物理输出 / 攻速与暴击",
+      "name_zh_tw": "物理輸出 / 攻速與暴擊",
+      "summary_en": "Scale right-click damage, attack speed, crits, cleave/lightning procs, and lifesteal to melt bosses and elites.",
+      "summary_zh_cn": "堆叠普攻伤害、攻击速度、暴击、分裂/闪电触发与吸血——速杀首领与精英怪的利器。",
+      "summary_zh_tw": "堆疊普攻傷害、攻擊速度、暴擊、分裂/閃電觸發與吸血——速殺首領與精英怪的利器。",
+      "priorities_en": [
+        "Damage, attack speed & on-hit procs (Ballista, Treads of Ermacor, Mjollnir, Daedalus)",
+        "Armor reduction & lifesteal (Watcher's Gaze, Stygian Desolator, Paladin Sword, Satanic)",
+        "Souvenirs for extra attacks, splash & crits (Eldwurm's Heart, Moon Glaive, Blade Dance)"
+      ],
+      "priorities_zh_cn": [
+        "攻击力、攻速与攻击特效（弩炮、厄玛科尔之靴、雷神之锤、代达罗斯之殇）",
+        "减甲与吸血（观察者之视、冥灵黯灭、圣骑士之剑、撒旦之邪力）",
+        "额外攻击、分裂与暴击纪念品（古龙之心、月刃、剑舞）"
+      ],
+      "priorities_zh_tw": [
+        "攻擊力、攻速與攻擊特效（弩砲、厄瑪科爾之靴、雷神之錘、代達羅斯之殤）",
+        "減甲與吸血（觀察者之視、冥靈黯滅、聖騎士之劍、撒旦之邪力）",
+        "額外攻擊、分裂與暴擊紀念品（古龍之心、月刃、劍舞）"
       ]
     },
     {
@@ -168,6 +208,26 @@
         "counter",
         "revenge",
         "tether"
+      ],
+      "name_zh_cn": "高血量前排（生命 + 护甲 + 吸血）",
+      "name_zh_tw": "高血量前排（生命 + 護甲 + 吸血）",
+      "summary_en": "Stack 4000+ HP, 30+ armor, evasion, and heavy lifesteal (Giant's Ring, Ristul's Devotion, Assault, Satanic, Slippers of the Abyss) to survive every boss in melee.",
+      "summary_zh_cn": "堆到 4000+ 生命值、30+ 护甲、闪避和强力吸血（巨人之戒、瑞斯图尔的奉献、强袭胸甲、撒旦、深渊便鞋），站撸所有首领。",
+      "summary_zh_tw": "堆到 4000+ 生命值、30+ 護甲、閃避和強力吸血（巨人之戒、瑞斯圖爾的奉獻、強襲胸甲、撒旦、深淵便鞋），穩扛所有首領。",
+      "priorities_en": [
+        "HP, armor & lifesteal first (Ristul's Devotion / Vladmir's, Giant's Ring, Satanic, Assault Cuirass)",
+        "Add more bulk & evasion (Slippers of the Abyss, Treads of Ermacor, Minotaur Horn, Heart, Havoc Hammer)",
+        "Skip glass-cannon items like early Desolator / Watcher's Gaze / Spell Prism before reaching 3000+ HP!"
+      ],
+      "priorities_zh_cn": [
+        "优先堆生命、护甲与吸血（瑞斯图尔的奉献、巨人之戒、撒旦、强袭胸甲）",
+        "补足坦度与闪避（深渊便鞋、厄玛科尔之靴、牛头人角、龙心、浩劫巨锤）",
+        "血量未达 3000+ 前切忌裸出黯灭/观察者之视/法术棱镜等脆皮装！"
+      ],
+      "priorities_zh_tw": [
+        "優先堆生命、護甲與吸血（瑞斯圖爾的奉獻、巨人之戒、撒旦、強襲胸甲）",
+        "補足坦度與閃避（深淵便鞋、厄瑪科爾之靴、牛頭人角、龍心、浩劫巨錘）",
+        "血量未達 3000+ 前切忌裸出黯滅/觀察者之視/法術稜鏡等脆皮裝！"
       ]
     },
     {
@@ -215,6 +275,26 @@
         "wisp",
         "double_bubble",
         "favor"
+      ],
+      "name_zh_cn": "功能 / 召唤物与经济流",
+      "name_zh_tw": "功能 / 召喚物與經濟流",
+      "summary_en": "Focus on strong summons (Book of the Dead), mobility, team auras, and economy souvenirs to out-farm the mode.",
+      "summary_zh_cn": "主打强力召唤物（死灵书4级）、高机动性、团队光环与经济类纪念品，前期滚雪球碾压全场。",
+      "summary_zh_tw": "主打強力召喚物（死靈書4級）、高機動性、團隊光環與經濟類紀念品，前期滾雪球碾壓全場。",
+      "priorities_en": [
+        "Summons & team support (Book of the Dead / Necronomicon 4, Guardian Greaves, Caduceus)",
+        "Mobility & team saves (Force Boots, Trickster Cloak, Mistwoods Striders, Wind Waker)",
+        "Early economy souvenirs (Shopkeeper's Favor, Goblin's Greed, Aggron's Lucky Tibia)"
+      ],
+      "priorities_zh_cn": [
+        "召唤物与团队辅助（死灵书 4 级、卫士胫甲、双蛇杖）",
+        "机动与救人装（原力鞋、骗术师斗篷、雾林行者之靴、风之杖）",
+        "前期经济纪念品（店主的恩惠、贪魔的贪婪、阿格隆的幸运胫骨）"
+      ],
+      "priorities_zh_tw": [
+        "召喚物與團隊輔助（死靈書 4 級、衛士脛甲、雙蛇杖）",
+        "機動與救人裝（原力鞋、騙術師斗篷、霧林行者之靴、風之杖）",
+        "前期經濟紀念品（店主的恩惠、貪魔的貪婪、阿格隆的幸運脛骨）"
       ]
     }
   ],
@@ -636,208 +716,1732 @@
     ]
   },
   "souvenir_build_synergies": {
-    "item_dark_carnival_relic_commanders_warhorn": [
-      "item_dc_spell_prism"
-    ],
     "item_dark_carnival_relic_pyrebrand": [
-      "item_dc_paladin_sword"
+      "item_sange_and_yasha",
+      "item_dc_paladin_sword",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_dc_giants_ring",
+      "item_slippers_of_the_abyss",
+      "item_aghanims_shard",
+      "item_dc_arcanists_armor",
+      "item_dc_vermillion_robe"
+    ],
+    "item_dark_carnival_relic_commanders_warhorn": [
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_dc_giants_ring",
+      "item_assault",
+      "item_dc_vermillion_robe"
     ],
     "item_dark_carnival_relic_bronze_legion_emblem": [
-      "item_dc_havoc_hammer"
+      "item_aghanims_shard",
+      "item_dc_havoc_hammer",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_dc_vermillion_robe"
     ],
     "item_dark_carnival_relic_stonehall_gauntlet": [
-      "item_dc_paladin_sword"
+      "item_dc_paladin_sword",
+      "item_satanic",
+      "item_dc_vindicators_axe",
+      "item_assault",
+      "item_greater_crit"
+    ],
+    "item_dark_carnival_relic_raging_rotor": [
+      "item_dc_vermillion_robe",
+      "item_dc_giants_ring",
+      "item_shivas_guard",
+      "item_dc_havoc_hammer",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_red_mist_war_drum": [
+      "item_dc_vermillion_robe",
+      "item_shivas_guard",
+      "item_assault",
+      "item_dc_giants_ring",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_bloody_stew": [
+      "item_dc_paladin_sword",
+      "item_sange_and_yasha",
+      "item_dc_arcanists_armor",
+      "item_dc_vermillion_robe",
+      "item_ultimate_scepter",
+      "item_dc_spell_prism",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_executioners_whetstone": [
+      "item_dc_havoc_hammer",
+      "item_dc_spell_prism",
+      "item_shivas_guard",
+      "item_ultimate_scepter",
+      "item_dc_giants_ring"
+    ],
+    "item_dark_carnival_relic_engorgers_orb": [
+      "item_bloodstone",
+      "item_ultimate_scepter",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_dc_arcanists_armor",
+      "item_shivas_guard"
+    ],
+    "item_dark_carnival_relic_bloated_bilesac": [
+      "item_aghanims_shard",
+      "item_ultimate_scepter",
+      "item_shivas_guard",
+      "item_dc_timeless_relic",
+      "item_bloodstone",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_curse_whistle": [
+      "item_bloodstone",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_dc_trident",
+      "item_ultimate_scepter",
+      "item_dc_arcanists_armor"
+    ],
+    "item_dark_carnival_relic_fertile_wraps": [
+      "item_dc_havoc_hammer",
+      "item_aghanims_shard",
+      "item_ultimate_scepter",
+      "item_octarine_core",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_sunward_armor": [
+      "item_dc_vermillion_robe",
+      "item_dc_paladin_sword",
+      "item_greater_crit",
+      "item_satanic",
+      "item_assault",
+      "item_aghanims_shard",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_solar_battery": [
+      "item_satanic",
+      "item_assault",
+      "item_dc_vindicators_axe",
+      "item_dc_paladin_sword",
+      "item_greater_crit"
+    ],
+    "item_dark_carnival_relic_pulsar_explosion": [
+      "item_ultimate_scepter",
+      "item_dc_spell_prism",
+      "item_shivas_guard",
+      "item_dc_arcanists_armor",
+      "item_dc_vermillion_robe",
+      "item_dc_timeless_relic"
+    ],
+    "item_dark_carnival_relic_gleaming_hammer": [
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_dc_timeless_relic",
+      "item_shivas_guard",
+      "item_dc_arcanists_armor",
+      "item_aghanims_shard"
     ],
     "item_dark_carnival_relic_captains_wheel": [
+      "item_ultimate_scepter",
       "item_dc_spell_prism",
-      "item_octarine_core"
+      "item_octarine_core",
+      "item_shivas_guard",
+      "item_dc_havoc_hammer",
+      "item_dc_timeless_relic"
     ],
     "item_dark_carnival_relic_tiny_boat": [
+      "item_ultimate_scepter",
       "item_dc_spell_prism",
-      "item_octarine_core"
+      "item_octarine_core",
+      "item_shivas_guard",
+      "item_dc_timeless_relic"
+    ],
+    "item_dark_carnival_relic_sea_legs": [
+      "item_slippers_of_the_abyss",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_ultimate_scepter",
+      "item_dc_vermillion_robe"
     ],
     "item_dark_carnival_relic_claddish_cutlass": [
       "item_satanic",
-      "item_assault"
+      "item_assault",
+      "item_greater_crit",
+      "item_dc_paladin_sword",
+      "item_slippers_of_the_abyss"
     ],
     "item_dark_carnival_relic_rocket_rig": [
       "item_dc_spell_prism",
       "item_octarine_core",
       "item_shivas_guard",
-      "item_kaya_and_sange"
+      "item_kaya_and_sange",
+      "item_dc_timeless_relic",
+      "item_ultimate_scepter",
+      "item_aghanims_shard"
     ],
     "item_dark_carnival_relic_wingmans_badge": [
       "item_dc_spell_prism",
       "item_octarine_core",
-      "item_shivas_guard"
+      "item_shivas_guard",
+      "item_kaya_and_sange",
+      "item_dc_timeless_relic",
+      "item_ultimate_scepter"
     ],
     "item_dark_carnival_relic_aviators_radio": [
       "item_dc_spell_prism",
-      "item_octarine_core"
+      "item_octarine_core",
+      "item_aghanims_shard",
+      "item_shivas_guard",
+      "item_kaya_and_sange",
+      "item_dc_timeless_relic"
+    ],
+    "item_dark_carnival_relic_napalm_array": [
+      "item_ultimate_scepter",
+      "item_hydras_breath",
+      "item_greater_crit",
+      "item_satanic",
+      "item_dc_ballista",
+      "item_butterfly"
     ],
     "item_dark_carnival_relic_conifer_caltrops": [
       "item_dc_force_boots",
       "item_dc_spell_prism",
-      "item_octarine_core"
+      "item_octarine_core",
+      "item_ultimate_scepter",
+      "item_wind_waker"
     ],
     "item_dark_carnival_relic_bandits_net": [
       "item_dc_spell_prism",
-      "item_octarine_core"
+      "item_octarine_core",
+      "item_ultimate_scepter",
+      "item_gungir",
+      "item_dc_timeless_relic"
     ],
     "item_dark_carnival_relic_squirrel_scope": [
       "item_dc_timeless_relic",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_ultimate_scepter",
+      "item_yasha_and_kaya"
+    ],
+    "item_dark_carnival_relic_seed_repeater": [
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_mjollnir",
+      "item_butterfly",
+      "item_dc_khanda"
+    ],
+    "item_dark_carnival_relic_bottomless_gullet": [
+      "item_dc_giants_ring",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_dc_havoc_hammer",
+      "item_ultimate_scepter",
+      "item_shivas_guard",
+      "item_dc_arcanists_armor"
+    ],
+    "item_dark_carnival_relic_stomping_metronome": [
+      "item_ultimate_scepter",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_guardian_greaves"
+    ],
+    "item_dark_carnival_relic_frogling_flippers": [
+      "item_dc_giants_ring",
+      "item_dc_havoc_hammer",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_shivas_guard",
+      "item_octarine_core"
+    ],
+    "item_dark_carnival_relic_swan_song_score": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_shivas_guard",
+      "item_ultimate_scepter",
+      "item_bloodstone"
+    ],
+    "item_dark_carnival_relic_miasma_fang": [
+      "item_ultimate_scepter",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_dc_timeless_relic",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_spiteblood_gland": [
+      "item_bloodstone",
+      "item_dc_giants_ring",
+      "item_shivas_guard",
+      "item_dc_trident",
+      "item_octarine_core",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_nesting_urn": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_aghanims_shard",
+      "item_shivas_guard",
+      "item_bloodstone"
+    ],
+    "item_dark_carnival_relic_serpent_locket": [
+      "item_dc_trident",
+      "item_hydras_breath",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_aether_echoes": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_bloodstone",
+      "item_ultimate_scepter",
+      "item_dc_trident",
+      "item_wind_waker"
+    ],
+    "item_dark_carnival_relic_rift_aid_kit": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_bloodstone",
+      "item_dc_trident",
+      "item_ultimate_scepter",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_dimensional_blade": [
+      "item_dc_trident",
+      "item_greater_crit",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_ultimate_scepter",
+      "item_satanic"
+    ],
+    "item_dark_carnival_relic_reverberating_gloves": [
+      "item_ultimate_scepter",
+      "item_dc_trident",
+      "item_treads_of_ermacor",
+      "item_greater_crit",
+      "item_bloodstone",
       "item_dc_spell_prism"
     ],
-    "item_dark_carnival_relic_aggrons_lucky_tibia": [
+    "item_dark_carnival_relic_veilwalkers_shroud": [
+      "item_bloodstone",
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_mjollnir",
+      "item_dc_spell_prism",
+      "item_greater_crit",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_deadeye_flintlocks": [
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_mjollnir",
+      "item_bloodstone",
+      "item_dc_vindicators_axe"
+    ],
+    "item_dark_carnival_relic_revenant_charm": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_bloodstone",
+      "item_dc_timeless_relic",
+      "item_yasha_and_kaya",
+      "item_ultimate_scepter",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_restless_round": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_bloodstone",
+      "item_dc_timeless_relic",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_smoldering_soul": [
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_satanic",
+      "item_bloodstone",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_brightest_core": [
+      "item_dc_ballista",
+      "item_hydras_breath",
+      "item_greater_crit",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_splintered_bolt": [
+      "item_ultimate_scepter",
+      "item_aghanims_shard",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_bloodstone",
+      "item_dc_timeless_relic",
+      "item_yasha_and_kaya"
+    ],
+    "item_dark_carnival_relic_dancing_dragon": [
+      "item_ultimate_scepter",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_bloodstone",
+      "item_dc_timeless_relic",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_drum_magazine": [
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_satanic",
+      "item_skadi",
+      "item_mjollnir"
+    ],
+    "item_dark_carnival_relic_sawed_off_barrel": [
+      "item_hydras_breath",
+      "item_greater_crit",
+      "item_dc_ballista",
+      "item_satanic",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_training_scope": [
+      "item_ultimate_scepter",
+      "item_dc_spell_prism",
+      "item_dc_khanda",
+      "item_greater_crit",
+      "item_dc_ballista",
+      "item_kaya_and_sange"
+    ],
+    "item_dark_carnival_relic_flak_bombs": [
+      "item_dc_spell_prism",
+      "item_dc_timeless_relic",
+      "item_kaya_and_sange",
+      "item_ultimate_scepter",
+      "item_dc_khanda"
+    ],
+    "item_dark_carnival_relic_barbed_plate": [
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_giants_ring",
+      "item_ultimate_scepter",
       "item_dc_spell_prism",
       "item_octarine_core"
     ],
-    "item_dark_carnival_relic_engorgers_orb": [
+    "item_dark_carnival_relic_warped_saw": [
       "item_bloodstone",
-      "item_dc_spell_prism",
-      "item_dc_arcanists_armor"
-    ],
-    "item_dark_carnival_relic_bloated_bilesac": [
-      "item_aghanims_shard",
       "item_shivas_guard",
-      "item_dc_timeless_relic"
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_kaya_and_sange"
     ],
-    "item_dark_carnival_relic_curse_whistle": [
+    "item_dark_carnival_relic_whirlwind_rig": [
+      "item_bloodstone",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_shivas_guard",
+      "item_dc_havoc_hammer",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_lifeline_chain": [
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_ultimate_scepter",
       "item_octarine_core",
       "item_dc_spell_prism"
     ],
-    "item_dark_carnival_relic_fertile_wraps": [
-      "item_dc_havoc_hammer",
-      "item_aghanims_shard"
+    "item_dark_carnival_relic_damathryx_belt": [
+      "item_dc_force_boots",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_dc_giants_ring"
     ],
-    "item_dark_carnival_relic_sunward_armor": [
-      "item_dc_vermillion_robe",
-      "item_dc_paladin_sword",
-      "item_greater_crit"
-    ],
-    "item_dark_carnival_relic_solar_battery": [
-      "item_satanic",
-      "item_assault",
-      "item_dc_vindicators_axe"
-    ],
-    "item_dark_carnival_relic_pulsar_explosion": [
+    "item_dark_carnival_relic_pocket_mirror": [
+      "item_octarine_core",
       "item_dc_spell_prism",
       "item_shivas_guard",
+      "item_dc_giants_ring",
+      "item_bloodstone",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_ishkafels_kaleidoscope": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_dc_timeless_relic",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_quantum_knuckles": [
+      "item_shivas_guard",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_dc_giants_ring"
+    ],
+    "item_dark_carnival_relic_arctic_coat": [
+      "item_ultimate_scepter",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_dc_timeless_relic",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_frosty_locket": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_timeless_relic",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_chilling_cane": [
+      "item_bloodstone",
+      "item_octarine_core",
+      "item_dc_timeless_relic",
+      "item_dc_spell_prism",
+      "item_shivas_guard"
+    ],
+    "item_dark_carnival_relic_miniature_igloo": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_wind_waker"
+    ],
+    "item_dark_carnival_relic_meteoric_lodestone": [
+      "item_ultimate_scepter",
+      "item_aghanims_shard",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_timeless_relic"
+    ],
+    "item_dark_carnival_relic_solar_mirror": [
+      "item_ultimate_scepter",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_dc_timeless_relic",
+      "item_refresher"
+    ],
+    "item_dark_carnival_relic_emberfall_gauntlets": [
+      "item_dc_trident",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_bloodthorn",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_frostbound_compass": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_timeless_relic"
+    ],
+    "item_dark_carnival_relic_resounding_gong": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_shivas_guard",
+      "item_ultimate_scepter",
+      "item_refresher"
+    ],
+    "item_dark_carnival_relic_colosseum": [
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_dc_giants_ring",
+      "item_dc_vermillion_robe",
+      "item_shivas_guard",
+      "item_assault"
+    ],
+    "item_dark_carnival_relic_legion_standard": [
+      "item_ultimate_scepter",
+      "item_dc_giants_ring",
+      "item_dc_vermillion_robe",
+      "item_assault",
+      "item_satanic"
+    ],
+    "item_dark_carnival_relic_total_rebuke": [
+      "item_satanic",
+      "item_dc_paladin_sword",
+      "item_dc_penta_edged_sword",
+      "item_dc_vermillion_robe",
+      "item_assault",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_boomstick": [
+      "item_dc_spell_prism",
+      "item_aghanims_shard",
+      "item_shivas_guard",
+      "item_dc_havoc_hammer",
+      "item_dc_giants_ring"
+    ],
+    "item_dark_carnival_relic_dezun_charm": [
+      "item_guardian_greaves",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_dc_trident",
+      "item_aghanims_shard",
       "item_dc_arcanists_armor"
     ],
-    "item_dark_carnival_relic_gleaming_hammer": [
+    "item_dark_carnival_relic_nothl_sigil": [
+      "item_dc_trident",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_guardian_greaves",
+      "item_wind_waker"
+    ],
+    "item_dark_carnival_relic_gravediggers_cloak": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_guardian_greaves",
+      "item_ultimate_scepter",
+      "item_wind_waker"
+    ],
+    "item_dark_carnival_relic_hexbloom_orchid": [
+      "item_aghanims_shard",
+      "item_dc_trident",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_pyromancers_flint": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_dc_trident",
+      "item_ultimate_scepter",
+      "item_shivas_guard"
+    ],
+    "item_dark_carnival_relic_fatespinners_threads": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_ultimate_scepter",
+      "item_guardian_greaves",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_false_prophets_manuscripts": [
+      "item_ultimate_scepter",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_guardian_greaves",
+      "item_dc_trident"
+    ],
+    "item_dark_carnival_relic_wheel_of_fortune": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_dc_timeless_relic",
+      "item_dc_trident"
+    ],
+    "item_dark_carnival_relic_wizards_staff": [
+      "item_dc_trident",
+      "item_bloodstone",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_shivas_guard",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_prayer_beads": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_bloodstone",
+      "item_shivas_guard"
+    ],
+    "item_dark_carnival_relic_sanctified_shroud": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_celestial_saddle": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_dc_timeless_relic",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_rampage_paws": [
+      "item_ultimate_scepter",
+      "item_aghanims_shard",
+      "item_satanic",
+      "item_dc_giants_ring",
+      "item_dc_paladin_sword",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_sharp_shredders": [
+      "item_satanic",
+      "item_dc_paladin_sword",
+      "item_slippers_of_the_abyss",
+      "item_greater_crit",
+      "item_skadi",
+      "item_dc_vindicators_axe"
+    ],
+    "item_dark_carnival_relic_dirty_claws": [
+      "item_aghanims_shard",
+      "item_satanic",
+      "item_dc_giants_ring",
+      "item_dc_paladin_sword",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_bear_scouts_sash": [
+      "item_satanic",
+      "item_sange_and_yasha",
+      "item_dc_paladin_sword",
+      "item_dc_giants_ring",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_hypnotic_salts": [
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_dc_paladin_sword",
+      "item_dc_vindicators_axe",
+      "item_greater_crit",
+      "item_skadi"
+    ],
+    "item_dark_carnival_relic_rage_band": [
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_dc_vindicators_axe",
+      "item_mjollnir",
+      "item_greater_crit",
+      "item_skadi"
+    ],
+    "item_dark_carnival_relic_berserkers_kit": [
+      "item_ultimate_scepter",
+      "item_satanic",
+      "item_dc_paladin_sword",
+      "item_slippers_of_the_abyss",
+      "item_skadi"
+    ],
+    "item_dark_carnival_relic_trick_hatchets": [
+      "item_ultimate_scepter",
+      "item_satanic",
+      "item_dc_paladin_sword",
+      "item_slippers_of_the_abyss",
+      "item_greater_crit"
+    ],
+    "item_dark_carnival_relic_heavy_dice": [
+      "item_slippers_of_the_abyss",
+      "item_dc_giants_ring",
+      "item_dc_trident",
+      "item_assault",
+      "item_dc_paladin_sword",
+      "item_dc_vermillion_robe"
+    ],
+    "item_dark_carnival_relic_frenzied_whistle": [
+      "item_slippers_of_the_abyss",
+      "item_dc_elven_tunic",
+      "item_dc_trident",
+      "item_dc_giants_ring",
+      "item_ultimate_scepter",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_planeshifting_gauntlets": [
+      "item_dc_trident",
+      "item_slippers_of_the_abyss",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_dc_paladin_sword"
+    ],
+    "item_dark_carnival_relic_imperators_regalia": [
+      "item_slippers_of_the_abyss",
+      "item_dc_elven_tunic",
+      "item_dc_giants_ring",
+      "item_dc_trident",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_royal_escort_sash": [
+      "item_satanic",
+      "item_dc_giants_ring",
+      "item_dc_paladin_sword",
+      "item_dc_vermillion_robe",
+      "item_dc_minotaur_horn"
+    ],
+    "item_dark_carnival_relic_tempest_wraps": [
+      "item_ultimate_scepter",
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_dc_paladin_sword",
+      "item_greater_crit",
+      "item_dc_vindicators_axe"
+    ],
+    "item_dark_carnival_relic_springstep_boots": [
+      "item_ultimate_scepter",
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_dc_paladin_sword",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_porters_gauntlets": [
+      "item_dc_giants_ring",
+      "item_satanic",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_adepts_talon": [
+      "item_satanic",
+      "item_dc_trident",
+      "item_slippers_of_the_abyss",
+      "item_greater_crit",
+      "item_dc_paladin_sword"
+    ],
+    "item_dark_carnival_relic_kraws_old_faithful": [
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_greater_crit",
+      "item_dc_paladin_sword",
+      "item_ultimate_scepter",
+      "item_skadi"
+    ],
+    "item_dark_carnival_relic_shadowhawks_charm": [
+      "item_ultimate_scepter",
+      "item_dc_trident",
+      "item_satanic",
+      "item_slippers_of_the_abyss",
+      "item_greater_crit"
+    ],
+    "item_dark_carnival_relic_resonant_uchigatana": [
+      "item_satanic",
+      "item_greater_crit",
+      "item_slippers_of_the_abyss",
+      "item_dc_paladin_sword",
+      "item_butterfly"
+    ],
+    "item_dark_carnival_relic_attunement_core": [
+      "item_dc_trident",
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_mjollnir",
+      "item_satanic",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_double_bubble": [
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_mjollnir",
+      "item_greater_crit",
+      "item_satanic",
+      "item_dc_trident"
+    ],
+    "item_dark_carnival_relic_blastfire_wraith": [
+      "item_ultimate_scepter",
+      "item_dc_trident",
+      "item_hydras_breath",
+      "item_mjollnir",
+      "item_dc_ballista",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_flux_repulsor": [
+      "item_dc_spell_prism",
+      "item_dc_timeless_relic",
+      "item_dc_trident",
+      "item_ultimate_scepter",
+      "item_dc_khanda"
+    ],
+    "item_dark_carnival_relic_bladed_fletchettes": [
+      "item_dc_elven_tunic",
+      "item_dc_trickster_cloak",
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_mjollnir",
+      "item_satanic"
+    ],
+    "item_dark_carnival_relic_scattering_prism": [
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_mjollnir",
+      "item_greater_crit",
+      "item_satanic",
+      "item_dc_trident"
+    ],
+    "item_dark_carnival_relic_behemoths_sinew": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_dc_trident",
+      "item_ultimate_scepter",
+      "item_starforge"
+    ],
+    "item_dark_carnival_relic_sunbreeze_twine": [
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_dc_spell_prism",
+      "item_greater_crit",
+      "item_dc_trident"
+    ],
+    "item_dark_carnival_relic_sunburst_quiver": [
+      "item_dc_trident",
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_satanic",
+      "item_slippers_of_the_abyss"
+    ],
+    "item_dark_carnival_relic_moonstrider_saddle": [
+      "item_dc_trident",
+      "item_hydras_breath",
+      "item_slippers_of_the_abyss",
+      "item_satanic",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_starcallers_sight": [
+      "item_ultimate_scepter",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_dc_trident",
+      "item_dc_timeless_relic",
+      "item_starforge"
+    ],
+    "item_dark_carnival_relic_moonlit_fletching": [
+      "item_ultimate_scepter",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_dc_trident",
+      "item_dc_timeless_relic"
+    ],
+    "item_dark_carnival_relic_spread_shooter": [
+      "item_hydras_breath",
+      "item_greater_crit",
+      "item_satanic",
+      "item_mjollnir",
+      "item_slippers_of_the_abyss",
+      "item_dc_ballista"
+    ],
+    "item_dark_carnival_relic_autocannon": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_bloodstone",
+      "item_kaya_and_sange",
+      "item_dc_giants_ring",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_dragon_shells": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_bloodstone",
+      "item_kaya_and_sange",
+      "item_dc_timeless_relic",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_sugarsnaps": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_wand_of_the_brine",
+      "item_aghanims_shard",
+      "item_dc_giants_ring",
+      "item_bloodstone"
+    ],
+    "item_dark_carnival_relic_bombastic_ordnance": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_trident",
+      "item_dc_force_boots"
+    ],
+    "item_dark_carnival_relic_cluster_charge": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_dc_timeless_relic",
+      "item_dc_trident"
+    ],
+    "item_dark_carnival_relic_spare_coil": [
+      "item_aghanims_shard",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_shivas_guard"
+    ],
+    "item_dark_carnival_relic_medic_spring": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_dc_giants_ring",
+      "item_aghanims_shard"
+    ],
+    "item_dark_carnival_relic_aggrons_lucky_tibia": [
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_ultimate_scepter",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_timeless_relic",
+      "item_dc_apex",
+      "item_dc_trident"
+    ],
+    "item_dark_carnival_relic_purification": [
+      "item_dc_trident",
+      "item_sange_and_yasha",
+      "item_kaya_and_sange",
+      "item_dc_paladin_sword",
+      "item_guardian_greaves",
+      "item_bloodstone",
+      "item_dc_arcanists_armor",
+      "item_dc_vermillion_robe",
+      "item_dc_spell_prism",
+      "item_wand_of_the_brine",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_tether": [
+      "item_dc_trident",
+      "item_sange_and_yasha",
+      "item_dc_paladin_sword",
+      "item_guardian_greaves",
+      "item_bloodstone",
+      "item_dc_arcanists_armor",
+      "item_dc_vermillion_robe",
+      "item_satanic",
+      "item_dc_spell_prism",
+      "item_wand_of_the_brine"
+    ],
+    "item_dark_carnival_relic_berserkers_blood": [
+      "item_dc_giants_ring",
+      "item_dc_paladin_sword",
+      "item_sange_and_yasha",
+      "item_satanic",
+      "item_dc_vermillion_robe",
+      "item_dc_arcanists_armor",
+      "item_treads_of_ermacor",
+      "item_bloodstone",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_gorgons_gem": [
+      "item_bloodstone",
+      "item_octarine_core",
+      "item_shivas_guard",
+      "item_skadi",
+      "item_dc_trident",
+      "item_dc_spell_prism",
+      "item_dc_apex",
+      "item_ultimate_scepter",
+      "item_kaya_and_sange",
+      "item_wind_waker"
+    ],
+    "item_dark_carnival_relic_overload": [
+      "item_octarine_core",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_skadi",
+      "item_dc_trident",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_kaya_and_sange",
+      "item_yasha_and_kaya",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_arcane_bolt": [
+      "item_dc_trident",
+      "item_dc_apex",
+      "item_shivas_guard",
+      "item_octarine_core",
+      "item_dc_timeless_relic",
+      "item_bloodstone",
+      "item_kaya_and_sange",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_frostbite_skull": [
+      "item_dc_trident",
+      "item_dc_apex",
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_octarine_core",
+      "item_dc_timeless_relic",
+      "item_kaya_and_sange",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_deploy_turrets": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_dc_trident",
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_dc_apex",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_lightning_hands": [
+      "item_dc_trident",
+      "item_mjollnir",
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_yasha_and_kaya",
+      "item_dc_spell_prism",
+      "item_dc_timeless_relic",
+      "item_octarine_core",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_stormcrafters_armor": [
+      "item_dc_trident",
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_dc_arcanists_armor",
+      "item_octarine_core",
+      "item_dc_apex",
       "item_dc_spell_prism",
       "item_dc_timeless_relic"
+    ],
+    "item_dark_carnival_relic_wild_raptors": [
+      "item_dc_giants_ring",
+      "item_treads_of_ermacor",
+      "item_dc_havoc_hammer",
+      "item_dc_apex",
+      "item_satanic",
+      "item_dc_vermillion_robe",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_arcanists_armor",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_admirals_cutlass": [
+      "item_dc_giants_ring",
+      "item_dc_havoc_hammer",
+      "item_treads_of_ermacor",
+      "item_satanic",
+      "item_greater_crit",
+      "item_dc_paladin_sword",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_nishai_totem": [
+      "item_dc_giants_ring",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_dc_havoc_hammer",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_trident",
+      "item_ultimate_scepter",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_sun_beam": [
+      "item_dc_giants_ring",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_dc_trident",
+      "item_bloodstone",
+      "item_dc_timeless_relic",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_supernova": [
+      "item_dc_giants_ring",
+      "item_treads_of_ermacor",
+      "item_dc_havoc_hammer",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_dc_arcanists_armor",
+      "item_dc_apex",
+      "item_satanic",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_veil_of_avernus": [
+      "item_dc_giants_ring",
+      "item_treads_of_ermacor",
+      "item_dc_vermillion_robe",
+      "item_dc_arcanists_armor",
+      "item_dc_minotaur_horn",
+      "item_satanic",
+      "item_skadi",
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_dc_trickster_cloak",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_whirling_death": [
+      "item_shivas_guard",
+      "item_assault",
+      "item_dc_vermillion_robe",
+      "item_dc_arcanists_armor",
+      "item_ristuls_devotion",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_bloodstone",
+      "item_dc_giants_ring"
+    ],
+    "item_dark_carnival_relic_bristleback": [
+      "item_dc_vermillion_robe",
+      "item_dc_giants_ring",
+      "item_dc_arcanists_armor",
+      "item_assault",
+      "item_shivas_guard",
+      "item_dc_paladin_sword",
+      "item_satanic"
+    ],
+    "item_dark_carnival_relic_counter_helix": [
+      "item_dc_giants_ring",
+      "item_dc_vermillion_robe",
+      "item_assault",
+      "item_satanic",
+      "item_dc_paladin_sword",
+      "item_dc_havoc_hammer",
+      "item_skadi",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_dark_rift_scythe": [
+      "item_satanic",
+      "item_assault",
+      "item_greater_crit",
+      "item_dc_paladin_sword",
+      "item_slippers_of_the_abyss",
+      "item_dc_vindicators_axe",
+      "item_dc_trident",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_blade_dance": [
+      "item_butterfly",
+      "item_dc_apex",
+      "item_slippers_of_the_abyss",
+      "item_satanic",
+      "item_skadi",
+      "item_dc_elven_tunic",
+      "item_greater_crit",
+      "item_hydras_breath"
+    ],
+    "item_dark_carnival_relic_spectral_prowlers": [
+      "item_butterfly",
+      "item_slippers_of_the_abyss",
+      "item_dc_force_boots",
+      "item_dc_apex",
+      "item_skadi",
+      "item_wind_waker",
+      "item_dc_trickster_cloak"
+    ],
+    "item_dark_carnival_relic_moon_glaive": [
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_mjollnir",
+      "item_satanic",
+      "item_butterfly",
+      "item_dc_trident",
+      "item_dc_vindicators_axe",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_eldwurms_heart": [
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_satanic",
+      "item_skadi",
+      "item_mjollnir",
+      "item_dc_trident",
+      "item_dc_apex",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_side_gunner": [
+      "item_hydras_breath",
+      "item_greater_crit",
+      "item_mjollnir",
+      "item_satanic",
+      "item_dc_ballista",
+      "item_skadi",
+      "item_dc_trident",
+      "item_dc_vindicators_axe",
+      "item_dc_paladin_sword",
+      "item_dc_apex",
+      "item_assault"
+    ],
+    "item_dark_carnival_relic_kazurai_katana": [
+      "item_hydras_breath",
+      "item_satanic",
+      "item_dc_ballista",
+      "item_butterfly",
+      "item_mjollnir",
+      "item_dc_vindicators_axe",
+      "item_greater_crit"
+    ],
+    "item_dark_carnival_relic_gatling_core": [
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_satanic",
+      "item_mjollnir",
+      "item_dc_trident",
+      "item_dc_apex",
+      "item_dc_vindicators_axe"
+    ],
+    "item_dark_carnival_relic_mark": [
+      "item_hydras_breath",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_satanic",
+      "item_butterfly",
+      "item_dc_vindicators_axe",
+      "item_dc_trident",
+      "item_assault",
+      "item_dc_paladin_sword",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_tag_team": [
+      "item_satanic",
+      "item_assault",
+      "item_dc_vindicators_axe",
+      "item_slippers_of_the_abyss",
+      "item_dc_paladin_sword",
+      "item_greater_crit",
+      "item_mjollnir",
+      "item_hydras_breath"
+    ],
+    "item_dark_carnival_relic_tailwind": [
+      "item_slippers_of_the_abyss",
+      "item_butterfly",
+      "item_hydras_breath",
+      "item_satanic",
+      "item_dc_elven_tunic",
+      "item_dc_force_boots",
+      "item_wind_waker",
+      "item_dc_trickster_cloak",
+      "item_dc_boots_of_bearing",
+      "item_dc_trident"
+    ],
+    "item_dark_carnival_relic_juxtapose": [
+      "item_skadi",
+      "item_butterfly",
+      "item_satanic",
+      "item_assault",
+      "item_dc_giants_ring",
+      "item_manta"
+    ],
+    "item_dark_carnival_relic_gummy_vitamin": [
+      "item_dc_giants_ring",
+      "item_satanic",
+      "item_hydras_breath",
+      "item_treads_of_ermacor",
+      "item_assault",
+      "item_dc_paladin_sword",
+      "item_dc_apex",
+      "item_bloodstone"
+    ],
+    "item_dark_carnival_relic_fatal_bonds": [
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_dc_trident",
+      "item_hydras_breath",
+      "item_dc_timeless_relic",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_caustic_finale": [
+      "item_dc_trident",
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_skadi",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_wisp_spirits": [
+      "item_dc_trident",
+      "item_skadi",
+      "item_ultimate_scepter",
+      "item_dc_apex",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_octarine_core",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_fire_remnant": [
+      "item_dc_apex",
+      "item_dc_trident",
+      "item_bloodstone",
+      "item_dc_force_boots",
+      "item_wind_waker",
+      "item_dc_spell_prism",
+      "item_dc_timeless_relic",
+      "item_shivas_guard"
+    ],
+    "item_dark_carnival_relic_death_ward": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_ultimate_scepter",
+      "item_refresher",
+      "item_bloodstone",
+      "item_dc_timeless_relic",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_curiosity": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_ultimate_scepter"
+    ],
+    "item_dark_carnival_relic_froglings": [
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_guardian_greaves",
+      "item_ultimate_scepter",
+      "item_shivas_guard"
+    ],
+    "item_dark_carnival_relic_trample_hooves": [
+      "item_dc_force_boots",
+      "item_slippers_of_the_abyss",
+      "item_dc_giants_ring",
+      "item_berserkers_sabatons",
+      "item_satanic",
+      "item_wind_waker",
+      "item_dc_trickster_cloak",
+      "item_treads_of_ermacor",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_proximity_mine": [
+      "item_dc_force_boots",
+      "item_slippers_of_the_abyss",
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_wind_waker",
+      "item_dc_trickster_cloak",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_dc_elven_tunic"
+    ],
+    "item_dark_carnival_relic_jaw_of_the_vile": [
+      "item_dc_giants_ring",
+      "item_dc_vermillion_robe",
+      "item_satanic",
+      "item_assault",
+      "item_dc_paladin_sword",
+      "item_bloodstone",
+      "item_dc_apex",
+      "item_treads_of_ermacor"
+    ],
+    "item_dark_carnival_relic_kraken_shell": [
+      "item_dc_vermillion_robe",
+      "item_dc_giants_ring",
+      "item_assault",
+      "item_satanic",
+      "item_dc_arcanists_armor",
+      "item_skadi",
+      "item_dc_paladin_sword",
+      "item_treads_of_ermacor"
+    ],
+    "item_dark_carnival_relic_old_pebble": [
+      "item_assault",
+      "item_dc_vindicators_axe",
+      "item_dc_elven_tunic",
+      "item_slippers_of_the_abyss",
+      "item_satanic",
+      "item_treads_of_ermacor",
+      "item_dc_ballista",
+      "item_greater_crit",
+      "item_dc_apex",
+      "item_shivas_guard",
+      "item_dc_paladin_sword",
+      "item_bloodstone",
+      "item_dc_trident"
+    ],
+    "item_dark_carnival_relic_oyo_malt_draught": [
+      "item_dc_giants_ring",
+      "item_sange_and_yasha",
+      "item_dc_paladin_sword",
+      "item_dc_vermillion_robe",
+      "item_dc_arcanists_armor",
+      "item_satanic",
+      "item_bloodstone",
+      "item_dc_trident",
+      "item_treads_of_ermacor"
+    ],
+    "item_dark_carnival_relic_shadow_wave": [
+      "item_dc_paladin_sword",
+      "item_guardian_greaves",
+      "item_dc_arcanists_armor",
+      "item_dc_vermillion_robe",
+      "item_assault",
+      "item_satanic",
+      "item_bloodstone",
+      "item_dc_spell_prism",
+      "item_wand_of_the_brine",
+      "item_treads_of_ermacor"
+    ],
+    "item_dark_carnival_relic_strygwyrs_tooth": [
+      "item_dc_giants_ring",
+      "item_treads_of_ermacor",
+      "item_bloodstone",
+      "item_dc_spell_prism",
+      "item_satanic",
+      "item_shivas_guard",
+      "item_dc_paladin_sword",
+      "item_dc_apex"
+    ],
+    "item_dark_carnival_relic_healing_hammer": [
+      "item_dc_trident",
+      "item_satanic",
+      "item_hydras_breath",
+      "item_greater_crit",
+      "item_dc_ballista",
+      "item_dc_paladin_sword",
+      "item_dc_apex",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_healing_ward": [
+      "item_dc_giants_ring",
+      "item_dc_paladin_sword",
+      "item_sange_and_yasha",
+      "item_dc_arcanists_armor",
+      "item_satanic",
+      "item_bloodstone",
+      "item_guardian_greaves",
+      "item_wand_of_the_brine",
+      "item_treads_of_ermacor",
+      "item_dc_spell_prism"
+    ],
+    "item_dark_carnival_relic_chaotic_sacrifice": [
+      "item_necronomicon_4",
+      "item_assault",
+      "item_guardian_greaves",
+      "item_shivas_guard",
+      "item_dc_boots_of_bearing",
+      "item_dc_spell_prism",
+      "item_octarine_core",
+      "item_dc_apex",
+      "item_dc_paladin_sword",
+      "item_treads_of_ermacor"
+    ],
+    "item_dark_carnival_relic_holy_persuasion": [
+      "item_necronomicon_4",
+      "item_assault",
+      "item_guardian_greaves",
+      "item_octarine_core",
+      "item_dc_spell_prism",
+      "item_dc_arcanists_armor",
+      "item_dc_vermillion_robe",
+      "item_dc_boots_of_bearing",
+      "item_dc_trickster_cloak",
+      "item_dc_paladin_sword"
+    ],
+    "item_dark_carnival_relic_bone_guard": [
+      "item_necronomicon_4",
+      "item_assault",
+      "item_shivas_guard",
+      "item_dc_spell_prism",
+      "item_dc_apex",
+      "item_treads_of_ermacor",
+      "item_dc_paladin_sword",
+      "item_satanic"
+    ],
+    "item_dark_carnival_relic_riftshadow_crystal": [
+      "item_bloodstone",
+      "item_shivas_guard",
+      "item_assault",
+      "item_dc_arcanists_armor",
+      "item_dc_giants_ring",
+      "item_satanic",
+      "item_hydras_breath",
+      "item_dc_trident",
+      "item_treads_of_ermacor",
+      "item_dc_apex"
     ]
   },
   "universal_meta_souvenirs": {
     "item_dark_carnival_relic_shopkeepers_favor": {
       "pts": 42,
-      "tag": "S+ экономика: 2 бесплатных реролла в каждой лавке без роста цены!"
+      "tag": "S+ экономика: 2 бесплатных реролла в каждой лавке без роста цены!",
+      "tag_en": "S+ Economy: 2 free shop rerolls every shop without price escalation!",
+      "tag_zh_cn": "S+ 经济：每次进店免费刷新 2 次且不涨价！",
+      "tag_zh_tw": "S+ 經濟：每次進店免費重骰 2 次且不漲價！"
     },
     "item_dark_carnival_relic_aggrons_lucky_tibia": {
       "pts": 40,
-      "tag": "S+ N5-мета: 25% шанс мгновенно откатить любой скилл!"
+      "tag": "S+ N5-мета: 25% шанс мгновенно откатить любой скилл!",
+      "tag_en": "S+ N5 Meta: 25% chance to instantly reset any cast ability's cooldown!",
+      "tag_zh_cn": "S+ N5 热门：施法后有 25% 几率立刻刷新冷却！",
+      "tag_zh_tw": "S+ N5 熱門：施法後有 25% 機率立刻重置冷卻！"
     },
     "item_dark_carnival_relic_riftshadow_crystal": {
       "pts": 40,
-      "tag": "S+ имба: клон со всеми твоими предметами и сувенирами!"
+      "tag": "S+ имба: клон со всеми твоими предметами и сувенирами!",
+      "tag_en": "S+ Broken: spawns a clone carrying all your items and souvenirs!",
+      "tag_zh_cn": "S+ 逆天：召唤一个继承全部装备与纪念品的复制体！",
+      "tag_zh_tw": "S+ 逆天：召喚一個繼承全部裝備與紀念品的複製體！"
     },
     "item_dark_carnival_relic_nishai_totem": {
       "pts": 38,
-      "tag": "S+ N5-мета (NGA): стан в 350 AoE с каждого каста + трупы отлетают и станят волну!"
+      "tag": "S+ N5-мета (NGA): стан в 350 AoE с каждого каста + трупы отлетают и станят волну!",
+      "tag_en": "S+ N5 Meta (NGA): 350 AoE stun on every cast + corpses fly out and stun waves!",
+      "tag_zh_cn": "S+ N5 热门 (NGA)：每次施法 350 范围眩晕 + 尸体击飞眩晕敌群！",
+      "tag_zh_tw": "S+ N5 熱門 (NGA)：每次施法 350 範圍暈眩 + 屍體擊飛暈眩敵群！"
     },
     "item_dark_carnival_relic_goblins_greed": {
       "pts": 36,
-      "tag": "S+ экономика: каждый убитый крип сыплет золото — огромный перефарм!"
+      "tag": "S+ экономика: каждый убитый крип сыплет золото — огромный перефарм!",
+      "tag_en": "S+ Economy: every killed creep showers bonus gold — massive out-farm!",
+      "tag_zh_cn": "S+ 经济：每次击杀小兵额外掉落金钱——经济碾压！",
+      "tag_zh_tw": "S+ 經濟：每次擊殺小兵額外掉落金錢——經濟碾壓！"
     },
     "item_dark_carnival_relic_veil_of_avernus": {
       "pts": 36,
-      "tag": "S+ N5-выживание: 20% макс. HP в щит от всего урона + сильный диспел каждые 22с!"
+      "tag": "S+ N5-выживание: 20% макс. HP в щит от всего урона + сильный диспел каждые 22с!",
+      "tag_en": "S+ N5 Survival: 20% max HP all-damage barrier + strong dispel every 22s!",
+      "tag_zh_cn": "S+ N5 生存：每 22 秒提供 20% 最大生命全伤害护盾 + 强驱散！",
+      "tag_zh_tw": "S+ N5 生存：每 22 秒提供 20% 最大生命全傷害護盾 + 強驅散！"
     },
     "item_dark_carnival_relic_caustic_finale": {
       "pts": 36,
-      "tag": "S+ N5-клир (NGA): враги под дебаффом взрываются при смерти — стирает комнаты!"
+      "tag": "S+ N5-клир (NGA): враги под дебаффом взрываются при смерти — стирает комнаты!",
+      "tag_en": "S+ N5 Clear (NGA): debuffed enemies explode on death — deletes entire rooms!",
+      "tag_zh_cn": "S+ N5 清场 (NGA)：带负面效果的敌人死亡爆炸——瞬间清屏！",
+      "tag_zh_tw": "S+ N5 清場 (NGA)：帶負面效果的敵人死亡爆炸——瞬間清屏！"
     },
     "item_dark_carnival_relic_supernova": {
       "pts": 34,
-      "tag": "S-тир сейв: воскрешение после смерти (как второй Аегис)!"
+      "tag": "S-тир сейв: воскрешение после смерти (как второй Аегис)!",
+      "tag_en": "S-Tier Save: automatic resurrection on death (like a free Aegis)!",
+      "tag_zh_cn": "S 级保命：死亡时触发重生（相当于额外不朽盾）！",
+      "tag_zh_tw": "S 級保命：死亡時觸發重生（相當於額外不朽盾）！"
     },
     "item_dark_carnival_relic_jaw_of_the_vile": {
       "pts": 34,
-      "tag": "S-тир выживание: 18% вампиризм + бесконечный стак макс. HP за убийства!"
+      "tag": "S-тир выживание: 18% вампиризм + бесконечный стак макс. HP за убийства!",
+      "tag_en": "S-Tier Survival: 18% lifesteal + infinite max HP stacking from kills!",
+      "tag_zh_cn": "S 级生存：18% 吸血 + 击杀无限叠加最大生命值！",
+      "tag_zh_tw": "S 級生存：18% 吸血 + 擊殺無限疊加最大生命值！"
     },
     "item_dark_carnival_relic_curiosity": {
       "pts": 34,
-      "tag": "S-тир скейл: бесконечный стак AoE, урона и длительности с каждого Капитана!"
+      "tag": "S-тир скейл: бесконечный стак AoE, урона и длительности с каждого Капитана!",
+      "tag_en": "S-Tier Scaling: infinite AoE, damage & duration stacks from every Captain!",
+      "tag_zh_cn": "S 级成长：击杀队长无限叠加范围、攻击力与状态持续时间！",
+      "tag_zh_tw": "S 級成長：擊殺隊長無限疊加範圍、攻擊力與狀態持續時間！"
     },
     "item_dark_carnival_relic_strygwyrs_tooth": {
       "pts": 30,
-      "tag": "S-тир сустейн: хилит 1% макс. HP за каждое убийство + авто Blood Rite!"
+      "tag": "S-тир сустейн: хилит 1% макс. HP за каждое убийство + авто Blood Rite!",
+      "tag_en": "S-Tier Sustain: heals 1% max HP per kill + auto Blood Rite procs!",
+      "tag_zh_cn": "S 级续航：每次击杀回复 1% 最大生命 + 自动触发血祭！",
+      "tag_zh_tw": "S 級續航：每次擊殺回復 1% 最大生命 + 自動觸發血祭！"
     },
     "item_dark_carnival_relic_unicycle": {
       "pts": 28,
-      "tag": "S-тир кайт: постоянная мобильность на боссе Кольяччи (можно бить и кастить)!"
+      "tag": "S-тир кайт: постоянная мобильность на боссе Кольяччи (можно бить и кастить)!",
+      "tag_en": "S-Tier Kite: non-stop mobility on Cogliacci while still attacking and casting!",
+      "tag_zh_cn": "S 级风筝：打科里奥克奇全程高机动，同时可正常普攻和施法！",
+      "tag_zh_tw": "S 級風箏：打齒輪里亞奇全程高機動，同時可正常普攻和施法！"
     },
     "item_dark_carnival_relic_clasureme_cloak": {
       "pts": 28,
-      "tag": "S-тир сейв: 20% шанс на 1.5с неуязвимости и 1000 MS при ударе!"
+      "tag": "S-тир сейв: 20% шанс на 1.5с неуязвимости и 1000 MS при ударе!",
+      "tag_en": "S-Tier Save: 20% chance on hit for 1.5s invulnerability and 1000 MS!",
+      "tag_zh_cn": "S 级保命：受击 20% 几率获得 1.5 秒无敌与 1000 移速！",
+      "tag_zh_tw": "S 級保命：受擊 20% 機率獲得 1.5 秒無敵與 1000 移速！"
     },
     "item_dark_carnival_relic_whirling_death": {
       "pts": 28,
-      "tag": "А+ N5-клир (NGA): чистый AoE-урон и срез атрибутов с каждого каста!"
+      "tag": "А+ N5-клир (NGA): чистый AoE-урон и срез атрибутов с каждого каста!",
+      "tag_en": "A+ N5 Clear (NGA): pure AoE damage + attribute reduction on every cast!",
+      "tag_zh_cn": "A+ N5 清场 (NGA)：每次施法触发范围纯粹伤害并削减敌人属性！",
+      "tag_zh_tw": "A+ N5 清場 (NGA)：每次施法觸發範圍純粹傷害並削減敵人屬性！"
     },
     "item_dark_carnival_relic_frostbite_skull": {
       "pts": 28,
-      "tag": "А+ N5-контроль: стакающийся слоу и маг-урон со всех скиллов!"
+      "tag": "А+ N5-контроль: стакающийся слоу и маг-урон со всех скиллов!",
+      "tag_en": "A+ N5 Control: stacking slow and magic DoT from all spells!",
+      "tag_zh_cn": "A+ N5 控制：所有技能附加可叠加的减速与魔法持续伤害！",
+      "tag_zh_tw": "A+ N5 控制：所有技能附加可疊加的緩速與魔法持續傷害！"
     },
     "item_dark_carnival_relic_kraken_shell": {
       "pts": 26,
-      "tag": "А-тир танк: блок урона + сильный диспел каждые 600 урона + стаки с капитанов!"
+      "tag": "А-тир танк: блок урона + сильный диспел каждые 600 урона + стаки с капитанов!",
+      "tag_en": "A-Tier Tank: damage block + strong dispel every 600 damage + Captain stacks!",
+      "tag_zh_cn": "A 级坦克：格挡伤害 + 每承受 600 伤害强驱散 + 击杀队长叠层！",
+      "tag_zh_tw": "A 級坦克：格擋傷害 + 每承受 600 傷害強驅散 + 擊殺隊長疊層！"
     },
     "item_dark_carnival_relic_bristleback": {
       "pts": 26,
-      "tag": "А-тир танк: –25% урона со спины и автоматические иглы!"
+      "tag": "А-тир танк: –25% урона со спины и автоматические иглы!",
+      "tag_en": "A-Tier Tank: -25% rear damage taken and automatic Quill Sprays!",
+      "tag_zh_cn": "A 级坦克：背后减伤 25% 并自动发射刺针扫射！",
+      "tag_zh_tw": "A 級坦克：背後減傷 25% 並自動發射刺針掃射！"
     },
     "item_dark_carnival_relic_trample_hooves": {
       "pts": 26,
-      "tag": "А-тир клир: постоянный AoE-урон вокруг тебя просто при беге!"
+      "tag": "А-тир клир: постоянный AoE-урон вокруг тебя просто при беге!",
+      "tag_en": "A-Tier Clear: constant AoE damage around you just by moving!",
+      "tag_zh_cn": "A 级清场：只需移动就能持续对周围敌人造成范围伤害！",
+      "tag_zh_tw": "A 級清場：只需移動就能持續對周圍敵人造成範圍傷害！"
     },
     "item_dark_carnival_relic_old_pebble": {
       "pts": 24,
-      "tag": "А-тир скейл: навсегда +1 броня, +20 урона и +4 MS после каждого зала!"
+      "tag": "А-тир скейл: навсегда +1 броня, +20 урона и +4 MS после каждого зала!",
+      "tag_en": "A-Tier Scaling: permanent +1 armor, +20 damage & +4 MS after every room!",
+      "tag_zh_cn": "A 级成长：每过一关永久 +1 护甲、+20 攻击力、+4 移速！",
+      "tag_zh_tw": "A 級成長：每過一關永久 +1 護甲、+20 攻擊力、+4 移速！"
     },
     "item_dark_carnival_relic_stormcrafters_armor": {
       "pts": 24,
-      "tag": "А-тир анти-бёрст: отталкивает врагов и даёт неуязвимость при сильном ударе!"
+      "tag": "А-тир анти-бёрст: отталкивает врагов и даёт неуязвимость при сильном ударе!",
+      "tag_en": "A-Tier Anti-Burst: knocks enemies back and grants brief invulnerability on heavy hits!",
+      "tag_zh_cn": "A 级防秒：受到高额伤害时击退敌人并短暂无敌！",
+      "tag_zh_tw": "A 級防秒：受到高額傷害時擊退敵人並短暫無敵！"
     },
     "item_dark_carnival_relic_fatal_bonds": {
       "pts": 26,
-      "tag": "А+ АоЕ: связывает врагов и переносит урон по всей волне!"
+      "tag": "А+ АоЕ: связывает врагов и переносит урон по всей волне!",
+      "tag_en": "A+ AoE: links debuffed enemies and shares damage across the whole wave!",
+      "tag_zh_cn": "A+ 范围伤害：链接带负面效果的敌人，全波怪共享伤害！",
+      "tag_zh_tw": "A+ 範圍傷害：連結帶負面效果的敵人，全波怪共享傷害！"
     },
     "item_dark_carnival_relic_eldwurms_heart": {
       "pts": 24,
-      "tag": "А-тир сплеш: форма дракона с дальностью и АоЕ-сплешем!"
+      "tag": "А-тир сплеш: форма дракона с дальностью и АоЕ-сплешем!",
+      "tag_en": "A-Tier Splash: Elder Dragon Form with bonus range and AoE splash attacks!",
+      "tag_zh_cn": "A 级溅射：变身古龙形态，获得射程与范围溅射攻击！",
+      "tag_zh_tw": "A 級濺射：變身古龍形態，獲得射程與範圍濺射攻擊！"
     },
     "item_dark_carnival_relic_moon_glaive": {
       "pts": 24,
-      "tag": "А-тир зачистка: 3 отскока атак по всей волне!"
+      "tag": "А-тир зачистка: 3 отскока атак по всей волне!",
+      "tag_en": "A-Tier Waveclear: attacks bounce 3 times across the entire wave!",
+      "tag_zh_cn": "A 级清兵：普攻在敌群间弹射 3 次，清场极快！",
+      "tag_zh_tw": "A 級清兵：普攻在敵群間彈射 3 次，清場極快！"
     },
     "item_dark_carnival_relic_side_gunner": {
       "pts": 22,
-      "tag": "А-тир ДПС: авто-турель стреляет твоими атаками каждые 1.5с!"
+      "tag": "А-тир ДПС: авто-турель стреляет твоими атаками каждые 1.5с!",
+      "tag_en": "A-Tier DPS: auto-turret fires your attacks every 1.5s!",
+      "tag_zh_cn": "A 级输出：自动炮台每 1.5 秒附带你的攻击特效开火一次！",
+      "tag_zh_tw": "A 級輸出：自動砲台每 1.5 秒附帶你的攻擊特效開火一次！"
     },
     "item_dark_carnival_relic_dark_rift_scythe": {
       "pts": 22,
-      "tag": "А-тир клив: растущий клив за каждое убийство!"
+      "tag": "А-тир клив: растущий клив за каждое убийство!",
+      "tag_en": "A-Tier Cleave: growing cleave radius with every kill!",
+      "tag_zh_cn": "A 级分裂：每次击杀都会扩大攻击分裂范围！",
+      "tag_zh_tw": "A 級分裂：每次擊殺都會擴大攻擊分裂範圍！"
     },
     "item_dark_carnival_relic_counter_helix": {
       "pts": 22,
-      "tag": "А-тир АоЕ: чистый урон крутилкой каждые 5 ударов!"
+      "tag": "А-тир АоЕ: чистый урон крутилкой каждые 5 ударов!",
+      "tag_en": "A-Tier AoE: pure damage spin every 5 attacks dealt or taken!",
+      "tag_zh_cn": "A 级范围伤害：每攻击或受击 5 次触发纯粹伤害反击螺旋！",
+      "tag_zh_tw": "A 級範圍傷害：每攻擊或受擊 5 次觸發純粹傷害反擊螺旋！"
     },
     "item_dark_carnival_relic_gorgons_gem": {
       "pts": 24,
-      "tag": "А-тир мана-щит: весь урон уходит в ману + отхил маны со скиллов!"
+      "tag": "А-тир мана-щит: весь урон уходит в ману + отхил маны со скиллов!",
+      "tag_en": "A-Tier Mana Shield: absorbs damage with mana + restores mana on spell casts!",
+      "tag_zh_cn": "A 级魔法盾：用魔法值吸收伤害 + 施法回复魔法！",
+      "tag_zh_tw": "A 級魔法盾：用魔力值吸收傷害 + 施法回復魔力！"
     }
   },
   "hero_profiles": {
@@ -846,343 +2450,529 @@
       "dps": 2,
       "aoe": 2,
       "support": 1,
-      "role": "Фронт / Дуэлянт"
+      "role": "Фронт / Дуэлянт",
+      "role_en": "Frontline / Duelist",
+      "role_zh_cn": "前排 / 决斗战士",
+      "role_zh_tw": "前排 / 決鬥戰士"
     },
     "axe": {
       "tank": 3,
       "dps": 1,
       "aoe": 3,
       "support": 0,
-      "role": "Танк / АоЕ-фронт"
+      "role": "Танк / АоЕ-фронт",
+      "role_en": "Tank / AoE Frontline",
+      "role_zh_cn": "坦克 / 范围前排",
+      "role_zh_tw": "坦克 / 範圍前排"
     },
     "mars": {
       "tank": 3,
       "dps": 1,
       "aoe": 2,
       "support": 1,
-      "role": "Танк / Контроль"
+      "role": "Танк / Контроль",
+      "role_en": "Tank / Crowd Control",
+      "role_zh_cn": "坦克 / 团控",
+      "role_zh_tw": "坦克 / 團控"
     },
     "kunkka": {
       "tank": 3,
       "dps": 2,
       "aoe": 3,
       "support": 1,
-      "role": "Танк / АоЕ-клив"
+      "role": "Танк / АоЕ-клив",
+      "role_en": "Tank / AoE Cleave",
+      "role_zh_cn": "坦克 / 范围分裂",
+      "role_zh_tw": "坦克 / 範圍分裂"
     },
     "shredder": {
       "tank": 3,
       "dps": 2,
       "aoe": 3,
       "support": 0,
-      "role": "Танк / Чистый АоЕ"
+      "role": "Танк / Чистый АоЕ",
+      "role_en": "Tank / Pure AoE",
+      "role_zh_cn": "坦克 / 纯粹范围伤害",
+      "role_zh_tw": "坦克 / 純粹範圍傷害"
     },
     "spirit_breaker": {
       "tank": 3,
       "dps": 2,
       "aoe": 2,
       "support": 1,
-      "role": "Фронт / Стан"
+      "role": "Фронт / Стан",
+      "role_en": "Frontline / Stun",
+      "role_zh_cn": "前排 / 强控",
+      "role_zh_tw": "前排 / 強控"
     },
     "largo": {
       "tank": 2,
       "dps": 1,
       "aoe": 2,
       "support": 3,
-      "role": "Фронт / Саппорт-баф"
+      "role": "Фронт / Саппорт-баф",
+      "role_en": "Frontline / Support Buff",
+      "role_zh_cn": "前排 / 团队增益辅助",
+      "role_zh_tw": "前排 / 團隊增益輔助"
     },
     "dark_seer": {
       "tank": 2,
       "dps": 1,
       "aoe": 3,
       "support": 2,
-      "role": "Фронт / АоЕ-ауры"
+      "role": "Фронт / АоЕ-ауры",
+      "role_en": "Frontline / AoE Auras",
+      "role_zh_cn": "前排 / 范围光环",
+      "role_zh_tw": "前排 / 範圍光環"
     },
     "ursa": {
       "tank": 2,
       "dps": 3,
       "aoe": 1,
       "support": 0,
-      "role": "Брузер / Урон по боссу"
+      "role": "Брузер / Урон по боссу",
+      "role_en": "Bruiser / Boss Shredder",
+      "role_zh_cn": "战士 / 首领杀手",
+      "role_zh_tw": "戰士 / 首領殺手"
     },
     "troll_warlord": {
       "tank": 2,
       "dps": 3,
       "aoe": 1,
       "support": 0,
-      "role": "Брузер / ДПС по боссу"
+      "role": "Брузер / ДПС по боссу",
+      "role_en": "Bruiser / Boss DPS",
+      "role_zh_cn": "战士 / 首领物理核心",
+      "role_zh_tw": "戰士 / 首領物理核心"
     },
     "marci": {
       "tank": 2,
       "dps": 3,
       "aoe": 1,
       "support": 2,
-      "role": "Брузер / Баф и урон"
+      "role": "Брузер / Баф и урон",
+      "role_en": "Bruiser / Buff & DPS",
+      "role_zh_cn": "战士 / 增益与输出",
+      "role_zh_tw": "戰士 / 增益與輸出"
     },
     "kez": {
       "tank": 1,
       "dps": 3,
       "aoe": 2,
       "support": 0,
-      "role": "Ближний ДПС"
+      "role": "Ближний ДПС",
+      "role_en": "Melee DPS",
+      "role_zh_cn": "近战物理核心",
+      "role_zh_tw": "近戰物理核心"
     },
     "void_spirit": {
       "tank": 1,
       "dps": 2,
       "aoe": 3,
       "support": 0,
-      "role": "Мобильный АоЕ-маг"
+      "role": "Мобильный АоЕ-маг",
+      "role_en": "Mobile AoE Caster",
+      "role_zh_cn": "高机动范围法师",
+      "role_zh_tw": "高機動範圍法師"
     },
     "snapfire": {
       "tank": 1,
       "dps": 2,
       "aoe": 3,
       "support": 2,
-      "role": "АоЕ-урон / Поддержка"
+      "role": "АоЕ-урон / Поддержка",
+      "role_en": "AoE Damage / Support",
+      "role_zh_cn": "范围输出 / 辅助",
+      "role_zh_tw": "範圍輸出 / 輔助"
     },
     "windrunner": {
       "tank": 1,
       "dps": 3,
       "aoe": 1,
       "support": 0,
-      "role": "Физ-ДПС по боссу"
+      "role": "Физ-ДПС по боссу",
+      "role_en": "Physical Boss DPS",
+      "role_zh_cn": "单体物理首领杀手",
+      "role_zh_tw": "單體物理首領殺手"
     },
     "sniper": {
       "tank": 0,
       "dps": 3,
       "aoe": 2,
       "support": 0,
-      "role": "Дальний ДПС"
+      "role": "Дальний ДПС",
+      "role_en": "Ranged DPS",
+      "role_zh_cn": "远程物理输出",
+      "role_zh_tw": "遠程物理輸出"
     },
     "lina": {
       "tank": 0,
       "dps": 3,
       "aoe": 3,
       "support": 0,
-      "role": "Маг/Физ ДПС + АоЕ"
+      "role": "Маг/Физ ДПС + АоЕ",
+      "role_en": "Magic/Phys DPS + AoE",
+      "role_zh_cn": "法物双修 / 范围清场",
+      "role_zh_tw": "法物雙修 / 範圍清場"
     },
     "gyrocopter": {
       "tank": 0,
       "dps": 3,
       "aoe": 3,
       "support": 0,
-      "role": "АоЕ-кэрри"
+      "role": "АоЕ-кэрри",
+      "role_en": "AoE Carry",
+      "role_zh_cn": "范围核心输出",
+      "role_zh_tw": "範圍核心輸出"
     },
     "muerta": {
       "tank": 0,
       "dps": 3,
       "aoe": 2,
       "support": 0,
-      "role": "Маг-крит ДПС"
+      "role": "Маг-крит ДПС",
+      "role_en": "Magic Crit DPS",
+      "role_zh_cn": "法术暴击核心",
+      "role_zh_tw": "法術暴擊核心"
     },
     "arc_warden": {
       "tank": 0,
       "dps": 3,
       "aoe": 2,
       "support": 1,
-      "role": "ДПС / Бабл-сейв"
+      "role": "ДПС / Бабл-сейв",
+      "role_en": "DPS / Bubble Save",
+      "role_zh_cn": "双倍输出 / 磁场保命",
+      "role_zh_tw": "雙倍輸出 / 磁場保命"
     },
     "hoodwink": {
       "tank": 0,
       "dps": 2,
       "aoe": 3,
       "support": 1,
-      "role": "АоЕ-прокаст / Стан"
+      "role": "АоЕ-прокаст / Стан",
+      "role_en": "AoE Nuke / Stun",
+      "role_zh_cn": "范围爆发 / 控制",
+      "role_zh_tw": "範圍爆發 / 控制"
     },
     "mirana": {
       "tank": 0,
       "dps": 2,
       "aoe": 2,
       "support": 1,
-      "role": "ДПС / Мобильность"
+      "role": "ДПС / Мобильность",
+      "role_en": "DPS / Mobility",
+      "role_zh_cn": "输出 / 高机动",
+      "role_zh_tw": "輸出 / 高機動"
     },
     "invoker": {
       "tank": 0,
       "dps": 2,
       "aoe": 3,
       "support": 2,
-      "role": "АоЕ-маг / Бафы"
+      "role": "АоЕ-маг / Бафы",
+      "role_en": "AoE Caster / Buffs",
+      "role_zh_cn": "范围法师 / 团队增益",
+      "role_zh_tw": "範圍法師 / 團隊增益"
     },
     "venomancer": {
       "tank": 0,
       "dps": 2,
       "aoe": 3,
       "support": 1,
-      "role": "ДоТ / АоЕ-зачистка"
+      "role": "ДоТ / АоЕ-зачистка",
+      "role_en": "DoT / AoE Waveclear",
+      "role_zh_cn": "持续毒伤 / 范围清场",
+      "role_zh_tw": "持續毒傷 / 範圍清場"
     },
     "techies": {
       "tank": 0,
       "dps": 2,
       "aoe": 3,
       "support": 1,
-      "role": "Взрывной АоЕ"
+      "role": "Взрывной АоЕ",
+      "role_en": "Explosive AoE",
+      "role_zh_cn": "爆破范围输出",
+      "role_zh_tw": "爆破範圍輸出"
     },
     "crystal_maiden": {
       "tank": 0,
       "dps": 1,
       "aoe": 3,
       "support": 3,
-      "role": "Саппорт / Мана и АоЕ"
+      "role": "Саппорт / Мана и АоЕ",
+      "role_en": "Support / Mana & AoE",
+      "role_zh_cn": "辅助 / 回蓝与范围伤害",
+      "role_zh_tw": "輔助 / 回魔與範圍傷害"
     },
     "keeper_of_the_light": {
       "tank": 0,
       "dps": 1,
       "aoe": 3,
       "support": 3,
-      "role": "Саппорт / КДР и хил"
+      "role": "Саппорт / КДР и хил",
+      "role_en": "Support / CDR & Heal",
+      "role_zh_cn": "辅助 / 减冷却与治疗",
+      "role_zh_tw": "輔助 / 減冷卻與治療"
     },
     "dazzle": {
       "tank": 0,
       "dps": 1,
       "aoe": 1,
       "support": 3,
-      "role": "Саппорт / Хил и сейв"
+      "role": "Саппорт / Хил и сейв",
+      "role_en": "Support / Heal & Save",
+      "role_zh_cn": "辅助 / 治疗与救人",
+      "role_zh_tw": "輔助 / 治療與救人"
     },
     "oracle": {
       "tank": 0,
       "dps": 1,
       "aoe": 1,
       "support": 3,
-      "role": "Саппорт / Сейв и хил"
+      "role": "Саппорт / Сейв и хил",
+      "role_en": "Support / Save & Heal",
+      "role_zh_cn": "辅助 / 保命与治疗",
+      "role_zh_tw": "輔助 / 保命與治療"
     },
     "bex": {
       "tank": 2,
       "dps": 2,
       "aoe": 3,
       "support": 2,
-      "role": "АоЕ-кастер / Фронт-ужас"
+      "role": "АоЕ-кастер / Фронт-ужас",
+      "role_en": "AoE Caster / Eldritch Tank",
+      "role_zh_cn": "范围法师 / 邪异前排",
+      "role_zh_tw": "範圍法師 / 異界前排"
     },
     "dawnbreaker": {
       "tank": 3,
       "dps": 2,
       "aoe": 3,
       "support": 2,
-      "role": "Танк / АоЕ-брузер и хил"
+      "role": "Танк / АоЕ-брузер и хил",
+      "role_en": "Tank / AoE Bruiser & Heal",
+      "role_zh_cn": "坦克 / 范围战士与群疗",
+      "role_zh_tw": "坦克 / 範圍戰士與群療"
     }
   },
   "hero_meta_tier": {
     "largo": {
       "label": "T0 · 71.6% WR",
-      "score": 22
+      "score": 22,
+      "label_en": "T0 · 71.6% WR",
+      "label_zh_cn": "T0 · 71.6% WR",
+      "label_zh_tw": "T0 · 71.6% WR"
     },
     "legion_commander": {
       "label": "T0 · 68.4% WR",
-      "score": 20
+      "score": 20,
+      "label_en": "T0 · 68.4% WR",
+      "label_zh_cn": "T0 · 68.4% WR",
+      "label_zh_tw": "T0 · 68.4% WR"
     },
     "gyrocopter": {
       "label": "S-тир · 64.3% WR",
-      "score": 18
+      "score": 18,
+      "label_en": "S-Tier · 64.3% WR",
+      "label_zh_cn": "S级 · 64.3% WR",
+      "label_zh_tw": "S級 · 64.3% WR"
     },
     "lina": {
       "label": "S-тир · 64.0% WR",
-      "score": 18
+      "score": 18,
+      "label_en": "S-Tier · 64.0% WR",
+      "label_zh_cn": "S级 · 64.0% WR",
+      "label_zh_tw": "S級 · 64.0% WR"
     },
     "kunkka": {
       "label": "S-тир · 63.3% WR",
-      "score": 17
+      "score": 17,
+      "label_en": "S-Tier · 63.3% WR",
+      "label_zh_cn": "S级 · 63.3% WR",
+      "label_zh_tw": "S級 · 63.3% WR"
     },
     "venomancer": {
       "label": "S-тир · 61.5% WR",
-      "score": 17
+      "score": 17,
+      "label_en": "S-Tier · 61.5% WR",
+      "label_zh_cn": "S级 · 61.5% WR",
+      "label_zh_tw": "S級 · 61.5% WR"
     },
     "hoodwink": {
       "label": "S-тир",
-      "score": 17
+      "score": 17,
+      "label_en": "S-Tier",
+      "label_zh_cn": "S级",
+      "label_zh_tw": "S級"
     },
     "muerta": {
       "label": "S-тир",
-      "score": 16
+      "score": 16,
+      "label_en": "S-Tier",
+      "label_zh_cn": "S级",
+      "label_zh_tw": "S級"
     },
     "dark_seer": {
       "label": "S-тир",
-      "score": 15
+      "score": 15,
+      "label_en": "S-Tier",
+      "label_zh_cn": "S级",
+      "label_zh_tw": "S級"
     },
     "crystal_maiden": {
       "label": "A-тир",
-      "score": 12
+      "score": 12,
+      "label_en": "A-Tier",
+      "label_zh_cn": "A级",
+      "label_zh_tw": "A級"
     },
     "shredder": {
       "label": "A-тир",
-      "score": 11
+      "score": 11,
+      "label_en": "A-Tier",
+      "label_zh_cn": "A级",
+      "label_zh_tw": "A級"
     },
     "techies": {
       "label": "A-тир",
-      "score": 11
+      "score": 11,
+      "label_en": "A-Tier",
+      "label_zh_cn": "A级",
+      "label_zh_tw": "A級"
     },
     "axe": {
       "label": "A-тир",
-      "score": 10
+      "score": 10,
+      "label_en": "A-Tier",
+      "label_zh_cn": "A级",
+      "label_zh_tw": "A級"
     },
     "ursa": {
       "label": "A · Глава 2",
-      "score": 12
+      "score": 12,
+      "label_en": "A · Ch. 2",
+      "label_zh_cn": "A · 第二章",
+      "label_zh_tw": "A · 第二章"
     },
     "dazzle": {
       "label": "A+ · Глава 2",
-      "score": 14
+      "score": 14,
+      "label_en": "A+ · Ch. 2",
+      "label_zh_cn": "A+ · 第二章",
+      "label_zh_tw": "A+ · 第二章"
     },
     "mars": {
       "label": "A+ · Глава 2",
-      "score": 14
+      "score": 14,
+      "label_en": "A+ · Ch. 2",
+      "label_zh_cn": "A+ · 第二章",
+      "label_zh_tw": "A+ · 第二章"
     },
     "troll_warlord": {
       "label": "A-тир",
-      "score": 9
+      "score": 9,
+      "label_en": "A-Tier",
+      "label_zh_cn": "A级",
+      "label_zh_tw": "A級"
     },
     "sniper": {
       "label": "A-тир",
-      "score": 8
+      "score": 8,
+      "label_en": "A-Tier",
+      "label_zh_cn": "A级",
+      "label_zh_tw": "A級"
     },
     "dawnbreaker": {
       "label": "S-тир · Глава 2",
-      "score": 17
+      "score": 17,
+      "label_en": "S-Tier · Ch. 2",
+      "label_zh_cn": "S级 · 第二章",
+      "label_zh_tw": "S級 · 第二章"
     },
     "bex": {
       "label": "S-тир · Новинка",
-      "score": 16
+      "score": 16,
+      "label_en": "S-Tier · New",
+      "label_zh_cn": "S级 · 新英雄",
+      "label_zh_tw": "S級 · 新英雄"
     },
     "invoker": {
       "label": "A+ · Глава 2",
-      "score": 13
+      "score": 13,
+      "label_en": "A+ · Ch. 2",
+      "label_zh_cn": "A+ · 第二章",
+      "label_zh_tw": "A+ · 第二章"
     },
     "windrunner": {
       "label": "A · Глава 2",
-      "score": 12
+      "score": 12,
+      "label_en": "A · Ch. 2",
+      "label_zh_cn": "A · 第二章",
+      "label_zh_tw": "A · 第二章"
     },
     "oracle": {
       "label": "A · Глава 2",
-      "score": 12
+      "score": 12,
+      "label_en": "A · Ch. 2",
+      "label_zh_cn": "A · 第二章",
+      "label_zh_tw": "A · 第二章"
     },
     "keeper_of_the_light": {
       "label": "A · Глава 2",
-      "score": 12
+      "score": 12,
+      "label_en": "A · Ch. 2",
+      "label_zh_cn": "A · 第二章",
+      "label_zh_tw": "A · 第二章"
     },
     "spirit_breaker": {
       "label": "A · Глава 2",
-      "score": 11
+      "score": 11,
+      "label_en": "A · Ch. 2",
+      "label_zh_cn": "A · 第二章",
+      "label_zh_tw": "A · 第二章"
     },
     "arc_warden": {
       "label": "A · Глава 2",
-      "score": 11
+      "score": 11,
+      "label_en": "A · Ch. 2",
+      "label_zh_cn": "A · 第二章",
+      "label_zh_tw": "A · 第二章"
     },
     "marci": {
       "label": "A-тир",
-      "score": 11
+      "score": 11,
+      "label_en": "A-Tier",
+      "label_zh_cn": "A级",
+      "label_zh_tw": "A級"
     },
     "snapfire": {
       "label": "A-тир",
-      "score": 11
+      "score": 11,
+      "label_en": "A-Tier",
+      "label_zh_cn": "A级",
+      "label_zh_tw": "A級"
     },
     "void_spirit": {
       "label": "S-тир (Безумие)",
-      "score": 16
+      "score": 16,
+      "label_en": "S-Tier (Madness)",
+      "label_zh_cn": "S级 (疯狂模式)",
+      "label_zh_tw": "S級 (瘋狂模式)"
     },
     "mirana": {
       "label": "B-тир",
-      "score": 9
+      "score": 9,
+      "label_en": "B-Tier",
+      "label_zh_cn": "B级",
+      "label_zh_tw": "B級"
     },
     "kez": {
       "label": "C-тир",
-      "score": 6
+      "score": 6,
+      "label_en": "C-Tier",
+      "label_zh_cn": "C级",
+      "label_zh_tw": "C級"
     }
   },
   "tank_priority_items": [
@@ -1254,6 +3044,24 @@
         "W": "Мощный хил, диспел и скорость атаки — главный ключ к выживанию!",
         "E": "Постоянные контратаки с вампиризмом в толпе крипов",
         "R": "Усиление команды и урон по боссу — бери сразу по уровню"
+      },
+      "reasons_en": {
+        "Q": "AoE waveclear plus huge barrier and attack speed",
+        "W": "Strong heal, dispel & attack speed — key to surviving!",
+        "E": "Constant lifesteal counter-attacks inside creep waves",
+        "R": "Team buff & boss damage — level immediately"
+      },
+      "reasons_zh_cn": {
+        "Q": "范围清兵 + 高额护盾与攻速加成",
+        "W": "强力治疗、驱散与攻速——核心生存技！",
+        "E": "怪堆中不断触发吸血反击",
+        "R": "团队增益与首领输出——有大点大"
+      },
+      "reasons_zh_tw": {
+        "Q": "範圍清兵 + 高額護盾與攻速加成",
+        "W": "強力治療、驅散與攻速——核心生存技！",
+        "E": "怪堆中不斷觸發吸血反擊",
+        "R": "團隊增益與首領輸出——有大點大"
       }
     },
     "axe": {
@@ -1281,6 +3089,24 @@
         "W": "Дополнительный урон и замедление на боссе",
         "E": "Главный чистый АоЕ-урон по толпам крипов",
         "R": "Добивание капитанов и стак брони"
+      },
+      "reasons_en": {
+        "Q": "Taunts waves and grants huge armor to protect teammates",
+        "W": "Extra damage and slow on bosses",
+        "E": "Primary pure AoE damage against creep waves",
+        "R": "Executes captains and stacks permanent armor"
+      },
+      "reasons_zh_cn": {
+        "Q": "嘲讽怪群并获得高额护甲保护队友",
+        "W": "补充首领伤害与减速",
+        "E": "清怪核心范围纯粹伤害",
+        "R": "斩杀队长并永久叠加护甲"
+      },
+      "reasons_zh_tw": {
+        "Q": "嘲諷怪群並獲得高額護甲保護隊友",
+        "W": "補充首領傷害與緩速",
+        "E": "清怪核心範圍純粹傷害",
+        "R": "斬殺隊長並永久疊加護甲"
       }
     },
     "lina": {
@@ -1309,6 +3135,24 @@
         "W": "АоЕ-стан и урон по группам врагов",
         "E": "Бешеная скорость атаки и передвижения для ДПС",
         "R": "Мощный бёрст по боссам и капитанам"
+      },
+      "reasons_en": {
+        "Q": "Fast waveclear and Fiery Soul stacking",
+        "W": "AoE stun and burst on enemy packs",
+        "E": "Insane attack and movement speed for DPS",
+        "R": "Heavy single-target burst for bosses and captains"
+      },
+      "reasons_zh_cn": {
+        "Q": "快速清波并叠满炽魂层数",
+        "W": "范围眩晕与群伤爆发",
+        "E": "极高攻速与移速核心输出技",
+        "R": "首领与队长高额单体爆发"
+      },
+      "reasons_zh_tw": {
+        "Q": "快速清波並疊滿熾魂層數",
+        "W": "範圍暈眩與群傷爆發",
+        "E": "極高攻速與移速核心輸出技",
+        "R": "首領與隊長高額單體爆發"
       }
     },
     "sniper": {
@@ -1337,6 +3181,24 @@
         "W": "Постоянный прок урона по боссам и отталкивание",
         "E": "Дальность атаки и гарантированные хедшоты",
         "R": "Снайперский крит по элитникам и боссу"
+      },
+      "reasons_en": {
+        "Q": "AoE damage and slow across whole creep waves",
+        "W": "Consistent boss damage procs and knockback",
+        "E": "Attack range and guaranteed Headshots",
+        "R": "High-crit snipe on elites and bosses"
+      },
+      "reasons_zh_cn": {
+        "Q": "大范围持续伤害与减速清兵",
+        "W": "稳定触发首领额外伤害与击退",
+        "E": "射程加成与必中爆头",
+        "R": "远距离暴击点杀精英与首领"
+      },
+      "reasons_zh_tw": {
+        "Q": "大範圍持續傷害與緩速清兵",
+        "W": "穩定觸發首領額外傷害與擊退",
+        "E": "射程加成與必中爆頭",
+        "R": "遠距離暴擊點殺精英與首領"
       }
     },
     "kunkka": {
@@ -1365,6 +3227,24 @@
         "W": "Огромный клив по всей волне за один удар",
         "E": "Контроль и возврат позиции",
         "R": "Корабль даёт 40% снижения урона всей команде!"
+      },
+      "reasons_en": {
+        "Q": "AoE knock-up to interrupt boss casts",
+        "W": "Massive wave-clearing cleave in one hit",
+        "E": "Control and position recall",
+        "R": "Ghostship gives 40% damage reduction to the whole team!"
+      },
+      "reasons_zh_cn": {
+        "Q": "范围击飞并打断首领施法",
+        "W": "一刀超高范围分裂清光全波",
+        "E": "控制与位置拉回",
+        "R": "幽灵船为全队提供 40% 减伤！"
+      },
+      "reasons_zh_tw": {
+        "Q": "範圍擊飛並打斷首領施法",
+        "W": "一刀超高範圍分裂清光全波",
+        "E": "控制與位置拉回",
+        "R": "幽靈船為全隊提供 40% 減傷！"
       }
     },
     "mars": {
@@ -1393,6 +3273,24 @@
         "W": "Главный АоЕ-крит и вампиризм по толпе",
         "E": "Снижение входящего физ-урона спереди",
         "R": "Арена изолирует волну и даёт время команде"
+      },
+      "reasons_en": {
+        "Q": "Stuns captains and controls waves",
+        "W": "Main AoE crit and lifesteal cleave in crowds",
+        "E": "Front physical damage reduction",
+        "R": "Arena isolates waves and buys time for the team"
+      },
+      "reasons_zh_cn": {
+        "Q": "眩晕队长并控制怪群",
+        "W": "怪堆中核心范围暴击与吸血",
+        "E": "正面大幅物理减伤",
+        "R": "竞技场分割怪群为队友争取空间"
+      },
+      "reasons_zh_tw": {
+        "Q": "暈眩隊長並控制怪群",
+        "W": "怪堆中核心範圍暴擊與吸血",
+        "E": "正面大幅物理減傷",
+        "R": "競技場分割怪群為隊友爭取空間"
       }
     },
     "shredder": {
@@ -1421,6 +3319,24 @@
         "W": "Чистый урон и мобильность сквозь волны",
         "E": "Огромная броня и реген HP — неубиваемый фронт",
         "R": "Постоянный чистый АоЕ-урон и замедление"
+      },
+      "reasons_en": {
+        "Q": "Pure AoE damage and attribute reduction",
+        "W": "Pure damage and mobility through waves",
+        "E": "Massive armor and HP regen — unkillable frontline",
+        "R": "Sustained pure AoE damage and slow"
+      },
+      "reasons_zh_cn": {
+        "Q": "范围纯粹伤害并削减主属性",
+        "W": "纯粹伤害兼穿怪高机动",
+        "E": "超高护甲与回血——不死前排",
+        "R": "持续范围纯粹伤害与减速"
+      },
+      "reasons_zh_tw": {
+        "Q": "範圍純粹傷害並削減主屬性",
+        "W": "純粹傷害兼穿怪高機動",
+        "E": "超高護甲與回血——不死前排",
+        "R": "持續範圍純粹傷害與緩速"
       }
     },
     "ursa": {
@@ -1449,6 +3365,24 @@
         "W": "Мгновенная серия атак для стака Fury Swipes",
         "E": "Главный скейл урона по боссам — качай первым",
         "R": "80% снижения урона — танкует удары босса"
+      },
+      "reasons_en": {
+        "Q": "AoE slow and positional hop",
+        "W": "Instant burst of attacks to stack Fury Swipes",
+        "E": "Primary boss damage scaling — max first",
+        "R": "80% damage reduction to tank boss hits"
+      },
+      "reasons_zh_cn": {
+        "Q": "范围减速与小位移调整站位",
+        "W": "瞬间高频攻击快速叠怒意狂击",
+        "E": "打首领核心成长伤害——主升",
+        "R": "80% 减伤硬吃首领重击"
+      },
+      "reasons_zh_tw": {
+        "Q": "範圍緩速與小位移調整站位",
+        "W": "瞬間高頻攻擊快速疊怒意狂擊",
+        "E": "打首領核心成長傷害——主升",
+        "R": "80% 減傷硬吃首領重擊"
       }
     },
     "troll_warlord": {
@@ -1477,6 +3411,24 @@
         "W": "АоЕ-урон и промахи врагов — отлично для выживания",
         "E": "Бесконечный разгон скорости атаки по боссу",
         "R": "Бессмертие и огромный вампиризм в критический момент"
+      },
+      "reasons_en": {
+        "Q": "Stance toggle, bonus armor and ensnare",
+        "W": "AoE damage and enemy miss chance for survival",
+        "E": "Infinite attack speed ramp on bosses",
+        "R": "Unkillable window + huge lifesteal in clutch moments"
+      },
+      "reasons_zh_cn": {
+        "Q": "切换形态提供护甲与缠绕",
+        "W": "范围伤害并致盲敌人大幅提高生存",
+        "E": "打首领无限叠高攻速",
+        "R": "绝境锁血不死 + 超高吸血"
+      },
+      "reasons_zh_tw": {
+        "Q": "切換形態提供護甲與纏繞",
+        "W": "範圍傷害並致盲敵人大幅提高生存",
+        "E": "打首領無限疊高攻速",
+        "R": "絕境鎖血不死 + 超高吸血"
       }
     },
     "gyrocopter": {
@@ -1504,6 +3456,24 @@
         "W": "Стан по ключевой цели",
         "E": "Flak Cannon стирает всю комнату одновременно",
         "R": "АоЕ-урон и замедление по площади"
+      },
+      "reasons_en": {
+        "Q": "Massive close-range DPS on bosses and waves",
+        "W": "Stun on priority targets",
+        "E": "Flak Cannon erases the entire room at once",
+        "R": "Large AoE damage and slow"
+      },
+      "reasons_zh_cn": {
+        "Q": "近身对首领与怪群倾泻超高伤害",
+        "W": "定点眩晕关键精英目标",
+        "E": "高射火炮同时清空整个房间",
+        "R": "大范围轰炸伤害与减速"
+      },
+      "reasons_zh_tw": {
+        "Q": "近身對首領與怪群傾瀉超高傷害",
+        "W": "定點暈眩關鍵精英目標",
+        "E": "高射火砲同時清空整個房間",
+        "R": "大範圍轟炸傷害與緩速"
       }
     },
     "hoodwink": {
@@ -1532,6 +3502,24 @@
         "W": "АоЕ-стан и урон по сгруппированным врагам",
         "E": "Уклонение и мобильность для кайта",
         "R": "Мощный выстрел по боссу с отключением пассивок"
+      },
+      "reasons_en": {
+        "Q": "Bounces across the whole wave + procs attack modifiers",
+        "W": "AoE stun and burst on grouped enemies",
+        "E": "Evasion and mobility for kiting",
+        "R": "Heavy boss snipe with Break"
+      },
+      "reasons_zh_cn": {
+        "Q": "全波弹射并继承攻击特效",
+        "W": "聚怪范围眩晕与爆发",
+        "E": "闪避与移速方便拉扯风筝",
+        "R": "对首领高伤狙击并附带破坏"
+      },
+      "reasons_zh_tw": {
+        "Q": "全波彈射並繼承攻擊特效",
+        "W": "聚怪範圍暈眩與爆發",
+        "E": "閃避與移速方便拉扯風箏",
+        "R": "對首領高傷狙擊並附帶破壞"
       }
     },
     "snapfire": {
@@ -1560,6 +3548,24 @@
         "W": "Прыжок-сейв + АоЕ-стан при приземлении",
         "E": "Быстрые выстрелы с проками и срезом брони",
         "R": "Огромный АоЕ-обстрел всей арены"
+      },
+      "reasons_en": {
+        "Q": "Cone AoE blast with point-blank bonus",
+        "W": "Save hop + AoE stun on landing",
+        "E": "Rapid shots with procs and armor reduction",
+        "R": "Huge arena-wide AoE bombardment"
+      },
+      "reasons_zh_cn": {
+        "Q": "扇形范围散弹且近距伤害翻倍",
+        "W": "位移救人 + 落地范围眩晕",
+        "E": "高速连射触发特效并减甲",
+        "R": "覆盖全场的超大范围轰炸"
+      },
+      "reasons_zh_tw": {
+        "Q": "扇形範圍散彈且近距傷害翻倍",
+        "W": "位移救人 + 落地範圍暈眩",
+        "E": "高速連射觸發特效並減甲",
+        "R": "覆蓋全場的超大範圍轟炸"
       }
     },
     "dazzle": {
@@ -1588,6 +3594,24 @@
         "W": "Крест спасает союзников от смертельного урона босса",
         "E": "АоЕ-хил команды и физ-урон вокруг союзников",
         "R": "Сильное усиление умений и снижение КД"
+      },
+      "reasons_en": {
+        "Q": "Slow and DoT refreshed by attacks",
+        "W": "Shallow Grave saves allies from lethal boss bursts",
+        "E": "Team AoE heal and physical damage around allies",
+        "R": "Major ability boost and cooldown reduction"
+      },
+      "reasons_zh_cn": {
+        "Q": "减速与持续毒伤，普攻可刷新",
+        "W": "薄葬救队友免于首领秒杀",
+        "E": "团队群体治疗并对周围造成物理伤害",
+        "R": "强力技能强化与冷却缩减"
+      },
+      "reasons_zh_tw": {
+        "Q": "緩速與持續毒傷，普攻可刷新",
+        "W": "薄葬救隊友免於首領秒殺",
+        "E": "團隊群體治療並對周圍造成物理傷害",
+        "R": "強力技能強化與冷卻縮減"
       }
     },
     "oracle": {
@@ -1616,6 +3640,24 @@
         "W": "100% маг-иммунитет для безопасного хила",
         "E": "Главный хил команды и нюк",
         "R": "Спасает умирающего тиммейта и удваивает хил"
+      },
+      "reasons_en": {
+        "Q": "Dispel and AoE root",
+        "W": "100% magic immunity for safe healing",
+        "E": "Primary team heal and nuke",
+        "R": "Saves dying teammates and doubles all healing"
+      },
+      "reasons_zh_cn": {
+        "Q": "驱散与范围缠绕",
+        "W": "100% 魔免配合安全治疗",
+        "E": "核心团队治疗兼爆发伤害",
+        "R": "挽救濒死队友并将治疗量翻倍"
+      },
+      "reasons_zh_tw": {
+        "Q": "驅散與範圍纏繞",
+        "W": "100% 魔免配合安全治療",
+        "E": "核心團隊治療兼爆發傷害",
+        "R": "挽救瀕死隊友並將治療量翻倍"
       }
     },
     "crystal_maiden": {
@@ -1644,6 +3686,24 @@
         "W": "Долгий рут и урон по элитным мобам",
         "E": "Реген маны всей команде без остановки",
         "R": "Огромный АоЕ-урон и +броня в центре замеса"
+      },
+      "reasons_en": {
+        "Q": "AoE slow and reliable waveclear",
+        "W": "Long root and damage on elite mobs",
+        "E": "Non-stop mana regen for the whole team",
+        "R": "Massive AoE damage + bonus armor in fights"
+      },
+      "reasons_zh_cn": {
+        "Q": "范围减速与稳定清波",
+        "W": "长时间禁锢并重创精英怪",
+        "E": "全队永动机回蓝光环",
+        "R": "团战超大范围爆发并加护甲"
+      },
+      "reasons_zh_tw": {
+        "Q": "範圍緩速與穩定清波",
+        "W": "長時間禁錮並重創精英怪",
+        "E": "全隊永動機回魔光環",
+        "R": "團戰超大範圍爆發並加護甲"
       }
     },
     "keeper_of_the_light": {
@@ -1671,6 +3731,24 @@
         "W": "Замедление и промахи врагов",
         "E": "Откатывает скиллы и заливает ману союзникам",
         "R": "Усиление всех скиллов и хил от Illuminate"
+      },
+      "reasons_en": {
+        "Q": "Huge AoE wave blast and team heal",
+        "W": "Slow and enemy miss chance",
+        "E": "Refreshes cooldowns and restores mana for allies",
+        "R": "Upgrades all spells and enables Illuminate healing"
+      },
+      "reasons_zh_cn": {
+        "Q": "超高范围冲击波清怪兼治疗",
+        "W": "致盲与击退控制怪群",
+        "E": "帮队友减冷却并大量回蓝",
+        "R": "全面强化技能并解锁冲击波治疗"
+      },
+      "reasons_zh_tw": {
+        "Q": "超高範圍衝擊波清怪兼治療",
+        "W": "致盲與擊退控制怪群",
+        "E": "幫隊友減冷卻並大量回魔",
+        "R": "全面強化技能並解鎖衝擊波治療"
       }
     },
     "muerta": {
@@ -1699,6 +3777,24 @@
         "W": "АоЕ-зона с безмолвием и замедлением",
         "E": "Двойные выстрелы — главный источник ДПС",
         "R": "Физ-иммунитет и огромный маг-урон с руки"
+      },
+      "reasons_en": {
+        "Q": "Ricochet shot with damage and fear",
+        "W": "AoE zone with silence and slow",
+        "E": "Double shots — primary DPS source",
+        "R": "Physical immunity + huge magic attack damage"
+      },
+      "reasons_zh_cn": {
+        "Q": "弹射伤害附带恐惧控制",
+        "W": "范围沉默与减速领域",
+        "E": "双重射击——核心输出技",
+        "R": "物理免疫并转为超高魔法普攻"
+      },
+      "reasons_zh_tw": {
+        "Q": "彈射傷害附帶恐懼控制",
+        "W": "範圍沉默與緩速領域",
+        "E": "雙重射擊——核心輸出技",
+        "R": "物理免疫並轉為超高魔法普攻"
       }
     },
     "windrunner": {
@@ -1727,6 +3823,24 @@
         "W": "Сильный линейный АоЕ-выстрел по волне",
         "E": "100% уклонение от физ-атак и скорость бега",
         "R": "Макс. скорость атаки для распила босса"
+      },
+      "reasons_en": {
+        "Q": "Dual-target stun",
+        "W": "Strong line AoE nuke through waves",
+        "E": "100% physical evasion and move speed",
+        "R": "Max attack speed to shred bosses"
+      },
+      "reasons_zh_cn": {
+        "Q": "同时眩晕两个目标",
+        "W": "强力穿透直线清波箭",
+        "E": "100% 物理闪避与高移速",
+        "R": "满攻速火力倾泻速杀首领"
+      },
+      "reasons_zh_tw": {
+        "Q": "同時暈眩兩個目標",
+        "W": "強力穿透直線清波箭",
+        "E": "100% 物理閃避與高移速",
+        "R": "滿攻速火力傾瀉速殺首領"
       }
     },
     "marci": {
@@ -1755,6 +3869,24 @@
         "W": "Прыжок, мобильность и скорость атаки",
         "E": "Урон + вампиризм себе и союзнику — имба в PvE",
         "R": "Бешеные серии ударов по боссу"
+      },
+      "reasons_en": {
+        "Q": "Throw and AoE stun",
+        "W": "Leap mobility and bonus attack speed",
+        "E": "Damage + lifesteal for self & ally — OP in PvE",
+        "R": "Furious attack flurries against bosses"
+      },
+      "reasons_zh_cn": {
+        "Q": "过肩摔与范围眩晕",
+        "W": "飞跃位移加攻速",
+        "E": "给自己和队友加攻击力与吸血——PvE神技",
+        "R": "超快连打瞬间融化首领"
+      },
+      "reasons_zh_tw": {
+        "Q": "過肩摔與範圍暈眩",
+        "W": "飛躍位移加攻速",
+        "E": "給自己和隊友加攻擊力與吸血——PvE神技",
+        "R": "超快連打瞬間融化首領"
       }
     },
     "spirit_breaker": {
@@ -1783,6 +3915,24 @@
         "W": "Сопротивление эффектам и скорость — танкует всё",
         "E": "Главный урон и контроль (усиливает и Q, и R)",
         "R": "Мощный удар с башем по боссу"
+      },
+      "reasons_en": {
+        "Q": "Charges through the whole wave bashing everything",
+        "W": "Status resistance & speed — tanks everything",
+        "E": "Main damage & bash (powers up both Q and R)",
+        "R": "Heavy bash strike on bosses"
+      },
+      "reasons_zh_cn": {
+        "Q": "冲锋贯穿整波怪并全部重击",
+        "W": "超高状态抗性与移速——硬抗一切",
+        "E": "核心伤害与控制（同时增强 Q 和 R）",
+        "R": "对首领强力重击打断"
+      },
+      "reasons_zh_tw": {
+        "Q": "衝鋒貫穿整波怪並全部重擊",
+        "W": "超高狀態抗性與移速——硬抗一切",
+        "E": "核心傷害與控制（同時增強 Q 和 R）",
+        "R": "對首領強力重擊打斷"
       }
     },
     "largo": {
@@ -1811,6 +3961,24 @@
         "W": "АоЕ-урон и замедление по волнам",
         "E": "Усиление заклинаний и снижение манакоста команде",
         "R": "Командная аура урона/хила/скорости"
+      },
+      "reasons_en": {
+        "Q": "Pull, dispel and frontline HP regen",
+        "W": "AoE damage and slow across waves",
+        "E": "Spell amp and mana cost reduction for the team",
+        "R": "Team-wide damage / heal / speed aura"
+      },
+      "reasons_zh_cn": {
+        "Q": "拉扯、驱散与前排回血续航",
+        "W": "范围踩踏清波并减速",
+        "E": "为全队提供技能增强与蓝耗减免",
+        "R": "全队增伤/治疗/加速光环"
+      },
+      "reasons_zh_tw": {
+        "Q": "拉扯、驅散與前排回血續航",
+        "W": "範圍踩踏清波並緩速",
+        "E": "為全隊提供技能增強與魔耗減免",
+        "R": "全隊增傷/治療/加速光環"
       }
     },
     "kez": {
@@ -1839,6 +4007,24 @@
         "W": "Мобильность, вампиризм и замедление",
         "E": "Стак периодического урона по боссам",
         "R": "АоЕ-танец с неуязвимостью и огромным уроном"
+      },
+      "reasons_en": {
+        "Q": "Main AoE waveclear and crits",
+        "W": "Mobility, lifesteal and slow",
+        "E": "Stacking DoT pressure on bosses",
+        "R": "Invulnerable AoE dance with huge damage"
+      },
+      "reasons_zh_cn": {
+        "Q": "核心范围清波与暴击",
+        "W": "位移、吸血与减速",
+        "E": "对首领叠加持续流血伤害",
+        "R": "无敌范围剑舞打出巨额伤害"
+      },
+      "reasons_zh_tw": {
+        "Q": "核心範圍清波與暴擊",
+        "W": "位移、吸血與緩速",
+        "E": "對首領疊加持續流血傷害",
+        "R": "無敵範圍劍舞打出巨額傷害"
       }
     },
     "invoker": {
@@ -1867,6 +4053,24 @@
         "W": "Скорость атаки, бега и сила Tornado/EMP",
         "E": "Главный урон всех заклинаний (Meteor, Sun Strike, Forge)",
         "R": "Снижает перезарядку смены заклинаний"
+      },
+      "reasons_en": {
+        "Q": "Regen and disable duration",
+        "W": "Attack/move speed and Tornado/EMP power",
+        "E": "Main damage for all spells (Meteor, Sun Strike, Forge)",
+        "R": "Lowers Invoke cooldown"
+      },
+      "reasons_zh_cn": {
+        "Q": "生命恢复与控制持续时间",
+        "W": "攻速移速以及吹风/电磁脉冲威力",
+        "E": "所有技能核心伤害（陨石、天火、火人）",
+        "R": "降低元素祈唤冷却"
+      },
+      "reasons_zh_tw": {
+        "Q": "生命回復與控制持續時間",
+        "W": "攻速移速以及吹風/電磁脈衝威力",
+        "E": "所有技能核心傷害（隕石、天火、火人）",
+        "R": "降低元素祈喚冷卻"
       }
     },
     "dark_seer": {
@@ -1895,6 +4099,24 @@
         "W": "Ion Shell — главный постоянный АоЕ-урон и вампиризм с Bloodstone",
         "E": "Surge даёт 550 MS для кайта волн и босса Кольяччи",
         "R": "Стена иллюзий усиливает ДПС и контроль в замесе"
+      },
+      "reasons_en": {
+        "Q": "Pulls entire wave together for Ion Shell and allies",
+        "W": "Ion Shell — core constant AoE damage & Bloodstone healing",
+        "E": "Surge grants 550 MS to kite waves and Cogliacci",
+        "R": "Wall of illusions boosts DPS and fight control"
+      },
+      "reasons_zh_cn": {
+        "Q": "将整波怪聚到中心配合离子外壳与队友输出",
+        "W": "离子外壳——核心持续范围伤兼血精石回血",
+        "E": "奔腾提供 550 移速轻松风筝怪群和科里奥克奇",
+        "R": "幻象之墙大幅提升输出与控场"
+      },
+      "reasons_zh_tw": {
+        "Q": "將整波怪聚到中心配合離子外殼與隊友輸出",
+        "W": "離子外殼——核心持續範圍傷兼血精石回血",
+        "E": "奔騰提供 550 移速輕鬆風箏怪群和齒輪里亞奇",
+        "R": "幻象之牆大幅提升輸出與控場"
       }
     },
     "arc_warden": {
@@ -1923,6 +4145,24 @@
         "W": "Magnetic Field — уклонение и бешеная скорость атаки себе и команде",
         "E": "Спам призраков по волнам и боссу",
         "R": "Копия удваивает все твои предметы, скиллы и ДПС!"
+      },
+      "reasons_en": {
+        "Q": "Slow and DoT on elites/bosses",
+        "W": "Magnetic Field — evasion & huge attack speed for the team",
+        "E": "Spark Wraith spam on waves and bosses",
+        "R": "Tempest Double duplicates all your items, spells & DPS!"
+      },
+      "reasons_zh_cn": {
+        "Q": "对精英与首领施加减速与持续伤害",
+        "W": "磁场为自己和队友提供闪避与超高攻速",
+        "E": "高频闪光幽魂轰炸波次与首领",
+        "R": "风暴双雄复制你所有装备、技能与输出！"
+      },
+      "reasons_zh_tw": {
+        "Q": "對精英與首領施加緩速與持續傷害",
+        "W": "磁場為自己和隊友提供閃避與超高攻速",
+        "E": "高頻閃光幽魂轟炸波次與首領",
+        "R": "風暴雙雄複製你所有裝備、技能與輸出！"
       }
     },
     "mirana": {
@@ -1951,6 +4191,24 @@
         "W": "Стан и бёрст по капитанам",
         "E": "Прыжок для кайта механик босса и скорость атаки",
         "R": "Командный ульт на скорость/усиление — качай по уровню"
+      },
+      "reasons_en": {
+        "Q": "Starstorm — main AoE room clear",
+        "W": "Long stun and burst on captains",
+        "E": "Leap to dodge boss mechanics + attack speed",
+        "R": "Team-wide buff/speed ultimate — level on curve"
+      },
+      "reasons_zh_cn": {
+        "Q": "群星风暴——核心房间范围清场",
+        "W": "对队长长控兼高爆发",
+        "E": "跳跃躲避首领技能并加攻速",
+        "R": "全队加速/增益大招——有大点大"
+      },
+      "reasons_zh_tw": {
+        "Q": "群星風暴——核心房間範圍清場",
+        "W": "對隊長長控兼高爆發",
+        "E": "跳躍躲避首領技能並加攻速",
+        "R": "全隊加速/增益大招——有大點大"
       }
     },
     "techies": {
@@ -1979,6 +4237,24 @@
         "W": "Reactive Tazer — щит, скорость бега и обезоруживание волн",
         "E": "Blast Off! — мощный АоЕ-взрыв и стан по толпе",
         "R": "Proximity Mines стирают целые волны и капитанов!"
+      },
+      "reasons_en": {
+        "Q": "Sticky Bomb — core AoE spam and slow",
+        "W": "Reactive Tazer — barrier, speed & wave disarm",
+        "E": "Blast Off! — huge AoE nuke and stun",
+        "R": "Proximity Mines erase whole waves and captains!"
+      },
+      "reasons_zh_cn": {
+        "Q": "粘性炸弹——主力范围消耗与减速",
+        "W": "感应电击器——护盾、移速与缴械敌群",
+        "E": "爆破起飞——高额范围爆发与眩晕",
+        "R": "感应地雷瞬间清空整波怪和队长！"
+      },
+      "reasons_zh_tw": {
+        "Q": "黏性炸彈——主力範圍消耗與緩速",
+        "W": "感應電擊器——護盾、移速與繳械敵群",
+        "E": "爆破起飛——高額範圍爆發與暈眩",
+        "R": "感應地雷瞬間清空整波怪和隊長！"
       }
     },
     "venomancer": {
@@ -2007,6 +4283,24 @@
         "W": "Poison Sting постоянно вешает ДоТ и лечит через Bloodstone",
         "E": "Plague Wards танкуют мобов и заливают стабильный ДПС",
         "R": "Noxious Plague заражает всю комнату и плавит босса!"
+      },
+      "reasons_en": {
+        "Q": "Venomous Gale — heavy AoE poison and wave slow",
+        "W": "Poison Sting applies constant DoT and heals via Bloodstone",
+        "E": "Plague Wards tank mobs and deal steady DPS",
+        "R": "Noxious Plague infects the whole room and melts bosses!"
+      },
+      "reasons_zh_cn": {
+        "Q": "瘴气——强力范围剧毒与减速",
+        "W": "毒刺持续挂毒并配合血精石回血",
+        "E": "瘟疫守卫抗怪并提供稳定持续输出",
+        "R": "剧毒新星感染全场并融化首领！"
+      },
+      "reasons_zh_tw": {
+        "Q": "瘴氣——強力範圍劇毒與緩速",
+        "W": "毒刺持續掛毒並配合血精石回血",
+        "E": "瘟疫守衛抗怪並提供穩定持續輸出",
+        "R": "劇毒新星感染全場並融化首領！"
       }
     },
     "void_spirit": {
@@ -2035,6 +4329,24 @@
         "W": "Dissimilate — неуязвимость от атак босса и огромный АоЕ-урон",
         "E": "Resonant Pulse — огромный физический щит от толпы!",
         "R": "Astral Step — мобильность, криты и моментальный пролёт сквозь волны"
+      },
+      "reasons_en": {
+        "Q": "Control and pull on elite enemies",
+        "W": "Dissimilate — invulnerability to dodge boss hits + huge AoE",
+        "E": "Resonant Pulse — massive physical barrier in crowds!",
+        "R": "Astral Step — mobility, crits & instant dash through waves"
+      },
+      "reasons_zh_cn": {
+        "Q": "控制并拉扯精英怪",
+        "W": "异化——无敌躲首领技能兼高额范围伤",
+        "E": "共鸣脉冲——怪堆中超高物理护盾！",
+        "R": "太虚之径——机动、暴击并瞬间穿波"
+      },
+      "reasons_zh_tw": {
+        "Q": "控制並拉扯精英怪",
+        "W": "異化——無敵躲首領技能兼高額範圍傷",
+        "E": "共鳴脈衝——怪堆中超高物理護盾！",
+        "R": "太虛之徑——機動、暴擊並瞬間穿波"
       }
     },
     "bex": {
@@ -2063,6 +4375,24 @@
         "W": "Стягивает пачку врагов к союзнику, замедляет и раскрывает невидимость",
         "E": "Главный постоянный АоЕ-урон (в ульте бьёт по кругу и хилит через Bloodstone / Curse Whistle)",
         "R": "Огромный барьер 600–1800, свободное движение, АоЕ-укусы и поглощение Engorge"
+      },
+      "reasons_en": {
+        "Q": "AoE root + spawns Cosmic Horrors that tank creeps and deal magic damage",
+        "W": "Pulls enemy packs toward an ally, slows & reveals invisibility",
+        "E": "Main constant AoE damage (hits all around during ult & heals via Bloodstone / Curse Whistle)",
+        "R": "Massive 600–1800 barrier, free movement, AoE bites & Engorge"
+      },
+      "reasons_zh_cn": {
+        "Q": "范围缠绕并召唤宇宙恐惧抗怪兼造成魔法伤害",
+        "W": "将敌群拉向队友、减速并显隐",
+        "E": "核心持续范围伤害（大招期间周身齐发，配合血精石/诅咒口哨回血）",
+        "R": "600–1800 超高护盾、无阻移动、范围撕咬与吞噬"
+      },
+      "reasons_zh_tw": {
+        "Q": "範圍纏繞並召喚宇宙恐懼抗怪兼造成魔法傷害",
+        "W": "將敵群拉向隊友、緩速並顯隱",
+        "E": "核心持續範圍傷害（大招期間周身齊發，配合血精石/詛咒口哨回血）",
+        "R": "600–1800 超高護盾、無阻移動、範圍撕咬與吞噬"
       }
     },
     "dawnbreaker": {
@@ -2091,6 +4421,24 @@
         "W": "Мобильность, поджог земли и быстрый уход от опасных атак босса",
         "E": "Мощный встроенный крит и массовый отхил себе и союзникам (синергия с Solar Battery)",
         "R": "Глобальный сейв, сильный массовый хил и оглушение по всей арене"
+      },
+      "reasons_en": {
+        "Q": "Primary AoE damage, crits and wave stun (synergizes with Sunward Armor)",
+        "W": "Mobility, ground burn & quick escape from lethal boss attacks",
+        "E": "Built-in crit and massive AoE heal for self & allies (synergizes with Solar Battery)",
+        "R": "Global save, huge team heal and arena-wide stun"
+      },
+      "reasons_zh_cn": {
+        "Q": "主力范围伤害、暴击与清波眩晕（联动向日护甲）",
+        "W": "位移、灼烧地面并快速躲开首领致命技能",
+        "E": "自带强力暴击与团队群疗（联动太阳能电池）",
+        "R": "全图救人、高额群疗与大范围眩晕"
+      },
+      "reasons_zh_tw": {
+        "Q": "主力範圍傷害、暴擊與清波暈眩（聯動向日護甲）",
+        "W": "位移、灼燒地面並快速躲開首領致命技能",
+        "E": "自帶強力暴擊與團隊群療（聯動太陽能電池）",
+        "R": "全圖救人、高額群療與大範圍暈眩"
       }
     }
   },
@@ -2248,7 +4596,9 @@
     "item_dc_apex": "+75 к основному атрибуту (+40 ун.)",
     "item_dc_arcanists_armor": "Мега-щит команде + возврат 25% урона",
     "item_dc_vermillion_robe": "Топ-броня танка: блок от HP + Burn",
-    "item_dc_vindicators_axe": "+100 АС, вампиризм и +20 брони в стане"
+    "item_dc_vindicators_axe": "+100 АС, вампиризм и +20 брони в стане",
+    "item_ultimate_scepter_2": "Съедаемый Аганим (слот свободен)",
+    "item_aghanims_shard": "Шард (не занимает слот!)"
   },
   "meta_recommended_order": [
     "primary_stat_1",
@@ -2329,259 +4679,451 @@
   "meta_node_advice": {
     "primary_stat_1": {
       "tier": "S+",
-      "reason_ru": "Дешёвый шаг к стартовой примочке T4; сразу усиливает ранние комнаты."
+      "reason_ru": "Дешёвый шаг к стартовой примочке T4; сразу усиливает ранние комнаты.",
+      "reason_en": "Cheap step toward the T4 starting augment; immediately boosts early rooms.",
+      "reason_zh_cn": "通往 T4 初始强化的低价前置，立刻提升前期清怪效率。",
+      "reason_zh_tw": "通往 T4 初始強化的低價前置，立刻提升前期清怪效率。"
     },
     "primary_stat_2": {
       "tier": "S+",
-      "reason_ru": "Суммарно +6 к основному атрибуту уже на 1-й комнате — сильнейший темп."
+      "reason_ru": "Суммарно +6 к основному атрибуту уже на 1-й комнате — сильнейший темп.",
+      "reason_en": "Total +6 primary attribute right in Room 1 — strongest early tempo.",
+      "reason_zh_cn": "第 1 关即可拥有 +6 主属性——最强前期节奏。",
+      "reason_zh_tw": "第 1 關即可擁有 +6 主屬性——最強前期節奏。"
     },
     "all_stat_1": {
       "tier": "S+",
-      "reason_ru": "Последний шаг за 1 очко перед имбовым узлом T4."
+      "reason_ru": "Последний шаг за 1 очко перед имбовым узлом T4.",
+      "reason_en": "Final 1-point step before the OP T4 keystone.",
+      "reason_zh_cn": "点出超强 T4 核心前的最后 1 点过渡。",
+      "reason_zh_tw": "點出超強 T4 核心前的最後 1 點過渡。"
     },
     "starting_augment_1": {
       "tier": "S+",
-      "reason_ru": "Топ-1 ранний буст (+4.5% WR по 87k игр, на Леге до +7.3%): бесплатная примочка с 1-й комнаты!"
+      "reason_ru": "Топ-1 ранний буст (+4.5% WR по 87k игр, на Леге до +7.3%): бесплатная примочка с 1-й комнаты!",
+      "reason_en": "#1 early power spike (+4.5% WR across 87k games, up to +7.3% on LC): free augment from Room 1!",
+      "reason_zh_cn": "前期第一神技（8.7 万局统计 +4.5% 胜率，军团高达 +7.3%）：开局自带免费强化！",
+      "reason_zh_tw": "前期第一神技（8.7 萬局統計 +4.5% 勝率，軍團高達 +7.3%）：開局自帶免費強化！"
     },
     "primary_stat_3": {
       "tier": "B",
-      "reason_ru": "Проходной к T6; после T4 выгоднее уйти в Ресурсы и боевую ветку."
+      "reason_ru": "Проходной к T6; после T4 выгоднее уйти в Ресурсы и боевую ветку.",
+      "reason_en": "Bridge to T6; after T4 it's better to invest in Resources and a combat branch.",
+      "reason_zh_cn": "通往 T6 的过渡点；点出 T4 后优先转点相关资源与输出分支。",
+      "reason_zh_tw": "通往 T6 的過渡點；點出 T4 後優先轉點相關資源與輸出分支。"
     },
     "starting_augment_2": {
       "tier": "A",
-      "reason_ru": "Отличная точка остановки на 10 очках, если остались лишние 4 очка в мидгейме."
+      "reason_ru": "Отличная точка остановки на 10 очках, если остались лишние 4 очка в мидгейме.",
+      "reason_en": "Great stopping point at 10 pts if you have 4 spare mid-game points.",
+      "reason_zh_cn": "中期若多出 4 点可以点到此处的绝佳停手节点。",
+      "reason_zh_tw": "中期若多出 4 點可以點到此處的絕佳停手節點。"
     },
     "all_stat_2": {
       "tier": "B",
-      "reason_ru": "Дорогой проход к T8 — бери уже в глубоком лейте."
+      "reason_ru": "Дорогой проход к T8 — бери уже в глубоком лейте.",
+      "reason_en": "Expensive bridge to T8 — save for deep late game.",
+      "reason_zh_cn": "通往 T8 的昂贵过渡，留到大后期再补。",
+      "reason_zh_tw": "通往 T8 的昂貴過渡，留到大後期再補。"
     },
     "starting_augment_3": {
       "tier": "B",
-      "reason_ru": "6 очков за апгрейд 1 случайной примочки — закрывай после Ресурсов, Лавки и Везения."
+      "reason_ru": "6 очков за апгрейд 1 случайной примочки — закрывай после Ресурсов, Лавки и Везения.",
+      "reason_en": "6 points to upgrade 1 random augment — finish after Resources, Shop & Fortune.",
+      "reason_zh_cn": "花 6 点升级 1 个随机强化——放在资源、商店和运气之后再补。",
+      "reason_zh_tw": "花 6 點升級 1 個隨機強化——放在資源、商店和運氣之後再補。"
     },
     "health_per_level_1": {
       "tier": "S+",
-      "reason_ru": "База выживания: ХП с каждым уровнем спасает от ваншотов на N3+."
+      "reason_ru": "База выживания: ХП с каждым уровнем спасает от ваншотов на N3+.",
+      "reason_en": "Core survival baseline: HP per level prevents one-shots on N3+.",
+      "reason_zh_cn": "核心生存基础：每级加血有效防止 N3+ 被秒。",
+      "reason_zh_tw": "核心生存基礎：每級加血有效防止 N3+ 被秒。"
     },
     "mana_per_level_1": {
       "tier": "S+",
-      "reason_ru": "Быстрый проход к +1 жизни на T4; убирает нехватку маны в ранних залах."
+      "reason_ru": "Быстрый проход к +1 жизни на T4; убирает нехватку маны в ранних залах.",
+      "reason_en": "Fast path to +1 life at T4; solves early-room mana issues.",
+      "reason_zh_cn": "冲向 T4 额外生命的必经之路，顺带缓解前期缺蓝。",
+      "reason_zh_tw": "衝向 T4 額外生命的必經之路，順帶緩解前期缺魔。"
     },
     "potion_recovery_1": {
       "tier": "S+",
-      "reason_ru": "Усиливает все зелья на волнах и открывает ключевой узел T4."
+      "reason_ru": "Усиливает все зелья на волнах и открывает ключевой узел T4.",
+      "reason_en": "Boosts all wave potions and unlocks the crucial T4 keystone.",
+      "reason_zh_cn": "强化所有药水回复并解锁关键 T4 节点。",
+      "reason_zh_tw": "強化所有藥水回復並解鎖關鍵 T4 節點。"
     },
     "starting_life_1": {
       "tier": "S+",
-      "reason_ru": "Мастхэв №1 (RU/EN): бесплатная жизнь экономит 600g и спасает от вайпа в рандом-пати!"
+      "reason_ru": "Мастхэв №1 (RU/EN): бесплатная жизнь экономит 600g и спасает от вайпа в рандом-пати!",
+      "reason_en": "#1 Must-Have (RU/EN): free extra life saves 600g and prevents pub wipes!",
+      "reason_zh_cn": "必点第一核心：免费额外生命直接省下 600 金并防止野队翻车！",
+      "reason_zh_tw": "必點第一核心：免費額外生命直接省下 600 金並防止野團翻車！"
     },
     "potion_recovery_2": {
       "tier": "A",
-      "reason_ru": "Сильный отхил на N4–N5 и шаг к T8."
+      "reason_ru": "Сильный отхил на N4–N5 и шаг к T8.",
+      "reason_en": "Strong sustain on N4–N5 and stepping stone to T8.",
+      "reason_zh_cn": "N4–N5 强力回复并通往 T8。",
+      "reason_zh_tw": "N4–N5 強力回復並通往 T8。"
     },
     "mana_per_level_2": {
       "tier": "A",
-      "reason_ru": "Комфортный манапул для спама скиллами без траты слотов на реген."
+      "reason_ru": "Комфортный манапул для спама скиллами без траты слотов на реген.",
+      "reason_en": "Comfortable mana pool for spell spam without wasting item slots on regen.",
+      "reason_zh_cn": "充足蓝量支撑高频施法，无需浪费装备格出回蓝。",
+      "reason_zh_tw": "充足魔量支撐高頻施法，無需浪費裝備格出回魔。"
     },
     "health_per_level_2": {
       "tier": "A",
-      "reason_ru": "Отличная прибавка к ХП на высоких уровнях (суммарно +9 ХП/ур.)."
+      "reason_ru": "Отличная прибавка к ХП на высоких уровнях (суммарно +9 ХП/ур.).",
+      "reason_en": "Great late-level HP boost (+9 HP/lvl total).",
+      "reason_zh_cn": "高等级显著提升血量上限（合计 +9 生命/级）。",
+      "reason_zh_tw": "高等級顯著提升血量上限（合計 +9 生命/級）。"
     },
     "max_life_1": {
       "tier": "S+",
-      "reason_ru": "Мастхэв для N5 Кольяччи/Безумия: даёт СРАЗУ +1 к капе И +1 стартовую жизнь (+2 всего)!"
+      "reason_ru": "Мастхэв для N5 Кольяччи/Безумия: даёт СРАЗУ +1 к капе И +1 стартовую жизнь (+2 всего)!",
+      "reason_en": "Mandatory for N5 Cogliacci / Madness: grants BOTH +1 max life AND +1 starting life (+2 total)!",
+      "reason_zh_cn": "N5 科里奥克奇与疯狂模式必点：同时 +1 生命上限并 +1 初始生命（合计 +2 条命）！",
+      "reason_zh_tw": "N5 齒輪里亞奇與瘋狂模式必點：同時 +1 生命上限並 +1 初始生命（合計 +2 條命）！"
     },
     "cast_range_1": {
       "tier": "A",
-      "reason_ru": "Безопасная дистанция каста и шаг к КДР T4."
+      "reason_ru": "Безопасная дистанция каста и шаг к КДР T4.",
+      "reason_en": "Safer casting distance and path to T4 CDR.",
+      "reason_zh_cn": "更安全的施法距离，通往 T4 冷却缩减。",
+      "reason_zh_tw": "更安全的施法距離，通往 T4 冷卻縮減。"
     },
     "spell_amp_1": {
       "tier": "A",
-      "reason_ru": "Ускоряет зачистку волн на магах (Гиро-маг, Вено, ДС, Тимбер, Лина)."
+      "reason_ru": "Ускоряет зачистку волн на магах (Гиро-маг, Вено, ДС, Тимбер, Лина).",
+      "reason_en": "Speeds up waveclear on casters (Magic Gyro, Veno, DS, Timber, Lina).",
+      "reason_zh_cn": "加快法师清波速度（法系飞机、剧毒、黑贤、伐木机、莉娜）。",
+      "reason_zh_tw": "加快法師清波速度（法系旋翼機、劇毒、黑賢、伐木機、莉娜）。"
     },
     "cast_range_2": {
       "tier": "A",
-      "reason_ru": "Суммарно +80 к дальности заклинаний — проще кайтить элиток."
+      "reason_ru": "Суммарно +80 к дальности заклинаний — проще кайтить элиток.",
+      "reason_en": "Total +80 cast range — makes kiting elites much easier.",
+      "reason_zh_cn": "累计 +80 施法距离，拉扯精英怪轻松许多。",
+      "reason_zh_tw": "累計 +80 施法距離，拉扯精英怪輕鬆許多。"
     },
     "cooldown_1": {
       "tier": "S+",
-      "reason_ru": "−5% КДР за 3 очка: ключевой стат режима, решает на кастерах и саппортах."
+      "reason_ru": "−5% КДР за 3 очка: ключевой стат режима, решает на кастерах и саппортах.",
+      "reason_en": "-5% CDR for 3 pts: the premier stat in the mode for casters and supports.",
+      "reason_zh_cn": "3 点换 -5% 冷却：法师与辅助的核心质变属性。",
+      "reason_zh_tw": "3 點換 -5% 冷卻：法師與輔助的核心質變屬性。"
     },
     "spell_amp_2": {
       "tier": "A",
-      "reason_ru": "Проход к огромному +50 AoE на T6."
+      "reason_ru": "Проход к огромному +50 AoE на T6.",
+      "reason_en": "Stepping stone to the huge +50 AoE at T6.",
+      "reason_zh_cn": "通往 T6 超强 +50 作用范围的过渡。",
+      "reason_zh_tw": "通往 T6 超強 +50 作用範圍的過渡。"
     },
     "aoe_bonus_1": {
       "tier": "S+",
-      "reason_ru": "Стоит 4 очка, но даёт +8–9% WR на AoE-героях (ДС, Тимбер, Гиро-маг, Вено, Кункка)!"
+      "reason_ru": "Стоит 4 очка, но даёт +8–9% WR на AoE-героях (ДС, Тимбер, Гиро-маг, Вено, Кункка)!",
+      "reason_en": "Costs 4 pts but adds +8–9% WR on AoE heroes (DS, Timber, Magic Gyro, Veno, Kunkka)!",
+      "reason_zh_cn": "虽然消耗 4 点，但对范围英雄提升 8–9% 胜率（黑贤、伐木机、飞机、剧毒、船长）！",
+      "reason_zh_tw": "雖然消耗 4 點，但對範圍英雄提升 8–9% 勝率（黑賢、伐木機、旋翼機、劇毒、船長）！"
     },
     "spell_amp_3": {
       "tier": "A",
-      "reason_ru": "Последний шаг к вампиризму заклинаниями T8."
+      "reason_ru": "Последний шаг к вампиризму заклинаниями T8.",
+      "reason_en": "Final step before T8 Spell Lifesteal.",
+      "reason_zh_cn": "通往 T8 技能吸血的最后一步。",
+      "reason_zh_tw": "通往 T8 技能吸血的最後一步。"
     },
     "spell_lifesteal_1": {
       "tier": "S+",
-      "reason_ru": "Король N4–N6 (CN NGA): в режиме нет Bottle — 8% маг-вампиризма дают бесконечный сустейн!"
+      "reason_ru": "Король N4–N6 (CN NGA): в режиме нет Bottle — 8% маг-вампиризма дают бесконечный сустейн!",
+      "reason_en": "King of N4–N6 (CN NGA): no Bottle in this mode — 8% spell lifesteal gives infinite sustain!",
+      "reason_zh_cn": "N4–N6 王者天赋（NGA 推荐）：模式缺续航，8% 技能吸血让你无限满血！",
+      "reason_zh_tw": "N4–N6 王者天賦（NGA 推薦）：模式缺續航，8% 技能吸血讓你無限滿血！"
     },
     "attack_damage_1": {
       "tier": "A",
-      "reason_ru": "Для физ-керри (Лега, Снайпер, Муэрта, Тролль, Белка) — бери через бесплатный респек!"
+      "reason_ru": "Для физ-керри (Лега, Снайпер, Муэрта, Тролль, Белка) — бери через бесплатный респек!",
+      "reason_en": "For physical carries (LC, Sniper, Muerta, Troll, Hoodwink) — switch via free respec!",
+      "reason_zh_cn": "物理核心专用（军团、火枪、琼英、巨魔、小松鼠）——赛前免费洗点切换！",
+      "reason_zh_tw": "物理核心專用（軍團、狙擊手、瓊英、巨魔、森海飛霞）——賽前免費洗點切換！"
     },
     "attack_speed_1": {
       "tier": "A",
-      "reason_ru": "Хороший ДПС-темп на N1–N4 для автоатакеров."
+      "reason_ru": "Хороший ДПС-темп на N1–N4 для автоатакеров.",
+      "reason_en": "Solid N1–N4 DPS tempo for right-clickers.",
+      "reason_zh_cn": "N1–N4 普攻英雄优质输出节奏。",
+      "reason_zh_tw": "N1–N4 普攻英雄優質輸出節奏。"
     },
     "attack_damage_2": {
       "tier": "A",
-      "reason_ru": "Проходной к дальности атаки T4."
+      "reason_ru": "Проходной к дальности атаки T4.",
+      "reason_en": "Path to T4 Attack Range.",
+      "reason_zh_cn": "通往 T4 攻击距离的过渡。",
+      "reason_zh_tw": "通往 T4 攻擊距離的過渡。"
     },
     "attack_range_1": {
       "tier": "A",
-      "reason_ru": "+80 дальности рендж-керри (+4% WR на Снайпере/Муэрте/Белке); милишникам даёт лишь +40."
+      "reason_ru": "+80 дальности рендж-керри (+4% WR на Снайпере/Муэрте/Белке); милишникам даёт лишь +40.",
+      "reason_en": "+80 range for ranged carries (+4% WR on Sniper/Muerta/Hoodwink); melee gets +40.",
+      "reason_zh_cn": "远程核心 +80 射程（火枪/琼英/松鼠 +4% 胜率）；近战减半为 +40。",
+      "reason_zh_tw": "遠程核心 +80 射程（狙擊手/瓊英/飛霞 +4% 勝率）；近戰減半為 +40。"
     },
     "attack_speed_2": {
       "tier": "A",
-      "reason_ru": "Неплохой буст ДПС на пути к вампиризму T8."
+      "reason_ru": "Неплохой буст ДПС на пути к вампиризму T8.",
+      "reason_en": "Nice DPS boost on the way to T8 Lifesteal.",
+      "reason_zh_cn": "通往 T8 吸血路上的不错攻速增益。",
+      "reason_zh_tw": "通往 T8 吸血路上的不錯攻速增益。"
     },
     "attack_damage_3": {
       "tier": "B",
-      "reason_ru": "Плоский урон слабеет на N5–N6 против высокой брони, но нужен ради T8."
+      "reason_ru": "Плоский урон слабеет на N5–N6 против высокой брони, но нужен ради T8.",
+      "reason_en": "Flat damage falls off against N5–N6 armor, but required for T8.",
+      "reason_zh_cn": "固定攻击力在 N5–N6 高护甲下收益下降，但为了 T8 必点。",
+      "reason_zh_tw": "固定攻擊力在 N5–N6 高護甲下收益下降，但為了 T8 必點。"
     },
     "attack_speed_pct_1": {
       "tier": "A",
-      "reason_ru": "+5% к общей скорости атаки хорошо скейлится в лейте."
+      "reason_ru": "+5% к общей скорости атаки хорошо скейлится в лейте.",
+      "reason_en": "+5% total attack speed scales well into late game.",
+      "reason_zh_cn": "+5% 百分比攻速在后期成长良好。",
+      "reason_zh_tw": "+5% 百分比攻速在後期成長良好。"
     },
     "lifesteal_1": {
       "tier": "S+",
-      "reason_ru": "8% физ-вампиризма — обязателен для Леги, Снайпера, Тролля и Муэрты (меняй с Spells респеком!)."
+      "reason_ru": "8% физ-вампиризма — обязателен для Леги, Снайпера, Тролля и Муэрты (меняй с Spells респеком!).",
+      "reason_en": "8% physical lifesteal — essential for LC, Sniper, Troll & Muerta (swap with Spells via respec!).",
+      "reason_zh_cn": "8% 物理吸血——军团、火枪、巨魔与琼英必备（与技能线免费洗点互换！）。",
+      "reason_zh_tw": "8% 物理吸血——軍團、狙擊手、巨魔與瓊英必備（與技能線免費洗點互換！）。"
     },
     "starting_gold_1": {
       "tier": "B",
-      "reason_ru": "Приятные +25g на старте; качай ветку целиком в мид/лейте ради 4-го слота T8."
+      "reason_ru": "Приятные +25g на старте; качай ветку целиком в мид/лейте ради 4-го слота T8.",
+      "reason_en": "Nice +25 starting gold; max the branch mid/late for the 4th shop slot at T8.",
+      "reason_zh_cn": "开局 +25 金；中后期整条点满拿 T8 第四商店栏位。",
+      "reason_zh_tw": "開局 +25 金；中後期整條點滿拿 T8 第四商店欄位。"
     },
     "shop_reroll_cost_1": {
       "tier": "B",
-      "reason_ru": "Экономит золото на роллах в лейте."
+      "reason_ru": "Экономит золото на роллах в лейте.",
+      "reason_en": "Saves gold on late-game shop rerolls.",
+      "reason_zh_cn": "后期频繁刷新商店时省下不少金钱。",
+      "reason_zh_tw": "後期頻繁重骰商店時省下不少金錢。"
     },
     "starting_gold_2": {
       "tier": "B",
-      "reason_ru": "Суммарно +50g на старте; открывает доп. LTO на T4."
+      "reason_ru": "Суммарно +50g на старте; открывает доп. LTO на T4.",
+      "reason_en": "Total +50 starting gold; unlocks extra LTO at T4.",
+      "reason_zh_cn": "合计开局 +50 金，并解锁 T4 额外限时优惠。",
+      "reason_zh_tw": "合計開局 +50 金，並解鎖 T4 額外限時優惠。"
     },
     "lto_slot_1": {
       "tier": "A",
-      "reason_ru": "+1 ограниченное предложение в лавке — чаще ловишь реликвии и скидки."
+      "reason_ru": "+1 ограниченное предложение в лавке — чаще ловишь реликвии и скидки.",
+      "reason_en": "+1 Limited-Time Offer in shop — hit Antiques and 22% discounts more often.",
+      "reason_zh_cn": "商店多 1 个限时优惠——更容易刷出古董与折扣。",
+      "reason_zh_tw": "商店多 1 個限時優惠——更容易刷出古董與折扣。"
     },
     "free_reroll_2": {
       "tier": "B",
-      "reason_ru": "Внимание: 1 бесплатный реролл НА ВСЮ ИГРУ (не на каждую лавку) — чисто проход к T8."
+      "reason_ru": "Внимание: 1 бесплатный реролл НА ВСЮ ИГРУ (не на каждую лавку) — чисто проход к T8.",
+      "reason_en": "Note: 1 free reroll PER RUN (not per shop) — mainly a bridge to T8.",
+      "reason_zh_cn": "注意：是整局免费刷新 1 次（非每关），主要作为 T8 过渡。",
+      "reason_zh_tw": "注意：是整局免費重骰 1 次（非每關），主要作為 T8 過渡。"
     },
     "starting_gold_3": {
       "tier": "B",
-      "reason_ru": "+50g на старте (итого +100g) — быстрее покупаешь первый слот."
+      "reason_ru": "+50g на старте (итого +100g) — быстрее покупаешь первый слот.",
+      "reason_en": "+50 starting gold (+100g total) — faster first item timing.",
+      "reason_zh_cn": "再加 50 初始金钱（共 +100 金）——更快做出第一件装备。",
+      "reason_zh_tw": "再加 50 初始金錢（共 +100 金）——更快做出第一件裝備。"
     },
     "free_reroll_3": {
       "tier": "B",
-      "reason_ru": "Тоже 1 реролл на всю игру — берётся ради открытия 4-й колонки T8."
+      "reason_ru": "Тоже 1 реролл на всю игру — берётся ради открытия 4-й колонки T8.",
+      "reason_en": "Also 1 reroll per run — taken to unlock the 4th shop column at T8.",
+      "reason_zh_cn": "同样是整局 1 次免费刷新，为了解锁 T8 第四商店栏位。",
+      "reason_zh_tw": "同樣是整局 1 次免費重骰，為了解鎖 T8 第四商店欄位。"
     },
     "shop_slot_1": {
       "tier": "S+",
-      "reason_ru": "Топ-1 утилити в эндгейме (EN/CN): 4-я колонка лавки радикально ускоряет сборку реликвий!"
+      "reason_ru": "Топ-1 утилити в эндгейме (EN/CN): 4-я колонка лавки радикально ускоряет сборку реликвий!",
+      "reason_en": "#1 endgame utility (EN/CN): a 4th shop column drastically speeds up Antique crafting!",
+      "reason_zh_cn": "后期第一功能天赋（中外共识）：第 4 个商店栏位极大加快古董成型！",
+      "reason_zh_tw": "後期第一功能天賦（中外共識）：第 4 個商店欄位極大加快古董成型！"
     },
     "luck_1": {
       "tier": "TRAP",
-      "reason_ru": "Ловушка на старте (−2% WR в 87k игр): +4 удачи = лишь +1% на узкие роллы. Качай после 50+ очк.!"
+      "reason_ru": "Ловушка на старте (−2% WR в 87k игр): +4 удачи = лишь +1% на узкие роллы. Качай после 50+ очк.!",
+      "reason_en": "Early trap (-2% WR in 87k games): +4 luck is only ~1% on narrow rolls. Wait until 50+ pts!",
+      "reason_zh_cn": "前期陷阱（8.7 万局 -2% 胜率）：4 点运气收益微弱，50 点后再点！",
+      "reason_zh_tw": "前期陷阱（8.7 萬局 -2% 勝率）：4 點運氣收益微弱，50 點後再點！"
     },
     "luck_2": {
       "tier": "TRAP",
-      "reason_ru": "До 50 очков не окупается; возвращайся к ветке только для эндгейм-связки с Лавкой T8."
+      "reason_ru": "До 50 очков не окупается; возвращайся к ветке только для эндгейм-связки с Лавкой T8.",
+      "reason_en": "Not worth it before 50 pts; return only for the late-game combo with Shop T8.",
+      "reason_zh_cn": "50 点前不划算，等商店 T8 成型后再回头联动。",
+      "reason_zh_tw": "50 點前不划算，等商店 T8 成型後再回頭聯動。"
     },
     "luck_3": {
       "tier": "B",
-      "reason_ru": "Проход к ×2 легендарным примочкам T4."
+      "reason_ru": "Проход к ×2 легендарным примочкам T4.",
+      "reason_en": "Stepping stone to 2× Legendary Augments at T4.",
+      "reason_zh_cn": "通往 T4 双倍传奇强化几率的过渡。",
+      "reason_zh_tw": "通往 T4 雙倍傳奇強化機率的過渡。"
     },
     "legendary_augment_chance_1": {
       "tier": "S+",
-      "reason_ru": "×2 шанс легендарных примочек! На 50+ очках — один из «трёх столпов» NGA для N5–N6."
+      "reason_ru": "×2 шанс легендарных примочек! На 50+ очках — один из «трёх столпов» NGA для N5–N6.",
+      "reason_en": "2× Legendary Augment chance! At 50+ pts, one of NGA's 'Three Pillars' for N5–N6.",
+      "reason_zh_cn": "传奇强化几率翻倍！50+ 点后是 NGA 攻克 N5–N6 的三大支柱之一。",
+      "reason_zh_tw": "傳奇強化機率翻倍！50+ 點後是 NGA 攻克 N5–N6 的三大支柱之一。"
     },
     "luck_4": {
       "tier": "TRAP",
-      "reason_ru": "НИКОГДА не останавливайся на T5–T7 (−5.8% WR)! Качай T5–T7 только если сразу берёшь T8."
+      "reason_ru": "НИКОГДА не останавливайся на T5–T7 (−5.8% WR)! Качай T5–T7 только если сразу берёшь T8.",
+      "reason_en": "NEVER stop halfway at T5–T7 (-5.8% WR)! Only invest T5–T7 when you can finish T8.",
+      "reason_zh_cn": "切忌停在 T5–T7（-5.8% 胜率）！只在能一口气点出 T8 时再点。",
+      "reason_zh_tw": "切忌停在 T5–T7（-5.8% 勝率）！只在能一口氣點出 T8 時再點。"
     },
     "luck_5": {
       "tier": "TRAP",
-      "reason_ru": "Проходной к T8 — сам по себе даёт лишь +2% на казино/реролл примочек/снятие проклятий."
+      "reason_ru": "Проходной к T8 — сам по себе даёт лишь +2% на казино/реролл примочек/снятие проклятий.",
+      "reason_en": "Bridge to T8 — minor +2% boost to gamble/reroll/curse removal.",
+      "reason_zh_cn": "通往 T8 的过渡点，略微提升赌博/强化刷新与消诅咒几率。",
+      "reason_zh_tw": "通往 T8 的過渡點，略微提升賭博/強化重骰與消詛咒機率。"
     },
     "luck_6": {
       "tier": "TRAP",
-      "reason_ru": "Последний шаг к T8; суммарно +36 удачи дают 9% шанс снять проклятие Eldritch на N3+."
+      "reason_ru": "Последний шаг к T8; суммарно +36 удачи дают 9% шанс снять проклятие Eldritch на N3+.",
+      "reason_en": "Final step to T8; total +36 luck gives ~9% chance to cleanse Eldritch curses on N3+.",
+      "reason_zh_cn": "T8 前最后一步；累计 36 点运气可在 N3+ 约 9% 概率清除邪异诅咒。",
+      "reason_zh_tw": "T8 前最後一步；累計 36 點運氣可在 N3+ 約 9% 機率清除異界詛咒。"
     },
     "augment_frequency_1": {
       "tier": "S+",
-      "reason_ru": "Ключ NGA к N5–N6: +1 предмет с примочкой на каждом ролле ломает скейлинг в лейте!"
+      "reason_ru": "Ключ NGA к N5–N6: +1 предмет с примочкой на каждом ролле ломает скейлинг в лейте!",
+      "reason_en": "NGA key to N5–N6: +1 augmented item on every shop roll breaks late-game scaling!",
+      "reason_zh_cn": "NGA 制胜 N5–N6 关键：每次刷新多 1 件带强化配件，后期数值爆炸！",
+      "reason_zh_tw": "NGA 制勝 N5–N6 關鍵：每次重骰多 1 件帶強化配件，後期數值爆炸！"
     },
     "discount_amount_1": {
       "tier": "TRAP",
-      "reason_ru": "Ловушка при частичной прокачке (−2.7% WR): +1% скидки почти не ощущается без фулл-ветки."
+      "reason_ru": "Ловушка при частичной прокачке (−2.7% WR): +1% скидки почти не ощущается без фулл-ветки.",
+      "reason_en": "Partial investment trap (-2.7% WR): +1% discount barely matters without the full branch.",
+      "reason_zh_cn": "半途投资陷阱（-2.7% 胜率）：不点满整条线时 +1% 折扣几乎无感。",
+      "reason_zh_tw": "半途投資陷阱（-2.7% 勝率）：不點滿整條線時 +1% 折扣幾乎無感。"
     },
     "augment_cost_1": {
       "tier": "TRAP",
-      "reason_ru": "Микро-экономия — ветку Скидок открывай целиком только на 80+ очках к Лавке T8."
+      "reason_ru": "Микро-экономия — ветку Скидок открывай целиком только на 80+ очках к Лавке T8.",
+      "reason_en": "Micro savings — only max Discounts at 80+ pts alongside Shop T8.",
+      "reason_zh_cn": "微量省钱——80+ 点后配合商店 T8 一并点满。",
+      "reason_zh_tw": "微量省錢——80+ 點後配合商店 T8 一併點滿。"
     },
     "discount_amount_2": {
       "tier": "B",
-      "reason_ru": "Проходной в эндгейме."
+      "reason_ru": "Проходной в эндгейме.",
+      "reason_en": "Late-game bridge.",
+      "reason_zh_cn": "后期过渡节点。",
+      "reason_zh_tw": "後期過渡節點。"
     },
     "life_cost_1": {
       "tier": "TRAP",
-      "reason_ru": "Ловушка на старте: −15% экономит всего 90g с жизни, а Ресурсы T4 за те же 6 очк. дарят 600g!"
+      "reason_ru": "Ловушка на старте: −15% экономит всего 90g с жизни, а Ресурсы T4 за те же 6 очк. дарят 600g!",
+      "reason_en": "Early trap: -15% saves only 90g per life, while Resources T4 gifts a full 600g life for the same 6 pts!",
+      "reason_zh_cn": "前期陷阱：买命只省 90 金，而同样 6 点点资源 T4 直接白送 600 金的一条命！",
+      "reason_zh_tw": "前期陷阱：買命只省 90 金，而同樣 6 點點資源 T4 直接白送 600 金的一條命！"
     },
     "augment_cost_2": {
       "tier": "B",
-      "reason_ru": "Проходной к T8 в эндгейме."
+      "reason_ru": "Проходной к T8 в эндгейме.",
+      "reason_en": "Late-game bridge to T8.",
+      "reason_zh_cn": "通往 T8 的后期过渡。",
+      "reason_zh_tw": "通往 T8 的後期過渡。"
     },
     "discount_amount_3": {
       "tier": "A",
-      "reason_ru": "Ощутимые +3% к скидкам (итого +5% поверх базовой 22%)."
+      "reason_ru": "Ощутимые +3% к скидкам (итого +5% поверх базовой 22%).",
+      "reason_en": "Noticeable +3% discount (+5% total on top of the 22% base discount).",
+      "reason_zh_cn": "明显提升 +3% 折扣（在基础 22% 折扣上再加 5%）。",
+      "reason_zh_tw": "明顯提升 +3% 折扣（在基礎 22% 折扣上再加 5%）。"
     },
     "augment_cost_3": {
       "tier": "B",
-      "reason_ru": "Последний шаг к главному узлу T8."
+      "reason_ru": "Последний шаг к главному узлу T8.",
+      "reason_en": "Final step before the T8 keystone.",
+      "reason_zh_cn": "点出 T8 核心前的最后一步。",
+      "reason_zh_tw": "點出 T8 核心前的最後一步。"
     },
     "discount_item_1": {
       "tier": "A",
-      "reason_ru": "+50% шанс доп. скидки при каждом обновлении — отлично раскрывается вместе с 4-й колонкой Лавки!"
+      "reason_ru": "+50% шанс доп. скидки при каждом обновлении — отлично раскрывается вместе с 4-й колонкой Лавки!",
+      "reason_en": "+50% chance for an extra discounted item per refresh — shines with the 4th shop column!",
+      "reason_zh_cn": "每次刷新 50% 几率多一件打折商品——搭配商店第 4 栏位收益拉满！",
+      "reason_zh_tw": "每次重骰 50% 機率多一件打折商品——搭配商店第 4 欄位收益拉滿！"
     },
     "magic_resistance_1": {
       "tier": "TRAP",
-      "reason_ru": "Худшая ветка на старте N1–N3 (−3.4% WR): +2% магреза почти не влияют на исход боя."
+      "reason_ru": "Худшая ветка на старте N1–N3 (−3.4% WR): +2% магреза почти не влияют на исход боя.",
+      "reason_en": "Worst early branch on N1–N3 (-3.4% WR): +2% magic resist barely affects fights.",
+      "reason_zh_cn": "N1–N3 前期最差分支（-3.4% 胜率）：+2% 魔抗几乎不影响战局。",
+      "reason_zh_tw": "N1–N3 前期最差分支（-3.4% 勝率）：+2% 魔抗幾乎不影響戰局。"
     },
     "movement_speed_1": {
       "tier": "B",
-      "reason_ru": "+4 MS — единственный реально ценный стат ветки для доджа механик на N5+."
+      "reason_ru": "+4 MS — единственный реально ценный стат ветки для доджа механик на N5+.",
+      "reason_en": "+4 MS — the only truly valuable stat here for dodging N5+ boss mechanics.",
+      "reason_zh_cn": "+4 移速——本分支唯一真正有价值的属性，用于躲避 N5+ 首领机制。",
+      "reason_zh_tw": "+4 移速——本分支唯一真正有價值的屬性，用於躲避 N5+ 首領機制。"
     },
     "armor_1": {
       "tier": "TRAP",
-      "reason_ru": "+2 брони на N1–N3 слабее урона и лишней жизни; бери только на пути к MS T8."
+      "reason_ru": "+2 брони на N1–N3 слабее урона и лишней жизни; бери только на пути к MS T8.",
+      "reason_en": "+2 armor on N1–N3 loses to damage and extra lives; take only on the way to T8 MS.",
+      "reason_zh_cn": "N1–N3 期 +2 护甲不如伤害与额外生命，仅为后期 T8 移速铺路。",
+      "reason_zh_tw": "N1–N3 期 +2 護甲不如傷害與額外生命，僅為後期 T8 移速鋪路。"
     },
     "evasion_1": {
       "tier": "TRAP",
-      "reason_ru": "4% уклонения за 3 очка не спасают от спеллов боссов — бери только на 95+ очках ради T8."
+      "reason_ru": "4% уклонения за 3 очка не спасают от спеллов боссов — бери только на 95+ очках ради T8.",
+      "reason_en": "4% evasion for 3 pts won't save you from boss spells — take at 95+ pts for T8.",
+      "reason_zh_cn": "3 点换 4% 闪避防不住首领技能——95+ 点后为 T8 再点。",
+      "reason_zh_tw": "3 點換 4% 閃避防不住首領技能——95+ 點後為 T8 再點。"
     },
     "movement_speed_2": {
       "tier": "B",
-      "reason_ru": "Копим скорость передвижения под Кольяччи и Безумие."
+      "reason_ru": "Копим скорость передвижения под Кольяччи и Безумие.",
+      "reason_en": "Stacking move speed for Cogliacci and Madness.",
+      "reason_zh_cn": "为科里奥克奇与疯狂模式叠加移速。",
+      "reason_zh_tw": "為齒輪里亞奇與瘋狂模式疊加移速。"
     },
     "magic_resistance_2": {
       "tier": "B",
-      "reason_ru": "Суммарно +6% магреза на пути к T8."
+      "reason_ru": "Суммарно +6% магреза на пути к T8.",
+      "reason_en": "Total +6% magic resist on the road to T8.",
+      "reason_zh_cn": "累计 +6% 魔抗，通往 T8。",
+      "reason_zh_tw": "累計 +6% 魔抗，通往 T8。"
     },
     "movement_speed_3": {
       "tier": "A",
-      "reason_ru": "Итого +12 плоской скорости передвижения — ощутимо проще бежать в луч света."
+      "reason_ru": "Итого +12 плоской скорости передвижения — ощутимо проще бежать в луч света.",
+      "reason_en": "+12 flat move speed total — noticeably easier to reach safe light beams.",
+      "reason_zh_cn": "累计 +12 固定移速——跑进安全光柱轻松很多。",
+      "reason_zh_tw": "累計 +12 固定移速——跑進安全光柱輕鬆很多。"
     },
     "movement_speed_pct_1": {
       "tier": "A",
-      "reason_ru": "+5% к скорости (в сумме с +12 плоской) — берут на N5 Кольяччи/Insanity ради идеального доджа!"
+      "reason_ru": "+5% к скорости (в сумме с +12 плоской) — берут на N5 Кольяччи/Insanity ради идеального доджа!",
+      "reason_en": "+5% move speed (on top of +12 flat) — prized on N5 Cogliacci / Madness for clean dodging!",
+      "reason_zh_cn": "+5% 移速（叠加 +12 固定移速）——N5 科里奥克奇与疯狂模式极限走位神器！",
+      "reason_zh_tw": "+5% 移速（疊加 +12 固定移速）——N5 齒輪里亞奇與瘋狂模式極限走位神器！"
     }
   },
   "meta_hero_unlock_priority": [
@@ -2589,133 +5131,199 @@
       "hero_id": "largo",
       "tier": "S+",
       "cost": 100,
-      "reason_ru": "Топ-1 винрейт режима (~63–72% WR по EN+CN): нереальный сустейн, контроль и баффы команде. Must-unlock №1!"
+      "reason_ru": "Топ-1 винрейт режима (~63–72% WR по EN+CN): нереальный сустейн, контроль и баффы команде. Must-unlock №1!",
+      "reason_en": "#1 winrate in the mode (~63–72% WR across EN+CN): insane sustain, control & team buffs. Must-unlock #1!",
+      "reason_zh_cn": "模式胜率第一（约 63–72%）：超强续航、控制与全队增益，第一必解锁英雄！",
+      "reason_zh_tw": "模式勝率第一（約 63–72%）：超強續航、控制與全隊增益，第一必解鎖英雄！"
     },
     {
       "hero_id": "venomancer",
       "tier": "S+",
       "cost": 100,
-      "reason_ru": "Самый стабильный герой для N4–Безумия (CN NGA, ~57–61% WR): тащит волны и боссов даже без идеальных сувениров."
+      "reason_ru": "Самый стабильный герой для N4–Безумия (CN NGA, ~57–61% WR): тащит волны и боссов даже без идеальных сувениров.",
+      "reason_en": "Most consistent hero for N4–Madness (CN NGA, ~57–61% WR): carries waves and bosses even without god-roll souvenirs.",
+      "reason_zh_cn": "N4–疯狂模式最稳英雄（NGA 推荐，57–61% 胜率）：不挑纪念品也能稳通波次与首领。",
+      "reason_zh_tw": "N4–瘋狂模式最穩英雄（NGA 推薦，57–61% 勝率）：不挑紀念品也能穩通波次與首領。"
     },
     {
       "hero_id": "dawnbreaker",
       "tier": "S",
       "cost": 100,
-      "reason_ru": "Новинка 2-й главы: мощный фронтлайн-танк с командным хилом, 17% контратаками Starbreaker (Sunward Armor) и сборкой через Vermillion Robe."
+      "reason_ru": "Новинка 2-й главы: мощный фронтлайн-танк с командным хилом, 17% контратаками Starbreaker (Sunward Armor) и сборкой через Vermillion Robe.",
+      "reason_en": "Chapter 2 addition: tanky frontline with team healing, 17% Starbreaker counters (Sunward Armor) & Vermillion Robe synergy.",
+      "reason_zh_cn": "第二章新解锁：强力前排坦克兼群疗，配合向日护甲反击与朱红长袍极难阵亡。",
+      "reason_zh_tw": "第二章新解鎖：強力前排坦克兼群療，配合向日護甲反擊與朱紅長袍極難陣亡。"
     },
     {
       "hero_id": "void_spirit",
       "tier": "S",
       "cost": 100,
-      "reason_ru": "Любимец NGA на N5–Безумии: почти неубиваемый билд через КДР астрала и щиты — прощает ошибки на Кольяччи."
+      "reason_ru": "Любимец NGA на N5–Безумии: почти неубиваемый билд через КДР астрала и щиты — прощает ошибки на Кольяччи.",
+      "reason_en": "NGA favorite for N5–Madness: near-unkillable CDR Dissimilate/Astral build that forgives mistakes on Cogliacci.",
+      "reason_zh_cn": "NGA N5–疯狂宠儿：高减冷却异化/护盾流近乎不死，打科里奥克奇容错率拉满。",
+      "reason_zh_tw": "NGA N5–瘋狂寵兒：高減冷卻異化/護盾流近乎不死，打齒輪里亞奇容錯率拉滿。"
     },
     {
       "hero_id": "muerta",
       "tier": "A+",
       "cost": 100,
-      "reason_ru": "Топ-1 выбор среди физ/маг-керри: чудовищный урон по волнам и боссам с реликвиями на проки и продлением ульты."
+      "reason_ru": "Топ-1 выбор среди физ/маг-керри: чудовищный урон по волнам и боссам с реликвиями на проки и продлением ульты.",
+      "reason_en": "#1 hybrid/physical carry pick: absurd wave and boss DPS with proc Antiques and extended ultimate.",
+      "reason_zh_cn": "物理/法术核心首选：配合特效古董与延长大招，清波和秒首领伤害爆表。",
+      "reason_zh_tw": "物理/法術核心首選：配合特效古董與延長大招，清波和秒首領傷害爆表。"
     },
     {
       "hero_id": "mars",
       "tier": "A+",
       "cost": 100,
-      "reason_ru": "Глава 2: крепкий танк-инициатор с ареной, отхилом через God's Rebuke и доступом к новой реликвии Vermillion Robe."
+      "reason_ru": "Глава 2: крепкий танк-инициатор с ареной, отхилом через God's Rebuke и доступом к новой реликвии Vermillion Robe.",
+      "reason_en": "Chapter 2: sturdy frontline initiator with Arena, God's Rebuke sustain & access to Vermillion Robe.",
+      "reason_zh_cn": "第二章：扎实前排坦克，竞技场控场 + 神之谴责吸血 + 新古董朱红长袍。",
+      "reason_zh_tw": "第二章：紮實前排坦克，競技場控場 + 神之譴責吸血 + 新古董朱紅長袍。"
     },
     {
       "hero_id": "dazzle",
       "tier": "A+",
       "cost": 100,
-      "reason_ru": "Глава 2: сильнейший командный хил, снижение брони и спасение от ваншотов на Арлекине и Короле кукол."
+      "reason_ru": "Глава 2: сильнейший командный хил, снижение брони и спасение от ваншотов на Арлекине и Короле кукол.",
+      "reason_en": "Chapter 2: top-tier team healing, armor shred, and Shallow Grave saves on Harlequin & Puppet King.",
+      "reason_zh_cn": "第二章：顶级团队奶妈、减甲与薄葬救人，花衣小丑与木偶王难度极香。",
+      "reason_zh_tw": "第二章：頂級團隊奶媽、減甲與薄葬救人，花衣小丑與傀儡王難度極香。"
     },
     {
       "hero_id": "sniper",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Комфортнейший фарм N1–N4 с огромной дистанцией атаки (синергия с веткой Атаки). На Безумии уязвимее танков/кастеров."
+      "reason_ru": "Комфортнейший фарм N1–N4 с огромной дистанцией атаки (синергия с веткой Атаки). На Безумии уязвимее танков/кастеров.",
+      "reason_en": "Easiest N1–N4 farm thanks to huge attack range (Attack branch synergy). More fragile than tanks/casters on Madness.",
+      "reason_zh_cn": "N1–N4 刷齿轮最安逸的远程核心（契合进攻线），但疯狂模式下偏脆。",
+      "reason_zh_tw": "N1–N4 刷齒輪最安逸的遠程核心（契合攻擊線），但瘋狂模式下偏脆。"
     },
     {
       "hero_id": "troll_warlord",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Мощный соло-таргет ДПС по боссам и бессмертие от ульты; силён с веткой Атаки и Vindicator's Axe."
+      "reason_ru": "Мощный соло-таргет ДПС по боссам и бессмертие от ульты; силён с веткой Атаки и Vindicator's Axe.",
+      "reason_en": "Massive single-target boss DPS and unkillable ultimate; thrives with Attack branch & Vindicator's Axe.",
+      "reason_zh_cn": "超强单体首领输出与锁血大招，配合进攻线和复仇者之斧非常强势。",
+      "reason_zh_tw": "超強單體首領輸出與鎖血大招，配合攻擊線和復仇者之斧非常強勢。"
     },
     {
       "hero_id": "axe",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Надёжный фронтлайн-танк для рандом-пати: с новой реликвией Vermillion Robe стал ещё живучее в толпе."
+      "reason_ru": "Надёжный фронтлайн-танк для рандом-пати: с новой реликвией Vermillion Robe стал ещё живучее в толпе.",
+      "reason_en": "Reliable pub frontline tank: even tougher in dense waves with the new Vermillion Robe Antique.",
+      "reason_zh_cn": "野队最稳前排坦克：加入新古董朱红长袍后怪堆坦度更上一层楼。",
+      "reason_zh_tw": "野團最穩前排坦克：加入新古董朱紅長袍後怪堆坦度更上一層樓。"
     },
     {
       "hero_id": "invoker",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Глава 2: огромный арсенал АоЕ-контроля и маг. урона, но требователен к исполнению и артефактам на КДР."
+      "reason_ru": "Глава 2: огромный арсенал АоЕ-контроля и маг. урона, но требователен к исполнению и артефактам на КДР.",
+      "reason_en": "Chapter 2: massive AoE control and magic arsenal, but demands execution and CDR items.",
+      "reason_zh_cn": "第二章：海量范围控制与魔法爆发，但对操作和冷却装备要求较高。",
+      "reason_zh_tw": "第二章：海量範圍控制與魔法爆發，但對操作和冷卻裝備要求較高。"
     },
     {
       "hero_id": "ursa",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Глава 2: зверский урон по боссам через Fury Swipes и ульта на 80% снижения урона — хорош на Кольяччи."
+      "reason_ru": "Глава 2: зверский урон по боссам через Fury Swipes и ульта на 80% снижения урона — хорош на Кольяччи.",
+      "reason_en": "Chapter 2: brutal boss shred via Fury Swipes and 80% damage reduction ult — shines on Cogliacci.",
+      "reason_zh_cn": "第二章：怒意狂击速杀首领 + 80% 减伤大招，打科里奥克奇表现亮眼。",
+      "reason_zh_tw": "第二章：怒意狂擊速殺首領 + 80% 減傷大招，打齒輪里亞奇表現亮眼。"
     },
     {
       "hero_id": "windrunner",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Глава 2: огромный соло-ДПС по боссу с Focus Fire и аурой уклонения на всю команду (Bladed Fletchettes)."
+      "reason_ru": "Глава 2: огромный соло-ДПС по боссу с Focus Fire и аурой уклонения на всю команду (Bladed Fletchettes).",
+      "reason_en": "Chapter 2: huge Focus Fire boss DPS plus team-wide evasion aura (Bladed Fletchettes).",
+      "reason_zh_cn": "第二章：集中火力单体速杀首领，外加全队闪避光环纪念品。",
+      "reason_zh_tw": "第二章：集中火力單體速殺首領，外加全隊閃避光環紀念品。"
     },
     {
       "hero_id": "oracle",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Глава 2: мощный точечный сейв (False Promise) и отражение урона с Fate's Edict — ценен в пати на высоких сложностях."
+      "reason_ru": "Глава 2: мощный точечный сейв (False Promise) и отражение урона с Fate's Edict — ценен в пати на высоких сложностях.",
+      "reason_en": "Chapter 2: clutch False Promise saves and Fate's Edict damage reflection — valuable in high-difficulty squads.",
+      "reason_zh_cn": "第二章：虚妄之诺定点保人与命运敕令反伤，高难组队价值很高。",
+      "reason_zh_tw": "第二章：虛妄之諾定點保人與命運敕令反傷，高難組隊價值很高。"
     },
     {
       "hero_id": "keeper_of_the_light",
       "tier": "B+",
       "cost": 100,
-      "reason_ru": "Глава 2: бесконечная мана, сброс КД союзникам и сильная зачистка волн через Illuminate."
+      "reason_ru": "Глава 2: бесконечная мана, сброс КД союзникам и сильная зачистка волн через Illuminate.",
+      "reason_en": "Chapter 2: infinite mana, ally cooldown resets and strong Illuminate waveclear.",
+      "reason_zh_cn": "第二章：无限回蓝、帮队友减冷却以及强力冲击波清场。",
+      "reason_zh_tw": "第二章：無限回魔、幫隊友減冷卻以及強力衝擊波清場。"
     },
     {
       "hero_id": "spirit_breaker",
       "tier": "B+",
       "cost": 100,
-      "reason_ru": "Глава 2: мобильный танк с башами и сопротивлением эффектам, хорош против элиток."
+      "reason_ru": "Глава 2: мобильный танк с башами и сопротивлением эффектам, хорош против элиток.",
+      "reason_en": "Chapter 2: mobile tank with bashes and high status resistance, great against elites.",
+      "reason_zh_cn": "第二章：高机动重击前排兼高状态抗性，克制精英怪。",
+      "reason_zh_tw": "第二章：高機動重擊前排兼高狀態抗性，克制精英怪。"
     },
     {
       "hero_id": "arc_warden",
       "tier": "B+",
       "cost": 100,
-      "reason_ru": "Глава 2: удвоение предметов и сильный скейл в лейт, но требует микроконтроля."
+      "reason_ru": "Глава 2: удвоение предметов и сильный скейл в лейт, но требует микроконтроля.",
+      "reason_en": "Chapter 2: item doubling and massive late scaling, though requires micro.",
+      "reason_zh_cn": "第二章：双倍装备后期上限极高，但需要一定多操。",
+      "reason_zh_tw": "第二章：雙倍裝備後期上限極高，但需要一定多操。"
     },
     {
       "hero_id": "mirana",
       "tier": "B",
       "cost": 100,
-      "reason_ru": "Хорошая мобильность и маг/гибрид-урон, но требует точных сувениров — открывай после S/A-тиров."
+      "reason_ru": "Хорошая мобильность и маг/гибрид-урон, но требует точных сувениров — открывай после S/A-тиров.",
+      "reason_en": "Good mobility and hybrid damage, but souvenir-dependent — unlock after S/A tiers.",
+      "reason_zh_cn": "机动与混伤不错，但吃纪念品组合——建议排在 S/A 级之后。",
+      "reason_zh_tw": "機動與混傷不錯，但吃紀念品組合——建議排在 S/A 級之後。"
     },
     {
       "hero_id": "marci",
       "tier": "B",
       "cost": 100,
-      "reason_ru": "Отличный бафф вампиризма союзнику и урон по боссу, но уязвима в плотных волнах без жирных артефактов."
+      "reason_ru": "Отличный бафф вампиризма союзнику и урон по боссу, но уязвима в плотных волнах без жирных артефактов.",
+      "reason_en": "Great ally lifesteal buff and boss DPS, but vulnerable in dense waves without heavy tank items.",
+      "reason_zh_cn": "给队友的吸血增益与首领伤害很棒，但缺肉装时在密集怪群里偏脆。",
+      "reason_zh_tw": "給隊友的吸血增益與首領傷害很棒，但缺肉裝時在密集怪群裡偏脆。"
     },
     {
       "hero_id": "snapfire",
       "tier": "B",
       "cost": 100,
-      "reason_ru": "Хороший АоЕ-прокаст и дальний урон ультой, но на высоких сложностях проигрывает Лине и Гиро."
+      "reason_ru": "Хороший АоЕ-прокаст и дальний урон ультой, но на высоких сложностях проигрывает Лине и Гиро.",
+      "reason_en": "Solid AoE burst and long-range ultimate, though outscaled by Lina and Gyro on top difficulties.",
+      "reason_zh_cn": "范围爆发与远距大招不错，但高难度下略逊于莉娜和矮人直升机。",
+      "reason_zh_tw": "範圍爆發與遠距大招不錯，但高難度下略遜於莉娜和自轉旋翼機。"
     },
     {
       "hero_id": "techies",
       "tier": "C",
       "cost": 100,
-      "reason_ru": "Фановый билд через мины, но низкий средний WR и сильная зависимость от рандома сувениров."
+      "reason_ru": "Фановый билд через мины, но низкий средний WR и сильная зависимость от рандома сувениров.",
+      "reason_en": "Fun mine build, but low average winrate and heavily reliant on souvenir RNG.",
+      "reason_zh_cn": "趣味地雷流，但平均胜率偏低且高度依赖纪念品运气。",
+      "reason_zh_tw": "趣味地雷流，但平均勝率偏低且高度依賴紀念品運氣。"
     },
     {
       "hero_id": "kez",
       "tier": "TRAP",
       "cost": 100,
-      "reason_ru": "Не открывай рано! Низкий винрейт по статистике (EN+CN): слабая выживаемость и просадка по броне мобов."
+      "reason_ru": "Не открывай рано! Низкий винрейт по статистике (EN+CN): слабая выживаемость и просадка по броне мобов.",
+      "reason_en": "Do NOT unlock early! Lowest stats winrate (EN+CN): poor survivability against high-armor mobs.",
+      "reason_zh_cn": "切勿提前解锁！中外统计胜率垫底：生存偏弱且后期被高护甲怪克制。",
+      "reason_zh_tw": "切勿提前解鎖！中外統計勝率墊底：生存偏弱且後期被高護甲怪克制。"
     }
   ],
   "meta_farming_tips_ru": [
@@ -2726,5 +5334,1221 @@
     "⚖️ Математика героев vs дерева: цена очка растёт как 20 + 2×N. На 41-м очке 1 очко стоит 100 ⚙️ — после 40 очков разблокировка любого героя дешевле одного таланта!",
     "⚡ Где фармить (патч +10% за сложность): в соло с рандомами — быстрый N1 (Шут) без риска вайпа; в сыгранной пати — N2–N3 (+10–20% ⚙️ и +5% за каждого друга в пати, до +15%).",
     "🚫 Главные ловушки старта: НЕ качай «Везение», «Скидки» и «Выживание» первыми 30 очками (−2%..−5.8% WR по 87 000 игр). Они раскрываются в эндгейме (50–100+ очк.)!"
-  ]
+  ],
+  "item_roles_en": {
+    "item_dc_spell_prism": "Spell CDR",
+    "item_dc_timeless_relic": "Spell Damage",
+    "item_dc_trident": "All Stats & Scale",
+    "item_dc_paladin_sword": "Lifesteal & Str",
+    "item_slippers_of_the_abyss": "Lifesteal, Evasion & 550 MS",
+    "item_treads_of_ermacor": "+935 HP Boots (Str)",
+    "item_berserkers_sabatons": "Str, Armor & Phase",
+    "item_dc_boots_of_bearing": "Speed Aura & Heal",
+    "item_dc_giants_ring": "+880 HP & Free Pathing",
+    "item_dc_minotaur_horn": "+790 HP & Dash Save",
+    "item_dc_havoc_hammer": "+770 HP & +60 AoE",
+    "item_dc_ballista": "+400 Range & True Strike",
+    "item_hydras_breath": "2.5% HP/s Poison & Split",
+    "item_crimson_guard": "Max-HP Damage Block",
+    "item_consecrated_wraps": "Magic Resist & Heal",
+    "item_crellas_crozier": "+450 HP & Phys Immunity",
+    "item_dc_penta_edged_sword": "Phys Damage & Range",
+    "item_watchers_gaze": "Armor Shred & DPS",
+    "item_dc_force_boots": "+115 MS, Dodge & Dispel",
+    "item_dc_trickster_cloak": "Armor, MRes & Barrier",
+    "item_dc_vambrace": "Early Stats & Defenses",
+    "item_vampire_fangs": "Early Lifesteal",
+    "item_pipe": "Team Barrier & Magic Resist",
+    "item_dc_telescope": "Range & Team Aura",
+    "item_necronomicon_4": "+770 HP & 4 Summons",
+    "item_wand_of_the_brine": "Save Bubble & Mana",
+    "item_dc_elven_tunic": "Attack Speed & Evasion",
+    "item_dc_princes_knife": "Hex Control & DPS",
+    "item_dc_khanda": "Single-Target Burst",
+    "item_ristuls_devotion": "Armor + Phys/Spell Lifesteal",
+    "item_assault": "+15 Armor & Attack Speed",
+    "item_satanic": "+550 HP & Full Heal",
+    "item_heart": "Max HP & Regen",
+    "item_shivas_guard": "+17 Armor & +60 AoE",
+    "item_octarine_core": "CDR (stacks with Prism)",
+    "item_mjollnir": "Chain Lightning Waveclear",
+    "item_greater_crit": "Boss Crits",
+    "item_butterfly": "Evasion & DPS",
+    "item_ultimate_scepter": "Ability Upgrade",
+    "item_wind_waker": "Save & Boss Dodge",
+    "item_bloodstone": "Spell Lifesteal",
+    "item_hurricane_pike": "Range & Kiting",
+    "item_skadi": "Stats & Boss Slow",
+    "item_guardian_greaves": "Team Heal & Dispel",
+    "item_dc_apex": "+75 Primary Attr (+40 Uni)",
+    "item_dc_arcanists_armor": "Team Mega-Shield + 25% Reflect",
+    "item_dc_vermillion_robe": "Top Tank Armor: HP Block + Burn",
+    "item_dc_vindicators_axe": "+100 AS, Lifesteal & +20 Stun Armor",
+    "item_ultimate_scepter_2": "Consumed Aghs (frees slot)",
+    "item_aghanims_shard": "Shard (zero slots!)"
+  },
+  "item_roles_zh_cn": {
+    "item_dc_spell_prism": "技能冷却缩减",
+    "item_dc_timeless_relic": "技能伤害增强",
+    "item_dc_trident": "全属性成长",
+    "item_dc_paladin_sword": "吸血与力量",
+    "item_slippers_of_the_abyss": "吸血、闪避与 550 移速",
+    "item_treads_of_ermacor": "+935 生命鞋（力量）",
+    "item_berserkers_sabatons": "力量、护甲与相位",
+    "item_dc_boots_of_bearing": "移速光环与治疗",
+    "item_dc_giants_ring": "+880 生命与无阻移动",
+    "item_dc_minotaur_horn": "+790 生命与冲锋免控",
+    "item_dc_havoc_hammer": "+770 生命与 +60 范围",
+    "item_dc_ballista": "+400 射程与必中",
+    "item_hydras_breath": "2.5% 生命毒伤与分裂箭",
+    "item_crimson_guard": "按最大生命格挡伤害",
+    "item_consecrated_wraps": "魔抗与回复",
+    "item_crellas_crozier": "+450 生命与物理免疫",
+    "item_dc_penta_edged_sword": "物理伤害与攻击距离",
+    "item_watchers_gaze": "减甲与物理输出",
+    "item_dc_force_boots": "+115 移速、位移与驱散",
+    "item_dc_trickster_cloak": "护甲、魔抗与护盾",
+    "item_dc_vambrace": "前期属性与双抗",
+    "item_vampire_fangs": "前期吸血",
+    "item_pipe": "团队护盾与魔抗",
+    "item_dc_telescope": "距离与团队光环",
+    "item_necronomicon_4": "+770 生命与 4 召唤物",
+    "item_wand_of_the_brine": "保命泡泡与回蓝",
+    "item_dc_elven_tunic": "攻速与闪避",
+    "item_dc_princes_knife": "变羊控制与输出",
+    "item_dc_khanda": "单体技能爆发",
+    "item_ristuls_devotion": "护甲 + 双吸血",
+    "item_assault": "+15 护甲与攻速光环",
+    "item_satanic": "+550 生命与瞬间满血",
+    "item_heart": "高生命与回血",
+    "item_shivas_guard": "+17 护甲与 +60 范围",
+    "item_octarine_core": "冷却缩减（与棱镜叠加）",
+    "item_mjollnir": "连环闪电清波",
+    "item_greater_crit": "首领暴击输出",
+    "item_butterfly": "闪避与物理输出",
+    "item_ultimate_scepter": "神杖技能升级",
+    "item_wind_waker": "保命与躲首领技能",
+    "item_bloodstone": "技能吸血续航",
+    "item_hurricane_pike": "射程与拉扯",
+    "item_skadi": "全属性与减速首领",
+    "item_guardian_greaves": "团队群疗与驱散",
+    "item_dc_apex": "+75 主属性（全才 +40）",
+    "item_dc_arcanists_armor": "团队巨盾 + 25% 伤反",
+    "item_dc_vermillion_robe": "顶级肉装：血量格挡 + 灼烧",
+    "item_dc_vindicators_axe": "+100 攻速、吸血与受控 +20 护甲",
+    "item_ultimate_scepter_2": "吞噬 A 杖（省格子）",
+    "item_aghanims_shard": "魔晶（不占格子！）"
+  },
+  "item_roles_zh_tw": {
+    "item_dc_spell_prism": "技能冷卻縮減",
+    "item_dc_timeless_relic": "技能傷害增強",
+    "item_dc_trident": "全屬性成長",
+    "item_dc_paladin_sword": "吸血與力量",
+    "item_slippers_of_the_abyss": "吸血、閃避與 550 移速",
+    "item_treads_of_ermacor": "+935 生命鞋（力量）",
+    "item_berserkers_sabatons": "力量、護甲與相位",
+    "item_dc_boots_of_bearing": "移速光環與治療",
+    "item_dc_giants_ring": "+880 生命與無阻移動",
+    "item_dc_minotaur_horn": "+790 生命與衝鋒免控",
+    "item_dc_havoc_hammer": "+770 生命與 +60 範圍",
+    "item_dc_ballista": "+400 射程與必中",
+    "item_hydras_breath": "2.5% 生命毒傷與分裂箭",
+    "item_crimson_guard": "按最大生命格擋傷害",
+    "item_consecrated_wraps": "魔抗與回復",
+    "item_crellas_crozier": "+450 生命與物理免疫",
+    "item_dc_penta_edged_sword": "物理傷害與攻擊距離",
+    "item_watchers_gaze": "減甲與物理輸出",
+    "item_dc_force_boots": "+115 移速、位移與驅散",
+    "item_dc_trickster_cloak": "護甲、魔抗與護盾",
+    "item_dc_vambrace": "前期屬性與雙抗",
+    "item_vampire_fangs": "前期吸血",
+    "item_pipe": "團隊護盾與魔抗",
+    "item_dc_telescope": "距離與團隊光環",
+    "item_necronomicon_4": "+770 生命與 4 召喚物",
+    "item_wand_of_the_brine": "保命泡泡與回魔",
+    "item_dc_elven_tunic": "攻速與閃避",
+    "item_dc_princes_knife": "變羊控制與輸出",
+    "item_dc_khanda": "單體技能爆發",
+    "item_ristuls_devotion": "護甲 + 雙吸血",
+    "item_assault": "+15 護甲與攻速光環",
+    "item_satanic": "+550 生命與瞬間滿血",
+    "item_heart": "高生命與回血",
+    "item_shivas_guard": "+17 護甲與 +60 範圍",
+    "item_octarine_core": "冷卻縮減（與稜鏡疊加）",
+    "item_mjollnir": "連環閃電清波",
+    "item_greater_crit": "首領暴擊輸出",
+    "item_butterfly": "閃避與物理輸出",
+    "item_ultimate_scepter": "神杖技能升級",
+    "item_wind_waker": "保命與躲首領技能",
+    "item_bloodstone": "技能吸血續航",
+    "item_hurricane_pike": "射程與拉扯",
+    "item_skadi": "全屬性與緩速首領",
+    "item_guardian_greaves": "團隊群療與驅散",
+    "item_dc_apex": "+75 主屬性（全才 +40）",
+    "item_dc_arcanists_armor": "團隊巨盾 + 25% 傷反",
+    "item_dc_vermillion_robe": "頂級肉裝：血量格擋 + 灼燒",
+    "item_dc_vindicators_axe": "+100 攻速、吸血與受控 +20 護甲",
+    "item_ultimate_scepter_2": "吞噬 A 杖（省格子）",
+    "item_aghanims_shard": "碎晶（不佔格子！）"
+  },
+  "meta_branch_tags_en": {
+    "power": "S+ to T4 (6 pts)",
+    "resources": "S+ T4 & T8 Lives",
+    "spells": "S+ N4–N6 Meta",
+    "attack": "S Phys Carry (Respec)",
+    "shop": "S+ Late (4th Slot)",
+    "fortune": "Early Trap → S+ Late",
+    "discounts": "Late-Game Full Only",
+    "survival": "For N5–N6 Move Speed"
+  },
+  "meta_branch_tags_zh_cn": {
+    "power": "S+ 必冲 T4 (6点)",
+    "resources": "S+ T4/T8 额外生命",
+    "spells": "S+ N4–N6 主流",
+    "attack": "S 物理核心（洗点切）",
+    "shop": "S+ 后期（第4栏位）",
+    "fortune": "前期陷阱 → 后期 S+",
+    "discounts": "仅后期点满",
+    "survival": "N5–N6 移速专精"
+  },
+  "meta_branch_tags_zh_tw": {
+    "power": "S+ 必衝 T4 (6點)",
+    "resources": "S+ T4/T8 額外生命",
+    "spells": "S+ N4–N6 主流",
+    "attack": "S 物理核心（洗點切）",
+    "shop": "S+ 後期（第4欄位）",
+    "fortune": "前期陷阱 → 後期 S+",
+    "discounts": "僅後期點滿",
+    "survival": "N5–N6 移速專精"
+  },
+  "meta_farming_tips_en": [
+    "Act II Chapter 2 update: Bex & Bogg is unlocked free right away (strong AoE caster/frontline with Bloodstone), and difficulties above N1 now grant +10% Cogs per tier (Harlequin / Puppet King / Madness).",
+    "🔮 Oracle Fortunes: spend even old Act I tokens — they drop 75 or 150 Cogs without running a single game!",
+    "♻️ Free Respec before every run: always swap Spells ↔ Attack points to match your current hero — worth up to +8–9% winrate.",
+    "🏆 First-time clears on N1–N5 grant +100 ⚙️ each (+500 ⚙️ total) — unlock 6–12 tree points first (Power T4 + Resources T4), then buy heroes.",
+    "⚖️ Heroes vs Tree math: each point costs 20 + 2×N Cogs. At point #41, 1 point costs 100 ⚙️ — after 40 points, unlocking any hero is cheaper than a single node!",
+    "⚡ Best farming spots (+10% per tier): solo queue — fast N1 (Clown) with zero wipe risk; coordinated party — N2–N3 (+10–20% ⚙️ plus +5% per friend, up to +15%).",
+    "🚫 Biggest early traps: DO NOT invest your first 30 points into Fortune, Discounts, or Survival (-2% to -5.8% WR across 87,000 games). They shine in endgame (50–100+ pts)!"
+  ],
+  "meta_farming_tips_zh_cn": [
+    "第二章更新：贝格至友开局免费可用（强力血精石范围法师/前排），且 N1 以上每高一级难度额外多给 +10% 齿轮（花衣小丑 / 木偶王 / 疯狂）。",
+    "🔮 奇缘占卜：别忘了把第一幕囤的代币也花掉——不用进游戏就能直接开出 75 或 150 个齿轮！",
+    "♻️ 每局前免费洗点：务必根据当前英雄在「技能 ↔ 进攻」之间自由切换——最高可提升 8–9% 胜率。",
+    "🏆 N1–N5 首次通关各送 +100 ⚙️（共 +500 ⚙️）——先点出 6–12 点天赋（强化 T4 + 相关资源 T4），再解锁英雄。",
+    "⚖️ 英雄与天赋性价比：第 N+1 点天赋花费 20 + 2×N 齿轮。第 41 点就要 100 ⚙️——超过 40 点后解锁任意英雄都比 1 点天赋更便宜！",
+    "⚡ 刷齿轮推荐（高难度 +10%/级）：单排速刷 N1（小丑）零翻车；开黑车队刷 N2–N3（+10–20% 齿轮，每多 1 名好友额外 +5%，上限 +15%）。",
+    "🚫 开荒最大陷阱：前 30 点千万别点「运气」「折扣」「生存」（8.7 万局统计胜率掉 2%–5.8%），它们属于 50–100+ 点后的后期引擎！"
+  ],
+  "meta_farming_tips_zh_tw": [
+    "第二章更新：貝克絲與博格開局免費可用（強力血精石範圍法師/前排），且 N1 以上每高一級難度額外多給 +10% 齒輪（花衣小丑 / 傀儡王 / 瘋狂）。",
+    "🔮 奇緣占卜：別忘了把第一幕囤的代幣也花掉——不用進遊戲就能直接開出 75 或 150 個齒輪！",
+    "♻️ 每局前免費洗點：務必根據當前英雄在「技能 ↔ 攻擊」之間自由切換——最高可提升 8–9% 勝率。",
+    "🏆 N1–N5 首次通關各送 +100 ⚙️（共 +500 ⚙️）——先點出 6–12 點天賦（強化 T4 + 相關資源 T4），再解鎖英雄。",
+    "⚖️ 英雄與天賦性價比：第 N+1 點天賦花費 20 + 2×N 齒輪。第 41 點就要 100 ⚙️——超過 40 點後解鎖任意英雄都比 1 點天賦更便宜！",
+    "⚡ 刷齒輪推薦（高難度 +10%/級）：單排速刷 N1（小丑）零翻車；組隊開黑刷 N2–N3（+10–20% 齒輪，每多 1 名好友額外 +5%，上限 +15%）。",
+    "🚫 開荒最大陷阱：前 30 點千萬別點「運氣」「折扣」「生存」（8.7 萬局統計勝率掉 2%–5.8%），它們屬於 50–100+ 點後的後期引擎！"
+  ],
+  "meta_hero_tree_builds": {
+    "arc_warden": {
+      "default_build": "physical",
+      "alt_builds": [
+        "physical",
+        "magic",
+        "hybrid"
+      ],
+      "combat_branch": "attack",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Клон Tempest Double перенимает статы и скорость атаки — качай Мощь T4, Ресурсы T4 и Атаку T4 (+80 дальн.) / T8 (вампиризм); в Заклинания респекай только для маг-билда через Flux/Spark.",
+      "note_en": "Tempest Double inherits stats and attack speed — push Power T4, Resources T4 & Attack T4 (+80 range) / T8 (lifesteal); respec into Spells only for Flux/Spark caster runs.",
+      "note_zh_cn": "风暴双雄继承属性与攻速——优先强化 T4、资源 T4 与进攻 T4（+80 射程）/ T8（吸血）；仅玩法系乱流/闪光幽魂时洗点转技能线。",
+      "note_zh_tw": "風暴雙雄繼承屬性與攻速——優先強化 T4、資源 T4 與攻擊 T4（+80 射程）/ T8（吸血）；僅玩法系亂流/閃光幽魂時洗點轉技能線。"
+    },
+    "axe": {
+      "default_build": "tank",
+      "alt_builds": [
+        "tank",
+        "magic"
+      ],
+      "combat_branch": "spells",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "Counter Helix и Berserker's Call шикарно скейлятся от +50 AoE (Заклинания T6), −5% КДР и 8% маг-вампиризма (T8) — связка Ресурсы T8 + Заклинания T6/T8 + Выживание делает Акса бессмертным!",
+      "note_en": "Counter Helix & Berserker's Call scale hugely with +50 AoE (Spells T6), -5% CDR & 8% Spell Lifesteal (T8) — Resources T8 + Spells T6/T8 + Survival make Axe unkillable!",
+      "note_zh_cn": "反击螺旋与狂战士之吼极度契合技能 T6（+50 范围）、-5% 冷却与 T8 技能吸血——资源 T8 + 技能 T6/T8 + 生存让斧王几乎不死！",
+      "note_zh_tw": "反擊螺旋與狂戰士之吼極度契合技能 T6（+50 範圍）、-5% 冷卻與 T8 技能吸血——資源 T8 + 技能 T6/T8 + 生存讓斧王幾乎不死！"
+    },
+    "bex": {
+      "default_build": "magic",
+      "alt_builds": [
+        "magic",
+        "tank",
+        "support"
+      ],
+      "combat_branch": "spells",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Бесплатный герой 2-й главы: АоЕ-кастер через Безумие и Bloodstone — бери Мощь T4 -> Ресурсы T4 -> Заклинания T6 (+50 AoE, −5% КДР) -> Ресурсы T8 -> Заклинания T8 (маг-вампиризм).",
+      "note_en": "Free Chapter 2 AoE/Madness caster: rush Power T4 -> Resources T4 -> Spells T6 (+50 AoE, -5% CDR) -> Resources T8 -> Spells T8 (Spell Lifesteal) for Bloodstone frontline sustain.",
+      "note_zh_cn": "第二章免费强力范围法师：先强化 T4 → 资源 T4 → 技能 T6（+50 范围、-5% 冷却）→ 资源 T8 → 技能 T8（技能吸血），完美契合血精石站撸。",
+      "note_zh_tw": "第二章免費強力範圍法師：先強化 T4 → 資源 T4 → 技能 T6（+50 範圍、-5% 冷卻）→ 資源 T8 → 技能 T8（技能吸血），完美契合血精石站樁。"
+    },
+    "crystal_maiden": {
+      "default_build": "magic",
+      "alt_builds": [
+        "magic",
+        "support"
+      ],
+      "combat_branch": "spells",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Чистый АоЕ-маг: Заклинания T6 (+50 AoE для Crystal Nova и Freezing Field) + T8 (8% маг-вампиризма) и Ресурсы T8 (+2 жизни) критичны. Ни одного очка в Атаку!",
+      "note_en": "Pure AoE caster: Spells T6 (+50 AoE for Nova & Freezing Field) + T8 (8% Spell Lifesteal) and Resources T8 (+2 lives) are essential. Zero points in Attack!",
+      "note_zh_cn": "纯范围法师：技能 T6（冰霜新星与极寒领域 +50 范围）+ T8 技能吸血与资源 T8 至关重要。切勿给进攻线分配点数！",
+      "note_zh_tw": "純範圍法師：技能 T6（冰霜新星與極寒領域 +50 範圍）+ T8 技能吸血與資源 T8 至關重要。切勿給攻擊線分配點數！"
+    },
+    "dark_seer": {
+      "default_build": "magic",
+      "alt_builds": [
+        "magic",
+        "tank",
+        "support"
+      ],
+      "combat_branch": "spells",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "По статистике Заклинания T6 (+50 AoE на Ion Shell / Vacuum / Wall) дают +8–9% к винрейту Dark Seer! Раш: Мощь T4 -> Ресурсы T4 -> Заклинания T6/T8 + Ресурсы T8.",
+      "note_en": "Data shows Spells T6 (+50 AoE on Ion Shell / Vacuum / Wall) adds +8–9% WR on Dark Seer! Rush Power T4 -> Resources T4 -> Spells T6/T8 + Resources T8.",
+      "note_zh_cn": "大数据显示技能 T6（离子外壳/真空/复制之墙 +50 范围）为黑贤提升 8–9% 胜率！优先强化 T4 → 资源 T4 → 技能 T6/T8 + 资源 T8。",
+      "note_zh_tw": "大數據顯示技能 T6（離子外殼/真空/複製之牆 +50 範圍）為黑暗賢者提升 8–9% 勝率！優先強化 T4 → 資源 T4 → 技能 T6/T8 + 資源 T8。"
+    },
+    "dawnbreaker": {
+      "default_build": "tank",
+      "alt_builds": [
+        "tank",
+        "physical",
+        "hybrid"
+      ],
+      "combat_branch": "attack",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "Фронтлайн-танк 2-й главы: взмахи Starbreaker считаются физ-атаками и прокают вампиризм! Бери Мощь T4 -> Ресурсы T4/T8 -> Атаку T8 (AS + 8% вампиризма) -> Выживание.",
+      "note_en": "Chapter 2 frontline tank: Starbreaker swings count as physical attacks and proc lifesteal! Go Power T4 -> Resources T4/T8 -> Attack T8 (AS + 8% lifesteal) -> Survival.",
+      "note_zh_cn": "第二章前排坦克：星破天惊视为物理攻击可触发吸血！优先强化 T4 → 资源 T4/T8 → 进攻 T8（攻速 + 8% 吸血）→ 生存。",
+      "note_zh_tw": "第二章前排坦克：星破天驚視為物理攻擊可觸發吸血！優先強化 T4 → 資源 T4/T8 → 攻擊 T8（攻速 + 8% 吸血）→ 生存。"
+    },
+    "dazzle": {
+      "default_build": "support",
+      "alt_builds": [
+        "support",
+        "magic"
+      ],
+      "combat_branch": "spells",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "КДР-машина и сейв команды: Заклинания T4 (+80 дальность каста и −5% КДР для Shallow Grave/Shadow Wave) + Ресурсы T6/T8 (мана и жизни) + Выживание (MS).",
+      "note_en": "CDR engine & team savior: prioritize Spells T4 (+80 cast range & -5% CDR for Shallow Grave/Shadow Wave) + Resources T6/T8 (mana & lives) + Survival MS.",
+      "note_zh_cn": "减冷却引擎与救人核心：优先技能 T4（+80 施法距离与 -5% 冷却给薄葬/暗影波）+ 资源 T6/T8（蓝量与生命）+ 生存移速。",
+      "note_zh_tw": "減冷卻引擎與救人核心：優先技能 T4（+80 施法距離與 -5% 冷卻給薄葬/暗影波）+ 資源 T6/T8（魔量與生命）+ 生存移速。"
+    },
+    "gyrocopter": {
+      "default_build": "magic",
+      "alt_builds": [
+        "magic",
+        "physical",
+        "hybrid"
+      ],
+      "combat_branch": "spells",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Два сильных пути: мета NGA на N5 — Маг через Rocket Barrage (Заклинания T6 +50 AoE и T8 маг-вампиризм); для Физ-керри через Flak переключись на «Физ» (Атака T4/T8)!",
+      "note_en": "Two strong builds: NGA N5 meta is Magic Rocket Barrage (Spells T6 +50 AoE & T8 Spell Lifesteal); switch to Physical (Attack T4/T8) for Flak Cannon right-click runs!",
+      "note_zh_cn": "双流派强势：NGA N5 版本答案是法系火箭弹幕（技能 T6 +50 范围与 T8 技能吸血）；玩高射火炮物理核时切换「物理」（进攻 T4/T8）！",
+      "note_zh_tw": "雙流派強勢：NGA N5 版本答案是法系火箭彈幕（技能 T6 +50 範圍與 T8 技能吸血）；玩高射火砲物理核時切換「物理」（攻擊 T4/T8）！"
+    },
+    "hoodwink": {
+      "default_build": "magic",
+      "alt_builds": [
+        "magic",
+        "physical",
+        "hybrid"
+      ],
+      "combat_branch": "spells",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "АоЕ-билд через Conifer Caltrops/Acorn отлично скейлится от Заклинаний T6 (+50 AoE, −5% КДР); для физ-керри переключи на «Физ» (Атака T4 +80 дальности даёт +4% WR).",
+      "note_en": "Caltrops/Acorn AoE build thrives on Spells T6 (+50 AoE, -5% CDR); switch to Physical for right-click Acorn runs (Attack T4 +80 range adds +4% WR).",
+      "note_zh_cn": "铁蒺藜/爆栗范围流最吃技能 T6（+50 范围、-5% 冷却）；玩普攻物理流可切「物理」（进攻 T4 +80 射程提升 4% 胜率）。",
+      "note_zh_tw": "鐵蒺藜/爆栗範圍流最吃技能 T6（+50 範圍、-5% 冷卻）；玩普攻物理流可切「物理」（攻擊 T4 +80 射程提升 4% 勝率）。"
+    },
+    "invoker": {
+      "default_build": "magic",
+      "alt_builds": [
+        "magic",
+        "support"
+      ],
+      "combat_branch": "spells",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Чистый маг-прокастер: Заклинания T4 (−5% КДР), T6 (+50 AoE для Метеора/Торнадо/EMP) и T8 (8% маг-вампиризма) + Ресурсы T8 — обязательная основа.",
+      "note_en": "Pure AoE spellcaster: Spells T4 (-5% CDR), T6 (+50 AoE for Meteor/Tornado/EMP) & T8 (8% Spell Lifesteal) + Resources T8 are core.",
+      "note_zh_cn": "纯法系技能核：技能 T4（-5% 冷却）、T6（陨石/吹风/磁暴 +50 范围）与 T8 技能吸血 + 资源 T8 是绝对核心。",
+      "note_zh_tw": "純法系技能核：技能 T4（-5% 冷卻）、T6（隕石/吹風/磁暴 +50 範圍）與 T8 技能吸血 + 資源 T8 是絕對核心。"
+    },
+    "keeper_of_the_light": {
+      "default_build": "support",
+      "alt_builds": [
+        "support",
+        "magic"
+      ],
+      "combat_branch": "spells",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "КДР-саппорт и волновой кастер (Illuminate): качай Заклинания T4 (−5% КДР) и T6 (+50 AoE) + Ресурсы T8 + Выживание (MS для безопасного кайта).",
+      "note_en": "CDR support & Illuminate waveclear: rush Spells T4 (-5% CDR) & T6 (+50 AoE) + Resources T8 + Survival MS for safe kiting.",
+      "note_zh_cn": "减冷却辅助兼冲击波清场：先点技能 T4（-5% 冷却）与 T6（+50 范围）+ 资源 T8 + 生存移速方便拉扯。",
+      "note_zh_tw": "減冷卻輔助兼衝擊波清場：先點技能 T4（-5% 冷卻）與 T6（+50 範圍）+ 資源 T8 + 生存移速方便拉扯。"
+    },
+    "kez": {
+      "default_build": "physical",
+      "alt_builds": [
+        "physical",
+        "tank"
+      ],
+      "combat_branch": "attack",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "Хрупкий мили-керри: без Ресурсов T4/T8 и вампиризма Атаки T8 не живёт в плотных волнах. Милишникам Атака T4 даёт лишь +40 дальности — иди сразу до T8!",
+      "note_en": "Fragile melee carry: needs Resources T4/T8 & Attack T8 (8% lifesteal) to survive dense waves. Melee gets only +40 range at T4 — push straight to T8!",
+      "note_zh_cn": "偏脆近战物理核：必须点资源 T4/T8 与进攻 T8（8% 吸血）才能抗住怪群。近战在 T4 仅加 40 距离，直奔 T8 吸血！",
+      "note_zh_tw": "偏脆近戰物理核：必須點資源 T4/T8 與攻擊 T8（8% 吸血）才能抗住怪群。近戰在 T4 僅加 40 距離，直奔 T8 吸血！"
+    },
+    "kunkka": {
+      "default_build": "tank",
+      "alt_builds": [
+        "tank",
+        "magic",
+        "physical"
+      ],
+      "combat_branch": "spells",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "Фронтлайн АоЕ-танк: Torrent и Корабль получают огромный буст от Заклинаний T6 (+50 AoE, −5% КДР) и T8 маг-вампиризма; для билда в Tidebringer выбери «Физ».",
+      "note_en": "Frontline AoE tank: Torrent & Ghostship scale massively with Spells T6 (+50 AoE, -5% CDR) & T8 Spell Lifesteal; pick Physical for Tidebringer cleave builds.",
+      "note_zh_cn": "前排范围坦克：洪流与幽灵船极度受益于技能 T6（+50 范围、-5% 冷却）与 T8 技能吸血；玩水刀物理流可切换「物理」。",
+      "note_zh_tw": "前排範圍坦克：洪流與幽靈船極度受益於技能 T6（+50 範圍、-5% 冷卻）與 T8 技能吸血；玩水刀物理流可切換「物理」。"
+    },
+    "largo": {
+      "default_build": "support",
+      "alt_builds": [
+        "support",
+        "tank",
+        "magic"
+      ],
+      "combat_branch": "spells",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "Топ-1 герой режима (~63–72% WR): Catchy Lick и Frogstomp максимально раскрываются через Заклинания T4 (−5% КДР), T6 (+50 AoE) и T8 маг-вампиризм + Ресурсы T8!",
+      "note_en": "#1 hero in the mode (~63–72% WR): Catchy Lick & Frogstomp peak with Spells T4 (-5% CDR), T6 (+50 AoE) & T8 Spell Lifesteal + Resources T8!",
+      "note_zh_cn": "模式第一神级英雄（63–72% 胜率）：核心技能完美契合技能 T4（-5% 冷却）、T6（+50 范围）与 T8 技能吸血 + 资源 T8！",
+      "note_zh_tw": "模式第一神級英雄（63–72% 勝率）：核心技能完美契合技能 T4（-5% 冷卻）、T6（+50 範圍）與 T8 技能吸血 + 資源 T8！"
+    },
+    "legion_commander": {
+      "default_build": "tank",
+      "alt_builds": [
+        "tank",
+        "physical",
+        "magic"
+      ],
+      "combat_branch": "attack",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "Мощь T4 даёт до +7.3% WR на Леге (по 87k игр)! Затем Ресурсы T4/T8 (+2 жизни, HP) + Атака T8 (8% вампиризма) + Выживание; «Маг» бери только под Warhorn AoE.",
+      "note_en": "Power T4 adds up to +7.3% WR on LC (87k games data)! Follow with Resources T4/T8 (+2 lives, HP) + Attack T8 (8% lifesteal) + Survival; pick Magic only for Warhorn AoE.",
+      "note_zh_cn": "8.7 万局数据显示强化 T4 为军团带来高达 +7.3% 胜率！随后补资源 T4/T8 + 进攻 T8（8% 吸血）+ 生存；仅号角范围流选「法师」。",
+      "note_zh_tw": "8.7 萬局數據顯示強化 T4 為軍團帶來高達 +7.3% 勝率！隨後補資源 T4/T8 + 攻擊 T8（8% 吸血）+ 生存；僅號角範圍流選「法師」。"
+    },
+    "lina": {
+      "default_build": "hybrid",
+      "alt_builds": [
+        "hybrid",
+        "physical",
+        "magic"
+      ],
+      "combat_branch": "both",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Универсальный ДПС: в «Физ» Атака T4 (+80 дальн.) и T8 сносят боссов под Fiery Soul, в «Маг» Заклинания T6 (+50 AoE) чистят волны N5, а «Гибрид» берёт оба!",
+      "note_en": "Dual-scaling carry: Physical (Attack T4 +80 range & T8) melts bosses with Fiery Soul, Magic (Spells T6 +50 AoE) clears N5 waves, and Hybrid scales both!",
+      "note_zh_cn": "物法双修大核：「物理」（进攻 T4 +80 射程与 T8）借炽魂秒首领，「法师」（技能 T6 +50 范围）稳清 N5 怪群，「混合」双线兼顾！",
+      "note_zh_tw": "物法雙修大核：「物理」（攻擊 T4 +80 射程與 T8）借熾魂秒首領，「法師」（技能 T6 +50 範圍）穩清 N5 怪群，「混合」雙線兼顧！"
+    },
+    "marci": {
+      "default_build": "physical",
+      "alt_builds": [
+        "physical",
+        "tank"
+      ],
+      "combat_branch": "attack",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "Мили-брузер под Unleash: раш Мощь T4 -> Ресурсы T4 -> Атака T8 (скорость атаки + 8% вампиризма) -> Ресурсы T8 -> Выживание, чтобы не падать в плотных волнах.",
+      "note_en": "Melee Unleash bruiser: rush Power T4 -> Resources T4 -> Attack T8 (AS + 8% lifesteal) -> Resources T8 -> Survival to survive dense waves.",
+      "note_zh_cn": "近战怒拳战士：强化 T4 → 资源 T4 → 进攻 T8（攻速 + 8% 吸血）→ 资源 T8 → 生存，稳住密集波次团战。",
+      "note_zh_tw": "近戰怒拳戰士：強化 T4 → 資源 T4 → 攻擊 T8（攻速 + 8% 吸血）→ 資源 T8 → 生存，穩住密集波次團戰。"
+    },
+    "mars": {
+      "default_build": "tank",
+      "alt_builds": [
+        "tank",
+        "magic",
+        "physical"
+      ],
+      "combat_branch": "attack",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "Фронтлайн 2-й главы: криты God's Rebuke отлично отхиливают с Атакой T8 (8% вампиризма) + Ресурсы T8 + Выживание; для спама Арены/Копья переключи на «Маг».",
+      "note_en": "Chapter 2 tank: God's Rebuke crits heal huge with Attack T8 (8% lifesteal) + Resources T8 + Survival; switch to Magic for lower Arena/Spear CDR.",
+      "note_zh_cn": "第二章前排坦克：神之谴责暴击配合进攻 T8（8% 吸血）+ 资源 T8 + 生存回复极强；主打竞技场减冷却可切「法师」。",
+      "note_zh_tw": "第二章前排坦克：神之譴責暴擊配合攻擊 T8（8% 吸血）+ 資源 T8 + 生存回復極強；主打競技場減冷卻可切「法師」。"
+    },
+    "mirana": {
+      "default_build": "hybrid",
+      "alt_builds": [
+        "hybrid",
+        "physical",
+        "magic"
+      ],
+      "combat_branch": "both",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Гибкий рендж-герой: для билда через Leap/криты выбери «Физ» (Атака T4 +80 дальн. и T8), а для Starstorm/Arrow — «Маг» (Заклинания T6 +50 AoE и КДР).",
+      "note_en": "Flexible ranged hero: pick Physical (Attack T4 +80 range & T8) for Leap crit builds, or Magic (Spells T6 +50 AoE & CDR) for Starstorm/Arrow runs.",
+      "note_zh_cn": "灵活远程英雄：跳跃暴击流选「物理」（进攻 T4 +80 射程与 T8），群星风暴/月神之箭流选「法师」（技能 T6 +50 范围与冷却）。",
+      "note_zh_tw": "靈活遠程英雄：跳躍暴擊流選「物理」（攻擊 T4 +80 射程與 T8），群星風暴/月神之箭流選「法師」（技能 T6 +50 範圍與冷卻）。"
+    },
+    "muerta": {
+      "default_build": "hybrid",
+      "alt_builds": [
+        "hybrid",
+        "physical",
+        "magic"
+      ],
+      "combat_branch": "both",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "В ульте Pierce the Veil атаки становятся магическими! Скейлится и от Атаки (T4 +80 дальн., AS), и от Заклинаний (КДР, Spell Amp и T8 маг-вампиризм работает в ульте!).",
+      "note_en": "Pierce the Veil turns attacks into magic damage! Scales with BOTH Attack (T4 +80 range, AS) & Spells (CDR, Spell Amp & T8 Spell Lifesteal works during ult!).",
+      "note_zh_cn": "大招越界期间普攻转为魔法伤害！同时受益于进攻（T4 +80 射程、攻速）与技能（冷却、法强及大招期间生效的 T8 技能吸血！）。",
+      "note_zh_tw": "大招越界期間普攻轉為魔法傷害！同時受益於攻擊（T4 +80 射程、攻速）與技能（冷卻、法強及大招期間生效的 T8 技能吸血！）。"
+    },
+    "oracle": {
+      "default_build": "support",
+      "alt_builds": [
+        "support",
+        "magic"
+      ],
+      "combat_branch": "spells",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Точечный сейв команды (False Promise): бери Заклинания T4 (+80 дальность каста и −5% КДР) + Ресурсы T6/T8 (мана и +2 жизни) + Выживание (MS).",
+      "note_en": "Clutch team savior (False Promise): rush Spells T4 (+80 cast range & -5% CDR) + Resources T6/T8 (mana & +2 lives) + Survival MS.",
+      "note_zh_cn": "定点保人神辅（虚妄之诺）：先点技能 T4（+80 施法距离与 -5% 冷却）+ 资源 T6/T8（蓝量与 +2 生命）+ 生存移速。",
+      "note_zh_tw": "定點保人神輔（虛妄之諾）：先點技能 T4（+80 施法距離與 -5% 冷卻）+ 資源 T6/T8（魔量與 +2 生命）+ 生存移速。"
+    },
+    "shredder": {
+      "default_build": "tank",
+      "alt_builds": [
+        "tank",
+        "magic"
+      ],
+      "combat_branch": "spells",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "100% урон со скиллов: Заклинания T6 (+50 AoE) дают +8–9% WR на Тимбере, а T8 (8% маг-вампиризма) + Ресурсы T8 + Выживание позволяют в соло тащить N5!",
+      "note_en": "100% spell damage tank: Spells T6 (+50 AoE) adds +8–9% WR on Timbersaw, while T8 (8% Spell Lifesteal) + Resources T8 + Survival enable solo N5 carries!",
+      "note_zh_cn": "纯技能前排：技能 T6（+50 范围）为伐木机提升 8–9% 胜率，搭配 T8 技能吸血 + 资源 T8 + 生存甚至可在 N5 一拖三！",
+      "note_zh_tw": "純技能前排：技能 T6（+50 範圍）為伐木機提升 8–9% 勝率，搭配 T8 技能吸血 + 資源 T8 + 生存甚至可在 N5 一拖三！"
+    },
+    "snapfire": {
+      "default_build": "magic",
+      "alt_builds": [
+        "magic",
+        "physical",
+        "support"
+      ],
+      "combat_branch": "spells",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Scatterblast и ульта отлично бустятся Заклинаниями T6 (+50 AoE, −5% КДР, T8 маг-вампиризм); для билда в пулемёт Lil' Shredder выбери «Физ» (Атака T4/T8).",
+      "note_en": "Scatterblast & Mortimer Kisses excel with Spells T6 (+50 AoE, -5% CDR, T8 Spell Lifesteal); pick Physical (Attack T4/T8) for Lil' Shredder proc builds.",
+      "note_zh_cn": "电光石火与蜥蜴绝吻契合技能 T6（+50 范围、-5% 冷却与 T8 吸血）；玩霹雳铁手特效流可切换「物理」（进攻 T4/T8）。",
+      "note_zh_tw": "電光石火與蜥蜴絕吻契合技能 T6（+50 範圍、-5% 冷卻與 T8 吸血）；玩霹靂鐵手特效流可切換「物理」（攻擊 T4/T8）。"
+    },
+    "sniper": {
+      "default_build": "physical",
+      "alt_builds": [
+        "physical",
+        "magic"
+      ],
+      "combat_branch": "attack",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Чистый рендж-керри: Атака T4 (+80 дальности -> +4% WR на Снайпере!) и T8 (8% вампиризма) обязательны; для Безумия добирай Ресурсы T8 и Выживание (MS). Заклинания в последнюю очередь!",
+      "note_en": "Pure ranged carry: Attack T4 (+80 range -> +4% WR on Sniper!) & T8 (8% lifesteal) are mandatory; grab Resources T8 & Survival MS for Madness kiting. Skip Spells!",
+      "note_zh_cn": "纯远程物理大核：进攻 T4（+80 射程提升 4% 胜率！）与 T8（8% 吸血）必点；冲疯狂难度补资源 T8 与生存移速，技能线最后再管！",
+      "note_zh_tw": "純遠程物理大核：攻擊 T4（+80 射程提升 4% 勝率！）與 T8（8% 吸血）必點；衝瘋狂難度補資源 T8 與生存移速，技能線最後再管！"
+    },
+    "spirit_breaker": {
+      "default_build": "tank",
+      "alt_builds": [
+        "tank",
+        "physical"
+      ],
+      "combat_branch": "attack",
+      "ranged": false,
+      "ms_scaling": true,
+      "note_ru": "Уникальная синергия: скорость бега из «Выживания» (+12 плоской и +5% MS на T8) НАПРЯМУЮ увеличивает урон Greater Bash! Качай Мощь T4 -> Ресурсы T4/T8 -> Выживание T8 + Атака!",
+      "note_en": "Unique synergy: Movement Speed in Survival (+12 flat & +5% MS at T8) DIRECTLY boosts Greater Bash damage! Push Power T4 -> Resources T4/T8 -> Survival T8 + Attack!",
+      "note_zh_cn": "独特机制联动：「生存」分支移速（+12 固定与 T8 +5% 移速）直接转化为巨力重击伤害！强化 T4 → 资源 T4/T8 → 生存 T8 + 进攻！",
+      "note_zh_tw": "獨特機制聯動：「生存」分支移速（+12 固定與 T8 +5% 移速）直接轉化為巨力重擊傷害！強化 T4 → 資源 T4/T8 → 生存 T8 + 攻擊！"
+    },
+    "techies": {
+      "default_build": "magic",
+      "alt_builds": [
+        "magic",
+        "support"
+      ],
+      "combat_branch": "spells",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Взрывной АоЕ-маг: Заклинания T4 (−5% КДР), T6 (+50 AoE мин и Blast Off) и T8 (маг-вампиризм) обязательны + Ресурсы T8. Никаких очков в Атаку!",
+      "note_en": "Explosive AoE caster: Spells T4 (-5% CDR), T6 (+50 AoE for mines/Blast Off) & T8 (Spell Lifesteal) + Resources T8 are core. Skip Attack completely!",
+      "note_zh_cn": "爆破范围法师：技能 T4（-5% 冷却）、T6（地雷与爆破起飞 +50 范围）与 T8 技能吸血 + 资源 T8 必点，完全不点进攻！",
+      "note_zh_tw": "爆破範圍法師：技能 T4（-5% 冷卻）、T6（地雷與爆破起飛 +50 範圍）與 T8 技能吸血 + 資源 T8 必點，完全不點攻擊！"
+    },
+    "troll_warlord": {
+      "default_build": "physical",
+      "alt_builds": [
+        "physical",
+        "tank"
+      ],
+      "combat_branch": "attack",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "Топ соло-ДПС по боссам: раш Мощь T4 -> Ресурсы T4 -> Атака T8 (AS + 8% вампиризма) -> Ресурсы T8 -> Лавка T8. Перекидывай все очки из Заклинаний в Атаку!",
+      "note_en": "Top single-target boss shredder: rush Power T4 -> Resources T4 -> Attack T8 (AS + 8% lifesteal) -> Resources T8 -> Shop T8. Respec all Spells points into Attack!",
+      "note_zh_cn": "顶级单体首领杀手：强化 T4 → 资源 T4 → 进攻 T8（攻速 + 8% 吸血）→ 资源 T8 → 商店 T8。把技能线点数全洗到进攻！",
+      "note_zh_tw": "頂級單體首領殺手：強化 T4 → 資源 T4 → 攻擊 T8（攻速 + 8% 吸血）→ 資源 T8 → 商店 T8。把技能線點數全洗到攻擊！"
+    },
+    "ursa": {
+      "default_build": "physical",
+      "alt_builds": [
+        "physical",
+        "tank"
+      ],
+      "combat_branch": "attack",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "Молниеносный киллер боссов через Fury Swipes: Мощь T4 -> Ресурсы T4 -> Атака T8 (AS + 8% вампиризма) -> Ресурсы T8 -> Выживание (усиливает Enrage 80% DR).",
+      "note_en": "Fury Swipes boss melter: Power T4 -> Resources T4 -> Attack T8 (AS + 8% lifesteal) -> Resources T8 -> Survival (pairs great with Enrage 80% DR).",
+      "note_zh_cn": "怒意狂击秒首领：强化 T4 → 资源 T4 → 进攻 T8（攻速 + 8% 吸血）→ 资源 T8 → 生存（完美配合激怒 80% 减伤）。",
+      "note_zh_tw": "怒意狂擊秒首領：強化 T4 → 資源 T4 → 攻擊 T8（攻速 + 8% 吸血）→ 資源 T8 → 生存（完美配合激怒 80% 減傷）。"
+    },
+    "venomancer": {
+      "default_build": "magic",
+      "alt_builds": [
+        "magic",
+        "support"
+      ],
+      "combat_branch": "spells",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Самый стабильный маг на N4–Безумии (~57–61% WR): Мощь T4 -> Ресурсы T4 -> Заклинания T6 (+50 AoE, −5% КДР) -> Ресурсы T8 -> Заклинания T8 (8% маг-вампиризма)!",
+      "note_en": "Most reliable N4–Madness caster (~57–61% WR): Power T4 -> Resources T4 -> Spells T6 (+50 AoE, -5% CDR) -> Resources T8 -> Spells T8 (8% Spell Lifesteal)!",
+      "note_zh_cn": "N4–疯狂模式最稳法师（57–61% 胜率）：强化 T4 → 资源 T4 → 技能 T6（+50 范围、-5% 冷却）→ 资源 T8 → 技能 T8（8% 技能吸血）！",
+      "note_zh_tw": "N4–瘋狂模式最穩法師（57–61% 勝率）：強化 T4 → 資源 T4 → 技能 T6（+50 範圍、-5% 冷卻）→ 資源 T8 → 技能 T8（8% 技能吸血）！"
+    },
+    "void_spirit": {
+      "default_build": "magic",
+      "alt_builds": [
+        "magic",
+        "hybrid"
+      ],
+      "combat_branch": "spells",
+      "ranged": false,
+      "ms_scaling": false,
+      "note_ru": "Фаворит NGA на N5–Безумии: неубиваемый КДР-астрал требует Заклинаний T4 (−5% КДР), T6 (+50 AoE) и T8 (маг-вампиризм) + Ресурсы T8 + Лавка/Везение в эндгейме!",
+      "note_en": "NGA N5–Madness favorite: unkillable Dissimilate CDR build needs Spells T4 (-5% CDR), T6 (+50 AoE) & T8 (Spell Lifesteal) + Resources T8 + Shop/Fortune endgame!",
+      "note_zh_cn": "NGA N5–疯狂最爱：无限异化减冷却流核心是技能 T4（-5% 冷却）、T6（+50 范围）与 T8 技能吸血 + 资源 T8，后期冲商店/运气！",
+      "note_zh_tw": "NGA N5–瘋狂最愛：無限異化減冷卻流核心是技能 T4（-5% 冷卻）、T6（+50 範圍）與 T8 技能吸血 + 資源 T8，後期衝商店/運氣！"
+    },
+    "windrunner": {
+      "default_build": "physical",
+      "alt_builds": [
+        "physical",
+        "magic",
+        "hybrid"
+      ],
+      "combat_branch": "attack",
+      "ranged": true,
+      "ms_scaling": false,
+      "note_ru": "Физ-киллер боссов через Focus Fire: Атака T4 (+80 дальности) и T8 (8% вампиризма + AS) — база! В «Маг» респекай только для КДР-билда через Powershot.",
+      "note_en": "Focus Fire boss killer: Attack T4 (+80 range) & T8 (8% lifesteal + AS) are core! Respec to Magic only for Powershot CDR/AoE builds.",
+      "note_zh_cn": "集中火力首领杀手：进攻 T4（+80 射程）与 T8（8% 吸血 + 攻速）为核心！仅玩强力击减冷却流时洗点转「法师」。",
+      "note_zh_tw": "集中火力首領殺手：攻擊 T4（+80 射程）與 T8（8% 吸血 + 攻速）為核心！僅玩強力擊減冷卻流時洗點轉「法師」。"
+    }
+  },
+  "souvenir_skill_synergies": {
+    "item_dark_carnival_relic_adepts_talon": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_aether_echoes": {
+      "focus_skill": "Q",
+      "ult_level_1": true
+    },
+    "item_dark_carnival_relic_arctic_coat": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_attunement_core": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_autocannon": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_aviators_radio": {
+      "focus_skill": "W",
+      "ult_level_1": true
+    },
+    "item_dark_carnival_relic_bandits_net": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_barbed_plate": {
+      "focus_skill": "E",
+      "ult_level_1": true
+    },
+    "item_dark_carnival_relic_bear_scouts_sash": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_behemoths_sinew": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_berserkers_kit": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_bladed_fletchettes": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_blastfire_wraith": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_bloated_bilesac": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_bloody_stew": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_bombastic_ordnance": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_boomstick": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_bottomless_gullet": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_brightest_core": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_bronze_legion_emblem": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_captains_wheel": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_celestial_saddle": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_chilling_cane": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_claddish_cutlass": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_cluster_charge": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_colosseum": {
+      "focus_skill": "R"
+    },
+    "item_dark_carnival_relic_commanders_warhorn": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_conifer_caltrops": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_curse_whistle": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_damathryx_belt": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_dancing_dragon": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_deadeye_flintlocks": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_dezun_charm": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_dimensional_blade": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_dirty_claws": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_double_bubble": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_dragon_shells": {
+      "focus_skill": "Q",
+      "ult_level_1": true
+    },
+    "item_dark_carnival_relic_drum_magazine": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_emberfall_gauntlets": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_engorgers_orb": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_executioners_whetstone": {
+      "focus_skill": "R"
+    },
+    "item_dark_carnival_relic_false_prophets_manuscripts": {
+      "focus_skill": "R",
+      "ult_level_1": true
+    },
+    "item_dark_carnival_relic_fatespinners_threads": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_fertile_wraps": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_flak_bombs": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_flux_repulsor": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_frenzied_whistle": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_frogling_flippers": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_frostbound_compass": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_frosty_locket": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_gleaming_hammer": {
+      "focus_skill": "W",
+      "ult_level_1": true
+    },
+    "item_dark_carnival_relic_gravediggers_cloak": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_heavy_dice": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_hexbloom_orchid": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_hypnotic_salts": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_imperators_regalia": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_ishkafels_kaleidoscope": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_kraws_old_faithful": {
+      "focus_skill": "W",
+      "ult_level_1": true
+    },
+    "item_dark_carnival_relic_legion_standard": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_lifeline_chain": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_medic_spring": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_meteoric_lodestone": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_miasma_fang": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_miniature_igloo": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_moonlit_fletching": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_moonstrider_saddle": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_napalm_array": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_nesting_urn": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_nothl_sigil": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_planeshifting_gauntlets": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_pocket_mirror": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_porters_gauntlets": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_prayer_beads": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_pulsar_explosion": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_pyrebrand": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_pyromancers_flint": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_quantum_knuckles": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_rage_band": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_raging_rotor": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_rampage_paws": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_red_mist_war_drum": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_resonant_uchigatana": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_restless_round": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_revenant_charm": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_reverberating_gloves": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_rift_aid_kit": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_rocket_rig": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_royal_escort_sash": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_sanctified_shroud": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_sawed_off_barrel": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_scattering_prism": {
+      "focus_skill": "R"
+    },
+    "item_dark_carnival_relic_sea_legs": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_seed_repeater": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_serpent_locket": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_shadowhawks_charm": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_sharp_shredders": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_smoldering_soul": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_solar_battery": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_solar_mirror": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_spare_coil": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_spiteblood_gland": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_splintered_bolt": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_spread_shooter": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_springstep_boots": {
+      "focus_skill": "W",
+      "ult_level_1": true
+    },
+    "item_dark_carnival_relic_squirrel_scope": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_starcallers_sight": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_stomping_metronome": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_stonehall_gauntlet": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_sugarsnaps": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_sunbreeze_twine": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_sunburst_quiver": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_sunward_armor": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_swan_song_score": {
+      "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_tempest_wraps": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_tiny_boat": {
+      "focus_skill": "Q",
+      "ult_level_1": true
+    },
+    "item_dark_carnival_relic_total_rebuke": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_training_scope": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_trick_hatchets": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_veilwalkers_shroud": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_warped_saw": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_wheel_of_fortune": {
+      "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_whirlwind_rig": {
+      "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_wingmans_badge": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    },
+    "item_dark_carnival_relic_wizards_staff": {
+      "focus_skill": "R",
+      "ult_level_1": true,
+      "ult_max_4": true
+    }
+  },
+  "souvenir_combos": {
+    "regen_heal": [
+      "item_dark_carnival_relic_pyrebrand",
+      "item_dark_carnival_relic_purification",
+      "item_dark_carnival_relic_tether",
+      "item_dark_carnival_relic_berserkers_blood",
+      "item_dark_carnival_relic_oyo_malt_draught",
+      "item_dark_carnival_relic_shadow_wave",
+      "item_dark_carnival_relic_healing_ward",
+      "item_dark_carnival_relic_bloody_stew",
+      "item_dark_carnival_relic_damathryx_belt",
+      "item_dark_carnival_relic_curse_whistle",
+      "item_dark_carnival_relic_dezun_charm",
+      "item_dark_carnival_relic_sugarsnaps"
+    ],
+    "spell_spam": [
+      "item_dark_carnival_relic_aggrons_lucky_tibia",
+      "item_dark_carnival_relic_curiosity",
+      "item_dark_carnival_relic_deploy_turrets",
+      "item_dark_carnival_relic_froglings",
+      "item_dark_carnival_relic_overload",
+      "item_dark_carnival_relic_whirling_death",
+      "item_dark_carnival_relic_nishai_totem",
+      "item_dark_carnival_relic_arcane_bolt",
+      "item_dark_carnival_relic_frostbite_skull",
+      "item_dark_carnival_relic_fatal_bonds",
+      "item_dark_carnival_relic_caustic_finale",
+      "item_dark_carnival_relic_death_ward"
+    ],
+    "mana_int": [
+      "item_dark_carnival_relic_gorgons_gem",
+      "item_dark_carnival_relic_overload",
+      "item_dark_carnival_relic_arcane_bolt",
+      "item_dark_carnival_relic_frostbite_skull",
+      "item_dark_carnival_relic_stormcrafters_armor",
+      "item_dark_carnival_relic_chilling_cane",
+      "item_dark_carnival_relic_wizards_staff"
+    ],
+    "on_hit": [
+      "item_dark_carnival_relic_moon_glaive",
+      "item_dark_carnival_relic_eldwurms_heart",
+      "item_dark_carnival_relic_side_gunner",
+      "item_dark_carnival_relic_kazurai_katana",
+      "item_dark_carnival_relic_lightning_hands",
+      "item_dark_carnival_relic_blade_dance",
+      "item_dark_carnival_relic_gatling_core",
+      "item_dark_carnival_relic_mark",
+      "item_dark_carnival_relic_tailwind",
+      "item_dark_carnival_relic_tag_team",
+      "item_dark_carnival_relic_gummy_vitamin",
+      "item_dark_carnival_relic_stonehall_gauntlet",
+      "item_dark_carnival_relic_deadeye_flintlocks",
+      "item_dark_carnival_relic_spread_shooter",
+      "item_dark_carnival_relic_seed_repeater",
+      "item_dark_carnival_relic_bladed_fletchettes"
+    ],
+    "tank_thorns": [
+      "item_dark_carnival_relic_veil_of_avernus",
+      "item_dark_carnival_relic_bristleback",
+      "item_dark_carnival_relic_counter_helix",
+      "item_dark_carnival_relic_kraken_shell",
+      "item_dark_carnival_relic_sunward_armor",
+      "item_dark_carnival_relic_whirling_death",
+      "item_dark_carnival_relic_wild_raptors",
+      "item_dark_carnival_relic_jaw_of_the_vile",
+      "item_dark_carnival_relic_red_mist_war_drum",
+      "item_dark_carnival_relic_barbed_plate"
+    ],
+    "move_trail": [
+      "item_dark_carnival_relic_conifer_caltrops",
+      "item_dark_carnival_relic_sea_legs",
+      "item_dark_carnival_relic_damathryx_belt",
+      "item_dark_carnival_relic_trample_hooves",
+      "item_dark_carnival_relic_proximity_mine",
+      "item_dark_carnival_relic_imperators_regalia",
+      "item_dark_carnival_relic_spectral_prowlers",
+      "item_dark_carnival_relic_tailwind",
+      "item_dark_carnival_relic_frenzied_whistle"
+    ]
+  },
+  "aghs_scepter_tiers": {
+    "S": [
+      "bex",
+      "gyrocopter",
+      "kunkka",
+      "invoker",
+      "crystal_maiden",
+      "largo",
+      "lina",
+      "void_spirit",
+      "dawnbreaker",
+      "mars",
+      "dazzle",
+      "oracle",
+      "keeper_of_the_light",
+      "venomancer",
+      "shredder",
+      "axe",
+      "legion_commander",
+      "hoodwink",
+      "marci",
+      "ursa",
+      "mirana"
+    ],
+    "A": [
+      "dark_seer",
+      "muerta",
+      "sniper",
+      "arc_warden",
+      "spirit_breaker",
+      "windrunner",
+      "snapfire",
+      "techies",
+      "troll_warlord",
+      "kez"
+    ]
+  }
 }

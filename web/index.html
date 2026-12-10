@@ -1,30 +1,30 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0e14" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>DotaHelper · Балаган безумия</title>
+  <title>DotaHelper · Midway of Madness</title>
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="stylesheet" href="/styles.css?v=2.2.0" />
+  <link rel="stylesheet" href="/styles.css?v=2.3.0" />
 </head>
 <body>
   <div class="app-shell">
     <!-- Minimal Live Header -->
     <header class="top-bar">
-      <button type="button" class="live-status-pill" id="liveStatusPill" title="Пауза / возобновить Live-анализ">
+      <button type="button" class="live-status-pill" id="liveStatusPill" data-i18n-title="tip_live_pill" title="Pause / resume Live analysis">
         <span class="live-dot waiting" id="liveDot"></span>
-        <span class="live-status-text" id="liveStatusText">Ждём Dota 2...</span>
+        <span class="live-status-text" id="liveStatusText" data-i18n="waiting_dota">Waiting for Dota 2...</span>
       </button>
 
       <div class="top-bar-right">
         <span class="stat-pill stat-lives hidden" id="headerLives">♥ 3</span>
         <span class="stat-pill stat-gold hidden" id="headerGold">0g</span>
-        <button type="button" class="icon-btn" id="btnWakeLock" title="Не выключать экран">☀️</button>
-        <button type="button" class="icon-btn" id="btnOpenSettings" title="Настройки и QR">⚙️</button>
+        <button type="button" class="icon-btn" id="btnWakeLock" data-i18n-title="tip_wakelock" title="Keep screen awake">☀️</button>
+        <button type="button" class="icon-btn" id="btnOpenSettings" data-i18n-title="tip_settings" title="Settings & QR">⚙️</button>
       </div>
     </header>
 
@@ -32,8 +32,8 @@
     <div id="scanBanner" class="scan-banner hidden">
       <div class="spinner"></div>
       <div class="scan-banner-text">
-        <strong id="scanBannerTitle">Спрашиваю ИИ...</strong>
-        <span id="scanTimerText">0.0 сек · отправлен скрин и весь контекст</span>
+        <strong id="scanBannerTitle" data-i18n="scan_asking">Asking AI...</strong>
+        <span id="scanTimerText">0.0s</span>
       </div>
     </div>
 
@@ -47,54 +47,55 @@
         <div id="liveRoot"></div>
       </section>
 
-      <!-- TAB 2: BUILD & DRAFT DETAILS (secondary, clean) -->
+      <!-- TAB 2: BUILD & DRAFT DETAILS -->
       <section id="tab-build" class="tab-panel">
         <div class="card">
           <div class="row-between">
-            <h2 class="card-title">Герой и союзники</h2>
+            <h2 class="card-title" data-i18n="build_hero_allies">Hero & Allies</h2>
             <div class="diff-pills" id="difficultySelector"></div>
           </div>
-          <input type="text" id="heroSearch" class="text-input" placeholder="Поиск героя..." />
+          <input type="text" id="heroSearch" class="text-input" data-i18n-placeholder="hero_search_ph" placeholder="Search hero..." />
           <div id="heroGrid" class="hero-grid"></div>
           <details class="sub-details">
-            <summary>Союзники вручную (<span id="alliesCount">0</span>/3)</summary>
+            <summary><span data-i18n="manual_allies">Allies manually</span> (<span id="alliesCount">0</span>/3)</summary>
             <div id="alliesGrid" class="ally-chips"></div>
           </details>
         </div>
 
         <div id="strategiesCard" class="card hidden">
           <div class="row-between">
-            <h2 class="card-title">План и стратегии</h2>
-            <span class="badge badge-gold" id="activeStratBadge">Авто</span>
+            <h2 class="card-title" data-i18n="plan_strategies">Build Plan & Strategies</h2>
+            <span class="badge badge-gold" id="activeStratBadge" data-i18n="strat_auto">Auto</span>
           </div>
           <div id="strategiesList" class="strat-list"></div>
         </div>
 
         <div class="card">
           <div class="row-between">
-            <h2 class="card-title">Инвентарь и сувениры</h2>
-            <button type="button" class="btn btn-danger-ghost btn-sm" id="btnResetRun">Сброс</button>
+            <h2 class="card-title" data-i18n="inv_souvenirs">Inventory & Souvenirs</h2>
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="btnResetRun" data-i18n="btn_reset">Reset</button>
           </div>
           <div id="inventoryList" class="chip-grid"></div>
           <div id="ownedSouvenirsList" class="chip-grid" style="margin-top:8px"></div>
           <div id="bannedItemsWrap" class="hidden" style="margin-top:10px">
-            <div class="helper-tiny" style="margin-bottom:5px">Скрытые предметы (нажми, чтобы вернуть):</div>
+            <div class="helper-tiny" style="margin-bottom:5px" data-i18n="banned_items_hint">Hidden items (tap to restore):</div>
             <div id="bannedItemsList" class="chip-grid"></div>
           </div>
         </div>
 
         <div id="poolCard" class="card hidden">
           <div class="row-between">
-            <h2 class="card-title">Пул героя (Wishlist)</h2>
+            <h2 class="card-title" data-i18n="hero_pool">Hero Pool (Wishlist)</h2>
             <div class="sub-tabs" id="poolSubTabs">
-              <button type="button" class="sub-tab active" data-pool="antiques">Реликвии</button>
-              <button type="button" class="sub-tab" data-pool="items">Предметы</button>
-              <button type="button" class="sub-tab" data-pool="souvenirs">Сувениры</button>
+              <button type="button" class="sub-tab active" data-pool="antiques" data-i18n="pool_antiques">Antiques</button>
+              <button type="button" class="sub-tab" data-pool="items" data-i18n="pool_items">Items</button>
+              <button type="button" class="sub-tab" data-pool="souvenirs" data-i18n="pool_souvenirs">Souvenirs</button>
             </div>
           </div>
           <div id="poolItemsList" class="pool-list"></div>
         </div>
       </section>
+
       <!-- TAB 3: STRANGE EXCHANGE (META PROGRESSION BETWEEN GAMES) -->
       <section id="tab-cogs" class="tab-panel">
         <div id="cogsMobileRoot"></div>
@@ -106,18 +107,18 @@
       <nav class="dock-tabs">
         <button type="button" class="dock-tab active" data-tab="live">
           <span class="dock-tab-ico">⚡</span>
-          <span>Live</span>
+          <span data-i18n="dock_live">Live</span>
         </button>
         <button type="button" class="dock-tab" data-tab="build">
           <span class="dock-tab-ico">🎒</span>
-          <span>Сборка</span>
+          <span data-i18n="dock_build">Build</span>
         </button>
         <button type="button" class="dock-tab" data-tab="cogs">
           <span class="dock-tab-ico">⚙️</span>
-          <span>Прокачка</span>
+          <span data-i18n="dock_cogs">Cogs</span>
         </button>
       </nav>
-      <button type="button" id="btnAskAi" class="btn-ai-fab" title="Отправить весь контекст и текущий экран ИИ для помощи с выбором">
+      <button type="button" id="btnAskAi" class="btn-ai-fab" data-i18n-title="tip_ask_ai" title="Send current screen & full run context to AI for advice">
         🧠
       </button>
     </footer>
@@ -136,69 +137,79 @@
     <div class="sheet-card">
       <div class="sheet-handle"></div>
       <div class="row-between" style="margin-bottom:12px">
-        <h3 class="sheet-title" style="margin:0">Настройки</h3>
+        <h3 class="sheet-title" style="margin:0" data-i18n="settings_title">Settings</h3>
         <button type="button" class="icon-btn" onclick="closeSettingsSheet()">✕</button>
       </div>
 
       <form id="settingsForm" class="settings-form">
+        <div class="field-group">
+          <label class="label-bright" data-i18n="set_language">Language / 语言</label>
+          <select id="setLanguage" class="text-input">
+            <option value="en">English</option>
+            <option value="ru">Русский</option>
+            <option value="zh-CN">简体中文</option>
+            <option value="zh-TW">繁體中文</option>
+          </select>
+        </div>
+
         <label class="toggle-row">
           <input type="checkbox" id="setLiveWatch" />
-          <span>Реалтайм-анализ Dota 2</span>
+          <span data-i18n="set_live_watch">Real-time Dota 2 analysis</span>
         </label>
 
         <div class="field-group">
-          <label class="label-bright">Частота скана экрана</label>
+          <label class="label-bright" data-i18n="set_scan_interval">Screen scan interval</label>
           <select id="setScanInterval" class="text-input">
-            <option value="0.5">0.5 сек (максимум отзывчивости)</option>
-            <option value="1">1.0 сек (рекомендуется)</option>
-            <option value="1.5">1.5 сек (баланс)</option>
-            <option value="2">2.0 сек (эконом)</option>
-            <option value="3">3.0 сек (минимум нагрузки)</option>
+            <option value="0.5" data-i18n="opt_int_05">0.5s (max responsiveness)</option>
+            <option value="1" data-i18n="opt_int_10">1.0s (recommended)</option>
+            <option value="1.5" data-i18n="opt_int_15">1.5s (balanced)</option>
+            <option value="2" data-i18n="opt_int_20">2.0s (eco)</option>
+            <option value="3" data-i18n="opt_int_30">3.0s (lowest CPU)</option>
           </select>
         </div>
 
         <div class="field-row">
           <div class="field-group">
-            <label class="label-bright">Модель ИИ (кнопка 🧠)</label>
+            <label class="label-bright" data-i18n="set_ai_model">AI Model (🧠 button)</label>
             <select id="setModel" class="text-input">
-              <option value="gpt-6.2-sol">gpt-6.2-sol (умная)</option>
-              <option value="gpt-6-luna">gpt-6-luna (быстрая)</option>
+              <option value="gpt-6.2-sol" data-i18n="opt_model_sol">gpt-6.2-sol (smart)</option>
+              <option value="gpt-6-luna" data-i18n="opt_model_luna">gpt-6-luna (fast)</option>
               <option value="gpt-6.1-terra">gpt-6.1-terra</option>
               <option value="gpt-6.2-astra">gpt-6.2-astra</option>
             </select>
           </div>
           <div class="field-group">
-            <label class="label-bright">Хоткей ПК</label>
+            <label class="label-bright" data-i18n="set_hotkey">PC Hotkey</label>
             <input type="text" id="setHotkey" class="text-input" placeholder="F8" />
             <span id="hotkeyStatusHint" class="helper-tiny"></span>
           </div>
         </div>
 
         <div class="field-group">
-          <label class="label-bright">OpenAI API Key (<span id="keyStatusLabel">не задан</span>)</label>
-          <input type="password" id="setApiKey" class="text-input" placeholder="sk-... (пусто = не менять)" autocomplete="off" />
+          <label class="label-bright"><span data-i18n="set_api_key">OpenAI API Key</span> (<span id="keyStatusLabel">not set</span>)</label>
+          <input type="password" id="setApiKey" class="text-input" data-i18n-placeholder="api_key_ph" placeholder="sk-... (empty = keep current)" autocomplete="off" />
         </div>
 
         <div class="field-group">
-          <label class="label-bright">Прокси для OpenAI (опционально)</label>
-          <input type="text" id="setProxy" class="text-input" placeholder="Пусто = напрямую" />
+          <label class="label-bright" data-i18n="set_proxy">OpenAI Proxy (optional)</label>
+          <input type="text" id="setProxy" class="text-input" data-i18n-placeholder="proxy_ph" placeholder="Empty = direct" />
         </div>
 
-        <button type="submit" class="btn btn-gold btn-full">Сохранить</button>
+        <button type="submit" class="btn btn-gold btn-full" data-i18n="btn_save">Save</button>
       </form>
 
       <details class="sub-details" style="margin-top:14px">
-        <summary>QR-код для телефона</summary>
+        <summary data-i18n="qr_summary">Phone QR code</summary>
         <div id="inlineQrBox" class="qr-box"></div>
       </details>
 
       <details class="sub-details">
-        <summary>База и ручной тест скриншота</summary>
+        <summary data-i18n="db_upload_summary">Database & manual screenshot test</summary>
         <div id="dbMetaInfo" class="helper-tiny" style="margin:6px 0 8px"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn btn-ghost btn-sm" id="btnRebuildDb">Обновить базу Dota 2</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnRebuildDb" data-i18n="btn_rebuild_db">Rebuild Dota 2 DB</button>
           <label class="btn btn-ghost btn-sm" style="cursor:pointer">
-            📁 Загрузить скрин
+            <span data-i18n="btn_upload_screen">📁 Upload screenshot</span>
             <input type="file" id="uploadScanInput" accept="image/*" hidden />
           </label>
         </div>
@@ -206,6 +217,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=2.2.0"></script>
+  <script src="/app.js?v=2.3.0"></script>
 </body>
 </html>

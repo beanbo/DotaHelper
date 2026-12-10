@@ -15,6 +15,7 @@ public:
     ~UiCanvas();
 
     bool Init();
+    void SetLang(Lang lang);
     void Resize(int widthPx, int heightPx, float dpiScale);
     void Begin();
     void End();
@@ -29,6 +30,7 @@ public:
     // Clipping stack (in DIPs)
     void PushClip(float l, float t, float r, float b);
     void PopClip();
+    bool CurrentClipDip(float& l, float& t, float& r, float& b) const;
 
     // SDF anti-aliased primitives (colors are 0xRRGGBB)
     void Clear(uint32_t rgb);
@@ -67,7 +69,9 @@ private:
     ptrdiff_t stride_ = 0;
     int w_ = 0, h_ = 0;
     float scale_ = 1.0f;
+    Lang lang_ = Lang::En;
     std::vector<ClipRect> clips_;
+    std::vector<uint32_t> clipBackup_;
     std::unordered_map<uint64_t, IDWriteTextFormat*> formats_;
 
     inline uint32_t* Row(int y) { return row0_ + (ptrdiff_t)y * stride_; }

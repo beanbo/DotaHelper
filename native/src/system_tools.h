@@ -15,8 +15,8 @@ struct PortStatus {
     int port = 8210;
     bool open = false;
     std::string rule_name;
-    std::string status_ru;
-    std::string detail_ru;
+    std::string status_text;
+    std::string detail_text;
     std::string error;
 };
 
@@ -32,9 +32,9 @@ struct QrMatrix {
     bool at(int x, int y) const { return x >= 0 && y >= 0 && x < size && y < size && modules[(size_t)y * size + x] != 0; }
 };
 
-std::vector<LanAddress> DetectLanAddresses(int port);
-PortStatus GetPortStatus(int port);
-PortStatus OpenFirewallPortUac(int port);
+std::vector<LanAddress> DetectLanAddresses(int port, Lang lang = Lang::En);
+PortStatus GetPortStatus(int port, Lang lang = Lang::En);
+PortStatus OpenFirewallPortUac(int port, Lang lang = Lang::En);
 bool GetAutostart();
 bool SetAutostart(bool enabled);
 ResourceStats GetResourceStats();

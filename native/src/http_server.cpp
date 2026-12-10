@@ -149,8 +149,10 @@ Settings AppCore::GetSettings() const {
 
 void AppCore::UpdateSettings(const json& patch) {
     Settings s;
+    bool langChanged = false;
     {
         std::lock_guard<std::mutex> lk(settingsMu_);
+        std::string prevLang = settings_.language;
         if (patch.contains("openai_api_key") && patch["openai_api_key"].is_string()) {
             std::string k = patch["openai_api_key"].get<std::string>();
             if (k == "__CLEAR__") settings_.openai_api_key.clear();
@@ -169,6 +171,9 @@ void AppCore::UpdateSettings(const json& patch) {
         ss("hotkey", settings_.hotkey);
         ss("dota_path", settings_.dota_path);
         ss("capture_mode", settings_.capture_mode);
+        if (patch.contains("language") && patch["language"].is_string()) {
+            settings_.language = LangCode(ParseLang(patch["language"].get<std::string>()));
+        }
         sb("smart_crop", settings_.smart_crop);
         sb("auto_sync_inventory", settings_.auto_sync_inventory);
         sb("live_watch", settings_.live_watch);
@@ -176,11 +181,32 @@ void AppCore::UpdateSettings(const json& patch) {
         sb("auto_check_updates", settings_.auto_check_updates);
         if (patch.contains("live_interval_sec") && patch["live_interval_sec"].is_number())
             settings_.live_interval_sec = std::clamp(patch["live_interval_sec"].get<double>(), 0.5, 5.0);
-        settings_.language = "ru";
-        settings_.Save();
+        settings_.language = LangCode(ParseLang(settings_.language));
+        langChanged = (settings_.language != prevLang);
+        if (has_port_override_) {
+            Settings toSave = settings_;
+            toSave.port = persisted_port_;
+            toSave.Save();
+        } else {
+            settings_.Save();
+        }
         s = settings_;
     }
+    if (langChanged) {
+        {
+            std::lock_guard<std::mutex> lk(liveMu_);
+            last_live_sig_.clear();
+            ai_pinned_sig_.clear();
+            vision_.ResetFrameCache();
+        }
+        GetLanAddressesCached(true);
+        GetPortStatusCached(true);
+    }
     BroadcastWs("settings_updated", {{"settings", s.PublicJson()}, {"hotkey", {{"hotkey", s.hotkey}, {"active", true}}}});
+    if (langChanged && db_ready_.load()) {
+        BroadcastWs("meta_updated", GetMetaTreeJson());
+        BroadcastWs("state_updated", StateEnvelope());
+    }
     NotifyUi();
 }
 
@@ -193,7 +219,7 @@ std::string AppCore::GetHeroName() const {
     if (!db_ready_.load()) return "";
     auto st = run_store_.Snapshot();
     std::string hid = st.value("hero_id", "");
-    return !hid.empty() ? db_.HeroName(hid) : "";
+    return !hid.empty() ? db_.HeroName(hid, GetLang()) : "";
 }
 
 void AppCore::ToggleLivePause() {
@@ -211,12 +237,12 @@ int AppCore::WsClientCount() const {
 
 PortStatus AppCore::GetPortStatusCached(bool forceRefresh) {
     double now = MonotonicSec();
-    int port = GetSettings().port;
+    auto set = GetSettings();
     {
         std::lock_guard<std::mutex> lk(cacheMu_);
         if (!forceRefresh && (now - port_cache_ts_) < 60.0) return port_cache_;
     }
-    auto ps = GetPortStatus(port);
+    auto ps = GetPortStatus(set.port, set.LangEnum());
     {
         std::lock_guard<std::mutex> lk(cacheMu_);
         port_cache_ = ps;
@@ -226,8 +252,8 @@ PortStatus AppCore::GetPortStatusCached(bool forceRefresh) {
 }
 
 PortStatus AppCore::OpenPortUac() {
-    int port = GetSettings().port;
-    auto ps = OpenFirewallPortUac(port);
+    auto set = GetSettings();
+    auto ps = OpenFirewallPortUac(set.port, set.LangEnum());
     {
         std::lock_guard<std::mutex> lk(cacheMu_);
         port_cache_ = ps;
@@ -239,12 +265,12 @@ PortStatus AppCore::OpenPortUac() {
 
 std::vector<LanAddress> AppCore::GetLanAddressesCached(bool forceRefresh) {
     double now = MonotonicSec();
-    int port = GetSettings().port;
+    auto set = GetSettings();
     {
         std::lock_guard<std::mutex> lk(cacheMu_);
         if (!forceRefresh && !addr_cache_.empty() && (now - addr_cache_ts_) < 30.0) return addr_cache_;
     }
-    auto addrs = DetectLanAddresses(port);
+    auto addrs = DetectLanAddresses(set.port, set.LangEnum());
     {
         std::lock_guard<std::mutex> lk(cacheMu_);
         addr_cache_ = addrs;
@@ -259,7 +285,7 @@ UpdateInfo AppCore::GetUpdateInfo() const {
 }
 
 UpdateInfo AppCore::CheckUpdatesNow() {
-    auto info = CheckForUpdates(kGithubRepo, kAppVersion);
+    auto info = CheckForUpdates(kGithubRepo, kAppVersion, GetLang());
     {
         std::lock_guard<std::mutex> lk(cacheMu_);
         update_info_ = info;
@@ -269,7 +295,7 @@ UpdateInfo AppCore::CheckUpdatesNow() {
 }
 
 bool AppCore::InstallUpdateNow(const std::string& downloadUrl, const std::string& assetName, std::string& err) {
-    if (!DownloadAndLaunchInstaller(downloadUrl, assetName, err)) return false;
+    if (!DownloadAndLaunchInstaller(downloadUrl, assetName, err, GetLang())) return false;
     if (on_quit_app) {
         std::thread([cb = on_quit_app]() {
             Sleep(250);
@@ -283,22 +309,38 @@ json AppCore::GetMetaTreeJson() const {
     if (!db_ready_.load()) return {{"branches", json::array()}, {"nodes", json::object()}, {"unlocked_nodes", json::array()},
                                    {"unlocked_count", 0}, {"total_nodes", 64}, {"points_spent", 0}, {"points_total", 146},
                                    {"next_recommendations", json::array()}, {"hero_unlock_guide", json::array()}, {"farming_tips", json::array()}};
-    return meta_store_.BuildMetaTreePayload(db_);
+    std::string liveHero = run_store_.Snapshot().value("hero_id", "");
+    return meta_store_.BuildMetaTreePayload(db_, GetLang(), liveHero);
 }
 
 json AppCore::SetMetaUnlocked(const std::vector<std::string>& ids) {
     if (!db_ready_.load()) return GetMetaTreeJson();
     meta_store_.SetUnlocked(ids, db_);
-    auto payload = meta_store_.BuildMetaTreePayload(db_);
+    std::string liveHero = run_store_.Snapshot().value("hero_id", "");
+    auto payload = meta_store_.BuildMetaTreePayload(db_, GetLang(), liveHero);
+    BroadcastWs("meta_updated", payload);
+    NotifyUi();
+    return payload;
+}
+
+json AppCore::SetMetaProfile(const std::string& heroId, const std::string& buildType) {
+    if (!db_ready_.load()) return GetMetaTreeJson();
+    meta_store_.SetProfile(heroId, buildType, db_);
+    std::string liveHero = run_store_.Snapshot().value("hero_id", "");
+    auto payload = meta_store_.BuildMetaTreePayload(db_, GetLang(), liveHero);
     BroadcastWs("meta_updated", payload);
     NotifyUi();
     return payload;
 }
 
 void AppCore::Start(int portOverride) {
-    if (portOverride >= 1024 && portOverride <= 65535) {
+    {
         std::lock_guard<std::mutex> lk(settingsMu_);
-        settings_.port = portOverride;
+        persisted_port_ = settings_.port;
+        if (portOverride >= 1024 && portOverride <= 65535) {
+            has_port_override_ = true;
+            settings_.port = portOverride;
+        }
     }
     running_.store(true);
 
@@ -412,6 +454,9 @@ json AppCore::StateEnvelope() const {
         };
     }
 
+    auto set = GetSettings();
+    Lang lang = set.LangEnum();
+
     std::vector<std::string> inv, wl, allies;
     std::vector<int> skills;
     for (const auto& x : st.value("inventory", json::array())) if (x.is_string()) inv.push_back(x.get<std::string>());
@@ -420,14 +465,14 @@ json AppCore::StateEnvelope() const {
     for (const auto& x : st.value("skill_levels", json::array())) if (x.is_number_integer()) skills.push_back(x.get<int>());
     std::string heroId = st.value("hero_id", "");
 
-    json plan = db_.ComputeWishlistPlan(wl, inv, heroId);
+    json plan = db_.ComputeWishlistPlan(wl, inv, heroId, lang);
 
     std::vector<std::string> tbIds;
     const json rawTb = st.value("target_build", json::array());
     for (const auto& s : rawTb) if (s.is_object() && s.contains("id") && s["id"].is_string()) tbIds.push_back(s["id"].get<std::string>());
     std::map<std::string, json> tbProg;
     if (!tbIds.empty()) {
-        auto tp = db_.ComputeWishlistPlan(tbIds, inv, heroId);
+        auto tp = db_.ComputeWishlistPlan(tbIds, inv, heroId, lang);
         for (const auto& t : tp["targets"]) tbProg[t.value("id", "")] = t;
     }
     json enrichedTb = json::array();
@@ -436,6 +481,10 @@ json AppCore::StateEnvelope() const {
         std::string sid = slot.value("id", "");
         const auto* it = db_.FindItem(sid);
         auto pit = tbProg.find(sid);
+        std::string locNm = it ? PickLoc(*it, "name", lang, sid) : slot.value("name", sid);
+        slot["name"] = locNm;
+        slot["name_ru"] = locNm;
+        slot["role"] = db_.InferItemRole(sid, lang);
         if (it && it->contains("cdn_image")) slot["cdn_image"] = (*it)["cdn_image"];
         slot["owned"] = (pit != tbProg.end()) ? pit->second.value("owned", false) : false;
         slot["progress_pct"] = (pit != tbProg.end()) ? pit->second.value("progress_pct", 0) : 0;
@@ -447,7 +496,8 @@ json AppCore::StateEnvelope() const {
     json invDet = json::array();
     for (const auto& iid : inv) {
         const auto* it = db_.FindItem(iid);
-        invDet.push_back({{"id", iid}, {"name_ru", it ? it->value("name_ru", iid) : iid},
+        std::string nm = it ? PickLoc(*it, "name", lang, iid) : iid;
+        invDet.push_back({{"id", iid}, {"name", nm}, {"name_ru", nm},
                           {"cdn_image", (it && it->contains("cdn_image")) ? (*it)["cdn_image"] : json(nullptr)}});
     }
     json souvDet = json::array();
@@ -455,16 +505,18 @@ json AppCore::StateEnvelope() const {
         if (!sv.is_string()) continue;
         std::string sid = sv.get<std::string>();
         const auto* s = db_.FindSouvenir(sid);
-        souvDet.push_back({{"id", sid}, {"name_ru", s ? s->value("name_ru", sid) : sid},
+        std::string nm = s ? PickLoc(*s, "name", lang, sid) : sid;
+        souvDet.push_back({{"id", sid}, {"name", nm}, {"name_ru", nm},
                            {"cdn_image", (s && s->contains("cdn_image")) ? (*s)["cdn_image"] : json(nullptr)}});
     }
 
-    json draftInfo = (st.contains("draft_analysis") && st["draft_analysis"].is_object() && !st["draft_analysis"].empty())
-                         ? st["draft_analysis"]
-                         : AnalyzeDraft(db_, heroId, allies);
-    json skillInfo = (st.contains("skill_advice") && !st["skill_advice"].is_null())
-                         ? st["skill_advice"]
-                         : AdviseNextSkill(db_, heroId, skills, draftInfo.value("build_focus", "balanced"), st.value("skill_point_ready", false));
+    std::vector<std::string> ownedSouvs;
+    for (const auto& sv : st.value("owned_souvenirs", json::array())) {
+        if (sv.is_string()) ownedSouvs.push_back(sv.get<std::string>());
+    }
+    json draftInfo = AnalyzeDraft(db_, heroId, allies, lang);
+    json skillInfo = AdviseNextSkill(db_, heroId, skills, draftInfo.value("build_focus", "balanced"),
+                                     st.value("skill_point_ready", false), lang, ownedSouvs);
 
     bool hasFrame = false;
     bool exUnspent = false;
@@ -475,7 +527,6 @@ json AppCore::StateEnvelope() const {
         hasFrame = !last_live_img_.empty();
         exUnspent = exchange_has_unspent_;
     }
-    auto set = GetSettings();
     return {
         {"state", st},
         {"wishlist_plan", plan},
@@ -666,7 +717,7 @@ void AppCore::RunLiveTick() {
         if (enteringFreshMatch) {
             st = run_store_.ResetRun(false);
         }
-        auto res = BuildLocalAdvice(det, db_, st, "live" + std::to_string(tickNo));
+        auto res = BuildLocalAdvice(det, db_, st, "live" + std::to_string(tickNo), "dota2_live", 1280, 788, false, set.LangEnum());
         run_store_.RecordScan(res, set.auto_sync_inventory, true, preserveAi, enteringFreshMatch);
     }
 
@@ -683,13 +734,14 @@ void AppCore::RunLiveTick() {
 
 json AppCore::RunManualScan(const std::string& trigger, const std::string& userNote,
                             const std::vector<uint8_t>* uploadedBytes, const std::string& engineOverride, std::string& outErr) {
-    if (!db_ready_.load()) { outErr = "База ещё загружается..."; return nullptr; }
+    auto set = GetSettings();
+    Lang lang = set.LangEnum();
+    if (!db_ready_.load()) { outErr = Tr(lang, "База ещё загружается...", "Database is still loading...", "数据库仍在加载中...", "資料庫仍在載入中..."); return nullptr; }
     std::unique_lock<std::mutex> lk(scanMu_, std::try_to_lock);
-    if (!lk.owns_lock()) { outErr = "Скан уже выполняется, подожди пару секунд."; return nullptr; }
+    if (!lk.owns_lock()) { outErr = Tr(lang, "Скан уже выполняется, подожди пару секунд.", "A scan is already running, please wait.", "正在扫描中，请稍候。", "正在掃描中，請稍候。"); return nullptr; }
 
     scanning_.store(true);
     std::string scanId = RandomHex(6);
-    auto set = GetSettings();
     std::string eff = ToLowerAscii(Trim(engineOverride.empty() ? set.scan_engine : engineOverride));
     if (eff != "local" && eff != "ai" && eff != "hybrid") eff = "hybrid";
     BroadcastWs("scan_started", {{"scan_id", scanId}, {"trigger", trigger}, {"engine", eff}});
@@ -699,7 +751,7 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
         CaptureFrame cap;
         if (uploadedBytes && !uploadedBytes->empty()) {
             if (!DecodeImageMemory(uploadedBytes->data(), uploadedBytes->size(), cap.img, false)) {
-                outErr = "Не удалось декодировать загруженное изображение.";
+                outErr = Tr(lang, "Не удалось декодировать загруженное изображение.", "Failed to decode uploaded image.", "无法解码上传的图片。", "無法解碼上傳的圖片。");
                 scanning_.store(false);
                 BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
                 return nullptr;
@@ -708,7 +760,7 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
             cap.source = "uploaded_image";
         } else {
             if (!CaptureScreen(set.capture_mode, set.smart_crop, cap)) {
-                outErr = "Не удалось снять скриншот экрана Windows.";
+                outErr = Tr(lang, "Не удалось снять скриншот экрана Windows.", "Failed to capture Windows screen.", "无法截取 Windows 屏幕画面。", "無法擷取 Windows 螢幕畫面。");
                 scanning_.store(false);
                 BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
                 return nullptr;
@@ -734,10 +786,10 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
                     BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
                     return nullptr;
                 }
-                res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved);
+                res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang);
             }
         } else {
-            res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved);
+            res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang);
         }
 
         if (!det.strange_exchange_detected) {
@@ -758,9 +810,10 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
 
 json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& outErr) {
     auto set = GetSettings();
-    if (Trim(set.openai_api_key).empty()) { outErr = "Не задан OpenAI API ключ в настройках."; return nullptr; }
+    Lang lang = set.LangEnum();
+    if (Trim(set.openai_api_key).empty()) { outErr = Tr(lang, "Не задан OpenAI API ключ в настройках.", "OpenAI API key is not configured in settings.", "未在设置中填写 OpenAI API Key。", "未在設定中填寫 OpenAI API Key。"); return nullptr; }
     std::unique_lock<std::mutex> lk(scanMu_, std::try_to_lock);
-    if (!lk.owns_lock()) { outErr = "ИИ уже думает, подожди пару секунд."; return nullptr; }
+    if (!lk.owns_lock()) { outErr = Tr(lang, "ИИ уже думает, подожди пару секунд.", "AI is already analyzing, please wait.", "AI 正在分析中，请稍候。", "AI 正在分析中，請稍候。"); return nullptr; }
 
     scanning_.store(true);
     std::string scanId = RandomHex(6);
@@ -776,7 +829,7 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
         if (CaptureScreen(set.capture_mode, set.smart_crop, cf)) img = std::move(cf.img);
     }
     if (img.empty()) {
-        outErr = "Не удалось получить кадр Dota 2 для ИИ.";
+        outErr = Tr(lang, "Не удалось получить кадр Dota 2 для ИИ.", "Could not capture a Dota 2 frame for AI.", "无法获取供 AI 分析的 Dota 2 画面。", "無法取得供 AI 分析的 Dota 2 畫面。");
         scanning_.store(false);
         BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
         return nullptr;
@@ -789,10 +842,10 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
         SetMetaUnlocked(det.detected_unlocked_nodes);
     }
     auto st = run_store_.Snapshot();
-    auto preview = BuildLocalAdvice(det, db_, st, scanId);
+    auto preview = BuildLocalAdvice(det, db_, st, scanId, "dota2_live", img.w, img.h, false, lang);
     std::string ctxNote = userNote;
     if (!ctxNote.empty()) ctxNote += "\n";
-    ctxNote += "Текущий локальный алгоритм советует: " + preview.value("headline", "");
+    ctxNote += std::string(Tr(lang, "Текущий локальный алгоритм советует: ", "Current local heuristic recommends: ", "当前本地引擎建议：", "目前本地引擎建議：")) + preview.value("headline", "");
 
     {
         std::lock_guard<std::mutex> ll(liveMu_);
@@ -1007,16 +1060,22 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
     }
 
     if (method == "GET" && path == "/api/bootstrap") {
+        auto set = GetSettings();
+        Lang lang = set.LangEnum();
         json heroesList = json::array();
         if (db_ready_.load()) {
-            struct HR { std::string ru; json obj; };
+            struct HR { std::string sortKey; json obj; };
             std::vector<HR> rows;
             for (auto it = db_.Heroes().begin(); it != db_.Heroes().end(); ++it) {
                 const auto& h = it.value();
-                rows.push_back({h.value("name_ru", ""), {
+                std::string locNm = PickLoc(h, "name", lang, it.key());
+                rows.push_back({locNm, {
                     {"id", it.key()},
+                    {"name", locNm},
                     {"name_ru", h.value("name_ru", it.key())},
                     {"name_en", h.value("name_en", it.key())},
+                    {"name_zh_cn", h.value("name_zh_cn", it.key())},
+                    {"name_zh_tw", h.value("name_zh_tw", it.key())},
                     {"attribute", h.value("attribute", "all")},
                     {"cdn_image", h.contains("cdn_image") ? h["cdn_image"] : json(nullptr)},
                     {"antiques_count", (int)h.value("pool_antiques", json::array()).size()},
@@ -1024,10 +1083,9 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
                     {"souvenirs_count", (int)(h.value("pool_souvenirs", json::array()).size() + h.value("pool_flex_souvenirs", json::array()).size())},
                 }});
             }
-            std::sort(rows.begin(), rows.end(), [](const HR& a, const HR& b) { return a.ru < b.ru; });
+            std::sort(rows.begin(), rows.end(), [](const HR& a, const HR& b) { return a.sortKey < b.sortKey; });
             for (auto& r : rows) heroesList.push_back(std::move(r.obj));
         }
-        auto set = GetSettings();
         json addrs = json::array();
         for (const auto& a : GetLanAddressesCached(false))
             addrs.push_back({{"label", a.label}, {"ip", a.ip}, {"url", a.url}, {"kind", a.kind}});
@@ -1043,7 +1101,7 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
 
     if (method == "GET" && path.rfind("/api/hero/", 0) == 0) {
         std::string hid = UrlDecode(path.substr(10));
-        auto det = db_.BuildHeroDetailJson(hid);
+        auto det = db_.BuildHeroDetailJson(hid, GetLang());
         if (det.is_null()) SendErrorJson(s, 404, "Hero not found");
         else SendJson(s, 200, det);
         return;
@@ -1054,7 +1112,7 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
         auto st = run_store_.Snapshot();
         std::vector<std::string> inv;
         for (const auto& x : st.value("inventory", json::array())) if (x.is_string()) inv.push_back(x.get<std::string>());
-        auto tree = db_.GetItemTree(iid, inv, st.value("hero_id", ""));
+        auto tree = db_.GetItemTree(iid, inv, st.value("hero_id", ""), GetLang());
         if (tree.is_null()) SendErrorJson(s, 404, "Item not found");
         else SendJson(s, 200, tree);
         return;
@@ -1062,7 +1120,7 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
 
     if (method == "GET" && path == "/api/catalog/items") {
         bool antOnly = query.count("antiques_only") && (query["antiques_only"] == "true" || query["antiques_only"] == "1");
-        SendJson(s, 200, db_.BuildCatalogItems(query.count("q") ? query["q"] : "", antOnly));
+        SendJson(s, 200, db_.BuildCatalogItems(query.count("q") ? query["q"] : "", antOnly, GetLang()));
         return;
     }
 
@@ -1074,9 +1132,28 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
     }
 
     if (method == "POST" && path == "/api/state") {
-        run_store_.Update(parseBodyJson());
+        auto patch = parseBodyJson();
+        run_store_.Update(patch);
+        if (db_ready_.load() && !patch.contains("target_build") &&
+            (patch.contains("hero_id") || patch.contains("owned_souvenirs") ||
+             patch.contains("allies") || patch.contains("banned_items"))) {
+            auto st = run_store_.Snapshot();
+            if (!st.value("hero_id", "").empty()) {
+                st["target_build"] = json::array();
+                LocalDetection emptyDet;
+                emptyDet.screen_type = "unknown";
+                auto adv = BuildLocalAdvice(emptyDet, db_, st, "", "manual", 0, 0, false, GetLang());
+                if (adv.contains("target_build") && adv["target_build"].is_array() && !adv["target_build"].empty()) {
+                    run_store_.Update({{"target_build", adv["target_build"]}});
+                }
+            }
+        }
         auto env = StateEnvelope();
         BroadcastWs("state_updated", env);
+        if (patch.contains("hero_id") && db_ready_.load() && meta_store_.GetSelectedHero().empty()) {
+            BroadcastWs("meta_updated", GetMetaTreeJson());
+            NotifyUi();
+        }
         SendJson(s, 200, env);
         return;
     }
@@ -1133,7 +1210,8 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
         std::string note, eng;
         std::string ct = headers.count("content-type") ? headers.at("content-type") : "";
         if (!ExtractMultipart(ct, body, fbytes, note, eng)) {
-            SendErrorJson(s, 400, "Пустой файл изображения");
+            Lang lang = GetLang();
+            SendErrorJson(s, 400, Tr(lang, "Пустой файл изображения", "Empty image file", "图片文件为空", "圖片檔案為空"));
             return;
         }
         std::string err;
@@ -1173,6 +1251,18 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
         return;
     }
 
+    if (method == "POST" && path == "/api/meta/profile") {
+        auto j = parseBodyJson();
+        std::string hid = j.contains("hero_id") && j["hero_id"].is_string()
+                              ? j["hero_id"].get<std::string>()
+                              : meta_store_.GetSelectedHero();
+        std::string btype = j.contains("build_type") && j["build_type"].is_string()
+                                ? j["build_type"].get<std::string>()
+                                : meta_store_.GetSelectedBuildType();
+        SendJson(s, 200, SetMetaProfile(hid, btype));
+        return;
+    }
+
     if (method == "GET" && path == "/api/desktop/status") {
         bool refresh = query.count("refresh") && (query["refresh"] == "1" || query["refresh"] == "true");
         auto set = GetSettings();
@@ -1188,7 +1278,7 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
             {"live", {{"status", GetDotaStatus()}, {"enabled", set.live_watch}, {"paused", live_paused_.load()}, {"interval_sec", set.live_interval_sec}}},
             {"hero_name", GetHeroName()},
             {"ws_clients", WsClientCount()},
-            {"port_status", {{"port", ps.port}, {"open", ps.open}, {"rule_name", ps.rule_name}, {"status_ru", ps.status_ru}, {"detail_ru", ps.detail_ru}}},
+            {"port_status", {{"port", ps.port}, {"open", ps.open}, {"rule_name", ps.rule_name}, {"status", ps.status_text}, {"detail", ps.detail_text}, {"status_ru", ps.status_text}, {"detail_ru", ps.detail_text}}},
             {"addresses", addrs},
             {"autostart", GetAutostart()},
             {"resources", {{"cpu_pct", res.cpu_pct}, {"ram_mb", res.ram_mb}, {"uptime_sec", res.uptime_sec}}},
@@ -1202,7 +1292,8 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
     if (method == "POST" && path == "/api/desktop/port/open") {
         auto ps = OpenPortUac();
         SendJson(s, 200, {{"port", ps.port}, {"open", ps.open}, {"rule_name", ps.rule_name},
-                          {"status_ru", ps.status_ru}, {"detail_ru", ps.detail_ru},
+                          {"status", ps.status_text}, {"detail", ps.detail_text},
+                          {"status_ru", ps.status_text}, {"detail_ru", ps.detail_text},
                           {"error", ps.error.empty() ? json(nullptr) : json(ps.error)}});
         return;
     }

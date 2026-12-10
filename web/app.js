@@ -1,9 +1,739 @@
-/* Dota 2 Dark Carnival — Realtime Live HUD Companion PWA */
+/* Dota 2 Midway of Madness — Realtime Live HUD Companion PWA (EN / RU / zh-CN / zh-TW) */
+
+const I18N = {
+  en: {
+    doc_title: "DotaHelper · Midway of Madness",
+    tip_live_pill: "Pause / resume Live analysis",
+    waiting_dota: "Waiting for Dota 2...",
+    tip_wakelock: "Keep screen awake",
+    tip_settings: "Settings & QR",
+    scan_asking: "Asking AI...",
+    build_hero_allies: "Hero & Allies",
+    hero_search_ph: "Search hero...",
+    manual_allies: "Allies manually",
+    plan_strategies: "Build Plan & Strategies",
+    strat_auto: "Auto",
+    inv_souvenirs: "Inventory & Souvenirs",
+    btn_reset: "Reset",
+    banned_items_hint: "Hidden items (tap to restore):",
+    hero_pool: "Hero Pool (Wishlist)",
+    pool_antiques: "Antiques",
+    pool_items: "Items",
+    pool_souvenirs: "Souvenirs",
+    dock_live: "Live",
+    dock_build: "Build",
+    dock_cogs: "Cogs",
+    tip_ask_ai: "Send current screen & full run context to AI for advice",
+    settings_title: "Settings",
+    set_language: "Language / 语言",
+    set_live_watch: "Real-time Dota 2 analysis",
+    set_scan_interval: "Screen scan interval",
+    opt_int_05: "0.5s (max responsiveness)",
+    opt_int_10: "1.0s (recommended)",
+    opt_int_15: "1.5s (balanced)",
+    opt_int_20: "2.0s (eco)",
+    opt_int_30: "3.0s (lowest CPU)",
+    set_ai_model: "AI Model (🧠 button)",
+    opt_model_sol: "gpt-6.2-sol (smart)",
+    opt_model_luna: "gpt-6-luna (fast)",
+    set_hotkey: "PC Hotkey",
+    set_api_key: "OpenAI API Key",
+    api_key_ph: "sk-... (empty = keep current)",
+    set_proxy: "OpenAI Proxy (optional)",
+    proxy_ph: "Empty = direct",
+    btn_save: "Save",
+    qr_summary: "Phone QR code",
+    db_upload_summary: "Database & manual screenshot test",
+    btn_rebuild_db: "Rebuild Dota 2 DB",
+    btn_rebuilding: "Rebuilding...",
+    btn_upload_screen: "📁 Upload screenshot",
+    wake_off: "Screen timeout restored",
+    wake_unsupported: "Wake Lock is not supported by this browser",
+    wake_on: "Screen will stay awake ☀️",
+    scan_ai_ctx: "AI is analyzing the screen and full context...",
+    scan_hotkey: "PC hotkey — scanning...",
+    scan_working: "Analyzing...",
+    scan_ai_done: "🧠 AI advice ready",
+    scan_done: "Done!",
+    scan_error: "Analysis error",
+    scan_timer_fmt: "{sec}s · screen + draft + build + skills",
+    err_load: "Load error: {msg}",
+    err_hero_load: "Failed to load hero: {msg}",
+    hdr_paused: "⏸ Paused · tap for Live",
+    hdr_lvl: " · Lv.{lvl}",
+    hdr_exchange: "⚙️ Exchange · {cnt}/64",
+    hdr_menu: "Dota 2 · hero select",
+    toast_live_paused: "Live monitoring paused ⏸",
+    toast_live_resumed: "Live monitoring resumed ⚡",
+    scan_sending_ai: "Sending screen & full context to AI...",
+    btn_show_last_match: "Show last match",
+    wait_title: "Waiting for Dota 2...",
+    wait_desc: "Launch Dota 2 and start Midway of Madness — your screen will be analyzed automatically.",
+    exch_syncing: "Syncing Strange Exchange tree from Dota 2...",
+    exch_unspent: "✨ Unspent points!",
+    exch_next_pt: "Next pt: {cogs} ⚙️",
+    exch_all_maxed: "🏆 All 64 Strange Exchange nodes are maxed out!",
+    exch_live_title: "⚙️ Strange Exchange · Live",
+    exch_live_read: "⚡ Read from Dota 2: <strong>{cnt}/64</strong> nodes · <strong>{spent}</strong>/{total} pts",
+    exch_open_tree: "Open full 8×8 tree & hero unlock guide →",
+    pts_unit: "pts",
+    menu_pick_title: "Who should you pick?",
+    menu_dota_open: "Dota 2 open",
+    menu_pick_hint: "Mark heroes your allies already picked — I'll suggest the best fit (or press <strong>🧠</strong> on the draft screen).",
+    menu_allies_picked: "Allies already picked ({cnt}/3)",
+    menu_auto_hint: "Once Room 1 starts, your hero, allies, skills, and shop sync automatically.",
+    draft_detecting: "Detecting allies...",
+    draft_balanced: "⚖️ Balanced",
+    skill_maxed: "✓ Skills 4/4/4/3 maxed",
+    skill_talents: "Take talents / stats",
+    skill_level_now: "⬆️ Level up: ",
+    skill_next: "Next: ",
+    skill_lvl_short: "Lv.{lvl}",
+    badge_wishlist: "★ WISHLIST",
+    combat_title: "⚔️ In Combat",
+    combat_slots: "Live · {cnt}/6 slots",
+    combat_hint: "Open the shop, Crumpy, or an Augment choice — advice appears instantly. Tap <strong>🧠</strong> anytime for AI advice.",
+    ms_unit: "ms",
+    pin_unpin: "🔓 UNPIN",
+    pin_keep: "📌 KEEP PIN",
+    pin_pin: "📌 PIN",
+    reroll_yes: "Re-roll:",
+    reroll_no: "Hold gold:",
+    skip_toggle: "Skip ({cnt}) ▾",
+    npc_ai_hint: "👉 Tap 🧠 in the bottom-right to analyze rare event text with AI.",
+    verdict_default: "Pick the best option",
+    slot_done: "Owned",
+    target_build_title: "🧭 Target Build (tap any slot for recipe)",
+    sheet_loading: "Loading crafting tree...",
+    sheet_in_inv: "✓ In inventory",
+    sheet_remaining: "{pct}% · {cost}g left",
+    sheet_crafted_from: "Crafted from",
+    sheet_base_comp: "Base component",
+    sheet_base_buy: "Bought directly in the shop for <strong>{cost}g</strong>.",
+    sheet_builds_into: "Upgrades into",
+    sheet_antique: "Antique",
+    sheet_properties: "Properties",
+    sheet_unwish: "★ Remove from plan",
+    sheet_wish: "☆ Add to plan",
+    sheet_unban: "↩ Restore",
+    sheet_ban: "✕ Hide this run",
+    sheet_err: "Error: {msg}",
+    sheet_recipe: "Recipe ({name})",
+    sheet_owned: "✓ Owned",
+    toast_unwished: "Removed from target plan",
+    toast_wished: "Added to target plan ★",
+    toast_unbanned: "Item restored",
+    toast_banned: "Hidden for this run",
+    toast_hero_selected: "Hero selected",
+    strat_active: "Active",
+    toast_strat_applied: "Strategy: {name}",
+    inv_empty: "Inventory is empty",
+    quick_meta_title: "⚙️ Between runs: next upgrade",
+    quick_meta_all: "Full tree (64)",
+    quick_meta_got: "✓ Got it",
+    cogs_loading: "Loading Strange Exchange tree...",
+    cogs_price: "Cost: <strong>{cost} pts</strong>",
+    cogs_mark: "✓ Mark",
+    cogs_title: "⚙️ Strange Exchange (Cogs)",
+    cogs_tree_title: "8×8 Tree (tap unlocked)",
+    cogs_reset: "Reset",
+    cogs_heroes_title: "🦸 Hero Unlock Priority (100 ⚙️)",
+    cogs_tips_title: "💡 Cog Farming & Tips",
+    cogs_profile_title: "🎯 Hero & Build Type",
+    cogs_hero_auto: "✨ Auto (live hero / general)",
+    cogs_profile_hint: "Pick a hero & build (Magic / Phys / Tank / Support / Hybrid) — tree order & respec tips adapt live.",
+    confirm_reset_cogs: "Reset all Strange Exchange marks?",
+    toast_cogs_reset: "Progress reset",
+    key_set: "set ({masked})",
+    key_not_set: "not set!",
+    hk_active: "Active: {hk}",
+    db_counts: "{heroes} heroes · {antiques} antiques · {items} items · {souvenirs} souvenirs",
+    qr_no_addrs: "No LAN addresses detected",
+    scan_uploading: "Analyzing uploaded screenshot...",
+    confirm_reset_run: "Reset inventory and current run?",
+    toast_run_reset: "Run reset",
+    toast_settings_saved: "Settings saved",
+    toast_db_rebuilt: "Database & icons updated!",
+    toast_lang_changed: "Language switched to English",
+    screens: {
+      shop: "Shop",
+      souvenir_choice: "Crumpy",
+      augment_choice: "Augment Slot",
+      event_choice: "NPC Event",
+      strange_exchange: "Strange Exchange",
+      hero_select: "Hero Select",
+      gameplay: "In Combat",
+      other: "Screen",
+    },
+    action_modes: {
+      BUY_ITEMS: "🛒 BUY",
+      REROLL_FIRST: "🎲 RE-ROLL",
+      SKIP_AND_SAVE: "💰 SAVE GOLD",
+      PICK_CARD: "🎴 PICK",
+      SOCKET_AUGMENT: "💎 AUGMENT",
+    },
+    verdicts: {
+      MUST_BUY: "MUST BUY",
+      BUY: "GOOD",
+      CONSIDER: "SITUATIONAL",
+      SKIP: "SKIP",
+    },
+    diffs: { 1: "Clown", 2: "Joker", 3: "Jester", 4: "Harlequin", 5: "Puppet King", 6: "Madness (∞)" },
+  },
+
+  ru: {
+    doc_title: "DotaHelper · Балаган безумия",
+    tip_live_pill: "Пауза / возобновить Live-анализ",
+    waiting_dota: "Ждём Dota 2...",
+    tip_wakelock: "Не выключать экран",
+    tip_settings: "Настройки и QR",
+    scan_asking: "Спрашиваю ИИ...",
+    build_hero_allies: "Герой и союзники",
+    hero_search_ph: "Поиск героя...",
+    manual_allies: "Союзники вручную",
+    plan_strategies: "План и стратегии",
+    strat_auto: "Авто",
+    inv_souvenirs: "Инвентарь и сувениры",
+    btn_reset: "Сброс",
+    banned_items_hint: "Скрытые предметы (нажми, чтобы вернуть):",
+    hero_pool: "Пул героя (Wishlist)",
+    pool_antiques: "Реликвии",
+    pool_items: "Предметы",
+    pool_souvenirs: "Сувениры",
+    dock_live: "Live",
+    dock_build: "Сборка",
+    dock_cogs: "Прокачка",
+    tip_ask_ai: "Отправить весь контекст и текущий экран ИИ для помощи с выбором",
+    settings_title: "Настройки",
+    set_language: "Язык / Language",
+    set_live_watch: "Реалтайм-анализ Dota 2",
+    set_scan_interval: "Частота скана экрана",
+    opt_int_05: "0.5 сек (максимум отзывчивости)",
+    opt_int_10: "1.0 сек (рекомендуется)",
+    opt_int_15: "1.5 сек (баланс)",
+    opt_int_20: "2.0 сек (эконом)",
+    opt_int_30: "3.0 сек (минимум нагрузки)",
+    set_ai_model: "Модель ИИ (кнопка 🧠)",
+    opt_model_sol: "gpt-6.2-sol (умная)",
+    opt_model_luna: "gpt-6-luna (быстрая)",
+    set_hotkey: "Хоткей ПК",
+    set_api_key: "OpenAI API Key",
+    api_key_ph: "sk-... (пусто = не менять)",
+    set_proxy: "Прокси для OpenAI (опционально)",
+    proxy_ph: "Пусто = напрямую",
+    btn_save: "Сохранить",
+    qr_summary: "QR-код для телефона",
+    db_upload_summary: "База и ручной тест скриншота",
+    btn_rebuild_db: "Обновить базу Dota 2",
+    btn_rebuilding: "Обновляю...",
+    btn_upload_screen: "📁 Загрузить скрин",
+    wake_off: "Экран гаснет как обычно",
+    wake_unsupported: "Wake Lock не поддерживается браузером",
+    wake_on: "Экран не будет гаснуть ☀️",
+    scan_ai_ctx: "ИИ анализирует экран и весь контекст...",
+    scan_hotkey: "Хоткей ПК — сканирую...",
+    scan_working: "Анализирую...",
+    scan_ai_done: "🧠 Ответ ИИ готов",
+    scan_done: "Готово!",
+    scan_error: "Ошибка анализа",
+    scan_timer_fmt: "{sec} сек · скрин + драфт + сборка + скиллы",
+    err_load: "Ошибка загрузки: {msg}",
+    err_hero_load: "Герой не загружен: {msg}",
+    hdr_paused: "⏸ Пауза · нажми для Live",
+    hdr_lvl: " · {lvl} ур.",
+    hdr_exchange: "⚙️ Обмен · {cnt}/64",
+    hdr_menu: "Dota 2 · выбор героя",
+    toast_live_paused: "Live-мониторинг на паузе ⏸",
+    toast_live_resumed: "Live-мониторинг запущен ⚡",
+    scan_sending_ai: "Отправляю скрин и весь контекст ИИ...",
+    btn_show_last_match: "Показать последний матч",
+    wait_title: "Ждём открытия Dota 2...",
+    wait_desc: "Запусти игру и начни «Балаган безумия» — экран начнёт анализироваться автоматически.",
+    exch_syncing: "Синхронизирую дерево Странного обмена с экрана Dota 2...",
+    exch_unspent: "✨ Есть свободные очки!",
+    exch_next_pt: "След. очко: {cogs} ⚙️",
+    exch_all_maxed: "🏆 Все 64 узла Странного обмена полностью прокачаны!",
+    exch_live_title: "⚙️ Странный обмен · Live",
+    exch_live_read: "⚡ Считано с экрана Dota 2: <strong>{cnt}/64</strong> узлов · <strong>{spent}</strong>/{total} очк.",
+    exch_open_tree: "Открыть всё дерево 8×8 и гайд по героям →",
+    pts_unit: "очк.",
+    menu_pick_title: "Кого пикнуть в команду?",
+    menu_dota_open: "Dota 2 открыта",
+    menu_pick_hint: "Отметь, кого уже взяли союзники — подберу героя под баланс пачки (или нажми <strong>🧠</strong> на экране пика).",
+    menu_allies_picked: "Кто уже пикнут союзниками ({cnt}/3)",
+    menu_auto_hint: "Как начнётся первый зал — герой, союзники, скиллы и лавка подхватятся сами.",
+    draft_detecting: "Союзники определяются...",
+    draft_balanced: "⚖️ Баланс",
+    skill_maxed: "✓ Скиллы 4/4/4/3 на максимуме",
+    skill_talents: "Бери таланты / статы",
+    skill_level_now: "⬆️ Прокачай: ",
+    skill_next: "Дальше: ",
+    skill_lvl_short: "ур. {lvl}",
+    badge_wishlist: "★ WISHLIST",
+    combat_title: "⚔️ Идёт бой",
+    combat_slots: "Live · {cnt}/6 слотов",
+    combat_hint: "Открой лавку, Помятыша или выбор примочки — совет появится мгновенно. Если нужен совет ИИ прямо сейчас, нажми <strong>🧠</strong>.",
+    ms_unit: "мс",
+    pin_unpin: "🔓 ОТКРЕПИТЬ",
+    pin_keep: "📌 ДЕРЖИ",
+    pin_pin: "📌 ЗАКРЕПИТЬ",
+    reroll_yes: "Реролл:",
+    reroll_no: "Без реролла:",
+    skip_toggle: "Пропустить ({cnt}) ▾",
+    npc_ai_hint: "👉 Нажми 🧠 справа внизу, если хочешь разобрать редкий текст.",
+    verdict_default: "Выбери лучший вариант",
+    slot_done: "Собрано",
+    target_build_title: "🧭 Итоговая сборка (нажми на слот для рецепта)",
+    sheet_loading: "Загружаю дерево крафта...",
+    sheet_in_inv: "✓ В инвентаре",
+    sheet_remaining: "{pct}% · осталось {cost}g",
+    sheet_crafted_from: "Из чего собирается",
+    sheet_base_comp: "Базовый компонент",
+    sheet_base_buy: "Покупается в лавке напрямую за <strong>{cost}g</strong>.",
+    sheet_builds_into: "Улучшается в",
+    sheet_antique: "Реликвия",
+    sheet_properties: "Свойства",
+    sheet_unwish: "★ Убрать из плана",
+    sheet_wish: "☆ Хочу собрать",
+    sheet_unban: "↩ Вернуть",
+    sheet_ban: "✕ Не предлагать",
+    sheet_err: "Ошибка: {msg}",
+    sheet_recipe: "Рецепт ({name})",
+    sheet_owned: "✓ Есть",
+    toast_unwished: "Убрано из плана",
+    toast_wished: "Добавлено в целевой план ★",
+    toast_unbanned: "Предмет снова разрешён",
+    toast_banned: "Скрыто на этот забег",
+    toast_hero_selected: "Герой выбран",
+    strat_active: "Активна",
+    toast_strat_applied: "Стратегия: {name}",
+    inv_empty: "Инвентарь пока пуст",
+    quick_meta_title: "⚙️ Между играми: что качать дальше",
+    quick_meta_all: "Всё дерево (64)",
+    quick_meta_got: "✓ Взял",
+    cogs_loading: "Загружаем дерево Странного обмена...",
+    cogs_price: "Цена: <strong>{cost} очк.</strong>",
+    cogs_mark: "✓ Отметить",
+    cogs_title: "⚙️ Странный обмен (Шестерёнки)",
+    cogs_tree_title: "Дерево 8×8 (отметь взятые)",
+    cogs_reset: "Сбросить",
+    cogs_heroes_title: "🦸 Кого открывать за 100 ⚙️",
+    cogs_tips_title: "💡 Фарм шестерёнок и лайфхаки",
+    cogs_profile_title: "🎯 Герой и тип сборки",
+    cogs_hero_auto: "✨ Авто (по матчу / общий)",
+    cogs_profile_hint: "Выбери героя и сборку (Маг / Физ / Танк / Саппорт / Гибрид) — дерево и советы перестроятся под него.",
+    confirm_reset_cogs: "Сбросить отметки прокачки шестерёнок?",
+    toast_cogs_reset: "Отметки сброшены",
+    key_set: "задан ({masked})",
+    key_not_set: "не задан!",
+    hk_active: "Активен: {hk}",
+    db_counts: "{heroes} героев · {antiques} реликвий · {items} предметов · {souvenirs} сувениров",
+    qr_no_addrs: "Адреса не определены",
+    scan_uploading: "Анализирую загруженный скриншот...",
+    confirm_reset_run: "Сбросить инвентарь и текущий забег?",
+    toast_run_reset: "Забег сброшен",
+    toast_settings_saved: "Настройки сохранены",
+    toast_db_rebuilt: "База и иконки обновлены!",
+    toast_lang_changed: "Язык переключён на Русский",
+    screens: {
+      shop: "Лавка",
+      souvenir_choice: "Помятыш",
+      augment_choice: "Ячейка примочки",
+      event_choice: "Событие NPC",
+      strange_exchange: "Странный обмен",
+      hero_select: "Выбор героя",
+      gameplay: "В бою",
+      other: "Экран",
+    },
+    action_modes: {
+      BUY_ITEMS: "🛒 ПОКУПКА",
+      REROLL_FIRST: "🎲 РЕРОЛЛ",
+      SKIP_AND_SAVE: "💰 КОПИТЬ",
+      PICK_CARD: "🎴 ВЫБОР",
+      SOCKET_AUGMENT: "💎 ПРИМОЧКА",
+    },
+    verdicts: {
+      MUST_BUY: "БРАТЬ",
+      BUY: "ХОРОШО",
+      CONSIDER: "ПО СИТУАЦИИ",
+      SKIP: "ПРОПУСТИТЬ",
+    },
+    diffs: { 1: "Клоун", 2: "Остряк", 3: "Шут", 4: "Арлекин", 5: "Король кукол", 6: "Безумие (∞)" },
+  },
+
+  "zh-CN": {
+    doc_title: "DotaHelper · 迷乱奇境",
+    tip_live_pill: "暂停 / 恢复实时分析",
+    waiting_dota: "等待 Dota 2...",
+    tip_wakelock: "保持屏幕常亮",
+    tip_settings: "设置与二维码",
+    scan_asking: "正在询问 AI...",
+    build_hero_allies: "英雄与队友",
+    hero_search_ph: "搜索英雄...",
+    manual_allies: "手动选择队友",
+    plan_strategies: "出装方案与策略",
+    strat_auto: "自动",
+    inv_souvenirs: "物品栏与纪念品",
+    btn_reset: "重置",
+    banned_items_hint: "已隐藏物品（点击恢复）：",
+    hero_pool: "英雄物品池（心愿单）",
+    pool_antiques: "古董",
+    pool_items: "物品",
+    pool_souvenirs: "纪念品",
+    dock_live: "实时",
+    dock_build: "出装",
+    dock_cogs: "奇特交换",
+    tip_ask_ai: "将当前画面与完整对局上下文发送给 AI 获取建议",
+    settings_title: "设置",
+    set_language: "语言 / Language",
+    set_live_watch: "Dota 2 实时分析",
+    set_scan_interval: "屏幕扫描间隔",
+    opt_int_05: "0.5 秒（极速响应）",
+    opt_int_10: "1.0 秒（推荐）",
+    opt_int_15: "1.5 秒（均衡）",
+    opt_int_20: "2.0 秒（节能）",
+    opt_int_30: "3.0 秒（最低占用）",
+    set_ai_model: "AI 模型（🧠 按钮）",
+    opt_model_sol: "gpt-6.2-sol（高智商）",
+    opt_model_luna: "gpt-6-luna（快速）",
+    set_hotkey: "电脑快捷键",
+    set_api_key: "OpenAI API Key",
+    api_key_ph: "sk-...（留空则保持不变）",
+    set_proxy: "OpenAI 代理（可选）",
+    proxy_ph: "留空 = 直连",
+    btn_save: "保存",
+    qr_summary: "手机连接二维码",
+    db_upload_summary: "数据库与手动截图测试",
+    btn_rebuild_db: "重建 Dota 2 数据库",
+    btn_rebuilding: "更新中...",
+    btn_upload_screen: "📁 上传截图",
+    wake_off: "已恢复正常息屏",
+    wake_unsupported: "当前浏览器不支持屏幕常亮 (Wake Lock)",
+    wake_on: "屏幕将保持常亮 ☀️",
+    scan_ai_ctx: "AI 正在分析画面与全局上下文...",
+    scan_hotkey: "电脑快捷键 — 正在扫描...",
+    scan_working: "分析中...",
+    scan_ai_done: "🧠 AI 建议已生成",
+    scan_done: "完成！",
+    scan_error: "分析失败",
+    scan_timer_fmt: "{sec} 秒 · 截图 + 阵容 + 出装 + 技能",
+    err_load: "加载失败：{msg}",
+    err_hero_load: "英雄加载失败：{msg}",
+    hdr_paused: "⏸ 已暂停 · 点击恢复实时",
+    hdr_lvl: " · {lvl}级",
+    hdr_exchange: "⚙️ 奇特交换 · {cnt}/64",
+    hdr_menu: "Dota 2 · 选择英雄",
+    toast_live_paused: "实时监控已暂停 ⏸",
+    toast_live_resumed: "实时监控已恢复 ⚡",
+    scan_sending_ai: "正在发送截图与对局上下文给 AI...",
+    btn_show_last_match: "查看上一局记录",
+    wait_title: "等待启动 Dota 2...",
+    wait_desc: "启动 Dota 2 并开始「迷乱奇境」——系统将自动识别并实时给出建议。",
+    exch_syncing: "正在从 Dota 2 同步奇特交换天赋树...",
+    exch_unspent: "✨ 有未分配点数！",
+    exch_next_pt: "下一点：{cogs} ⚙️",
+    exch_all_maxed: "🏆 全部 64 个奇特交换节点已点满！",
+    exch_live_title: "⚙️ 奇特交换 · 实时同步",
+    exch_live_read: "⚡ 已从 Dota 2 读取：<strong>{cnt}/64</strong> 节点 · <strong>{spent}</strong>/{total} 点",
+    exch_open_tree: "查看完整 8×8 天赋树与英雄解锁指南 →",
+    pts_unit: "点",
+    menu_pick_title: "选什么英雄补强阵容？",
+    menu_dota_open: "Dota 2 已运行",
+    menu_pick_hint: "标记队友已选英雄——为你推荐最佳搭配（或在选人界面点击 <strong>🧠</strong>）。",
+    menu_allies_picked: "队友已选英雄（{cnt}/3）",
+    menu_auto_hint: "进入第一关后，英雄、队友、技能和商店将自动同步。",
+    draft_detecting: "正在识别队友...",
+    draft_balanced: "⚖️ 均衡",
+    skill_maxed: "✓ 技能 4/4/4/3 已满级",
+    skill_talents: "选择天赋 / 属性",
+    skill_level_now: "⬆️ 立即加点：",
+    skill_next: "下一级：",
+    skill_lvl_short: "{lvl}级",
+    badge_wishlist: "★ 心愿单",
+    combat_title: "⚔️ 战斗中",
+    combat_slots: "实时 · {cnt}/6 格",
+    combat_hint: "打开商店、炸毛怪或强化选择窗口后，建议会即时弹出。需要 AI 深度分析时可随时点击 <strong>🧠</strong>。",
+    ms_unit: "毫秒",
+    pin_unpin: "🔓 取消固定",
+    pin_keep: "📌 保持固定",
+    pin_pin: "📌 固定",
+    reroll_yes: "建议刷新：",
+    reroll_no: "保留金币：",
+    skip_toggle: "跳过 ({cnt}) ▾",
+    npc_ai_hint: "👉 点击右下角 🧠 让 AI 解读稀有事件文本。",
+    verdict_default: "选择最佳选项",
+    slot_done: "已合成",
+    target_build_title: "🧭 目标六神装（点击查看合成路线）",
+    sheet_loading: "正在加载合成树...",
+    sheet_in_inv: "✓ 已拥有",
+    sheet_remaining: "{pct}% · 还差 {cost}g",
+    sheet_crafted_from: "合成配方",
+    sheet_base_comp: "基础配件",
+    sheet_base_buy: "在商店中直接购买，价格 <strong>{cost}g</strong>。",
+    sheet_builds_into: "可升级为",
+    sheet_antique: "古董",
+    sheet_properties: "属性与效果",
+    sheet_unwish: "★ 移出心愿单",
+    sheet_wish: "☆ 加入心愿单",
+    sheet_unban: "↩ 恢复推荐",
+    sheet_ban: "✕ 本局不推荐",
+    sheet_err: "错误：{msg}",
+    sheet_recipe: "卷轴（{name}）",
+    sheet_owned: "✓ 已有",
+    toast_unwished: "已移出目标方案",
+    toast_wished: "已加入目标方案 ★",
+    toast_unbanned: "已恢复推荐该物品",
+    toast_banned: "本局已隐藏该物品",
+    toast_hero_selected: "已选择英雄",
+    strat_active: "当前方案",
+    toast_strat_applied: "已应用策略：{name}",
+    inv_empty: "物品栏暂无装备",
+    quick_meta_title: "⚙️ 局外养成：下一步加点",
+    quick_meta_all: "完整天赋树 (64)",
+    quick_meta_got: "✓ 已点",
+    cogs_loading: "正在加载奇特交换天赋树...",
+    cogs_price: "消耗：<strong>{cost} 点</strong>",
+    cogs_mark: "✓ 标记已点",
+    cogs_title: "⚙️ 奇特交换（齿轮）",
+    cogs_tree_title: "8×8 天赋树（点击标记已解锁）",
+    cogs_reset: "重置",
+    cogs_heroes_title: "🦸 100 ⚙️ 英雄解锁优先级",
+    cogs_tips_title: "💡 刷齿轮技巧与攻略",
+    cogs_profile_title: "🎯 英雄与流派选择",
+    cogs_hero_auto: "✨ 自动（跟随对局 / 通用）",
+    cogs_profile_hint: "选择英雄与流派（法师/物理/坦克/辅助/混合）——天赋树加点顺序与洗点建议将实时重排。",
+    confirm_reset_cogs: "确定要重置所有奇特交换标记吗？",
+    toast_cogs_reset: "已重置标记",
+    key_set: "已设置 ({masked})",
+    key_not_set: "未设置！",
+    hk_active: "已生效：{hk}",
+    db_counts: "{heroes} 英雄 · {antiques} 古董 · {items} 物品 · {souvenirs} 纪念品",
+    qr_no_addrs: "未检测到局域网地址",
+    scan_uploading: "正在分析上传的截图...",
+    confirm_reset_run: "确定重置物品栏与本局进度？",
+    toast_run_reset: "本局已重置",
+    toast_settings_saved: "设置已保存",
+    toast_db_rebuilt: "数据库与图标已更新！",
+    toast_lang_changed: "已切换为简体中文",
+    screens: {
+      shop: "商店",
+      souvenir_choice: "炸毛怪",
+      augment_choice: "强化槽位",
+      event_choice: "NPC 事件",
+      strange_exchange: "奇特交换",
+      hero_select: "选择英雄",
+      gameplay: "战斗中",
+      other: "界面",
+    },
+    action_modes: {
+      BUY_ITEMS: "🛒 购买",
+      REROLL_FIRST: "🎲 刷新商店",
+      SKIP_AND_SAVE: "💰 存钱",
+      PICK_CARD: "🎴 选择",
+      SOCKET_AUGMENT: "💎 镶嵌强化",
+    },
+    verdicts: {
+      MUST_BUY: "必买",
+      BUY: "推荐",
+      CONSIDER: "视情况",
+      SKIP: "跳过",
+    },
+    diffs: { 1: "小丑", 2: "王牌小丑", 3: "宫廷小丑", 4: "花衣小丑", 5: "木偶王", 6: "疯狂 (∞)" },
+  },
+
+  "zh-TW": {
+    doc_title: "DotaHelper · 瘋狂遊樂園",
+    tip_live_pill: "暫停 / 恢復即時分析",
+    waiting_dota: "等待 Dota 2...",
+    tip_wakelock: "保持螢幕常亮",
+    tip_settings: "設定與 QR 碼",
+    scan_asking: "正在詢問 AI...",
+    build_hero_allies: "英雄與隊友",
+    hero_search_ph: "搜尋英雄...",
+    manual_allies: "手動選擇隊友",
+    plan_strategies: "出裝方案與策略",
+    strat_auto: "自動",
+    inv_souvenirs: "物品欄與紀念品",
+    btn_reset: "重設",
+    banned_items_hint: "已隱藏物品（點擊恢復）：",
+    hero_pool: "英雄物品池（願望清單）",
+    pool_antiques: "古董",
+    pool_items: "物品",
+    pool_souvenirs: "紀念品",
+    dock_live: "即時",
+    dock_build: "出裝",
+    dock_cogs: "奇異交換",
+    tip_ask_ai: "將目前畫面與完整對戰脈絡傳送給 AI 取得建議",
+    settings_title: "設定",
+    set_language: "語言 / Language",
+    set_live_watch: "Dota 2 即時分析",
+    set_scan_interval: "螢幕掃描間隔",
+    opt_int_05: "0.5 秒（極速回應）",
+    opt_int_10: "1.0 秒（推薦）",
+    opt_int_15: "1.5 秒（均衡）",
+    opt_int_20: "2.0 秒（節能）",
+    opt_int_30: "3.0 秒（最低負載）",
+    set_ai_model: "AI 模型（🧠 按鈕）",
+    opt_model_sol: "gpt-6.2-sol（智慧）",
+    opt_model_luna: "gpt-6-luna（快速）",
+    set_hotkey: "電腦快捷鍵",
+    set_api_key: "OpenAI API Key",
+    api_key_ph: "sk-...（留空則維持不變）",
+    set_proxy: "OpenAI 代理（選填）",
+    proxy_ph: "留空 = 直連",
+    btn_save: "儲存",
+    qr_summary: "手機連線 QR 碼",
+    db_upload_summary: "資料庫與手動截圖測試",
+    btn_rebuild_db: "重建 Dota 2 資料庫",
+    btn_rebuilding: "更新中...",
+    btn_upload_screen: "📁 上傳截圖",
+    wake_off: "已恢復正常休眠",
+    wake_unsupported: "此瀏覽器不支援螢幕常亮 (Wake Lock)",
+    wake_on: "螢幕將保持常亮 ☀️",
+    scan_ai_ctx: "AI 正在分析畫面與完整脈絡...",
+    scan_hotkey: "電腦快捷鍵 — 掃描中...",
+    scan_working: "分析中...",
+    scan_ai_done: "🧠 AI 建議已完成",
+    scan_done: "完成！",
+    scan_error: "分析錯誤",
+    scan_timer_fmt: "{sec} 秒 · 截圖 + 陣容 + 出裝 + 技能",
+    err_load: "載入錯誤：{msg}",
+    err_hero_load: "無法載入英雄：{msg}",
+    hdr_paused: "⏸ 已暫停 · 點擊恢復即時",
+    hdr_lvl: " · Lv.{lvl}",
+    hdr_exchange: "⚙️ 奇異交換 · {cnt}/64",
+    hdr_menu: "Dota 2 · 選擇英雄",
+    toast_live_paused: "即時監控已暫停 ⏸",
+    toast_live_resumed: "即時監控已恢復 ⚡",
+    scan_sending_ai: "正在傳送截圖與完整脈絡給 AI...",
+    btn_show_last_match: "檢視上一場對戰",
+    wait_title: "等待啟動 Dota 2...",
+    wait_desc: "啟動 Dota 2 並進入「瘋狂遊樂園」——系統將自動偵測並即時顯示建議。",
+    exch_syncing: "正在從 Dota 2 同步奇異交換天賦樹...",
+    exch_unspent: "✨ 有未分配點數！",
+    exch_next_pt: "下一點：{cogs} ⚙️",
+    exch_all_maxed: "🏆 全部 64 個奇異交換節點已完全點滿！",
+    exch_live_title: "⚙️ 奇異交換 · 即時同步",
+    exch_live_read: "⚡ 已從 Dota 2 讀取：<strong>{cnt}/64</strong> 節點 · <strong>{spent}</strong>/{total} 點",
+    exch_open_tree: "開啟完整 8×8 天賦樹與英雄解鎖指南 →",
+    pts_unit: "點",
+    menu_pick_title: "這場該選哪位英雄？",
+    menu_dota_open: "Dota 2 執行中",
+    menu_pick_hint: "勾選隊友已選的英雄——為你推薦最佳陣容搭配（或在選角畫面點擊 <strong>🧠</strong>）。",
+    menu_allies_picked: "隊友已選英雄（{cnt}/3）",
+    menu_auto_hint: "進入第一關後，英雄、隊友、技能與商店將自動同步。",
+    draft_detecting: "正在偵測隊友...",
+    draft_balanced: "⚖️ 均衡",
+    skill_maxed: "✓ 技能 4/4/4/3 已滿級",
+    skill_talents: "選擇天賦 / 屬性",
+    skill_level_now: "⬆️ 立即點技：",
+    skill_next: "下一級：",
+    skill_lvl_short: "Lv.{lvl}",
+    badge_wishlist: "★ 願望清單",
+    combat_title: "⚔️ 戰鬥中",
+    combat_slots: "即時 · {cnt}/6 格",
+    combat_hint: "打開商店、小皮或強化視窗後，建議會即時出現。隨時點擊 <strong>🧠</strong> 即可向 AI 提問。",
+    ms_unit: "毫秒",
+    pin_unpin: "🔓 取消釘選",
+    pin_keep: "📌 保持釘選",
+    pin_pin: "📌 釘選",
+    reroll_yes: "建議重骰：",
+    reroll_no: "保留金幣：",
+    skip_toggle: "跳過 ({cnt}) ▾",
+    npc_ai_hint: "👉 點擊右下角 🧠 讓 AI 解讀稀有事件文字。",
+    verdict_default: "選擇最佳選項",
+    slot_done: "已合成",
+    target_build_title: "🧭 目標六神裝（點擊裝備檢視合成樹）",
+    sheet_loading: "正在載入合成樹...",
+    sheet_in_inv: "✓ 已持有",
+    sheet_remaining: "{pct}% · 還差 {cost}g",
+    sheet_crafted_from: "合成配方",
+    sheet_base_comp: "基礎配件",
+    sheet_base_buy: "可於商店直接購買，價格 <strong>{cost}g</strong>。",
+    sheet_builds_into: "可升級為",
+    sheet_antique: "古董",
+    sheet_properties: "屬性與效果",
+    sheet_unwish: "★ 移出願望清單",
+    sheet_wish: "☆ 加入願望清單",
+    sheet_unban: "↩ 恢復推薦",
+    sheet_ban: "✕ 本場不推薦",
+    sheet_err: "錯誤：{msg}",
+    sheet_recipe: "捲軸（{name}）",
+    sheet_owned: "✓ 已有",
+    toast_unwished: "已移出目標方案",
+    toast_wished: "已加入目標方案 ★",
+    toast_unbanned: "已恢復推薦該物品",
+    toast_banned: "本場已隱藏該物品",
+    toast_hero_selected: "已選擇英雄",
+    strat_active: "使用中",
+    toast_strat_applied: "已套用策略：{name}",
+    inv_empty: "物品欄目前為空",
+    quick_meta_title: "⚙️ 場外升級：下一步加點",
+    quick_meta_all: "完整天賦樹 (64)",
+    quick_meta_got: "✓ 已點",
+    cogs_loading: "正在載入奇異交換天賦樹...",
+    cogs_price: "花費：<strong>{cost} 點</strong>",
+    cogs_mark: "✓ 標記已點",
+    cogs_title: "⚙️ 奇異交換（齒輪）",
+    cogs_tree_title: "8×8 天賦樹（點擊標記已解鎖）",
+    cogs_reset: "重設",
+    cogs_heroes_title: "🦸 100 ⚙️ 英雄解鎖優先順序",
+    cogs_tips_title: "💡 刷齒輪技巧與攻略",
+    cogs_profile_title: "🎯 英雄與流派選擇",
+    cogs_hero_auto: "✨ 自動（跟隨對戰 / 通用）",
+    cogs_profile_hint: "選擇英雄與流派（法師/物理/坦克/輔助/混合）——天賦樹加點順序與洗點建議將即時重排。",
+    confirm_reset_cogs: "確定要重設所有奇異交換標記嗎？",
+    toast_cogs_reset: "已重設標記",
+    key_set: "已設定 ({masked})",
+    key_not_set: "未設定！",
+    hk_active: "已啟用：{hk}",
+    db_counts: "{heroes} 英雄 · {antiques} 古董 · {items} 物品 · {souvenirs} 紀念品",
+    qr_no_addrs: "未偵測到區域網路位址",
+    scan_uploading: "正在分析上傳的截圖...",
+    confirm_reset_run: "確定要重設物品欄與目前對戰嗎？",
+    toast_run_reset: "對戰已重設",
+    toast_settings_saved: "設定已儲存",
+    toast_db_rebuilt: "資料庫與圖示已更新！",
+    toast_lang_changed: "已切換為繁體中文",
+    screens: {
+      shop: "商店",
+      souvenir_choice: "小皮",
+      augment_choice: "強化插槽",
+      event_choice: "NPC 事件",
+      strange_exchange: "奇異交換",
+      hero_select: "選擇英雄",
+      gameplay: "戰鬥中",
+      other: "畫面",
+    },
+    action_modes: {
+      BUY_ITEMS: "🛒 購買",
+      REROLL_FIRST: "🎲 重骰商店",
+      SKIP_AND_SAVE: "💰 存錢",
+      PICK_CARD: "🎴 選擇",
+      SOCKET_AUGMENT: "💎 鑲嵌強化",
+    },
+    verdicts: {
+      MUST_BUY: "必買",
+      BUY: "推薦",
+      CONSIDER: "視情況",
+      SKIP: "跳過",
+    },
+    diffs: { 1: "小丑", 2: "鬼牌小丑", 3: "宮廷小丑", 4: "花衣小丑", 5: "傀儡王", 6: "瘋狂 (∞)" },
+  },
+};
+
+const VERDICT_CLASSES = {
+  MUST_BUY: "badge-emerald",
+  BUY: "badge-sky",
+  CONSIDER: "badge-amber",
+  SKIP: "badge-muted",
+};
 
 const state = {
   meta: null,
   heroes: [],
   settings: null,
+  lastLang: null,
   hotkey: null,
   addresses: [],
   selectedAddrIdx: 0,
@@ -27,31 +757,77 @@ const state = {
   metaTree: null,
 };
 
-const SCREEN_LABELS = {
-  shop: "Лавка",
-  souvenir_choice: "Помятыш",
-  augment_choice: "Ячейка примочки",
-  event_choice: "Событие NPC",
-  strange_exchange: "Странный обмен",
-  hero_select: "Выбор героя",
-  gameplay: "В бою",
-  other: "Экран",
-};
+function normLang(code) {
+  const s = String(code || "").trim().toLowerCase().replace(/_/g, "-");
+  if (s === "ru" || s.startsWith("ru-")) return "ru";
+  if (s === "zh-tw" || s === "zh-hk" || s === "zh-mo" || s.includes("hant") || s === "tchinese") return "zh-TW";
+  if (s === "zh" || s.startsWith("zh-") || s === "schinese") return "zh-CN";
+  if (s === "en" || s.startsWith("en-")) return "en";
+  return "en";
+}
 
-const ACTION_MODE_LABELS = {
-  BUY_ITEMS: "🛒 ПОКУПКА",
-  REROLL_FIRST: "🎲 РЕРОЛЛ",
-  SKIP_AND_SAVE: "💰 КОПИТЬ",
-  PICK_CARD: "🎴 ВЫБОР",
-  SOCKET_AUGMENT: "💎 ПРИМОЧКА",
-};
+function curLang() {
+  if (state.settings?.language) return normLang(state.settings.language);
+  return normLang(navigator.language || "en");
+}
 
-const VERDICT_LABELS = {
-  MUST_BUY: { text: "БРАТЬ", cls: "badge-emerald" },
-  BUY: { text: "ХОРОШО", cls: "badge-sky" },
-  CONSIDER: { text: "ПО СИТУАЦИИ", cls: "badge-amber" },
-  SKIP: { text: "ПРОПУСТИТЬ", cls: "badge-muted" },
-};
+function dict() {
+  return I18N[curLang()] || I18N.en;
+}
+
+function t(key, vars = null) {
+  const d = dict();
+  let str = d[key] ?? I18N.en[key] ?? key;
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replaceAll(`{${k}}`, String(v ?? ""));
+    }
+  }
+  return str;
+}
+
+function locName(obj) {
+  if (!obj) return "";
+  return obj.name || obj.name_ru || obj.name_en || "";
+}
+
+function locDesc(obj) {
+  if (!obj) return "";
+  return obj.description || obj.description_ru || obj.description_en || "";
+}
+
+function locReason(obj) {
+  if (!obj) return "";
+  return obj.reason || obj.reason_ru || "";
+}
+
+function locBranch(obj) {
+  if (!obj) return "";
+  return obj.branch_name || obj.branch_ru || obj.branch || "";
+}
+
+function locSummary(obj) {
+  if (!obj) return "";
+  return obj.summary || obj.summary_ru || "";
+}
+
+function applyStaticI18n() {
+  const lang = curLang();
+  document.documentElement.lang = lang;
+  document.title = t("doc_title");
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (key) el.textContent = t(key);
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-placeholder");
+    if (key) el.setAttribute("placeholder", t(key));
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-title");
+    if (key) el.setAttribute("title", t(key));
+  });
+}
 
 function esc(str) {
   return String(str ?? "")
@@ -90,7 +866,7 @@ async function toggleWakeLock() {
     try { await state.wakeLock.release(); } catch {}
     state.wakeLock = null;
     document.getElementById("btnWakeLock")?.classList.remove("active");
-    showToast("Экран гаснет как обычно");
+    showToast(t("wake_off"));
     return;
   }
   state.wakeLockWanted = true;
@@ -99,7 +875,7 @@ async function toggleWakeLock() {
 
 async function requestWakeLock() {
   if (!("wakeLock" in navigator)) {
-    showToast("Wake Lock не поддерживается браузером", true);
+    showToast(t("wake_unsupported"), true);
     return;
   }
   try {
@@ -109,7 +885,7 @@ async function requestWakeLock() {
       state.wakeLock = null;
       document.getElementById("btnWakeLock")?.classList.remove("active");
     });
-    showToast("Экран не будет гаснуть ☀️");
+    showToast(t("wake_on"));
   } catch {
     state.wakeLock = null;
   }
@@ -131,6 +907,32 @@ function openSettingsSheet() {
 
 function closeSettingsSheet() {
   document.getElementById("settingsSheet").classList.add("hidden");
+}
+
+/* ---------- Language Reload Helper ---------- */
+async function onLanguageChanged() {
+  state.lastLang = curLang();
+  applyStaticI18n();
+  try {
+    const data = await api("/api/bootstrap");
+    state.meta = data.meta;
+    state.heroes = data.heroes || [];
+    state.settings = data.settings;
+    state.hotkey = data.hotkey;
+    state.addresses = data.addresses || [];
+    applyEnvelope(data);
+    renderDifficulty();
+    renderHeroGrid();
+    renderAlliesGrid();
+    renderSettings();
+    renderQrBoxes();
+    if (state.run?.hero_id) {
+      await loadHeroDetail(state.run.hero_id);
+    }
+    await loadMetaTreeMobile();
+  } catch (err) {
+    console.error("Language reload error:", err);
+  }
 }
 
 /* ---------- WebSocket Realtime Hub ---------- */
@@ -175,10 +977,10 @@ function connectWS() {
       }
     } else if (event === "scan_started") {
       const label = data.trigger === "ask_ai"
-        ? "ИИ анализирует экран и весь контекст..."
+        ? t("scan_ai_ctx")
         : data.trigger === "hotkey"
-        ? "Хоткей ПК — сканирую..."
-        : "Анализирую...";
+        ? t("scan_hotkey")
+        : t("scan_working");
       setScanning(true, label);
     } else if (event === "scan_result") {
       setScanning(false);
@@ -188,15 +990,21 @@ function connectWS() {
       if (navigator.vibrate) {
         try { navigator.vibrate([30, 25, 45]); } catch {}
       }
-      showToast(data.scan?.engine === "ai" ? "🧠 Ответ ИИ готов" : "Готово!");
+      showToast(data.scan?.engine === "ai" ? t("scan_ai_done") : t("scan_done"));
     } else if (event === "scan_error") {
       setScanning(false);
-      showToast(data.error || "Ошибка анализа", true);
+      showToast(data.error || t("scan_error"), true);
     } else if (event === "settings_updated") {
+      const prevLang = state.lastLang;
       state.settings = data.settings;
       state.hotkey = data.hotkey;
-      renderSettings();
-      renderHeader();
+      const nextLang = curLang();
+      if (prevLang && nextLang !== prevLang) {
+        onLanguageChanged();
+      } else {
+        renderSettings();
+        renderHeader();
+      }
     } else if (event === "meta_updated") {
       state.metaTree = data;
       renderHeader();
@@ -206,12 +1014,12 @@ function connectWS() {
   };
 }
 
-function setScanning(flag, title = "Спрашиваю ИИ...") {
+function setScanning(flag, title = null) {
   state.scanning = flag;
   const banner = document.getElementById("scanBanner");
   const btn = document.getElementById("btnAskAi");
   if (banner) {
-    document.getElementById("scanBannerTitle").textContent = title;
+    document.getElementById("scanBannerTitle").textContent = title || t("scan_asking");
     banner.classList.toggle("hidden", !flag);
   }
   if (btn) {
@@ -222,10 +1030,10 @@ function setScanning(flag, title = "Спрашиваю ИИ...") {
   clearInterval(scanTimerInt);
   if (flag) {
     scanStartedAt = performance.now();
-    document.getElementById("scanTimerText").textContent = "0.0 сек · скрин + драфт + сборка + скиллы";
+    document.getElementById("scanTimerText").textContent = t("scan_timer_fmt", { sec: "0.0" });
     scanTimerInt = setInterval(() => {
       const sec = ((performance.now() - scanStartedAt) / 1000).toFixed(1);
-      document.getElementById("scanTimerText").textContent = `${sec} сек · скрин + драфт + сборка + скиллы`;
+      document.getElementById("scanTimerText").textContent = t("scan_timer_fmt", { sec });
     }, 200);
   }
 }
@@ -276,8 +1084,10 @@ async function bootstrap() {
     state.meta = data.meta;
     state.heroes = data.heroes || [];
     state.settings = data.settings;
+    state.lastLang = curLang();
     state.hotkey = data.hotkey;
     state.addresses = data.addresses || [];
+    applyStaticI18n();
     applyEnvelope(data);
     renderDifficulty();
     renderHeroGrid();
@@ -289,7 +1099,7 @@ async function bootstrap() {
     }
     loadMetaTreeMobile();
   } catch (err) {
-    showToast(`Ошибка загрузки: ${err.message}`, true);
+    showToast(t("err_load", { msg: err.message }), true);
   }
 }
 
@@ -308,7 +1118,7 @@ async function loadHeroDetail(heroId) {
     renderStrategies();
     renderPoolItems();
   } catch (err) {
-    showToast(`Герой не загружен: ${err.message}`, true);
+    showToast(t("err_hero_load", { msg: err.message }), true);
   }
 }
 
@@ -332,20 +1142,20 @@ function renderHeader() {
   const lvl = state.skillAdvice?.hero_level_est;
 
   if (live.paused || live.enabled === false) {
-    pill.innerHTML = `<span class="live-dot paused"></span><span class="live-status-text">⏸ Пауза · нажми для Live</span>`;
+    pill.innerHTML = `<span class="live-dot paused"></span><span class="live-status-text">${esc(t("hdr_paused"))}</span>`;
   } else if (live.status === "in_game" && hero) {
-    const lvlStr = lvl ? ` · ${lvl} ур.` : "";
+    const lvlStr = lvl ? t("hdr_lvl", { lvl }) : "";
     pill.innerHTML = `
       <span class="live-dot in_game"></span>
       <img src="${esc(hero.cdn_image)}" alt="" onerror="this.style.display='none'" />
-      <span class="live-status-text">${esc(hero.name_ru)}${lvlStr}</span>`;
+      <span class="live-status-text">${esc(locName(hero))}${esc(lvlStr)}</span>`;
   } else if (live.status === "in_exchange") {
     const cnt = state.metaTree?.unlocked_count ?? 0;
-    pill.innerHTML = `<span class="live-dot in_exchange"></span><span class="live-status-text">⚙️ Обмен · ${cnt}/64</span>`;
+    pill.innerHTML = `<span class="live-dot in_exchange"></span><span class="live-status-text">${esc(t("hdr_exchange", { cnt }))}</span>`;
   } else if (live.status === "in_menu") {
-    pill.innerHTML = `<span class="live-dot in_menu"></span><span class="live-status-text">Dota 2 · выбор героя</span>`;
+    pill.innerHTML = `<span class="live-dot in_menu"></span><span class="live-status-text">${esc(t("hdr_menu"))}</span>`;
   } else {
-    pill.innerHTML = `<span class="live-dot waiting"></span><span class="live-status-text">Ждём Dota 2...</span>`;
+    pill.innerHTML = `<span class="live-dot waiting"></span><span class="live-status-text">${esc(t("waiting_dota"))}</span>`;
   }
 
   const showStats = live.status === "in_game" || state.forceShowLastMatch;
@@ -368,7 +1178,7 @@ async function toggleLivePause() {
   try {
     const env = await api("/api/live/toggle", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     applyEnvelope(env);
-    showToast(env.live?.paused ? "Live-мониторинг на паузе ⏸" : "Live-мониторинг запущен ⚡");
+    showToast(env.live?.paused ? t("toast_live_paused") : t("toast_live_resumed"));
   } catch (err) {
     showToast(err.message, true);
   }
@@ -378,7 +1188,7 @@ async function toggleLivePause() {
 async function askAiContext() {
   if (state.scanning) return;
   try {
-    setScanning(true, "Отправляю скрин и весь контекст ИИ...");
+    setScanning(true, t("scan_sending_ai"));
     const data = await api("/api/scan/ask-ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -402,29 +1212,29 @@ function renderLiveTab() {
   const status = state.live?.status || "waiting_dota";
   const scan = state.run?.last_scan;
 
-  // 1. Dota 2 is closed -> calm waiting state + quick next Cog upgrade card!
+  // 1. Dota 2 is closed -> calm waiting state + quick next Cog upgrade card
   if (status === "waiting_dota" && !state.forceShowLastMatch) {
     const prevLink = scan
-      ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-top:14px" onclick="showLastMatchPreview()">Показать последний матч</button>`
+      ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-top:14px" onclick="showLastMatchPreview()">${esc(t("btn_show_last_match"))}</button>`
       : "";
     root.innerHTML = `
       <div class="waiting-card">
         <div class="waiting-orb">🎮</div>
-        <h2>Ждём открытия Dota 2...</h2>
-        <p>Запусти игру и начни «Балаган безумия» — экран начнёт анализироваться автоматически.</p>
+        <h2>${esc(t("wait_title"))}</h2>
+        <p>${esc(t("wait_desc"))}</p>
         ${prevLink}
       </div>
       ${renderQuickMetaHintHtml()}`;
     return;
   }
 
-  // 2a. Dota 2 open on Strange Exchange (8x8 Cogs) -> live auto-synced recommendations!
+  // 2a. Dota 2 open on Strange Exchange (8x8 Cogs) -> live auto-synced recommendations
   if (status === "in_exchange" && !state.forceShowLastMatch) {
     root.innerHTML = renderLiveExchangeHtml();
     return;
   }
 
-  // 2b. Dota 2 open, in menu / hero pick screen -> Draft & Pick Advisor + Strange Exchange Hint!
+  // 2b. Dota 2 open, in menu / hero pick screen -> Draft & Pick Advisor + Strange Exchange Hint
   if (status === "in_menu" && !state.forceShowLastMatch) {
     root.innerHTML = renderMenuDraftHtml() + renderQuickMetaHintHtml();
     return;
@@ -449,15 +1259,16 @@ function renderLiveExchangeHtml() {
   const mt = state.metaTree;
   if (!mt) {
     loadMetaTreeMobile();
-    return `<div class="card"><p class="helper-text">Синхронизирую дерево Странного обмена с экрана Dota 2...</p></div>`;
+    return `<div class="card"><p class="helper-text">${esc(t("exch_syncing"))}</p></div>`;
   }
   const unlocked = new Set(mt.unlocked_nodes || []);
   const recs = mt.next_recommendations || [];
   const hasUnspent = !!state.live?.has_unspent_points;
+  const ptsUnit = t("pts_unit");
 
   const statusPill = hasUnspent
-    ? `<span class="badge badge-emerald">✨ Есть свободные очки!</span>`
-    : `<span class="badge badge-gold">След. очко: ${esc(mt.next_point_cogs || 20)} ⚙️</span>`;
+    ? `<span class="badge badge-emerald">${esc(t("exch_unspent"))}</span>`
+    : `<span class="badge badge-gold">${esc(t("exch_next_pt", { cogs: mt.next_point_cogs || 20 }))}</span>`;
 
   const respecHtml = mt.respec_tip
     ? `<div class="meta-respec-box">${esc(mt.respec_tip)}</div>`
@@ -469,15 +1280,15 @@ function renderLiveExchangeHtml() {
           (r, i) => `
           <div class="meta-rec-card">
             <div class="meta-rec-top">
-              <span class="badge ${i === 0 ? "badge-emerald" : "badge-sky"}">#${i + 1} · ${esc(r.branch_ru)} T${esc(r.tier)}</span>
-              <span class="badge badge-gold">${esc(r.cost)} очк. · ${esc(r.priority_tier)}</span>
+              <span class="badge ${i === 0 ? "badge-emerald" : "badge-sky"}">#${i + 1} · ${esc(locBranch(r))} T${esc(r.tier)}</span>
+              <span class="badge badge-gold">${esc(r.cost)} ${esc(ptsUnit)} · ${esc(r.priority_tier)}</span>
             </div>
-            <div class="meta-rec-title">${esc(r.name_ru)}</div>
-            <div class="meta-rec-desc" style="color:#fff">${esc(r.reason_ru || r.description_ru)}</div>
+            <div class="meta-rec-title">${esc(locName(r))}</div>
+            <div class="meta-rec-desc" style="color:#fff">${esc(locReason(r) || locDesc(r))}</div>
           </div>`
         )
         .join("")}</div>`
-    : `<p class="helper-text">🏆 Все 64 узла Странного обмена полностью прокачаны!</p>`;
+    : `<p class="helper-text">${esc(t("exch_all_maxed"))}</p>`;
 
   const branchSummary = (mt.branches || [])
     .map((br) => {
@@ -485,7 +1296,7 @@ function renderLiveExchangeHtml() {
       return `
         <div class="exchange-branch-mini">
           <span class="exchange-branch-dot" style="background:${esc(br.color)}"></span>
-          <span class="exchange-branch-name">${esc(br.name_ru)}</span>
+          <span class="exchange-branch-name">${esc(locName(br))}</span>
           <span class="exchange-branch-cnt ${done > 0 ? "active" : ""}">${done}/8</span>
         </div>`;
     })
@@ -494,15 +1305,15 @@ function renderLiveExchangeHtml() {
   return `
     <div class="card" style="border-color:rgba(192,132,252,0.55)">
       <div class="row-between" style="margin-bottom:6px">
-        <h2 class="card-title">⚙️ Странный обмен · Live</h2>
+        <h2 class="card-title">${esc(t("exch_live_title"))}</h2>
         ${statusPill}
       </div>
-      <div class="helper-tiny" style="margin-bottom:8px;color:#d8b4fe">⚡ Считано с экрана Dota 2: <strong>${mt.unlocked_count || 0}/64</strong> узлов · <strong>${mt.points_spent || 0}</strong>/${mt.points_total || 146} очк.</div>
+      <div class="helper-tiny" style="margin-bottom:8px;color:#d8b4fe">${t("exch_live_read", { cnt: mt.unlocked_count || 0, spent: mt.points_spent || 0, total: mt.points_total || 146 })}</div>
       ${respecHtml}
       <div class="meta-phase-box">${esc(mt.phase_summary || "")}</div>
       ${recsHtml}
       <div class="exchange-branch-grid">${branchSummary}</div>
-      <button type="button" class="btn btn-ghost btn-sm" style="width:100%;margin-top:10px" onclick="switchTab('cogs')">Открыть всё дерево 8×8 и гайд по героям →</button>
+      <button type="button" class="btn btn-ghost btn-sm" style="width:100%;margin-top:10px" onclick="switchTab('cogs')">${esc(t("exch_open_tree"))}</button>
     </div>`;
 }
 
@@ -516,9 +1327,9 @@ function renderMenuDraftHtml() {
         .map(
           (r) => `
           <div class="pick-rec-card" onclick="selectHero('${esc(r.id)}')">
-            <img src="${esc(r.cdn_image)}" alt="${esc(r.name_ru)}" onerror="this.style.opacity='0.2'" />
-            <div class="pick-rec-name">${esc(r.name_ru)}</div>
-            <div class="pick-rec-why">${esc(r.reason)}</div>
+            <img src="${esc(r.cdn_image)}" alt="${esc(locName(r))}" onerror="this.style.opacity='0.2'" />
+            <div class="pick-rec-name">${esc(locName(r))}</div>
+            <div class="pick-rec-why">${esc(locReason(r))}</div>
           </div>`
         )
         .join("")}</div>`
@@ -529,7 +1340,7 @@ function renderMenuDraftHtml() {
       (h) => `
       <span class="ally-chip ${selectedAllies.has(h.id) ? "selected" : ""}" onclick="toggleAlly('${esc(h.id)}')">
         <img src="${esc(h.cdn_image)}" alt="" onerror="this.style.display='none'" />
-        ${esc(h.name_ru)}
+        ${esc(locName(h))}
       </span>`
     )
     .join("");
@@ -537,17 +1348,17 @@ function renderMenuDraftHtml() {
   return `
     <div class="card">
       <div class="row-between">
-        <h2 class="card-title">Кого пикнуть в команду?</h2>
-        <span class="badge badge-sky">Dota 2 открыта</span>
+        <h2 class="card-title">${esc(t("menu_pick_title"))}</h2>
+        <span class="badge badge-sky">${esc(t("menu_dota_open"))}</span>
       </div>
-      <p class="helper-text">Отметь, кого уже взяли союзники — подберу героя под баланс пачки (или нажми <strong>🧠</strong> на экране пика).</p>
+      <p class="helper-text">${t("menu_pick_hint")}</p>
       ${recHtml}
       <details class="sub-details" open>
-        <summary>Кто уже пикнут союзниками (${selectedAllies.size}/3)</summary>
+        <summary>${esc(t("menu_allies_picked", { cnt: selectedAllies.size }))}</summary>
         <div class="ally-chips">${allyPicker}</div>
       </details>
     </div>
-    <p class="helper-tiny" style="text-align:center;margin-top:8px">Как начнётся первый зал — герой, союзники, скиллы и лавка подхватятся сами.</p>
+    <p class="helper-tiny" style="text-align:center;margin-top:8px">${esc(t("menu_auto_hint"))}</p>
   `;
 }
 
@@ -559,16 +1370,16 @@ function renderDraftBarHtml() {
   const allyPics = allies.length
     ? allies
         .map(
-          (a) => `<img class="draft-ally-pic" src="${esc(a.cdn_image)}" title="${esc(a.name_ru)} (${esc(a.role)})" alt="${esc(a.name_ru)}" onerror="this.style.display='none'" />`
+          (a) => `<img class="draft-ally-pic" src="${esc(a.cdn_image)}" title="${esc(locName(a))} (${esc(a.role)})" alt="${esc(locName(a))}" onerror="this.style.display='none'" />`
         )
         .join("")
-    : `<span class="helper-tiny">Союзники определяются...</span>`;
+    : `<span class="helper-tiny">${esc(t("draft_detecting"))}</span>`;
 
   return `
     <div class="draft-bar">
       <div class="draft-bar-top">
         <div class="draft-allies-row">${allyPics}</div>
-        <span class="draft-focus-pill ${esc(focus)}">${esc(da.focus_badge || "⚖️ Баланс")}</span>
+        <span class="draft-focus-pill ${esc(focus)}">${esc(da.focus_badge || t("draft_balanced"))}</span>
       </div>
       <p class="draft-reason">${esc(da.focus_reason || "")}</p>
     </div>
@@ -582,8 +1393,8 @@ function renderSkillCardHtml() {
   if (sa.all_maxed) {
     return `
       <div class="skill-card maxed">
-        <span>✓ Скиллы 4/4/4/3 на максимуме</span>
-        <span class="badge badge-gold">Бери таланты / статы</span>
+        <span>${esc(t("skill_maxed"))}</span>
+        <span class="badge badge-gold">${esc(t("skill_talents"))}</span>
       </div>`;
   }
 
@@ -601,8 +1412,8 @@ function renderSkillCardHtml() {
       </div>
       <div class="skill-main">
         <div class="skill-title-row">
-          <span class="skill-title">${sa.skill_point_ready ? "⬆️ Прокачай: " : "Дальше: "}${esc(ab.name_ru)}</span>
-          <span class="badge ${sa.skill_point_ready ? "badge-gold" : "badge-muted"}">ур. ${sa.next_rank}</span>
+          <span class="skill-title">${esc(sa.skill_point_ready ? t("skill_level_now") : t("skill_next"))}${esc(locName(ab))}</span>
+          <span class="badge ${sa.skill_point_ready ? "badge-gold" : "badge-muted"}">${esc(t("skill_lvl_short", { lvl: sa.next_rank }))}</span>
         </div>
         <p class="skill-reason">${esc(sa.reason || "")}</p>
         <div class="skill-pips-row">${pips}</div>
@@ -618,18 +1429,20 @@ function renderUpgradeChainHtml(chain) {
     return `
       <span class="uc-step ${isFinal ? "final" : ""}">
         ${step.cdn_image ? `<img src="${esc(step.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
-        <span>${step.is_antique ? "✦ " : ""}${esc(step.name_ru)}</span>
+        <span>${step.is_antique ? "✦ " : ""}${esc(locName(step))}</span>
       </span>`;
   });
   return `<div class="upgrade-chain">${parts.join(`<span class="uc-arrow">→</span>`)}</div>`;
 }
 
 function renderOfferCardHtml(o) {
-  const vInfo = VERDICT_LABELS[o.verdict] || VERDICT_LABELS.CONSIDER;
+  const vKey = o.verdict && VERDICT_CLASSES[o.verdict] ? o.verdict : "CONSIDER";
+  const vText = dict().verdicts[vKey] || I18N.en.verdicts[vKey];
+  const vCls = VERDICT_CLASSES[vKey];
   const isItem = o.matched_id && ["antique", "item", "component"].includes(o.kind);
   const isSouv = (o.matched_id && o.kind === "souvenir") || o.kind === "augment" || (o.cdn_image && o.cdn_image.includes("/icons/events/"));
-  const badges = [`<span class="badge ${vInfo.cls}">${vInfo.text}</span>`];
-  if (o.is_wishlist_direct) badges.push(`<span class="badge badge-gold">★ WISHLIST</span>`);
+  const badges = [`<span class="badge ${vCls}">${esc(vText)}</span>`];
+  if (o.is_wishlist_direct) badges.push(`<span class="badge badge-gold">${esc(t("badge_wishlist"))}</span>`);
 
   const chainHtml = renderUpgradeChainHtml(o.upgrade_chain);
   const benefitLine = o.reason || o.benefit_short || "";
@@ -642,7 +1455,7 @@ function renderOfferCardHtml(o) {
         ${o.cdn_image ? `<img class="${isSouv ? "souv-thumb" : "item-thumb"}" src="${esc(o.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
         <div class="offer-main">
           <div class="offer-name-row">
-            <span class="offer-name">${esc(o.name)}</span>
+            <span class="offer-name">${esc(locName(o))}</span>
             ${o.price ? `<span class="offer-price">${esc(o.price)}g</span>` : ""}
           </div>
           <div class="offer-badges">${badges.join("")}</div>
@@ -659,27 +1472,28 @@ function renderActiveChoiceHtml(scan) {
   const isModal = ["shop", "souvenir_choice", "augment_choice", "event_choice"].includes(scan.screen_type);
   const isAi = scan.engine === "ai";
 
-  // During regular combat (no open modal & not a pinned AI reply), keep UI super calm & minimal
+  // During regular combat (no open modal & not a pinned AI reply), keep UI calm & minimal
   if (!isModal && !isAi) {
     return `
       <div class="verdict-card">
         <div class="verdict-strip am-SKIP_AND_SAVE">
-          <span>⚔️ Идёт бой</span>
-          <span>Live · ${state.inventoryDetailed.length}/6 слотов</span>
+          <span>${esc(t("combat_title"))}</span>
+          <span>${esc(t("combat_slots", { cnt: state.inventoryDetailed.length }))}</span>
         </div>
         <div class="verdict-body">
-          <p class="verdict-summary">Открой лавку, Помятыша или выбор примочки — совет появится мгновенно. Если нужен совет ИИ прямо сейчас, нажми <strong>🧠</strong>.</p>
+          <p class="verdict-summary">${t("combat_hint")}</p>
         </div>
       </div>
     `;
   }
 
+  const d = dict();
   const actionMode = scan.action_mode || "BUY_ITEMS";
-  const actionLabel = ACTION_MODE_LABELS[actionMode] || SCREEN_LABELS[scan.screen_type] || "СОВЕТ";
+  const actionLabel = d.action_modes[actionMode] || d.screens[scan.screen_type] || "ADVICE";
   const engineTag = isAi
     ? `🧠 ${scan.model || "GPT-6.2"}`
     : scan.elapsed_ms
-    ? `⚡ ${Math.round(scan.elapsed_ms)}мс`
+    ? `⚡ ${Math.round(scan.elapsed_ms)}${t("ms_unit")}`
     : "⚡ Live";
 
   const allOffers = scan.offers || [];
@@ -693,15 +1507,15 @@ function renderActiveChoiceHtml(scan) {
           const isUnpin = p.action === "UNPIN";
           const isKeep = p.action === "KEEP_PIN";
           const cls = isUnpin ? "unpin" : isKeep ? "keep" : "pin";
-          const tag = isUnpin ? "🔓 ОТКРЕПИТЬ" : isKeep ? "📌 ДЕРЖИ" : "📌 ЗАКРЕПИТЬ";
+          const tag = isUnpin ? t("pin_unpin") : isKeep ? t("pin_keep") : t("pin_pin");
           const tap = p.item_id ? `onclick="openItemSheet('${esc(p.item_id)}')"` : "";
           return `
             <div class="pin-advice-card ${cls}" ${tap}>
               ${p.cdn_image ? `<img src="${esc(p.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
               <div class="pin-advice-body">
                 <div class="pin-advice-top">
-                  <span class="pin-advice-tag">${tag}</span>
-                  <span class="pin-advice-name">${p.is_antique ? "✦ " : ""}${esc(p.name)}</span>
+                  <span class="pin-advice-tag">${esc(tag)}</span>
+                  <span class="pin-advice-name">${p.is_antique ? "✦ " : ""}${esc(locName(p))}</span>
                 </div>
                 <div class="pin-advice-reason">${esc(p.reason || "")}</div>
               </div>
@@ -714,7 +1528,7 @@ function renderActiveChoiceHtml(scan) {
     scan.screen_type === "shop" && scan.reroll_reason
       ? `<div class="reroll-box ${scan.should_reroll ? "yes" : "no"}">
            <span>${scan.should_reroll ? "🎲" : "✅"}</span>
-           <div><strong>${scan.should_reroll ? "Реролл:" : "Без реролла:"}</strong> ${esc(scan.reroll_reason)}</div>
+           <div><strong>${esc(scan.should_reroll ? t("reroll_yes") : t("reroll_no"))}</strong> ${esc(scan.reroll_reason)}</div>
          </div>`
       : "";
 
@@ -724,24 +1538,24 @@ function renderActiveChoiceHtml(scan) {
 
   const skipHtml = skipOffers.length
     ? `<details class="skipped-details">
-         <summary>Пропустить (${skipOffers.length}) ▾</summary>
+         <summary>${esc(t("skip_toggle", { cnt: skipOffers.length }))}</summary>
          <div class="offer-list" style="margin-bottom:0">${skipOffers.map(renderOfferCardHtml).join("")}</div>
        </details>`
     : "";
 
   const npcHint =
     scan.screen_type === "event_choice" && !isAi && !allOffers.length
-      ? `<p class="offer-benefit" style="color:var(--gold);font-weight:700;margin-top:8px">👉 Нажми 🧠 справа внизу, если хочешь разобрать редкий текст.</p>`
+      ? `<p class="offer-benefit" style="color:var(--gold);font-weight:700;margin-top:8px">${esc(t("npc_ai_hint"))}</p>`
       : "";
 
   return `
     <div class="verdict-card ${isAi ? "ai-active" : ""}">
       <div class="verdict-strip am-${esc(actionMode)}">
-        <span>${actionLabel}</span>
+        <span>${esc(actionLabel)}</span>
         <span>${esc(engineTag)}</span>
       </div>
       <div class="verdict-body">
-        <div class="verdict-headline">${esc(scan.headline || "Выбери лучший вариант")}</div>
+        <div class="verdict-headline">${esc(scan.headline || t("verdict_default"))}</div>
         ${scan.summary ? `<p class="verdict-summary">${esc(scan.summary)}</p>` : ""}
         ${pinHtml}
         ${rerollHtml}
@@ -768,7 +1582,7 @@ function renderTargetBuildGridHtml() {
         ? `<span class="tb-tag-corner">✦</span>`
         : "";
       const meta = s.owned
-        ? "Собрано"
+        ? t("slot_done")
         : s.progress_pct > 0
         ? `${s.progress_pct}% · ${esc(s.remaining_cost)}g`
         : s.total_cost
@@ -780,9 +1594,9 @@ function renderTargetBuildGridHtml() {
             ${s.cdn_image ? `<img src="${esc(s.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
             ${corner}
           </div>
-          <div class="tb-slot-name">${esc(s.name_ru || s.name)}</div>
+          <div class="tb-slot-name">${esc(locName(s))}</div>
           <div class="tb-slot-bar"><div class="tb-slot-fill" style="width:${s.owned ? 100 : s.progress_pct || 0}%"></div></div>
-          <div class="tb-slot-meta">${meta}</div>
+          <div class="tb-slot-meta">${esc(meta)}</div>
         </div>`;
     })
     .join("");
@@ -794,7 +1608,7 @@ function renderTargetBuildGridHtml() {
   return `
     <div class="plan-card">
       <div class="plan-header">
-        <span class="plan-title">🧭 Итоговая сборка (нажми на слот для рецепта)</span>
+        <span class="plan-title">${esc(t("target_build_title"))}</span>
       </div>
       <div class="target-build-grid">${slotsHtml}</div>
       ${souvsHtml}
@@ -811,7 +1625,7 @@ async function openItemSheet(itemId, silent = false) {
 
   if (!silent) {
     backdrop.classList.remove("hidden");
-    body.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:16px 0"><div class="spinner"></div><span>Загружаю дерево крафта...</span></div>`;
+    body.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:16px 0"><div class="spinner"></div><span>${esc(t("sheet_loading"))}</span></div>`;
   }
 
   try {
@@ -820,25 +1634,25 @@ async function openItemSheet(itemId, silent = false) {
     const banned = (state.run?.banned_items || []).includes(item.id);
 
     const statusBadge = item.owned
-      ? `<span class="badge badge-emerald">✓ В инвентаре</span>`
+      ? `<span class="badge badge-emerald">${esc(t("sheet_in_inv"))}</span>`
       : item.progress_pct > 0
-      ? `<span class="badge badge-gold">${item.progress_pct}% · осталось ${esc(item.remaining_cost)}g</span>`
+      ? `<span class="badge badge-gold">${esc(t("sheet_remaining", { pct: item.progress_pct, cost: item.remaining_cost }))}</span>`
       : `<span class="badge badge-gold">${esc(item.total_cost)}g</span>`;
 
     const treeHtml = item.tree && item.tree.children && item.tree.children.length
-      ? `<div class="sheet-section-title">Из чего собирается</div>
+      ? `<div class="sheet-section-title">${esc(t("sheet_crafted_from"))}</div>
          <div class="rtree">${renderRecipeNode(item.tree, true)}</div>`
-      : `<div class="sheet-section-title">Базовый компонент</div>
-         <p class="helper-text">Покупается в лавке напрямую за <strong>${esc(item.total_cost)}g</strong>.</p>`;
+      : `<div class="sheet-section-title">${esc(t("sheet_base_comp"))}</div>
+         <p class="helper-text">${t("sheet_base_buy", { cost: esc(item.total_cost) })}</p>`;
 
     const buildsIntoHtml = item.builds_into && item.builds_into.length
-      ? `<div class="sheet-section-title">Улучшается в</div>
+      ? `<div class="sheet-section-title">${esc(t("sheet_builds_into"))}</div>
          <div class="builds-into-row">${item.builds_into
            .map(
              (p) => `
              <div class="bi-chip" onclick="openItemSheet('${esc(p.id)}')">
                ${p.cdn_image ? `<img src="${esc(p.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
-               <span>${p.is_antique ? "✦ " : ""}${esc(p.name_ru)}</span>
+               <span>${p.is_antique ? "✦ " : ""}${esc(locName(p))}</span>
              </div>`
            )
            .join("")}</div>`
@@ -848,36 +1662,38 @@ async function openItemSheet(itemId, silent = false) {
       ? `<div class="sheet-stats">${item.stats.map((st) => `<span class="badge badge-muted">${esc(st)}</span>`).join("")}</div>`
       : "";
 
+    const descText = locDesc(item);
+
     body.innerHTML = `
       <div class="sheet-head">
         ${item.cdn_image ? `<img class="sheet-icon" src="${esc(item.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
         <div style="flex:1;min-width:0">
           <div class="row-between" style="margin-bottom:4px">
-            <h3 class="sheet-title">${item.is_antique ? "✦ " : ""}${esc(item.name_ru)}</h3>
+            <h3 class="sheet-title">${item.is_antique ? "✦ " : ""}${esc(locName(item))}</h3>
             <button type="button" class="icon-btn" onclick="closeItemSheet()">✕</button>
           </div>
           <div class="sheet-sub">
-            ${item.is_antique ? `<span class="badge badge-purple">Реликвия</span>` : ""}
+            ${item.is_antique ? `<span class="badge badge-purple">${esc(t("sheet_antique"))}</span>` : ""}
             ${statusBadge}
           </div>
         </div>
       </div>
       ${treeHtml}
       ${buildsIntoHtml}
-      ${statsHtml || item.description_ru ? `<div class="sheet-section-title">Свойства</div>` : ""}
+      ${statsHtml || descText ? `<div class="sheet-section-title">${esc(t("sheet_properties"))}</div>` : ""}
       ${statsHtml}
-      ${item.description_ru ? `<p class="sheet-desc">${esc(item.description_ru)}</p>` : ""}
+      ${descText ? `<p class="sheet-desc">${esc(descText)}</p>` : ""}
       <div class="sheet-actions">
         <button type="button" class="btn ${wished ? "btn-gold" : "btn-ghost"}" onclick="toggleWishlistItem('${esc(item.id)}')">
-          ${wished ? "★ Убрать из плана" : "☆ Хочу собрать"}
+          ${esc(wished ? t("sheet_unwish") : t("sheet_wish"))}
         </button>
         <button type="button" class="btn btn-danger-ghost" onclick="toggleBanItem('${esc(item.id)}')">
-          ${banned ? "↩ Вернуть" : "✕ Не предлагать"}
+          ${esc(banned ? t("sheet_unban") : t("sheet_ban"))}
         </button>
       </div>
     `;
   } catch (err) {
-    body.innerHTML = `<p class="helper-text">Ошибка: ${esc(err.message)}</p>`;
+    body.innerHTML = `<p class="helper-text">${esc(t("sheet_err", { msg: err.message }))}</p>`;
   }
 }
 
@@ -887,7 +1703,7 @@ function renderRecipeNode(node, isRoot = false) {
     !node.owned && node.recipe_cost > 0
       ? `<div class="rtree-row recipe-scroll">
            <span style="font-size:17px;width:36px;text-align:center">📜</span>
-           <span class="rtree-row-name">Рецепт (${esc(node.name_ru)})</span>
+           <span class="rtree-row-name">${esc(t("sheet_recipe", { name: locName(node) }))}</span>
            <span class="rtree-row-cost">${esc(node.recipe_cost)}g</span>
          </div>`
       : "";
@@ -906,8 +1722,8 @@ function renderRecipeNode(node, isRoot = false) {
     <div class="rtree-node">
       <div class="rtree-row ${node.owned ? "owned" : ""}" onclick="openItemSheet('${esc(node.id)}')">
         ${node.cdn_image ? `<img src="${esc(node.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
-        <span class="rtree-row-name">${node.is_antique ? "✦ " : ""}${esc(node.name_ru)}</span>
-        ${node.owned ? `<span class="rtree-row-ok">✓ Есть</span>` : `<span class="rtree-row-cost">${esc(node.total_cost || node.cost)}g</span>`}
+        <span class="rtree-row-name">${node.is_antique ? "✦ " : ""}${esc(locName(node))}</span>
+        ${node.owned ? `<span class="rtree-row-ok">${esc(t("sheet_owned"))}</span>` : `<span class="rtree-row-cost">${esc(node.total_cost || node.cost)}g</span>`}
       </div>
       ${childrenBlock}
     </div>
@@ -925,7 +1741,7 @@ async function toggleWishlistItem(itemId) {
   if (idx >= 0) cur.splice(idx, 1);
   else cur.push(itemId);
   await patchState({ wishlist_items: cur });
-  showToast(idx >= 0 ? "Убрано из плана" : "Добавлено в целевой план ★");
+  showToast(idx >= 0 ? t("toast_unwished") : t("toast_wished"));
 }
 
 async function toggleWishlistSouvenir(souvId) {
@@ -942,12 +1758,12 @@ async function toggleBanItem(itemId) {
   if (idx >= 0) {
     cur.splice(idx, 1);
     await patchState({ banned_items: cur });
-    showToast("Предмет снова разрешён");
+    showToast(t("toast_unbanned"));
   } else {
     cur.push(itemId);
     const nextWish = (state.run?.wishlist_items || []).filter((x) => x !== itemId);
     await patchState({ banned_items: cur, wishlist_items: nextWish });
-    showToast("Скрыто на этот забег");
+    showToast(t("toast_banned"));
   }
 }
 
@@ -956,9 +1772,9 @@ function renderDifficulty() {
   const cur = state.run?.difficulty || 1;
   const el = document.getElementById("difficultySelector");
   if (!el) return;
-  const names = { 1: "Клоун", 2: "Остряк", 3: "Шут", 4: "Арлекин", 5: "Король кукол", 6: "Безумие (∞)" };
+  const names = dict().diffs || I18N.en.diffs;
   el.innerHTML = [1, 2, 3, 4, 5, 6]
-    .map((d) => `<button type="button" class="diff-btn ${d === cur ? "active" : ""}" title="${names[d]}" onclick="setDifficulty(${d})">${d === 6 ? "∞" : d}</button>`)
+    .map((d) => `<button type="button" class="diff-btn ${d === cur ? "active" : ""}" title="${esc(names[d])}" onclick="setDifficulty(${d})">${d === 6 ? "∞" : d}</button>`)
     .join("");
 }
 async function setDifficulty(d) {
@@ -969,17 +1785,19 @@ async function setDifficulty(d) {
 function renderHeroGrid() {
   const q = (document.getElementById("heroSearch")?.value || "").trim().toLowerCase();
   const cur = state.run?.hero_id || "";
-  const filtered = state.heroes.filter(
-    (h) => !q || h.name_ru.toLowerCase().includes(q) || h.name_en.toLowerCase().includes(q) || h.id.includes(q)
-  );
+  const filtered = state.heroes.filter((h) => {
+    if (!q) return true;
+    return [h.name, h.name_ru, h.name_en, h.name_zh_cn, h.name_zh_tw, h.id]
+      .some((f) => String(f || "").toLowerCase().includes(q));
+  });
   const el = document.getElementById("heroGrid");
   if (!el) return;
   el.innerHTML = filtered
     .map(
       (h) => `
       <div class="hero-tile ${h.id === cur ? "selected" : ""}" onclick="selectHero('${esc(h.id)}')">
-        <img src="${esc(h.cdn_image)}" alt="${esc(h.name_ru)}" loading="lazy" onerror="this.style.opacity='0.2'" />
-        <div class="hero-tile-name">${esc(h.name_ru)}</div>
+        <img src="${esc(h.cdn_image)}" alt="${esc(locName(h))}" loading="lazy" onerror="this.style.opacity='0.2'" />
+        <div class="hero-tile-name">${esc(locName(h))}</div>
       </div>`
     )
     .join("");
@@ -998,7 +1816,7 @@ function renderAlliesGrid() {
       (h) => `
       <span class="ally-chip ${allies.has(h.id) ? "selected" : ""}" onclick="toggleAlly('${esc(h.id)}')">
         <img src="${esc(h.cdn_image)}" alt="" onerror="this.style.display='none'" />
-        ${esc(h.name_ru)}
+        ${esc(locName(h))}
       </span>`
     )
     .join("");
@@ -1007,7 +1825,7 @@ function renderAlliesGrid() {
 async function selectHero(heroId) {
   await patchState({ hero_id: heroId });
   await loadHeroDetail(heroId);
-  showToast("Герой выбран");
+  showToast(t("toast_hero_selected"));
 }
 
 async function toggleAlly(heroId) {
@@ -1026,7 +1844,7 @@ function renderHeroSelectionState() {
   renderAlliesGrid();
   renderDifficulty();
   const el = document.getElementById("activeStratBadge");
-  if (el) el.textContent = state.run?.strategy_name || "Авто";
+  if (el) el.textContent = state.run?.strategy_name || t("strat_auto");
 }
 
 function renderStrategies() {
@@ -1038,10 +1856,10 @@ function renderStrategies() {
       (s) => `
       <div class="strat-card ${s.id === activeId ? "active" : ""}" onclick="chooseStrategy('${esc(s.id)}')">
         <div class="row-between" style="margin-bottom:2px">
-          <div class="strat-name">${esc(s.name_ru)}</div>
-          ${s.id === activeId ? `<span class="badge badge-emerald">Активна</span>` : ""}
+          <div class="strat-name">${esc(locName(s))}</div>
+          ${s.id === activeId ? `<span class="badge badge-emerald">${esc(t("strat_active"))}</span>` : ""}
         </div>
-        <div class="strat-summary">${esc(s.summary_ru)}</div>
+        <div class="strat-summary">${esc(locSummary(s))}</div>
       </div>`
     )
     .join("");
@@ -1050,14 +1868,15 @@ function renderStrategies() {
 async function chooseStrategy(stratId) {
   const s = (state.heroDetail?.strategies || []).find((x) => x.id === stratId);
   if (!s) return;
+  const sName = locName(s);
   const env = await api("/api/state/apply-strategy", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       hero_id: state.run.hero_id,
       strategy_id: s.id,
-      strategy_name: s.name_ru,
-      strategy_summary: s.summary_ru,
+      strategy_name: sName,
+      strategy_summary: locSummary(s),
       strategy_priorities: s.priorities || [],
       wishlist_items: s.recommended_wishlist || [],
       wishlist_souvenirs: s.recommended_souvenirs || [],
@@ -1065,7 +1884,7 @@ async function chooseStrategy(stratId) {
   });
   applyEnvelope(env);
   renderStrategies();
-  showToast(`Стратегия: ${s.name_ru}`);
+  showToast(t("toast_strat_applied", { name: sName }));
 }
 
 function renderPoolItems() {
@@ -1083,8 +1902,8 @@ function renderPoolItems() {
           <div class="pool-item ${w ? "wished" : ""}">
             <img class="souv-thumb" src="${esc(s.cdn_image)}" alt="" loading="lazy" onerror="this.style.display='none'" />
             <div class="pool-item-body">
-              <div class="pool-item-name">${esc(s.name_ru)}</div>
-              <div class="pool-item-meta">${esc(s.description_ru || s.description_en || "")}</div>
+              <div class="pool-item-name">${esc(locName(s))}</div>
+              <div class="pool-item-meta">${esc(locDesc(s))}</div>
             </div>
             <button type="button" class="wish-star ${w ? "active" : ""}" onclick="toggleWishlistSouvenir('${esc(s.id)}')">${w ? "★" : "☆"}</button>
           </div>`;
@@ -1101,7 +1920,7 @@ function renderPoolItems() {
         <div class="pool-item ${w ? "wished" : ""}">
           <img class="item-thumb" style="width:42px;height:32px" src="${esc(it.cdn_image)}" alt="" loading="lazy" onerror="this.style.display='none'" onclick="openItemSheet('${esc(it.id)}')" />
           <div class="pool-item-body" onclick="openItemSheet('${esc(it.id)}')">
-            <div class="pool-item-name">${it.is_antique ? "✦ " : ""}${esc(it.name_ru)}</div>
+            <div class="pool-item-name">${it.is_antique ? "✦ " : ""}${esc(locName(it))}</div>
             <div class="pool-item-meta">${esc(it.total_cost)}g · ${esc((it.stats || []).slice(0, 2).join(", "))}</div>
           </div>
           <button type="button" class="wish-star ${w ? "active" : ""}" onclick="toggleWishlistItem('${esc(it.id)}')">${w ? "★" : "☆"}</button>
@@ -1119,11 +1938,11 @@ function renderBuildTab() {
             (it) => `
             <span class="inv-chip" onclick="openItemSheet('${esc(it.id)}')">
               ${it.cdn_image ? `<img src="${esc(it.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
-              ${esc(it.name_ru)}
+              ${esc(locName(it))}
             </span>`
           )
           .join("")
-      : `<span class="helper-tiny">Инвентарь пока пуст</span>`;
+      : `<span class="helper-tiny">${esc(t("inv_empty"))}</span>`;
   }
 
   const souvEl = document.getElementById("ownedSouvenirsList");
@@ -1134,7 +1953,7 @@ function renderBuildTab() {
             (s) => `
             <span class="inv-chip" style="border-color:var(--purple)">
               ${s.cdn_image ? `<img src="${esc(s.cdn_image)}" style="border-radius:50%;width:20px;height:20px" alt="" onerror="this.style.display='none'" />` : ""}
-              ${esc(s.name_ru)}
+              ${esc(locName(s))}
             </span>`
           )
           .join("")
@@ -1168,22 +1987,23 @@ function renderQuickMetaHintHtml() {
   const mt = state.metaTree;
   if (!mt || !(mt.next_recommendations || []).length) return "";
   const top = mt.next_recommendations[0];
+  const ptsUnit = t("pts_unit");
   return `
     <div class="card" style="margin-top:10px;border-color:rgba(251,191,36,0.4)">
       <div class="row-between" style="margin-bottom:6px">
-        <h2 class="card-title">⚙️ Между играми: что качать дальше</h2>
+        <h2 class="card-title">${esc(t("quick_meta_title"))}</h2>
         <span class="badge badge-gold">${mt.unlocked_count || 0}/64</span>
       </div>
       <div class="meta-rec-card">
         <div class="meta-rec-top">
-          <span class="badge badge-emerald">№1 · ${esc(top.branch_ru)} T${esc(top.tier)}</span>
-          <span class="badge badge-gold">${esc(top.cost)} очк. · ${esc(mt.next_point_cogs || 20)} ⚙️/очк.</span>
+          <span class="badge badge-emerald">#1 · ${esc(locBranch(top))} T${esc(top.tier)}</span>
+          <span class="badge badge-gold">${esc(top.cost)} ${esc(ptsUnit)} · ${esc(mt.next_point_cogs || 20)} ⚙️/${esc(ptsUnit)}</span>
         </div>
-        <div class="meta-rec-title">${esc(top.name_ru)}</div>
-        <div class="meta-rec-desc">${esc(top.reason_ru || top.description_ru)}</div>
+        <div class="meta-rec-title">${esc(locName(top))}</div>
+        <div class="meta-rec-desc">${esc(locReason(top) || locDesc(top))}</div>
         <div class="meta-rec-foot">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="switchTab('cogs')">Всё дерево (64)</button>
-          <button type="button" class="btn btn-gold btn-sm" onclick="toggleMetaNodeMobile('${esc(top.node_id)}')">✓ Взял</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="switchTab('cogs')">${esc(t("quick_meta_all"))}</button>
+          <button type="button" class="btn btn-gold btn-sm" onclick="toggleMetaNodeMobile('${esc(top.node_id)}')">${esc(t("quick_meta_got"))}</button>
         </div>
       </div>
     </div>`;
@@ -1194,12 +2014,38 @@ function renderCogsTab() {
   if (!root) return;
   const mt = state.metaTree;
   if (!mt) {
-    root.innerHTML = `<div class="card"><p class="helper-text">Загружаем дерево Странного обмена...</p></div>`;
+    root.innerHTML = `<div class="card"><p class="helper-text">${esc(t("cogs_loading"))}</p></div>`;
     return;
   }
   const unlocked = new Set(mt.unlocked_nodes || []);
   const recIds = new Set((mt.next_recommendations || []).map((r) => r.node_id));
   const recs = mt.next_recommendations || [];
+  const ptsUnit = t("pts_unit");
+  const selHero = mt.selected_hero_id || "";
+  const effHero = mt.effective_hero_id || "";
+  const selBuild = mt.selected_build_type || "auto";
+  const effBuild = mt.effective_build_type || "magic";
+  const availBuilds = mt.available_builds || [];
+
+  const heroOptsHtml = [
+    `<option value="" ${!selHero ? "selected" : ""}>${esc(t("cogs_hero_auto"))}${!selHero && mt.effective_hero_name ? " · ⚡ " + esc(mt.effective_hero_name) : ""}</option>`,
+    ...(state.heroes || []).map(
+      (h) => `<option value="${esc(h.id)}" ${selHero === h.id ? "selected" : ""}>${esc(locName(h))}</option>`
+    ),
+  ].join("");
+
+  const buildPillsHtml = availBuilds
+    .map((b) => {
+      const isSel = selBuild === b.id;
+      const isAutoRes = selBuild === "auto" && b.id === effBuild;
+      const cls = ["meta-build-pill", isSel ? "active" : "", isAutoRes ? "resolved" : ""].filter(Boolean).join(" ");
+      return `<button type="button" class="${cls}" onclick="setMetaProfileMobile('${esc(selHero)}','${esc(b.id)}')">${esc(b.short_label || b.label)}</button>`;
+    })
+    .join("");
+
+  const heroNoteHtml = mt.hero_tree_note
+    ? `<div class="meta-hero-note">💡 ${esc(mt.hero_tree_note)}</div>`
+    : `<div class="meta-hero-note muted">💡 ${esc(t("cogs_profile_hint"))}</div>`;
 
   const recsHtml = recs.length
     ? `<div class="meta-rec-list">${recs
@@ -1207,20 +2053,20 @@ function renderCogsTab() {
           (r, i) => `
           <div class="meta-rec-card">
             <div class="meta-rec-top">
-              <span class="badge badge-emerald">#${i + 1} · ${esc(r.branch_ru)} (T${esc(r.tier)})</span>
-              <span class="badge ${r.priority_tier === "S+" ? "badge-gold" : "badge-sky"}">${esc(r.priority_tier)}</span>
+              <span class="badge badge-emerald">#${i + 1} · ${esc(locBranch(r))} (T${esc(r.tier)})</span>
+              <span class="badge ${r.priority_tier === "S+" || r.priority_tier === "S" ? "badge-gold" : "badge-sky"}">${esc(r.priority_tier)}</span>
             </div>
-            <div class="meta-rec-title">${esc(r.name_ru)}</div>
-            <div class="meta-rec-desc">${esc(r.description_ru)}</div>
-            <div class="meta-rec-desc" style="color:#fff">${esc(r.reason_ru)}</div>
+            <div class="meta-rec-title">${esc(locName(r))}</div>
+            <div class="meta-rec-desc">${esc(locDesc(r))}</div>
+            <div class="meta-rec-desc" style="color:#fff">${esc(locReason(r))}</div>
             <div class="meta-rec-foot">
-              <span class="helper-tiny">Цена: <strong>${esc(r.cost)} очк.</strong></span>
-              <button type="button" class="btn btn-gold btn-sm" onclick="toggleMetaNodeMobile('${esc(r.node_id)}')">✓ Отметить</button>
+              <span class="helper-tiny">${t("cogs_price", { cost: esc(r.cost) })}</span>
+              <button type="button" class="btn btn-gold btn-sm" onclick="toggleMetaNodeMobile('${esc(r.node_id)}')">${esc(t("cogs_mark"))}</button>
             </div>
           </div>`
         )
         .join("")}</div>`
-    : `<p class="helper-text">🏆 Все 64 узла Странного обмена полностью прокачаны!</p>`;
+    : `<p class="helper-text">${esc(t("exch_all_maxed"))}</p>`;
 
   const nodesMap = mt.nodes || {};
   const branchesHtml = (mt.branches || [])
@@ -1235,20 +2081,21 @@ function renderCogsTab() {
             unlocked.has(nid) ? "unlocked" : "",
             recIds.has(nid) ? "recommended" : "",
             n.priority_tier === "TRAP" ? "trap" : "",
+            n.priority_tier === "C" ? "low-prio" : "",
           ]
             .filter(Boolean)
             .join(" ");
           return `
             <button type="button" class="${cls}" onclick="toggleMetaNodeMobile('${esc(nid)}')">
-              <div class="meta-node-name">${unlocked.has(nid) ? "✓ " : ""}${esc(n.name_ru)}</div>
-              <div class="meta-node-sub"><span>T${esc(n.tier)} · ${esc(n.priority_tier)}</span><span>${esc(n.cost)} очк.</span></div>
+              <div class="meta-node-name">${unlocked.has(nid) ? "✓ " : ""}${esc(locName(n))}</div>
+              <div class="meta-node-sub"><span>T${esc(n.tier)} · ${esc(n.priority_tier)}</span><span>${esc(n.cost)} ${esc(ptsUnit)}</span></div>
             </button>`;
         })
         .join("");
       return `
         <details class="meta-branch-block" ${done > 0 && done < 8 ? "open" : ""}>
           <summary>
-            <span style="border-left:3px solid ${esc(br.color)};padding-left:7px">${esc(br.name_ru)}</span>
+            <span style="border-left:3px solid ${esc(br.color)};padding-left:7px">${esc(locName(br))}</span>
             <span class="helper-tiny">${done}/8 · ${esc(br.rank_tag || "")}</span>
           </summary>
           <div class="meta-node-grid">${btns}</div>
@@ -1259,26 +2106,36 @@ function renderCogsTab() {
   const heroesHtml = (mt.hero_unlock_guide || [])
     .map(
       (h) => `
-      <div class="meta-hero-row">
+      <div class="meta-hero-row ${effHero === h.hero_id ? "active" : ""}" style="cursor:pointer" onclick="setMetaProfileMobile('${esc(h.hero_id)}','auto')">
         <img src="${esc(h.cdn_image)}" alt="" onerror="this.style.display='none'" />
         <div style="flex:1;min-width:0">
-          <div class="meta-node-name">${esc(h.name_ru)} <span class="helper-tiny">(${esc(h.cost)} ⚙️)</span></div>
-          <div class="meta-rec-desc" style="margin:2px 0 0">${esc(h.reason_ru)}</div>
+          <div class="meta-node-name">${esc(locName(h))} <span class="helper-tiny">(${esc(h.cost)} ⚙️)</span></div>
+          <div class="meta-rec-desc" style="margin:2px 0 0">${esc(locReason(h))}</div>
         </div>
         <span class="badge ${h.tier === "S+" || h.tier === "S" ? "badge-gold" : h.tier === "TRAP" ? "badge-muted" : "badge-sky"}">${esc(h.tier)}</span>
       </div>`
     )
     .join("");
 
-  const tipsHtml = (mt.farming_tips || []).map((t) => `<li>${esc(t)}</li>`).join("");
+  const tipsHtml = (mt.farming_tips || []).map((tip) => `<li>${esc(tip)}</li>`).join("");
 
   const respecHtml = mt.respec_tip ? `<div class="meta-respec-box">${esc(mt.respec_tip)}</div>` : "";
 
   root.innerHTML = `
     <div class="card">
       <div class="row-between" style="margin-bottom:8px">
-        <h2 class="card-title">⚙️ Странный обмен (Шестерёнки)</h2>
-        <span class="badge badge-gold">${mt.points_spent || 0}/${mt.points_total || 146} очк.</span>
+        <h2 class="card-title">${esc(t("cogs_profile_title"))}</h2>
+        ${mt.build_label ? `<span class="badge badge-gold">${esc(mt.build_label)}</span>` : ""}
+      </div>
+      <select class="text-input" style="margin-bottom:8px" onchange="setMetaProfileMobile(this.value, 'auto')">${heroOptsHtml}</select>
+      <div class="meta-build-pills">${buildPillsHtml}</div>
+      ${heroNoteHtml}
+    </div>
+
+    <div class="card">
+      <div class="row-between" style="margin-bottom:8px">
+        <h2 class="card-title">${esc(t("cogs_title"))}</h2>
+        <span class="badge badge-gold">${mt.points_spent || 0}/${mt.points_total || 146} ${esc(ptsUnit)}</span>
       </div>
       ${respecHtml}
       <div class="meta-phase-box">${esc(mt.phase_summary || "")}</div>
@@ -1287,21 +2144,35 @@ function renderCogsTab() {
 
     <div class="card">
       <div class="row-between" style="margin-bottom:8px">
-        <h2 class="card-title">Дерево 8×8 (отметь взятые)</h2>
-        <button type="button" class="btn btn-danger-ghost btn-sm" onclick="resetMetaNodesMobile()">Сбросить</button>
+        <h2 class="card-title">${esc(t("cogs_tree_title"))}</h2>
+        <button type="button" class="btn btn-danger-ghost btn-sm" onclick="resetMetaNodesMobile()">${esc(t("cogs_reset"))}</button>
       </div>
       ${branchesHtml}
     </div>
 
     <div class="card">
-      <h2 class="card-title" style="margin-bottom:8px">🦸 Кого открывать за 100 ⚙️</h2>
+      <h2 class="card-title" style="margin-bottom:8px">${esc(t("cogs_heroes_title"))}</h2>
       ${heroesHtml}
     </div>
 
     <div class="card">
-      <h2 class="card-title">💡 Фарм шестерёнок и лайфхаки</h2>
+      <h2 class="card-title">${esc(t("cogs_tips_title"))}</h2>
       <ul class="meta-tips">${tipsHtml}</ul>
     </div>`;
+}
+
+async function setMetaProfileMobile(heroId, buildType) {
+  try {
+    state.metaTree = await api("/api/meta/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hero_id: heroId || "", build_type: buildType || "auto" }),
+    });
+    renderCogsTab();
+    if (state.live?.status !== "in_game") renderLiveTab();
+  } catch (err) {
+    showToast(err.message, true);
+  }
 }
 
 async function toggleMetaNodeMobile(nodeId) {
@@ -1332,7 +2203,7 @@ async function toggleMetaNodeMobile(nodeId) {
 }
 
 async function resetMetaNodesMobile() {
-  if (!confirm("Сбросить отметки прокачки шестерёнок?")) return;
+  if (!confirm(t("confirm_reset_cogs"))) return;
   try {
     state.metaTree = await api("/api/meta/progress", {
       method: "POST",
@@ -1340,7 +2211,7 @@ async function resetMetaNodesMobile() {
       body: JSON.stringify({ unlocked_nodes: [] }),
     });
     renderCogsTab();
-    showToast("Отметки сброшены");
+    showToast(t("toast_cogs_reset"));
   } catch (err) {
     showToast(err.message, true);
   }
@@ -1350,12 +2221,14 @@ async function resetMetaNodesMobile() {
 function renderSettings() {
   const s = state.settings;
   if (!s) return;
+  const langEl = document.getElementById("setLanguage");
+  if (langEl) langEl.value = normLang(s.language || curLang());
   document.getElementById("setLiveWatch").checked = s.live_watch !== false;
   const freqEl = document.getElementById("setScanInterval");
   if (freqEl) freqEl.value = String(Number(s.live_interval_sec || 1.0));
   document.getElementById("keyStatusLabel").textContent = s.openai_api_key_set
-    ? `задан (${s.openai_api_key_masked})`
-    : "не задан!";
+    ? t("key_set", { masked: s.openai_api_key_masked })
+    : t("key_not_set");
   const modelSel = document.getElementById("setModel");
   const curModel = s.openai_model || "gpt-6.2-sol";
   if (![...modelSel.options].some((o) => o.value === curModel)) {
@@ -1371,13 +2244,17 @@ function renderSettings() {
   const hk = state.hotkey;
   const hkEl = document.getElementById("hotkeyStatusHint");
   if (hk && hkEl) {
-    hkEl.textContent = hk.active ? `Активен: ${hk.hotkey}` : hk.error || "";
+    hkEl.textContent = hk.active ? t("hk_active", { hk: hk.hotkey }) : hk.error || "";
     hkEl.style.color = hk.active ? "var(--emerald)" : "var(--crimson)";
   }
   if (state.meta?.counts) {
     const c = state.meta.counts;
-    document.getElementById("dbMetaInfo").textContent =
-      `${c.heroes} героев · ${c.antiques} реликвий · ${c.items} предметов · ${c.souvenirs} сувениров`;
+    document.getElementById("dbMetaInfo").textContent = t("db_counts", {
+      heroes: c.heroes,
+      antiques: c.antiques,
+      items: c.items,
+      souvenirs: c.souvenirs,
+    });
   }
 }
 
@@ -1385,7 +2262,7 @@ function renderQrBoxes() {
   const box = document.getElementById("inlineQrBox");
   if (!box) return;
   if (!state.addresses.length) {
-    box.innerHTML = `<span class="helper-tiny">Адреса не определены</span>`;
+    box.innerHTML = `<span class="helper-tiny">${esc(t("qr_no_addrs"))}</span>`;
     return;
   }
   const cur = state.addresses[state.selectedAddrIdx] || state.addresses[0];
@@ -1411,7 +2288,7 @@ async function uploadScanFile(file) {
   fd.append("file", file);
   fd.append("engine", "local");
   try {
-    setScanning(true, "Анализирую загруженный скриншот...");
+    setScanning(true, t("scan_uploading"));
     const data = await api("/api/scan/upload", { method: "POST", body: fd });
     state.forceShowLastMatch = true;
     applyEnvelope(data);
@@ -1426,6 +2303,8 @@ async function uploadScanFile(file) {
 
 /* ---------- Event Listeners ---------- */
 document.addEventListener("DOMContentLoaded", () => {
+  applyStaticI18n();
+
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
@@ -1448,6 +2327,23 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnAskAi").addEventListener("click", askAiContext);
   document.getElementById("heroSearch").addEventListener("input", renderHeroGrid);
 
+  document.getElementById("setLanguage")?.addEventListener("change", async (e) => {
+    const language = normLang(e.target.value);
+    try {
+      const res = await api("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language }),
+      });
+      state.settings = res.settings;
+      state.hotkey = res.hotkey;
+      await onLanguageChanged();
+      showToast(t("toast_lang_changed"));
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
   document.getElementById("uploadScanInput").addEventListener("change", (e) => {
     const f = e.target.files?.[0];
     if (f) uploadScanFile(f);
@@ -1455,7 +2351,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("btnResetRun").addEventListener("click", async () => {
-    if (!confirm("Сбросить инвентарь и текущий забег?")) return;
+    if (!confirm(t("confirm_reset_run"))) return;
     const env = await api("/api/state/reset", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1463,13 +2359,16 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     state.forceShowLastMatch = false;
     applyEnvelope(env);
-    showToast("Забег сброшен");
+    showToast(t("toast_run_reset"));
   });
 
   document.getElementById("settingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
+      const prevLang = curLang();
+      const nextLang = normLang(document.getElementById("setLanguage")?.value || prevLang);
       const payload = {
+        language: nextLang,
         live_watch: document.getElementById("setLiveWatch").checked,
         live_interval_sec: Number(document.getElementById("setScanInterval")?.value || 1.0),
         openai_model: document.getElementById("setModel").value,
@@ -1486,10 +2385,14 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("setApiKey").value = "";
       state.settings = res.settings;
       state.hotkey = res.hotkey;
-      renderSettings();
-      renderHeader();
+      if (nextLang !== prevLang) {
+        await onLanguageChanged();
+      } else {
+        renderSettings();
+        renderHeader();
+      }
       closeSettingsSheet();
-      showToast("Настройки сохранены");
+      showToast(t("toast_settings_saved"));
     } catch (err) {
       showToast(err.message, true);
     }
@@ -1498,17 +2401,17 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnRebuildDb").addEventListener("click", async () => {
     const btn = document.getElementById("btnRebuildDb");
     btn.disabled = true;
-    btn.textContent = "Обновляю...";
+    btn.textContent = t("btn_rebuilding");
     try {
       const res = await api("/api/db/rebuild", { method: "POST" });
       state.meta = res.meta;
       renderSettings();
-      showToast("База и иконки обновлены!");
+      showToast(t("toast_db_rebuilt"));
     } catch (err) {
       showToast(err.message, true);
     } finally {
       btn.disabled = false;
-      btn.textContent = "Обновить базу Dota 2";
+      btn.textContent = t("btn_rebuild_db");
     }
   });
 

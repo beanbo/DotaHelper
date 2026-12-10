@@ -55,7 +55,7 @@ std::string RuleName(int port) {
 }
 }  // namespace
 
-std::vector<LanAddress> DetectLanAddresses(int port) {
+std::vector<LanAddress> DetectLanAddresses(int port, Lang lang) {
     struct Cand { int prio; std::string alias; std::string ip; };
     std::vector<Cand> cands;
     std::vector<std::string> seen;
@@ -93,19 +93,20 @@ std::vector<LanAddress> DetectLanAddresses(int port) {
     std::vector<LanAddress> out;
     for (size_t i = 0; i < cands.size() && i < 2; i++) {
         std::string lbl = cands[i].ip.rfind("192.168.", 0) == 0
-                              ? "Домашняя сеть (Wi-Fi / LAN)"
-                              : ("Локальная сеть (" + cands[i].alias + ")");
+                              ? std::string(Tr(lang, "Домашняя сеть (Wi-Fi / LAN)", "Home Network (Wi-Fi / LAN)", "家庭网络 (Wi-Fi / LAN)", "家用網路 (Wi-Fi / LAN)"))
+                              : (std::string(Tr(lang, "Локальная сеть (", "Local Network (", "局域网 (", "區域網路 (")) + cands[i].alias + ")");
         out.push_back({lbl, cands[i].ip, "http://" + cands[i].ip + ":" + std::to_string(port), "lan"});
     }
-    out.push_back({"Только на этом ПК", "127.0.0.1", "http://127.0.0.1:" + std::to_string(port), "local"});
+    out.push_back({Tr(lang, "Только на этом ПК", "This PC only", "仅本机", "僅限此電腦"), "127.0.0.1", "http://127.0.0.1:" + std::to_string(port), "local"});
     return out;
 }
 
-PortStatus GetPortStatus(int port) {
+PortStatus GetPortStatus(int port, Lang lang) {
     PortStatus ps;
     ps.port = port;
     ps.rule_name = RuleName(port);
     std::wstring ruleW = Utf8ToWide(ps.rule_name);
+    std::string pStr = std::to_string(port);
 
     ComGuard com;
     INetFwPolicy2* policy = nullptr;
@@ -114,8 +115,13 @@ PortStatus GetPortStatus(int port) {
         policy->get_FirewallEnabled(NET_FW_PROFILE2_PRIVATE, &privEnabled);
         if (privEnabled == VARIANT_FALSE) {
             ps.open = true;
-            ps.status_ru = "Порт " + std::to_string(port) + " доступен";
-            ps.detail_ru = "Брандмауэр Windows для частной сети отключён — телефон может подключаться.";
+            ps.status_text = std::string(Tr(lang, "Порт ", "Port ", "端口 ", "連接埠 ")) + pStr +
+                             Tr(lang, " доступен", " is reachable", " 可用", " 可連線");
+            ps.detail_text = Tr(lang,
+                                "Брандмауэр Windows для частной сети отключён — телефон может подключаться.",
+                                "Windows Firewall for Private networks is off — your phone can connect.",
+                                "Windows 专用网络防火墙已关闭——手机可以直接连接。",
+                                "Windows 私人網路防火牆已關閉——手機可直接連線。");
             policy->Release();
             return ps;
         }
@@ -133,8 +139,10 @@ PortStatus GetPortStatus(int port) {
                 rule->get_Action(&act);
                 if (en == VARIANT_TRUE && dir == NET_FW_RULE_DIR_IN && act == NET_FW_ACTION_ALLOW) {
                     ps.open = true;
-                    ps.status_ru = "Порт " + std::to_string(port) + " открыт для телефона";
-                    ps.detail_ru = "Правило «" + ps.rule_name + "» активно в Брандмауэре Windows.";
+                    ps.status_text = std::string(Tr(lang, "Порт ", "Port ", "端口 ", "連接埠 ")) + pStr +
+                                     Tr(lang, " открыт для телефона", " is open for phone", " 已对手机开放", " 已對手機開放");
+                    ps.detail_text = std::string(Tr(lang, "Правило «", "Rule \"", "规则「", "規則「")) + ps.rule_name +
+                                     Tr(lang, "» активно в Брандмауэре Windows.", "\" is active in Windows Firewall.", "」已在 Windows 防火墙中生效。", "」已在 Windows 防火牆中啟用。");
                 }
                 rule->Release();
             }
@@ -145,13 +153,18 @@ PortStatus GetPortStatus(int port) {
     }
 
     if (!ps.open) {
-        ps.status_ru = "Порт " + std::to_string(port) + " закрыт Брандмауэром";
-        ps.detail_ru = "Нажми «Открыть порт для телефона» — откроем доступ только в домашней сети.";
+        ps.status_text = std::string(Tr(lang, "Порт ", "Port ", "端口 ", "連接埠 ")) + pStr +
+                         Tr(lang, " закрыт Брандмауэром", " is blocked by Firewall", " 被防火墙拦截", " 遭防火牆封鎖");
+        ps.detail_text = Tr(lang,
+                            "Нажми «Открыть порт для телефона» — откроем доступ только в домашней сети.",
+                            "Click \"Open port for phone\" — allows access on your home network only.",
+                            "点击「为手机开放端口」——仅在家庭局域网内放行连接。",
+                            "點擊「為手機開放連接埠」——僅於家用區域網路內放行連線。");
     }
     return ps;
 }
 
-PortStatus OpenFirewallPortUac(int port) {
+PortStatus OpenFirewallPortUac(int port, Lang lang) {
     std::string rn = RuleName(port);
     // Fast native netsh command (instant compared to PowerShell!)
     std::wstring cmd =
@@ -168,15 +181,19 @@ PortStatus OpenFirewallPortUac(int port) {
     sei.nShow = SW_HIDE;
 
     if (!ShellExecuteExW(&sei)) {
-        auto st = GetPortStatus(port);
-        st.error = "Запрос прав администратора отменён.";
+        auto st = GetPortStatus(port, lang);
+        st.error = Tr(lang,
+                      "Запрос прав администратора отменён.",
+                      "Administrator permission prompt was cancelled.",
+                      "管理员权限请求已取消。",
+                      "管理員權限要求已取消。");
         return st;
     }
     if (sei.hProcess) {
         WaitForSingleObject(sei.hProcess, 15000);
         CloseHandle(sei.hProcess);
     }
-    return GetPortStatus(port);
+    return GetPortStatus(port, lang);
 }
 
 bool GetAutostart() {

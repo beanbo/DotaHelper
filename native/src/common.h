@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <nlohmann/json.hpp>
+#include "i18n.h"
 
 using json = nlohmann::json;
 
@@ -36,7 +37,7 @@ struct Settings {
     int port = 8210;
     std::string hotkey = "F8";
     std::string dota_path;
-    std::string language = "ru";
+    std::string language = "en";
     std::string capture_mode = "auto";
     bool smart_crop = true;
     bool auto_sync_inventory = true;
@@ -45,6 +46,7 @@ struct Settings {
     bool start_minimized = false;
     bool auto_check_updates = true;
 
+    Lang LangEnum() const { return ParseLang(language); }
     static Settings Load();
     void Save() const;
     json PublicJson() const;
