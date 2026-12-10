@@ -374,6 +374,8 @@ bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, int minDig
         float bestSc = -1.0f;
         for (int d = 0; d < 10; d++) {
             float sc = DotProd(atlas.data() + d * 192, canvas, 192);
+            // A wide glyph (aspect >= 0.58, e.g. '4' with faded crossbar) is never a skinny '1'!
+            if (d == 1 && c.w >= 7 && c.w * 100 >= c.h * 58) sc -= 0.18f;
             if (sc > bestSc) { bestSc = sc; bestD = d; }
         }
         if (bestSc < 0.42f) return false;
@@ -421,7 +423,8 @@ int ReadGoldBox(const RgbaImage& img, int x0, int y0, int mw, int mh, int minDig
     }
     if (!ok2) { outConf = c1; return v1; }
     // Only let loose/shimmer mask m2 add a digit if its confidence is genuinely high (guards against hover/coin blobs!)
-    if ((n2 == n1 + 1 && c2 >= 0.72f && c2 >= c1 - 0.02f) || (n2 == n1 && c2 > c1 + 0.08f)) {
+    // When digit counts match, prefer m2 whenever its confidence is strong (preserves thin strokes on '4'/'2'/'8').
+    if ((n2 == n1 + 1 && c2 >= 0.72f && c2 >= c1 - 0.02f) || (n2 == n1 && c2 >= 0.72f && c2 >= c1 - 0.03f)) {
         outConf = c2;
         return v2;
     }

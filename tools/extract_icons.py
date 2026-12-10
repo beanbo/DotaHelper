@@ -300,6 +300,8 @@ EVENT_VTEX_ICONS: dict[str, str] = {
     "evt_tool_duplicate": "panorama/images/items/dark_carnival_game_mode/dark_carnival_socket_tool_duplicate_png.vtex_c",
     "evt_souvenir_upgrader": "panorama/images/items/dark_carnival_game_mode/dark_carnival_souvenir_upgrader_png.vtex_c",
     "evt_tome_aghanim": "panorama/images/items/dark_carnival_game_mode/dark_carnival_tome_of_aghanim_png.vtex_c",
+    "evt_scroll_aghanim": "panorama/images/items/dark_carnival_game_mode/dark_carnival_scroll_of_aghanim_png.vtex_c",
+    "evt_shattered_scepter": "panorama/images/items/ultimate_scepter_tease2_png.vtex_c",
     "evt_unwavering_condition": "panorama/images/items/unwavering_condition_png.vtex_c",
     "evt_random_augment": "panorama/images/events/dark_carnival/icons/cog_random_png.vtex_c",
     "evt_random_augment_rare": "panorama/images/events/dark_carnival/icons/cog_random_rare_png.vtex_c",

@@ -2230,10 +2230,58 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 rsn = Tr(lang, "Усиливает базовые характеристики слота.", "Boosts the item's base stats.", "提升该装备的基础属性。", "提升該裝備的基礎屬性。");
                 ben = Tr(lang, "+статы слота", "+Item stats", "+装备属性", "+裝備屬性");
             } else if (eid == "evt_tome_aghanim") {
-                pts = 92;
-                nm = Tr(lang, "Книга Аганима (опыт / усиление)", "Tome of Aghanim (XP / Boost)", "阿哈利姆之书（经验 / 强化）", "阿哈利姆之書（經驗 / 強化）");
-                rsn = Tr(lang, "Даёт мощный ранний буст уровня и темпа.", "Gives a strong early level and tempo boost.", "提供强力的前期等级与节奏加成。", "提供強力的前期等級與節奏加成。");
-                ben = Tr(lang, "Опыт / буст", "XP / Boost", "经验加成", "經驗加成");
+                bool canAff = (gold < 0 || gold >= 500);
+                pts = canAff ? 116 : 45;
+                nm = Tr(lang,
+                        "Том Аганима (Скипетр на 3 зала / ключ к Аганиму)",
+                        "Tome of Aghanim (3-Stage Scepter / Boss Key)",
+                        "阿哈利姆之书（3 关 A 杖 / 隐藏 Boss 钥匙）",
+                        "阿哈利姆之書（3 關 A 杖 / 隱藏 Boss 鑰匙）");
+                rsn = canAff
+                          ? Tr(lang,
+                               "🔮 РУБИК (25% сид на босса Аганима на Безумии 6+!): если съесть — даст Aghanim's Scepter на 3 зала. НО чтобы открыть секретного босса Аганима в ласте (перед Кольяччи), купи Том и НЕ съедай — держи в рюкзаке до финала (сэкономишь Scepter за 4200g, который иначе сломается в Shattered Scepter)!",
+                               "🔮 RUBICK (25% Secret Aghanim Boss seed on Insanity 6+!): consuming grants Aghanim's Scepter for 3 stages. To unlock secret boss Aghanim before the finale, buy Tome & KEEP IT UNUSED in your backpack until the final gateway (saves sacrificing a 4200g Scepter into a Shattered Scepter)!",
+                               "🔮 拉比克（疯狂难度 6+ 25% 隐藏 Boss 种子！）：使用后 3 关内获得 A 杖效果；但若想在最终关前开启隐藏 Boss 阿哈利姆传送门，请买下并【不要使用】，放背包留到最后一关交给拉比克（省下 4200g 献祭 A 杖变成破碎神杖）！",
+                               "🔮 拉比克（瘋狂難度 6+ 25% 隱藏 Boss 種子！）：使用後 3 關內獲得 A 杖效果；若想在最終關前開啟隱藏 Boss 阿哈利姆傳送門，請買下且【不要使用】，放背包留到最後一關交給拉比克（省下 4200g 獻祭 A 杖變成破碎神杖）！")
+                          : Tr(lang,
+                               "Том Аганима (500g) даёт Скипетр на 3 зала и открывает портал к секретному боссу Аганиму в ласте, но пока не хватает золота (нужно 500g).",
+                               "Tome of Aghanim (500g) grants Scepter for 3 stages & unlocks the secret Aghanim boss portal, but you need 500g.",
+                               "阿哈利姆之书（500g）提供 3 关 A 杖且可开启隐藏 Boss 传送门，但目前金钱不足 500g。",
+                               "阿哈利姆之書（500g）提供 3 關 A 杖且可開啟隱藏 Boss 傳送門，但目前金錢不足 500g。");
+                ben = Tr(lang, "Скипетр 3 зала / Портал Аганима", "3-stage Scepter / Aghanim Portal", "3 关 A 杖 / 隐藏 Boss 钥匙", "3 關 A 杖 / 隱藏 Boss 鑰匙");
+            } else if (eid == "evt_scroll_aghanim") {
+                bool canAff = (gold < 0 || gold >= 250);
+                pts = canAff ? (globalSouvCtx.wants_shard ? 84 : 74) : 30;
+                nm = Tr(lang,
+                        "Свиток Аганима (Шард на 3 зала)",
+                        "Scroll of Aghanim (3-Stage Shard)",
+                        "阿哈利姆卷轴（3 关魔晶）",
+                        "阿哈利姆卷軸（3 關碎晶）");
+                rsn = canAff
+                          ? Tr(lang,
+                               "Даёт усиление Aghanim's Shard на 3 зала всего за 250g — сильный темпо-бафф. ⚠️ ВАЖНО: Свиток НЕ открывает портал к секретному боссу Аганиму в ласте (для Аганима нужен именно Том за 500g в рюкзаке или Scepter за 4200g)!",
+                               "Grants Aghanim's Shard for 3 stages for just 250g — great tempo boost. ⚠️ NOTE: Scroll does NOT unlock the secret Aghanim boss portal (you need an unused 500g Tome or a 4200g Scepter)!",
+                               "仅需 250g 即可在 3 关内获得魔晶效果，前期节奏很强。⚠️ 注意：卷轴不能开启隐藏 Boss 阿哈利姆传送门（开门必须用未使用的 500g 之书或 4200g 神杖）！",
+                               "僅需 250g 即可在 3 關內獲得碎晶效果，前期節奏很強。⚠️ 注意：卷軸無法開啟隱藏 Boss 阿哈利姆傳送門（開門必須用未使用的 500g 之書或 4200g 神杖）！")
+                          : Tr(lang,
+                               "Свиток Аганима (250g) даёт Шард на 3 зала, но не хватает золота (нужно 250g).",
+                               "Scroll of Aghanim (250g) grants Shard for 3 stages, but you need 250g.",
+                               "阿哈利姆卷轴（250g）提供 3 关魔晶，但金钱不足 250g。",
+                               "阿哈利姆卷軸（250g）提供 3 關碎晶，但金錢不足 250g。");
+                ben = Tr(lang, "Шард 3 зала (не для портала)", "3-stage Shard (not for portal)", "3 关魔晶（非 Boss 钥匙）", "3 關碎晶（非 Boss 鑰匙）");
+            } else if (eid == "evt_shattered_scepter") {
+                pts = 114;
+                nm = Tr(lang,
+                        "Открыть портал к Аганиму (Shattered Scepter)",
+                        "Open Aghanim Portal (Shattered Scepter)",
+                        "开启阿哈利姆隐藏传送门（破碎神杖）",
+                        "開啟阿哈利姆隱藏傳送門（破碎神杖）");
+                rsn = Tr(lang,
+                         "Отдаёт силу Аганима Рубику (Scepter превратится в пустой Shattered Scepter без апгрейда скиллов) и откроет 4 кнопки (2×2). Сначала закупитесь в лавке, затем встаньте ВСЕ ВЧЕТВЕРОМ на кнопки — портал перенесёт к секретному боссу Аганиму вместо Кольяччи!",
+                         "Hands Aghanim's power to Rubick (turns Scepter into a Shattered Scepter without ability upgrades) and spawns 4 floor buttons (2×2). Finish shopping first, then have ALL 4 players stand on the buttons to enter the secret Aghanim boss arena!",
+                         "将阿哈利姆之力交给拉比克（神杖变为无技能升级的破碎神杖）并激活 4 块地面按钮（2×2）。先买完商店物品，再全队 4 人同时站上按钮即可进入隐藏 Boss 阿哈利姆竞技场！",
+                         "將阿哈利姆之力交給拉比克（神杖變為無技能升級的破碎神杖）並啟動 4 塊地面按鈕（2×2）。先買完商店道具，再全隊 4 人同時站上按鈕即可進入隱藏 Boss 阿哈利姆競技場！");
+                ben = Tr(lang, "Портал к боссу Аганиму", "Secret Aghanim Boss Portal", "隐藏 Boss 阿哈利姆", "隱藏 Boss 阿哈利姆");
             } else if (eid == "evt_attack_range") {
                 pts = isMeleeTank ? 58 : 96;
                 nm = Tr(lang, "Дальность атаки", "Attack Range", "攻击距离", "攻擊距離");
@@ -2257,7 +2305,11 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             }
             else continue;
 
-            json pr = (eid == "evt_extra_charge") ? json(2000) : ((eid == "evt_support_all") ? json(1000) : json(nullptr));
+            json pr = (eid == "evt_extra_charge") ? json(2000)
+                    : (eid == "evt_support_all") ? json(1000)
+                    : (eid == "evt_tome_aghanim") ? json(500)
+                    : (eid == "evt_scroll_aghanim") ? json(250)
+                    : json(nullptr);
             scored.push_back({pts, {
                 {"name", nm + " (" + posLbl + ")"}, {"kind", "other"}, {"verdict", "CONSIDER"},
                 {"priority_rank", 1}, {"price", pr}, {"reason", rsn},
@@ -2290,6 +2342,30 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             headline = std::string(Tr(lang, "Выбирай: ", "Pick: ", "推荐选择：", "推薦選擇：")) + offers[0].value("name", "");
             summary = offers[0].value("reason", "");
             nextSteps.push_back(headline);
+            bool hasRubickAghs = false;
+            for (const auto& c : det.event_cards) {
+                if (c.icon_id == "evt_tome_aghanim" || c.icon_id == "evt_scroll_aghanim" || c.icon_id == "evt_shattered_scepter") {
+                    hasRubickAghs = true;
+                    break;
+                }
+            }
+            if (hasRubickAghs) {
+                nextSteps.push_back(Tr(lang,
+                                       "🔮 Условия босса Аганима в ласте: сложность Безумие (6+) + спавн Рубика после 1-го зала (шанс 25% — уже сработал, он вернётся перед Кольяччи!).",
+                                       "🔮 Secret Aghanim Boss conditions: Insanity (6+) + Rubick spawning after Room 1 (25% seed — active! He returns right before Cogliacci).",
+                                       "🔮 隐藏 Boss 阿哈利姆触发条件：疯狂难度（6+）+ 第 1 关后刷出拉比克（25% 概率——已触发，最终 Boss 前他会再次出现！）。",
+                                       "🔮 隱藏 Boss 阿哈利姆觸發條件：瘋狂難度（6+）+ 第 1 關後刷出拉比克（25% 機率——已觸發，最終 Boss 前他會再次出現！）。"));
+                nextSteps.push_back(Tr(lang,
+                                       "🎒 Для портала купи «Том» (500g) и НЕ съедай (держи в рюкзаке до финала) — либо придётся отдать целый Aghanim's Scepter (4200g, сломается в Shattered Scepter).",
+                                       "🎒 Buy the 500g Tome and KEEP IT UNUSED in your backpack until the finale — otherwise someone must sacrifice a 4200g Aghanim's Scepter (turns into Shattered Scepter).",
+                                       "🎒 买下 500g「阿哈利姆之书」且【不要吃】，留到最终关交给拉比克——否则只能献祭 4200g 神杖（会碎裂失去技能升级）。",
+                                       "🎒 買下 500g「阿哈利姆之書」且【不要吃】，留到最終關交給拉比克——否則只能獻祭 4200g 神杖（會碎裂失去技能升級）。"));
+                nextSteps.push_back(Tr(lang,
+                                       "🔘 В финале: сначала закупитесь в лавке, отдайте Том/Scepter Рубику и встаньте ВСЕ ВЧЕТВЕРОМ на 4 плиты — откроется портал к Аганиму (2 секретные ачивки)!",
+                                       "🔘 At the finale: finish shopping first, give Tome/Scepter to Rubick, then have ALL 4 teammates stand on the 4 floor buttons to open Aghanim's portal (2 secret achievements)!",
+                                       "🔘 最终关流程：先买完商店物品，再把书/神杖交给拉比克，全队 4 人同时站上 4 个按钮即可开启阿哈利姆传送门（解锁 2 个隐藏成就）！",
+                                       "🔘 最終關流程：先買完商店道具，再把書/神杖交給拉比克，全隊 4 人同時站上 4 個按鈕即可開啟阿哈利姆傳送門（解鎖 2 個隱藏成就）！"));
+            }
         }
     } else if (det.screen_type == "strange_exchange") {
         actionMode = "META_UPGRADE";
