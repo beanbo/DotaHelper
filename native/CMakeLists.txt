@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(DotaHelper VERSION 2.3.3 LANGUAGES C CXX RC)
+project(DotaHelper VERSION 2.3.4 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

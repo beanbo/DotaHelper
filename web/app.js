@@ -84,11 +84,12 @@ const I18N = {
     menu_auto_hint: "Once Room 1 starts, your hero, allies, skills, and shop sync automatically.",
     draft_detecting: "Detecting allies...",
     draft_balanced: "⚖️ Balanced",
-    skill_maxed: "✓ Skills 4/4/4/3 maxed",
-    skill_talents: "Take talents / stats",
+    skill_maxed: "✓ Skills maxed",
+    skill_talents: "+Stats / +Lvl Augments",
     skill_level_now: "⬆️ Level up: ",
     skill_next: "Next: ",
     skill_lvl_short: "Lv.{lvl}",
+    skill_aug_tip: "Tap if you got a strong Augment for this ability",
     badge_wishlist: "★ WISHLIST",
     combat_title: "⚔️ In Combat",
     combat_slots: "Live · {cnt}/6 slots",
@@ -264,11 +265,12 @@ const I18N = {
     menu_auto_hint: "Как начнётся первый зал — герой, союзники, скиллы и лавка подхватятся сами.",
     draft_detecting: "Союзники определяются...",
     draft_balanced: "⚖️ Баланс",
-    skill_maxed: "✓ Скиллы 4/4/4/3 на максимуме",
-    skill_talents: "Бери таланты / статы",
+    skill_maxed: "✓ Скиллы прокачаны",
+    skill_talents: "Атрибуты / +ур. примочки",
     skill_level_now: "⬆️ Прокачай: ",
     skill_next: "Дальше: ",
     skill_lvl_short: "ур. {lvl}",
+    skill_aug_tip: "Нажми, если выпала сильная примочка на этот скилл",
     badge_wishlist: "★ WISHLIST",
     combat_title: "⚔️ Идёт бой",
     combat_slots: "Live · {cnt}/6 слотов",
@@ -444,11 +446,12 @@ const I18N = {
     menu_auto_hint: "进入第一关后，英雄、队友、技能和商店将自动同步。",
     draft_detecting: "正在识别队友...",
     draft_balanced: "⚖️ 均衡",
-    skill_maxed: "✓ 技能 4/4/4/3 已满级",
-    skill_talents: "选择天赋 / 属性",
+    skill_maxed: "✓ 技能已满级",
+    skill_talents: "属性 / +等级强化",
     skill_level_now: "⬆️ 立即加点：",
     skill_next: "下一级：",
     skill_lvl_short: "{lvl}级",
+    skill_aug_tip: "若拿到该技能的强力强化，点击标记优先主升",
     badge_wishlist: "★ 心愿单",
     combat_title: "⚔️ 战斗中",
     combat_slots: "实时 · {cnt}/6 格",
@@ -624,11 +627,12 @@ const I18N = {
     menu_auto_hint: "進入第一關後，英雄、隊友、技能與商店將自動同步。",
     draft_detecting: "正在偵測隊友...",
     draft_balanced: "⚖️ 均衡",
-    skill_maxed: "✓ 技能 4/4/4/3 已滿級",
-    skill_talents: "選擇天賦 / 屬性",
+    skill_maxed: "✓ 技能已滿級",
+    skill_talents: "屬性 / +等級強化",
     skill_level_now: "⬆️ 立即點技：",
     skill_next: "下一級：",
     skill_lvl_short: "Lv.{lvl}",
+    skill_aug_tip: "若拿到該技能的強力強化，點擊標記優先主升",
     badge_wishlist: "★ 願望清單",
     combat_title: "⚔️ 戰鬥中",
     combat_slots: "即時 · {cnt}/6 格",
@@ -1386,23 +1390,58 @@ function renderDraftBarHtml() {
   `;
 }
 
+async function toggleSkillAugmentBoost(key) {
+  const k = String(key || "").toUpperCase();
+  if (!["Q", "W", "E", "R"].includes(k)) return;
+  const cur = Array.isArray(state.run?.skill_augment_boosts) ? [...state.run.skill_augment_boosts] : [];
+  const idx = cur.indexOf(k);
+  if (idx >= 0) cur.splice(idx, 1);
+  else cur.push(k);
+  await patchState({ skill_augment_boosts: cur });
+}
+window.toggleSkillAugmentBoost = toggleSkillAugmentBoost;
+
 function renderSkillCardHtml() {
   const sa = state.skillAdvice;
   if (!sa) return "";
 
+  const drivers = Array.isArray(sa.drivers) ? sa.drivers : [];
+  const driversHtml = drivers.length
+    ? `<div class="skill-drivers-row">${drivers.map((d) => `<span class="skill-driver-pill">${esc(d)}</span>`).join("")}</div>`
+    : "";
+  const orderBadge = sa.order_summary
+    ? `<span class="skill-order-pill">${esc(sa.order_summary)}</span>`
+    : "";
+  const manualBoosts = new Set(Array.isArray(state.run?.skill_augment_boosts) ? state.run.skill_augment_boosts : []);
+  const pips = (sa.abilities || [])
+    .map((a) => {
+      const isBoosted = !!a.boosted || manualBoosts.has(a.key);
+      const cls = [
+        "skill-pip-chip",
+        a.key === sa.next_key ? "next" : "",
+        isBoosted ? "boosted" : "",
+      ].filter(Boolean).join(" ");
+      return `<button type="button" class="${cls}" title="${esc(t("skill_aug_tip"))}" onclick="toggleSkillAugmentBoost('${esc(a.key)}')">${isBoosted ? "✨" : ""}${esc(a.key)}:${a.rank}/${a.max}</button>`;
+    })
+    .join("");
+
   if (sa.all_maxed) {
     return `
-      <div class="skill-card maxed">
-        <span>${esc(t("skill_maxed"))}</span>
-        <span class="badge badge-gold">${esc(t("skill_talents"))}</span>
+      <div class="skill-card maxed-full">
+        <div class="skill-main">
+          <div class="skill-title-row">
+            <span class="skill-title">${esc(t("skill_maxed"))}</span>
+            ${orderBadge || `<span class="badge badge-gold">${esc(t("skill_talents"))}</span>`}
+          </div>
+          ${sa.reason ? `<p class="skill-reason">${esc(sa.reason)}</p>` : ""}
+          <div class="skill-pips-row">${pips}</div>
+          ${driversHtml}
+        </div>
       </div>`;
   }
 
   const ab = sa.next_ability;
   if (!ab) return "";
-  const pips = (sa.abilities || [])
-    .map((a) => `<span class="skill-pip-chip ${a.key === sa.next_key ? "next" : ""}">${esc(a.key)}:${a.rank}/${a.max}</span>`)
-    .join("");
 
   return `
     <div class="skill-card ${sa.skill_point_ready ? "ready" : ""}">
@@ -1416,7 +1455,8 @@ function renderSkillCardHtml() {
           <span class="badge ${sa.skill_point_ready ? "badge-gold" : "badge-muted"}">${esc(t("skill_lvl_short", { lvl: sa.next_rank }))}</span>
         </div>
         <p class="skill-reason">${esc(sa.reason || "")}</p>
-        <div class="skill-pips-row">${pips}</div>
+        <div class="skill-pips-row">${pips}${orderBadge}</div>
+        ${driversHtml}
       </div>
     </div>
   `;

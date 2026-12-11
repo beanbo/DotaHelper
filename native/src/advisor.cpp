@@ -594,7 +594,7 @@ json AnalyzeDraft(const GameDatabase& db, const std::string& heroId, const std::
 
 json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const std::vector<int>& skillLevels,
                      const std::string& buildFocus, bool skillPointReady, Lang lang,
-                     const std::vector<std::string>& ownedSouvs) {
+                     const SkillContext& ctx) {
     const json* hero = db.FindHero(heroId);
     if (!hero || !hero->contains("abilities") || !(*hero)["abilities"].is_array() || (*hero)["abilities"].size() < 4)
         return nullptr;
@@ -603,16 +603,18 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
     for (int i = 0; i < 4 && i < (int)skillLevels.size(); i++) levels[i] = std::max(0, skillLevels[i]);
     int totalPts = levels[0] + levels[1] + levels[2] + levels[3];
 
+    static const char* kKeys[4] = {"Q", "W", "E", "R"};
     auto keyIdx = [](const std::string& k) -> int {
         if (k == "Q") return 0;
         if (k == "W") return 1;
         if (k == "E") return 2;
-        return 3;
+        if (k == "R") return 3;
+        return -1;
     };
 
-    std::vector<std::string> maxOrder = {"Q", "W", "E"};
+    std::vector<std::string> baseOrder = {"Q", "W", "E"};
     std::vector<std::string> onePtEarly = {"Q", "W", "E"};
-    json reasons = {
+    json baseReasons = {
         {"Q", Tr(lang, "Основная способность для зачистки волн", "Primary waveclear ability", "主力清波技能", "主力清波技能")},
         {"W", Tr(lang, "Усиливает темп и урон в PvE", "Boosts PvE tempo and damage", "提升 PvE 节奏与伤害", "提升 PvE 節奏與傷害")},
         {"E", Tr(lang, "Ключевая пассивка/поддержка на скейл", "Key scaling passive / utility", "核心成长被动/辅助技", "核心成長被動/輔助技")},
@@ -622,68 +624,420 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
         const auto& pl = db.rules["hero_skill_plans"][heroId];
         auto mo = JsonStrVec(pl, buildFocus.c_str());
         if (mo.empty()) mo = JsonStrVec(pl, "balanced");
-        if (!mo.empty()) maxOrder = mo;
+        if (mo.size() >= 3) baseOrder = mo;
         auto ope = JsonStrVec(pl, "one_point_early");
         if (!ope.empty()) onePtEarly = ope;
         json locR = PickRuleObj(pl, "reasons", lang);
-        if (!locR.empty()) reasons = locR;
+        if (!locR.empty()) baseReasons = locR;
     }
 
-    // Adapt skill order & level-1 ultimate unlocks from equipped souvenirs!
+    // Load per-hero skill functional tags & Valve Scepter/Shard mappings
+    std::unordered_set<std::string> skillTags[4];
+    std::vector<std::string> scepterSkills, shardSkills;
+    if (db.rules.contains("hero_skill_profiles") && db.rules["hero_skill_profiles"].contains(heroId)) {
+        const auto& hp = db.rules["hero_skill_profiles"][heroId];
+        if (hp.contains("tags") && hp["tags"].is_object()) {
+            for (int i = 0; i < 4; i++) {
+                if (hp["tags"].contains(kKeys[i]) && hp["tags"][kKeys[i]].is_array()) {
+                    for (const auto& t : hp["tags"][kKeys[i]])
+                        if (t.is_string()) skillTags[i].insert(t.get<std::string>());
+                }
+            }
+        }
+        scepterSkills = JsonStrVec(hp, "scepter_skills");
+        shardSkills = JsonStrVec(hp, "shard_skills");
+    }
+
+    // Multi-factor scoring for Q / W / E (+ dedicated reasons & drivers for Q/W/E/R)
+    int score[4] = {0, 0, 0, 0};
+    int baseRank[3] = {2, 2, 2};
+    for (size_t i = 0; i < baseOrder.size() && i < 3; i++) {
+        int idx = keyIdx(baseOrder[i]);
+        if (idx >= 0 && idx < 3) {
+            baseRank[idx] = (int)i;
+            score[idx] += (i == 0 ? 24 : (i == 1 ? 12 : 0));
+        }
+    }
+
+    struct DriverItem { int prio; std::string label; };
+    std::vector<DriverItem> rawDrivers;
+    std::vector<std::string> skillFactors[4];  // Ordered strongest-first factors per skill
+    auto addFactor = [&](int idx, const std::string& note) {
+        if (idx < 0 || idx > 3 || note.empty()) return;
+        if (std::find(skillFactors[idx].begin(), skillFactors[idx].end(), note) == skillFactors[idx].end())
+            skillFactors[idx].push_back(note);
+    };
+
+    // 1. Equipped Souvenirs (all 172 mapped: direct hero-specific, universal slot triggers, and mechanic tags!)
     bool ultAtLevel1 = false;
     bool ultMax4 = false;
     std::string ultSouvName;
-    if (!ownedSouvs.empty() && db.rules.contains("souvenir_skill_synergies") && db.rules["souvenir_skill_synergies"].is_object()) {
+    std::unordered_set<int> directSouvIdx;
+    if (!ctx.owned_souvenirs.empty() && db.rules.contains("souvenir_skill_synergies") &&
+        db.rules["souvenir_skill_synergies"].is_object()) {
         const auto& ssk = db.rules["souvenir_skill_synergies"];
-        for (const auto& sid : ownedSouvs) {
+        for (size_t si = 0; si < ctx.owned_souvenirs.size(); si++) {
+            const std::string& sid = ctx.owned_souvenirs[si];
             if (!ssk.contains(sid) || !ssk[sid].is_object()) continue;
             const auto& entry = ssk[sid];
+            const json* sObj = db.FindSouvenir(sid);
             std::string sNm = db.SouvenirName(sid, lang);
-            if (entry.value("ult_level_1", false)) {
+            bool isUniversal = entry.value("universal", false);
+
+            // Guard hero-specific focus_skill so a flex souvenir never applies another hero's slot letter
+            bool heroMatchesDirect = isUniversal;
+            if (!heroMatchesDirect && sObj && sObj->contains("heroes_primary") && (*sObj)["heroes_primary"].is_array()) {
+                const auto& hp = (*sObj)["heroes_primary"];
+                if (hp.empty()) heroMatchesDirect = true;
+                else {
+                    for (const auto& h : hp)
+                        if (h.is_string() && h.get<std::string>() == heroId) { heroMatchesDirect = true; break; }
+                }
+            } else if (!heroMatchesDirect) {
+                heroMatchesDirect = true;
+            }
+
+            if (heroMatchesDirect && entry.value("ult_level_1", false)) {
                 ultAtLevel1 = true;
                 if (ultSouvName.empty()) ultSouvName = sNm;
             }
-            if (entry.value("ult_max_4", false)) ultMax4 = true;
+            if (heroMatchesDirect && entry.value("ult_max_4", false)) ultMax4 = true;
+
+            int directHit = -1;
             std::string fsk = entry.value("focus_skill", "");
-            if (fsk == "Q" || fsk == "W" || fsk == "E") {
-                maxOrder.erase(std::remove(maxOrder.begin(), maxOrder.end(), fsk), maxOrder.end());
-                maxOrder.insert(maxOrder.begin(), fsk);
-                onePtEarly.erase(std::remove(onePtEarly.begin(), onePtEarly.end(), fsk), onePtEarly.end());
-                onePtEarly.insert(onePtEarly.begin(), fsk);
-                reasons[fsk] = std::string(Tr(lang, "✨ Приоритет под сувенир ", "✨ Top priority for souvenir ", "✨ 纪念品「", "✨ 紀念品「")) +
-                               sNm + Tr(lang, " — максим первой!", " — max this first!", "」核心技能——优先点满！", "」核心技能——優先點滿！");
-            } else if (fsk == "R") {
-                bool isU1 = entry.value("ult_level_1", false);
-                reasons["R"] = std::string(Tr(lang, "✨ Сувенир ", "✨ Souvenir ", "✨ 纪念品「", "✨ 紀念品「")) +
-                               sNm + (isU1
-                                          ? Tr(lang, " усиливает ульту (доступна с 1-го уровня!) — качай сразу!",
-                                               " supercharges your ultimate (available at Lv.1!) — level immediately!",
-                                               "」强化终极技能（1 级可学！）——立即升级！",
-                                               "」強化終極技能（1 級可學！）——立即升級！")
-                                          : Tr(lang, " усиливает ульту — бери при каждом доступном уровне!",
-                                               " supercharges your ultimate — level it whenever available!",
-                                               "」大幅强化终极技能——每次可点时立刻升级！",
-                                               "」大幅強化終極技能——每次可點時立刻升級！"));
+            if (heroMatchesDirect && !fsk.empty()) {
+                int idx = keyIdx(fsk);
+                if (idx >= 0 && idx < 3) {
+                    int w = entry.value("weight", 52) + (si == 0 ? 8 : 0);
+                    score[idx] += w;
+                    directHit = idx;
+                    directSouvIdx.insert(idx);
+                    addFactor(idx, std::string(Tr(lang, "🏺 сувенир ", "🏺 souvenir ", "🏺 纪念品「", "🏺 紀念品「")) + sNm +
+                                       Tr(lang, "", "", "」", "」"));
+                    rawDrivers.push_back({100 + w, std::string("🏺 ") + sNm + " → " + fsk});
+                } else if (idx == 3) {
+                    directHit = 3;
+                    directSouvIdx.insert(3);
+                    bool isU1 = entry.value("ult_level_1", false);
+                    addFactor(3, std::string(Tr(lang, "🏺 сувенир ", "🏺 souvenir ", "🏺 纪念品「", "🏺 紀念品「")) + sNm +
+                                     (isU1 ? Tr(lang, " (ульта с 1-го ур.!)", " (ult at Lv.1!)", "」（1 级可学大招！）", "」（1 級可學大招！）")
+                                           : Tr(lang, " усиливает ульту", " supercharges ult", "」强化大招", "」強化大招")));
+                    rawDrivers.push_back({108, std::string("🏺 ") + sNm + " → R"});
+                }
+            }
+            std::string sec = entry.value("secondary_skill", "");
+            if (heroMatchesDirect && !sec.empty()) {
+                int sidx = keyIdx(sec);
+                if (sidx >= 0 && sidx < 3 && sidx != directHit) {
+                    score[sidx] += 22;
+                    addFactor(sidx, std::string(Tr(lang, "🏺 синергия с ", "🏺 synergy with ", "🏺 联动 ", "🏺 聯動 ")) + sNm);
+                }
+            }
+
+            // Mechanic tag synergies (covers shared/universal souvenirs like Circlet, Keen Beacon, Katana, Hellchains, etc.)
+            auto stags = JsonStrVec(entry, "skill_tags");
+            if (!stags.empty()) {
+                int baseW = entry.value("weight", 26);
+                std::vector<std::string> hitKeys;
+                for (int k = 0; k < 3; k++) {
+                    if (k == directHit) continue;
+                    int matchCnt = 0;
+                    for (const auto& tg : stags) {
+                        if (skillTags[k].count(tg)) matchCnt++;
+                    }
+                    if (matchCnt > 0) {
+                        int bonus = (matchCnt >= (int)stags.size()) ? baseW : (baseW * 2) / 3;
+                        if (si == 0) bonus += 4;
+                        score[k] += bonus;
+                        hitKeys.push_back(kKeys[k]);
+                        addFactor(k, std::string(Tr(lang, "🏺 сувенир ", "🏺 souvenir ", "🏺 纪念品「", "🏺 紀念品「")) + sNm +
+                                         Tr(lang, "", "", "」", "」"));
+                    }
+                }
+                if (!hitKeys.empty() && directHit < 0) {
+                    std::string ks;
+                    for (size_t i = 0; i < hitKeys.size(); i++) { if (i) ks += "/"; ks += hitKeys[i]; }
+                    rawDrivers.push_back({72 + baseW, std::string("🏺 ") + sNm + " → " + ks});
+                }
             }
         }
-        if (ultAtLevel1 && !ultSouvName.empty() && reasons["R"].get<std::string>().find(ultSouvName) == std::string::npos) {
-            reasons["R"] = std::string(Tr(lang, "✨ ", "✨ ", "✨ ", "✨ ")) + ultSouvName +
-                           Tr(lang, " открывает ульту с 1-го уровня — бери сразу!",
-                              " unlocks your ultimate at Lv.1 — grab it immediately!",
-                              " 解锁 1 级大招——立刻升级！",
-                              " 解鎖 1 級大招——立刻升級！");
+        if (ultAtLevel1 && !ultSouvName.empty() && skillFactors[3].empty()) {
+            addFactor(3, std::string("🏺 ") + ultSouvName +
+                             Tr(lang, " открывает ульту с 1-го уровня", " unlocks ult at Lv.1", " 解锁 1 级大招", " 解鎖 1 級大招"));
+            rawDrivers.push_back({105, std::string("🏺 ") + ultSouvName + " → R (Lv.1)"});
         }
     }
 
-    static const char* kKeys[4] = {"Q", "W", "E", "R"};
+    // 2. Aghanim's Scepter & Aghanim's Shard (detected from HUD + inventory!)
+    bool hasScepter = ctx.has_scepter;
+    bool hasShard = ctx.has_shard;
+    for (const auto& iid : ctx.inventory) {
+        if (iid == "item_ultimate_scepter" || iid == "item_ultimate_scepter_2") hasScepter = true;
+        if (iid == "item_aghanims_shard") hasShard = true;
+    }
+    if (hasScepter && !scepterSkills.empty()) {
+        std::string ks;
+        for (size_t i = 0; i < scepterSkills.size(); i++) {
+            int idx = keyIdx(scepterSkills[i]);
+            if (idx < 0) continue;
+            if (!ks.empty()) ks += "/";
+            ks += kKeys[idx];
+            if (idx < 3) score[idx] += (i == 0 ? 34 : 22);
+            addFactor(idx, Tr(lang, "🔮 Aghanim's Scepter апает этот скилл", "🔮 upgraded by Aghanim's Scepter", "🔮 阿哈利姆神杖强化", "🔮 阿哈利姆神杖強化"));
+        }
+        if (!ks.empty()) rawDrivers.push_back({96, std::string("🔮 Scepter → ") + ks});
+    }
+    if (hasShard && !shardSkills.empty()) {
+        std::string ks;
+        for (size_t i = 0; i < shardSkills.size(); i++) {
+            int idx = keyIdx(shardSkills[i]);
+            if (idx < 0) continue;
+            if (!ks.empty()) ks += "/";
+            ks += kKeys[idx];
+            if (idx < 3) score[idx] += (i == 0 ? 26 : 16);
+            addFactor(idx, Tr(lang, "💎 Aghanim's Shard апает этот скилл", "💎 upgraded by Aghanim's Shard", "💎 阿哈利姆魔晶强化", "💎 阿哈利姆碎晶強化"));
+        }
+        if (!ks.empty()) rawDrivers.push_back({88, std::string("💎 Shard → ") + ks});
+    }
+
+    // 3. Equipped Items & Wishlist Build Direction
+    double invMagic = 0.0, invAttack = 0.0, invTankHeal = 0.0, invCdrAoe = 0.0;
+    std::vector<std::pair<int, std::string>> magicNames, attackNames, tankNames, cdrNames;
+    auto pushAxisItem = [&](std::vector<std::pair<int, std::string>>& vec, int w, const std::string& iid) {
+        std::string nm = db.ItemName(iid, lang);
+        for (const auto& p : vec) if (p.second == nm) return;
+        vec.push_back({w, nm});
+    };
+    if (db.rules.contains("item_build_axes") && db.rules["item_build_axes"].is_object()) {
+        const auto& axes = db.rules["item_build_axes"];
+        auto applyItems = [&](const std::vector<std::string>& items, double mult, bool recordNames) {
+            for (const auto& iid : items) {
+                if (!axes.contains(iid) || !axes[iid].is_object()) continue;
+                const auto& ax = axes[iid];
+                int wm = ax.value("magic", 0);
+                int wa = ax.value("attack", 0);
+                int wt = ax.value("tank_heal", 0);
+                int wc = ax.value("cdr_aoe", 0);
+                invMagic += wm * mult;
+                invAttack += wa * mult;
+                invTankHeal += wt * mult;
+                invCdrAoe += wc * mult;
+                if (recordNames) {
+                    if (wm >= 2) pushAxisItem(magicNames, wm, iid);
+                    if (wa >= 2) pushAxisItem(attackNames, wa, iid);
+                    if (wt >= 2) pushAxisItem(tankNames, wt, iid);
+                    if (wc >= 2) pushAxisItem(cdrNames, wc, iid);
+                }
+            }
+        };
+        applyItems(ctx.inventory, 1.0, true);
+        // Unowned explicit wishlist items give gentle forward alignment
+        std::unordered_set<std::string> invSet(ctx.inventory.begin(), ctx.inventory.end());
+        std::vector<std::string> unownedWish;
+        for (const auto& w : ctx.wishlist_items) if (!invSet.count(w)) unownedWish.push_back(w);
+        applyItems(unownedWish, 0.4, false);
+    }
+
+    auto top2Names = [](std::vector<std::pair<int, std::string>>& v) -> std::string {
+        std::sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+        std::string out;
+        for (size_t i = 0; i < v.size() && i < 2; i++) {
+            if (i) out += ", ";
+            out += v[i].second;
+        }
+        return out;
+    };
+
+    if (invMagic >= 2.0) {
+        int b = std::min(28, (int)std::lround(invMagic * 4.0));
+        for (int k = 0; k < 3; k++) {
+            if (skillTags[k].count("magic")) {
+                score[k] += b + (skillTags[k].count("aoe") ? 3 : 0);
+            }
+        }
+    }
+    if (invCdrAoe >= 2.0) {
+        int b = std::min(22, (int)std::lround(invCdrAoe * 4.0));
+        for (int k = 0; k < 3; k++) {
+            if (skillTags[k].count("cast_spam") || skillTags[k].count("aoe")) {
+                score[k] += b;
+            }
+        }
+    }
+    if (invAttack >= 2.0) {
+        int b = std::min(28, (int)std::lround(invAttack * 4.0));
+        for (int k = 0; k < 3; k++) {
+            if (skillTags[k].count("attack")) score[k] += b;
+        }
+    }
+    if (invTankHeal >= 3.0) {
+        int bh = std::min(22, (int)std::lround(invTankHeal * 3.0));
+        int bt = std::min(15, (int)std::lround(invTankHeal * 2.0));
+        for (int k = 0; k < 3; k++) {
+            if (skillTags[k].count("heal")) score[k] += bh;
+            else if (skillTags[k].count("tank")) score[k] += bt;
+        }
+    }
+
+    std::string buildStyle = "balanced";
+    if (invMagic >= invAttack + 1.5 && (invMagic >= 2.5 || invCdrAoe >= 3.0)) {
+        buildStyle = "magic";
+        std::string ex = !magicNames.empty() ? top2Names(magicNames) : top2Names(cdrNames);
+        std::string lbl = std::string(Tr(lang, "📦 Маг/КДР-айтемы", "📦 Spell/CDR items", "📦 法系/冷却装", "📦 法系/冷卻裝")) +
+                          (ex.empty() ? "" : (" (" + ex + ")"));
+        rawDrivers.push_back({76, lbl});
+        for (int k = 0; k < 3; k++) {
+            if (skillTags[k].count("magic") || skillTags[k].count("cast_spam")) addFactor(k, lbl);
+        }
+    } else if (invAttack >= invMagic + 1.5 && invAttack >= 2.5) {
+        buildStyle = "physical";
+        std::string ex = top2Names(attackNames);
+        std::string lbl = std::string(Tr(lang, "📦 Физ-айтемы", "📦 Right-click items", "📦 物理输出装", "📦 物理輸出裝")) +
+                          (ex.empty() ? "" : (" (" + ex + ")"));
+        rawDrivers.push_back({76, lbl});
+        for (int k = 0; k < 3; k++) {
+            if (skillTags[k].count("attack")) addFactor(k, lbl);
+        }
+    } else if (invCdrAoe >= 3.0) {
+        buildStyle = "magic";
+        std::string ex = top2Names(cdrNames);
+        std::string lbl = std::string(Tr(lang, "📦 КДР/АоЕ-айтемы", "📦 CDR/AoE items", "📦 冷却/范围装", "📦 冷卻/範圍裝")) +
+                          (ex.empty() ? "" : (" (" + ex + ")"));
+        rawDrivers.push_back({74, lbl});
+        for (int k = 0; k < 3; k++) {
+            if (skillTags[k].count("cast_spam") || skillTags[k].count("aoe")) addFactor(k, lbl);
+        }
+    } else if (invTankHeal >= 4.0) {
+        buildStyle = "tank";
+        std::string ex = top2Names(tankNames);
+        std::string lbl = std::string(Tr(lang, "📦 Танк/Хил-айтемы", "📦 Tank/Heal items", "📦 坦克/治疗装", "📦 坦克/治療裝")) +
+                          (ex.empty() ? "" : (" (" + ex + ")"));
+        rawDrivers.push_back({70, lbl});
+        for (int k = 0; k < 3; k++) {
+            if (skillTags[k].count("heal") || skillTags[k].count("tank")) addFactor(k, lbl);
+        }
+    }
+
+    // 4. Upgrades («Улучшения»): Strange Exchange 8x8 branches + Selected Build Type + Skill Augments!
+    int spNodes = 0, atkNodes = 0, survNodes = 0;
+    int spPower = 0, atkPower = 0;
+    for (const auto& nid : ctx.meta_unlocked) {
+        if (nid.rfind("meta_spells_", 0) == 0) {
+            spNodes++;
+            spPower += (nid == "meta_spells_8" ? 3 : (nid == "meta_spells_4" || nid == "meta_spells_6" ? 2 : 1));
+        } else if (nid.rfind("meta_attack_", 0) == 0) {
+            atkNodes++;
+            atkPower += (nid == "meta_attack_8" ? 3 : (nid == "meta_attack_4" ? 2 : 1));
+        } else if (nid.rfind("meta_survival_", 0) == 0) {
+            survNodes++;
+        }
+    }
+    if (spNodes >= 2 && spPower >= atkPower + 2) {
+        int b = std::min(18, (spPower - atkPower) * 2 + 4);
+        std::string lbl = std::string(Tr(lang, "⚙️ Улучшения: Заклинания ", "⚙️ Upgrades: Spells ", "⚙️ 强化树：法术 ", "⚙️ 強化樹：法術 ")) +
+                          std::to_string(spNodes) + "/8";
+        rawDrivers.push_back({64, lbl});
+        for (int k = 0; k < 3; k++) {
+            if (skillTags[k].count("magic") || skillTags[k].count("cast_spam")) {
+                score[k] += b;
+                addFactor(k, lbl);
+            }
+        }
+        if (buildStyle == "balanced") buildStyle = "magic";
+    } else if (atkNodes >= 2 && atkPower >= spPower + 2) {
+        int b = std::min(18, (atkPower - spPower) * 2 + 4);
+        std::string lbl = std::string(Tr(lang, "⚙️ Улучшения: Атака ", "⚙️ Upgrades: Attack ", "⚙️ 强化树：攻击 ", "⚙️ 強化樹：攻擊 ")) +
+                          std::to_string(atkNodes) + "/8";
+        rawDrivers.push_back({64, lbl});
+        for (int k = 0; k < 3; k++) {
+            if (skillTags[k].count("attack")) {
+                score[k] += b;
+                addFactor(k, lbl);
+            }
+        }
+        if (buildStyle == "balanced") buildStyle = "physical";
+    }
+    if (survNodes >= 4) {
+        for (int k = 0; k < 3; k++) {
+            if (skillTags[k].count("tank") || skillTags[k].count("heal")) score[k] += 8;
+        }
+    }
+
+    // Explicit build type override from Cogs/Upgrades tab
+    if (!ctx.meta_build_type.empty() && ctx.meta_build_type != "auto" && ctx.meta_build_type != "hybrid") {
+        if (ctx.meta_build_type == "magic") {
+            for (int k = 0; k < 3; k++) if (skillTags[k].count("magic") || skillTags[k].count("cast_spam")) score[k] += 14;
+            buildStyle = "magic";
+        } else if (ctx.meta_build_type == "physical") {
+            for (int k = 0; k < 3; k++) if (skillTags[k].count("attack")) score[k] += 14;
+            buildStyle = "physical";
+        } else if (ctx.meta_build_type == "tank") {
+            for (int k = 0; k < 3; k++) if (skillTags[k].count("tank") || skillTags[k].count("heal")) score[k] += 14;
+            buildStyle = "tank";
+        } else if (ctx.meta_build_type == "support") {
+            for (int k = 0; k < 3; k++) if (skillTags[k].count("heal") || skillTags[k].count("ally_buff")) score[k] += 16;
+            buildStyle = "support";
+        }
+    }
+
+    // Skill-specific Augment boosts (user 1-tap pins + auto-detected +level pips on HUD!)
+    std::vector<std::string> boostedClean;
+    std::unordered_set<int> boostedIdx;
+    auto registerBoost = [&](int idx, bool fromHudLvl) {
+        if (idx < 0 || idx > 3 || boostedIdx.count(idx)) return;
+        boostedIdx.insert(idx);
+        boostedClean.push_back(kKeys[idx]);
+        if (idx < 3) score[idx] += 40;
+        std::string fNote = fromHudLvl
+                                ? Tr(lang, "✨ Примочка +уровень скилла", "✨ +Level Skill Augment", "✨ 技能等级强化", "✨ 技能等級強化")
+                                : Tr(lang, "✨ Отмечена примочка на этот скилл", "✨ Pinned Skill Augment", "✨ 已标记技能强化", "✨ 已標記技能強化");
+        addFactor(idx, fNote);
+        rawDrivers.push_back({115, std::string(Tr(lang, "✨ Примочка → ", "✨ Augment → ", "✨ 强化 → ", "✨ 強化 → ")) + kKeys[idx]});
+    };
+    for (const auto& rawK : ctx.skill_augment_boosts) {
+        std::string u = rawK;
+        for (char& c : u) c = (char)std::toupper((unsigned char)c);
+        registerBoost(keyIdx(u), false);
+    }
+    for (int i = 0; i < 3; i++) {
+        if (levels[i] > 4) registerBoost(i, true);
+    }
+    if (levels[3] > 3 && !ultMax4) registerBoost(3, true);
+
+    // Sort Q / W / E by final composite score (stable tie-break by hero base plan)
+    std::vector<int> orderIdx = {0, 1, 2};
+    std::sort(orderIdx.begin(), orderIdx.end(), [&](int a, int b) {
+        if (score[a] != score[b]) return score[a] > score[b];
+        return baseRank[a] < baseRank[b];
+    });
+    std::vector<std::string> maxOrder = {kKeys[orderIdx[0]], kKeys[orderIdx[1]], kKeys[orderIdx[2]]};
+
+    // Adapt early value points: strongly boosted #1 skill ALWAYS opens at Level 1!
+    bool strongTopFocus = (score[orderIdx[0]] >= score[orderIdx[1]] + 22) ||
+                          directSouvIdx.count(orderIdx[0]) > 0 || boostedIdx.count(orderIdx[0]) > 0;
+    if (strongTopFocus) {
+        onePtEarly.erase(std::remove(onePtEarly.begin(), onePtEarly.end(), maxOrder[0]), onePtEarly.end());
+        onePtEarly.insert(onePtEarly.begin(), maxOrder[0]);
+    }
+
+    // Deduplicate & sort driver badges (top 5 most impactful)
+    std::sort(rawDrivers.begin(), rawDrivers.end(), [](const DriverItem& a, const DriverItem& b) { return a.prio > b.prio; });
+    json driversJson = json::array();
+    std::unordered_set<std::string> seenDrv;
+    for (const auto& d : rawDrivers) {
+        if (driversJson.size() >= 5) break;
+        if (seenDrv.insert(d.label).second) driversJson.push_back(d.label);
+    }
+
     json abStatus = json::array();
     bool allMaxed = true;
     for (int i = 0; i < 4; i++) {
         const auto& ab = (*hero)["abilities"][i];
-        int mx = ab.value("max_level", i == 3 ? 3 : 4);
-        if (i == 3 && ultMax4) mx = std::max(mx, 4);
+        int baseMx = ab.value("max_level", i == 3 ? 3 : 4);
+        if (i == 3 && ultMax4) baseMx = std::max(baseMx, 4);
+        int mx = std::max(baseMx, levels[i]);
         int rk = std::min(mx, levels[i]);
-        if (rk < mx) allMaxed = false;
+        if (rk < baseMx) allMaxed = false;
         std::string abNm = PickLoc(ab, "name", lang, ab.value("id", ""));
         abStatus.push_back({
             {"id", ab.value("id", "")},
@@ -693,45 +1047,62 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
             {"cdn_image", ab.contains("cdn_image") ? ab["cdn_image"] : json(nullptr)},
             {"rank", rk},
             {"max", mx},
+            {"boosted", boostedIdx.count(i) > 0},
         });
     }
 
-    std::string orderSum = "R > " + maxOrder[0] + " > " + maxOrder[std::min<size_t>(1, maxOrder.size() - 1)] +
-                           " > " + maxOrder[std::min<size_t>(2, maxOrder.size() - 1)];
+    std::string orderSum = "R > " + maxOrder[0] + " > " + maxOrder[1] + " > " + maxOrder[2];
+    std::string topSkillName = abStatus[orderIdx[0]].value("name", maxOrder[0]);
+
     if (allMaxed) {
+        std::string maxReason = std::string(Tr(lang,
+                                               "Все 4 способности на максимуме! Дальше качаются атрибуты; лови примочки «+уровень / КД» на ",
+                                               "All 4 abilities maxed! Further levels grant stats; hunt +Level / CDR augments for ",
+                                               "4 个核心技能已满级！后续升级自动加属性，优先给 ",
+                                               "4 個核心技能已滿級！後續升級自動加屬性，優先給 ")) +
+                                topSkillName + " (" + orderSum + ")" +
+                                Tr(lang, ".", ".", " 叠「+等级 / 冷却」强化。", " 疊「+等級 / 冷卻」強化。");
         return {
             {"all_maxed", true}, {"skill_point_ready", skillPointReady}, {"next_key", nullptr},
             {"next_ability", nullptr},
-            {"reason", Tr(lang,
-                          "Все 4 основные способности уже на максимуме — бери таланты или плюсы к статам.",
-                          "All 4 core abilities are maxed — pick talents or attribute bonuses.",
-                          "4 个核心技能已全部满级——选择天赋或全属性加成。",
-                          "4 個核心技能已全部滿級——選擇天賦或全屬性加成。")},
-            {"order_summary", orderSum}, {"abilities", abStatus}, {"hero_level_est", std::max(15, totalPts)},
+            {"reason", maxReason},
+            {"order_summary", orderSum},
+            {"drivers", driversJson},
+            {"boosted_skills", boostedClean},
+            {"has_scepter", hasScepter},
+            {"has_shard", hasShard},
+            {"build_style", buildStyle},
+            {"abilities", abStatus},
+            {"hero_level_est", std::max(15, totalPts)},
         };
     }
 
     int nextLvl = totalPts + 1;
     int rRank = abStatus[3]["rank"].get<int>();
-    int rMax = abStatus[3]["max"].get<int>();
+    int rBaseMax = ultMax4 ? 4 : 3;
     bool rAllowed = ultAtLevel1
                         ? ((rRank == 0) || (rRank == 1 && nextLvl >= 6) || (rRank == 2 && nextLvl >= 12) || (rRank == 3 && nextLvl >= 15))
                         : ((rRank == 0 && nextLvl >= 6) || (rRank == 1 && nextLvl >= 12) || (rRank == 2 && nextLvl >= 15));
     int basicCap = std::min(4, (nextLvl + 1) / 2);
 
     std::string chosenKey;
-    if (rAllowed && rRank < rMax) {
+    if (rAllowed && rRank < rBaseMax) {
         chosenKey = "R";
     } else {
-        if (nextLvl <= 4) {
+        // When #1 skill is heavily supercharged by a souvenir/augment/Scepter, rush rank 2 at Lv.3 right after taking #2 at Lv.2!
+        bool rushTopAt3 = (nextLvl == 3) && strongTopFocus &&
+                          abStatus[orderIdx[0]]["rank"].get<int>() == 1 &&
+                          abStatus[orderIdx[1]]["rank"].get<int>() >= 1;
+        if (!rushTopAt3 && nextLvl <= 4) {
             for (const auto& k : onePtEarly) {
-                if (abStatus[keyIdx(k)]["rank"].get<int>() == 0) { chosenKey = k; break; }
+                int idx = keyIdx(k);
+                if (idx >= 0 && abStatus[idx]["rank"].get<int>() == 0) { chosenKey = k; break; }
             }
         }
         if (chosenKey.empty()) {
             for (const auto& k : maxOrder) {
                 int idx = keyIdx(k);
-                if (abStatus[idx]["rank"].get<int>() < std::min(abStatus[idx]["max"].get<int>(), basicCap)) {
+                if (idx >= 0 && abStatus[idx]["rank"].get<int>() < std::min(4, basicCap)) {
                     chosenKey = k; break;
                 }
             }
@@ -739,16 +1110,38 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
         if (chosenKey.empty()) {
             for (const auto& k : maxOrder) {
                 int idx = keyIdx(k);
-                if (abStatus[idx]["rank"].get<int>() < abStatus[idx]["max"].get<int>()) { chosenKey = k; break; }
+                if (idx >= 0 && abStatus[idx]["rank"].get<int>() < 4) { chosenKey = k; break; }
             }
-            if (chosenKey.empty() && rRank < rMax) chosenKey = "R";
+            if (chosenKey.empty() && rRank < rBaseMax) chosenKey = "R";
         }
     }
 
     int ci = chosenKey.empty() ? 0 : keyIdx(chosenKey);
+    if (ci < 0 || ci > 3) ci = 0;
     const json& chosenAb = abStatus[ci];
     std::string ck = chosenAb["key"].get<std::string>();
     int nextRank = std::min(chosenAb["max"].get<int>(), chosenAb["rank"].get<int>() + 1);
+
+    // Compose rich, transparent explanation combining active build drivers + hero skill role
+    std::string baseWhy = baseReasons.value(ck, std::string(Tr(lang, "Лучший прирост силы на текущем уровне.",
+                                                               "Strongest power spike at your current level.",
+                                                               "当前等级收益最高的技能。",
+                                                               "目前等級收益最高的技能。")));
+    std::string finalWhy = baseWhy;
+    if (!skillFactors[ci].empty()) {
+        std::string sep = (lang == Lang::ZhCn || lang == Lang::ZhTw) ? " + " : " + ";
+        std::string fStr;
+        for (size_t i = 0; i < skillFactors[ci].size() && i < 2; i++) {
+            if (i) fStr += sep;
+            fStr += skillFactors[ci][i];
+        }
+        if (ci == orderIdx[0] && score[ci] >= 55) {
+            finalWhy = std::string(Tr(lang, "Приоритет #1 (", "Top priority (", "首选主升（", "首選主升（")) +
+                       fStr + Tr(lang, ") — ", ") — ", "）——", "）——") + baseWhy;
+        } else {
+            finalWhy = fStr + Tr(lang, " — ", " — ", "——", "——") + baseWhy;
+        }
+    }
 
     return {
         {"all_maxed", false},
@@ -756,8 +1149,13 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
         {"next_key", ck},
         {"next_rank", nextRank},
         {"next_ability", chosenAb},
-        {"reason", reasons.value(ck, std::string(Tr(lang, "Лучший прирост силы на текущем уровне.", "Strongest power spike at your current level.", "当前等级收益最高的技能。", "目前等級收益最高的技能。")))},
+        {"reason", finalWhy},
         {"order_summary", orderSum},
+        {"drivers", driversJson},
+        {"boosted_skills", boostedClean},
+        {"has_scepter", hasScepter},
+        {"has_shard", hasShard},
+        {"build_style", buildStyle},
         {"abilities", abStatus},
         {"hero_level_est", std::max(1, totalPts + (skillPointReady ? 1 : 0))},
     };
@@ -767,7 +1165,8 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
 
 json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const json& runState,
                       const std::string& scanId, const std::string& captureSource,
-                      int capW, int capH, bool hasSavedImage, Lang lang) {
+                      int capW, int capH, bool hasSavedImage, Lang lang,
+                      const std::vector<std::string>& metaUnlocked, const std::string& metaBuildType) {
     std::string heroId = !det.hero_id.empty() ? det.hero_id : runState.value("hero_id", "");
     std::vector<std::string> inventory = !det.inventory_ids.empty() ? det.inventory_ids : JsonStrVec(runState, "inventory");
     std::vector<std::string> ownedSouvs = JsonStrVec(runState, "owned_souvenirs");
@@ -813,7 +1212,33 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
     json wishPlan = db.ComputeWishlistPlan(wishlistItems, inventory, heroId, lang);
     json wishWatch = wishPlan.value("watch_map", json::object());
 
-    json skillAdvice = AdviseNextSkill(db, heroId, det.skill_levels, buildFocus, det.skill_point_ready, lang, ownedSouvs);
+    // Merge skill levels & HUD Aghs/Shard with runState fallback so modals/cutscenes never wipe skill progress!
+    std::vector<int> mergedSkillLevels = det.skill_levels;
+    if (mergedSkillLevels.size() < 4 && runState.contains("skill_levels") && runState["skill_levels"].is_array()) {
+        mergedSkillLevels.clear();
+        for (const auto& x : runState["skill_levels"])
+            if (x.is_number_integer()) mergedSkillLevels.push_back(x.get<int>());
+    }
+    bool mergedSkillReady = det.skill_levels.size() >= 4 ? det.skill_point_ready : runState.value("skill_point_ready", false);
+    bool hasScepter = !det.hero_id.empty() ? det.has_scepter : runState.value("has_scepter", false);
+    bool hasShard = !det.hero_id.empty() ? det.has_shard : runState.value("has_shard", false);
+    for (const auto& iid : inventory) {
+        if (iid == "item_ultimate_scepter" || iid == "item_ultimate_scepter_2") hasScepter = true;
+        if (iid == "item_aghanims_shard") hasShard = true;
+    }
+
+    SkillContext skCtx;
+    skCtx.owned_souvenirs = ownedSouvs;
+    skCtx.inventory = inventory;
+    skCtx.target_build_ids = targetIds;
+    skCtx.wishlist_items = wishlistItems;
+    skCtx.has_scepter = hasScepter;
+    skCtx.has_shard = hasShard;
+    skCtx.meta_unlocked = metaUnlocked;
+    skCtx.meta_build_type = metaBuildType;
+    skCtx.skill_augment_boosts = JsonStrVec(runState, "skill_augment_boosts");
+
+    json skillAdvice = AdviseNextSkill(db, heroId, mergedSkillLevels, buildFocus, mergedSkillReady, lang, skCtx);
     const json* hero = db.FindHero(heroId);
     std::string heroName = hero ? PickLoc(*hero, "name", lang, heroId) : Tr(lang, "Герой", "Hero", "英雄", "英雄");
 
@@ -830,9 +1255,9 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         for (size_t i = 0; i < targetBuild.size() && i < 3; i++) antNames.push_back(targetBuild[i].value("name", ""));
     }
     std::string aghsHint;
-    if (globalSouvCtx.wants_shard) {
+    if (globalSouvCtx.wants_shard && !hasShard) {
         aghsHint = Tr(lang, " + 💎 Шард (0 слотов!)", " + 💎 Shard (0 slots!)", " + 💎 魔晶（不占格子！）", " + 💎 碎晶（不佔格子！）");
-    } else if (globalSouvCtx.wants_aghs || IsAghsSTierHero(db, heroId)) {
+    } else if ((globalSouvCtx.wants_aghs || IsAghsSTierHero(db, heroId)) && !hasScepter) {
         aghsHint = Tr(lang, " + 🔮 Аганим", " + 🔮 Aghs", " + 🔮 A杖", " + 🔮 A杖");
     }
     std::string longTermPlan = draftAnalysis.value("focus_badge", "") + ": " + JoinComma(antNames) + aghsHint + ". " +
@@ -2434,6 +2859,8 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         {"detected_souvenir_ids", ownedSouvs},
         {"detected_skill_levels", det.skill_levels},
         {"skill_point_ready", det.skill_point_ready},
+        {"detected_has_scepter", hasScepter},
+        {"detected_has_shard", hasShard},
         {"draft_analysis", draftAnalysis},
         {"skill_advice", skillAdvice},
         {"headline", headline},

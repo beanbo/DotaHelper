@@ -250,7 +250,8 @@ uint64_t ComputeFrameHash(const RgbaImage& img) {
 }
 
 void ReadSkillPips(const RgbaImage& img, std::vector<int>& levels, bool& ready) {
-    static const int kSlots[4][3] = {{459, 502, 4}, {509, 552, 4}, {559, 602, 4}, {609, 650, 3}};
+    // Allow up to 6 pips on Q/W/E (+1/+2 ability level item augments) and up to 5 pips on R (ult_max_4 souvenirs + level augments).
+    static const int kSlots[4][3] = {{459, 502, 6}, {509, 552, 6}, {559, 602, 6}, {609, 650, 5}};
     levels.clear();
     int sumLvl = 0;
     for (int s = 0; s < 4; s++) {
@@ -285,7 +286,32 @@ void ReadSkillPips(const RgbaImage& img, std::vector<int>& levels, bool& ready) 
             if (H >= 16 && H <= 34 && S > 140 && V > 175) goldUpPx++;
         }
     }
-    ready = (goldUpPx >= 95 && sumLvl < 15);
+    ready = (goldUpPx >= 95 && sumLvl < 18);
+}
+
+void DetectHudAghs(const RgbaImage& img, bool& hasScepter, bool& hasShard) {
+    hasScepter = false;
+    hasShard = false;
+    if (img.w < 685 || img.h < 746) return;
+    int scepBlue = 0, shardBlue = 0;
+    for (int y = 688; y < 720; y++) {
+        const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+        for (int x = 654; x < 682; x++) {
+            int H, S, V;
+            BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+            if (H >= 90 && H <= 122 && S >= 115 && V >= 115) scepBlue++;
+        }
+    }
+    for (int y = 720; y < 744; y++) {
+        const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+        for (int x = 654; x < 682; x++) {
+            int H, S, V;
+            BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+            if (H >= 90 && H <= 122 && S >= 115 && V >= 115) shardBlue++;
+        }
+    }
+    hasScepter = (scepBlue >= 120);
+    hasShard = (shardBlue >= 75);
 }
 
 bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, int minDigitX, const std::vector<float>& atlas,
@@ -1015,6 +1041,11 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
 
     if (!det.hero_id.empty()) {
         ReadSkillPips(img, det.skill_levels, det.skill_point_ready);
+        DetectHudAghs(img, det.has_scepter, det.has_shard);
+        for (const auto& iid : det.inventory_ids) {
+            if (iid == "item_ultimate_scepter" || iid == "item_ultimate_scepter_2") det.has_scepter = true;
+            if (iid == "item_aghanims_shard") det.has_shard = true;
+        }
         det.lives = DetectHudLives(img);
     }
 

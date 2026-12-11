@@ -1451,6 +1451,9 @@ json RunStateStore::DefaultState() {
         {"lives", nullptr},
         {"skill_levels", json::array()},
         {"skill_point_ready", false},
+        {"has_scepter", false},
+        {"has_shard", false},
+        {"skill_augment_boosts", json::array()},
         {"draft_analysis", json::object()},
         {"skill_advice", nullptr},
         {"stage", ""},
@@ -1563,6 +1566,9 @@ json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, b
         state_["inventory"] = json::array();
         state_["owned_souvenirs"] = json::array();
         state_["skill_levels"] = json::array();
+        state_["has_scepter"] = false;
+        state_["has_shard"] = false;
+        state_["skill_augment_boosts"] = json::array();
         state_["target_build"] = json::array();
         state_["banned_items"] = json::array();
         state_["wishlist_items"] = json::array();
@@ -1620,6 +1626,12 @@ json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, b
         }
         if (sr.contains("skill_point_ready") && sr["skill_point_ready"].is_boolean())
             state_["skill_point_ready"] = sr["skill_point_ready"];
+        if (!detHero.empty()) {
+            if (sr.contains("detected_has_scepter") && sr["detected_has_scepter"].is_boolean())
+                state_["has_scepter"] = sr["detected_has_scepter"];
+            if (sr.contains("detected_has_shard") && sr["detected_has_shard"].is_boolean())
+                state_["has_shard"] = sr["detected_has_shard"];
+        }
     }
 
     if (sr.contains("draft_analysis") && sr["draft_analysis"].is_object() && !sr["draft_analysis"].empty())

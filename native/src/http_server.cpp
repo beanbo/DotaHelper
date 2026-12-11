@@ -319,6 +319,7 @@ json AppCore::SetMetaUnlocked(const std::vector<std::string>& ids) {
     std::string liveHero = run_store_.Snapshot().value("hero_id", "");
     auto payload = meta_store_.BuildMetaTreePayload(db_, GetLang(), liveHero);
     BroadcastWs("meta_updated", payload);
+    if (!liveHero.empty()) BroadcastWs("state_updated", StateEnvelope());
     NotifyUi();
     return payload;
 }
@@ -329,6 +330,7 @@ json AppCore::SetMetaProfile(const std::string& heroId, const std::string& build
     std::string liveHero = run_store_.Snapshot().value("hero_id", "");
     auto payload = meta_store_.BuildMetaTreePayload(db_, GetLang(), liveHero);
     BroadcastWs("meta_updated", payload);
+    if (!liveHero.empty()) BroadcastWs("state_updated", StateEnvelope());
     NotifyUi();
     return payload;
 }
@@ -510,13 +512,26 @@ json AppCore::StateEnvelope() const {
                            {"cdn_image", (s && s->contains("cdn_image")) ? (*s)["cdn_image"] : json(nullptr)}});
     }
 
-    std::vector<std::string> ownedSouvs;
+    std::vector<std::string> ownedSouvs, augBoosts;
     for (const auto& sv : st.value("owned_souvenirs", json::array())) {
         if (sv.is_string()) ownedSouvs.push_back(sv.get<std::string>());
     }
+    for (const auto& ab : st.value("skill_augment_boosts", json::array())) {
+        if (ab.is_string()) augBoosts.push_back(ab.get<std::string>());
+    }
     json draftInfo = AnalyzeDraft(db_, heroId, allies, lang);
+    SkillContext skCtx;
+    skCtx.owned_souvenirs = ownedSouvs;
+    skCtx.inventory = inv;
+    skCtx.target_build_ids = tbIds;
+    skCtx.wishlist_items = wl;
+    skCtx.has_scepter = st.value("has_scepter", false);
+    skCtx.has_shard = st.value("has_shard", false);
+    skCtx.meta_unlocked = meta_store_.GetUnlocked();
+    skCtx.meta_build_type = meta_store_.GetSelectedBuildType();
+    skCtx.skill_augment_boosts = augBoosts;
     json skillInfo = AdviseNextSkill(db_, heroId, skills, draftInfo.value("build_focus", "balanced"),
-                                     st.value("skill_point_ready", false), lang, ownedSouvs);
+                                     st.value("skill_point_ready", false), lang, skCtx);
 
     bool hasFrame = false;
     bool exUnspent = false;
@@ -558,7 +573,8 @@ std::string AppCore::ModalSignature(const LocalDetection& det) const {
 
 std::string AppCore::FullSignature(const std::string& status, const LocalDetection& det) const {
     std::ostringstream ss;
-    ss << status << "|" << det.hero_id << "|" << det.gold << "|" << det.lives << "|" << det.skill_point_ready << "|";
+    ss << status << "|" << det.hero_id << "|" << det.gold << "|" << det.lives << "|" << det.skill_point_ready
+       << "|" << det.has_scepter << ":" << det.has_shard << "|";
     for (const auto& a : det.ally_ids) ss << a << ",";
     ss << "|";
     for (const auto& i : det.inventory_ids) ss << i << ",";
@@ -717,7 +733,8 @@ void AppCore::RunLiveTick() {
         if (enteringFreshMatch) {
             st = run_store_.ResetRun(false);
         }
-        auto res = BuildLocalAdvice(det, db_, st, "live" + std::to_string(tickNo), "dota2_live", 1280, 788, false, set.LangEnum());
+        auto res = BuildLocalAdvice(det, db_, st, "live" + std::to_string(tickNo), "dota2_live", 1280, 788, false, set.LangEnum(),
+                                    meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
         run_store_.RecordScan(res, set.auto_sync_inventory, true, preserveAi, enteringFreshMatch);
     }
 
@@ -786,10 +803,12 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
                     BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
                     return nullptr;
                 }
-                res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang);
+                res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang,
+                                       meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
             }
         } else {
-            res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang);
+            res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang,
+                                   meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
         }
 
         if (!det.strange_exchange_detected) {
@@ -842,7 +861,8 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
         SetMetaUnlocked(det.detected_unlocked_nodes);
     }
     auto st = run_store_.Snapshot();
-    auto preview = BuildLocalAdvice(det, db_, st, scanId, "dota2_live", img.w, img.h, false, lang);
+    auto preview = BuildLocalAdvice(det, db_, st, scanId, "dota2_live", img.w, img.h, false, lang,
+                                    meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
     std::string ctxNote = userNote;
     if (!ctxNote.empty()) ctxNote += "\n";
     ctxNote += std::string(Tr(lang, "Текущий локальный алгоритм советует: ", "Current local heuristic recommends: ", "当前本地引擎建议：", "目前本地引擎建議：")) + preview.value("headline", "");
@@ -1142,7 +1162,8 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
                 st["target_build"] = json::array();
                 LocalDetection emptyDet;
                 emptyDet.screen_type = "unknown";
-                auto adv = BuildLocalAdvice(emptyDet, db_, st, "", "manual", 0, 0, false, GetLang());
+                auto adv = BuildLocalAdvice(emptyDet, db_, st, "", "manual", 0, 0, false, GetLang(),
+                                            meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
                 if (adv.contains("target_build") && adv["target_build"].is_array() && !adv["target_build"].empty()) {
                     run_store_.Update({{"target_build", adv["target_build"]}});
                 }

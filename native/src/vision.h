@@ -60,6 +60,8 @@ struct LocalDetection {
     std::vector<std::string> owned_souvenir_ids;
     std::vector<int> skill_levels;  // [Q, W, E, R]
     bool skill_point_ready = false;
+    bool has_scepter = false;
+    bool has_shard = false;
     std::vector<DetectedShopColumn> shop_columns;
     std::string shop_lto_id;
     std::string shop_lto_kind;  // item | souvenir

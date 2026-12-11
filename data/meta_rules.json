@@ -3020,14 +3020,14 @@
   "hero_skill_plans": {
     "legion_commander": {
       "tank": [
-        "Q",
         "W",
+        "Q",
         "E"
       ],
       "dps": [
         "Q",
-        "W",
-        "E"
+        "E",
+        "W"
       ],
       "balanced": [
         "Q",
@@ -3072,8 +3072,8 @@
       ],
       "dps": [
         "E",
-        "Q",
-        "W"
+        "W",
+        "Q"
       ],
       "balanced": [
         "E",
@@ -3112,8 +3112,8 @@
     "lina": {
       "tank": [
         "Q",
-        "E",
-        "W"
+        "W",
+        "E"
       ],
       "dps": [
         "Q",
@@ -3158,13 +3158,13 @@
     "sniper": {
       "tank": [
         "Q",
-        "W",
-        "E"
+        "E",
+        "W"
       ],
       "dps": [
         "W",
-        "Q",
-        "E"
+        "E",
+        "Q"
       ],
       "balanced": [
         "Q",
@@ -3249,9 +3249,9 @@
     },
     "mars": {
       "tank": [
+        "E",
         "W",
-        "Q",
-        "E"
+        "Q"
       ],
       "dps": [
         "W",
@@ -3342,8 +3342,8 @@
     "ursa": {
       "tank": [
         "E",
-        "W",
-        "Q"
+        "Q",
+        "W"
       ],
       "dps": [
         "E",
@@ -3433,8 +3433,8 @@
     },
     "gyrocopter": {
       "tank": [
-        "E",
         "Q",
+        "E",
         "W"
       ],
       "dps": [
@@ -3479,8 +3479,8 @@
     "hoodwink": {
       "tank": [
         "Q",
-        "W",
-        "E"
+        "E",
+        "W"
       ],
       "dps": [
         "Q",
@@ -3524,9 +3524,9 @@
     },
     "snapfire": {
       "tank": [
+        "W",
         "Q",
-        "E",
-        "W"
+        "E"
       ],
       "dps": [
         "E",
@@ -3753,9 +3753,9 @@
     },
     "muerta": {
       "tank": [
-        "E",
         "Q",
-        "W"
+        "W",
+        "E"
       ],
       "dps": [
         "E",
@@ -3846,8 +3846,8 @@
     "marci": {
       "tank": [
         "E",
-        "W",
-        "Q"
+        "Q",
+        "W"
       ],
       "dps": [
         "E",
@@ -3891,9 +3891,9 @@
     },
     "spirit_breaker": {
       "tank": [
+        "W",
         "E",
-        "Q",
-        "W"
+        "Q"
       ],
       "dps": [
         "E",
@@ -3983,9 +3983,9 @@
     },
     "kez": {
       "tank": [
+        "W",
         "Q",
-        "E",
-        "W"
+        "E"
       ],
       "dps": [
         "Q",
@@ -4029,9 +4029,9 @@
     },
     "invoker": {
       "tank": [
+        "Q",
         "E",
-        "W",
-        "Q"
+        "W"
       ],
       "dps": [
         "E",
@@ -4172,8 +4172,8 @@
         "W"
       ],
       "dps": [
-        "Q",
         "E",
+        "Q",
         "W"
       ],
       "balanced": [
@@ -4213,9 +4213,9 @@
     },
     "techies": {
       "tank": [
+        "W",
         "Q",
-        "E",
-        "W"
+        "E"
       ],
       "dps": [
         "Q",
@@ -4265,8 +4265,8 @@
       ],
       "dps": [
         "E",
-        "W",
-        "Q"
+        "Q",
+        "W"
       ],
       "balanced": [
         "W",
@@ -4397,8 +4397,8 @@
     },
     "dawnbreaker": {
       "tank": [
-        "Q",
         "E",
+        "Q",
         "W"
       ],
       "dps": [
@@ -6003,9 +6003,29 @@
     "item_dark_carnival_relic_adepts_talon": {
       "focus_skill": "E"
     },
+    "item_dark_carnival_relic_admirals_cutlass": {
+      "focus_skill": "Q",
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 40
+    },
     "item_dark_carnival_relic_aether_echoes": {
       "focus_skill": "Q",
       "ult_level_1": true
+    },
+    "item_dark_carnival_relic_aggrons_lucky_tibia": {
+      "skill_tags": [
+        "cast_spam",
+        "magic"
+      ],
+      "weight": 34
+    },
+    "item_dark_carnival_relic_arcane_bolt": {
+      "skill_tags": [
+        "magic"
+      ],
+      "weight": 22
     },
     "item_dark_carnival_relic_arctic_coat": {
       "focus_skill": "R",
@@ -6039,8 +6059,21 @@
     "item_dark_carnival_relic_behemoths_sinew": {
       "focus_skill": "W"
     },
+    "item_dark_carnival_relic_berserkers_blood": {
+      "skill_tags": [
+        "attack",
+        "heal"
+      ],
+      "weight": 28
+    },
     "item_dark_carnival_relic_berserkers_kit": {
       "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_blade_dance": {
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 32
     },
     "item_dark_carnival_relic_bladed_fletchettes": {
       "focus_skill": "E"
@@ -6068,6 +6101,12 @@
     "item_dark_carnival_relic_brightest_core": {
       "focus_skill": "W"
     },
+    "item_dark_carnival_relic_bristleback": {
+      "skill_tags": [
+        "tank"
+      ],
+      "weight": 24
+    },
     "item_dark_carnival_relic_bronze_legion_emblem": {
       "focus_skill": "Q"
     },
@@ -6075,6 +6114,13 @@
       "focus_skill": "R",
       "ult_level_1": true,
       "ult_max_4": true
+    },
+    "item_dark_carnival_relic_caustic_finale": {
+      "skill_tags": [
+        "debuff",
+        "aoe"
+      ],
+      "weight": 34
     },
     "item_dark_carnival_relic_celestial_saddle": {
       "focus_skill": "Q"
@@ -6099,6 +6145,20 @@
     "item_dark_carnival_relic_conifer_caltrops": {
       "focus_skill": "E"
     },
+    "item_dark_carnival_relic_counter_helix": {
+      "skill_tags": [
+        "attack",
+        "tank"
+      ],
+      "weight": 28
+    },
+    "item_dark_carnival_relic_curiosity": {
+      "skill_tags": [
+        "cast_spam",
+        "aoe"
+      ],
+      "weight": 30
+    },
     "item_dark_carnival_relic_curse_whistle": {
       "focus_skill": "E"
     },
@@ -6108,8 +6168,26 @@
     "item_dark_carnival_relic_dancing_dragon": {
       "focus_skill": "Q"
     },
+    "item_dark_carnival_relic_dark_rift_scythe": {
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 30
+    },
     "item_dark_carnival_relic_deadeye_flintlocks": {
       "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_death_ward": {
+      "focus_skill": "R",
+      "universal": true,
+      "weight": 36
+    },
+    "item_dark_carnival_relic_deploy_turrets": {
+      "skill_tags": [
+        "cast_spam",
+        "magic"
+      ],
+      "weight": 34
     },
     "item_dark_carnival_relic_dezun_charm": {
       "focus_skill": "E"
@@ -6132,8 +6210,16 @@
     "item_dark_carnival_relic_drum_magazine": {
       "focus_skill": "E"
     },
+    "item_dark_carnival_relic_eldwurms_heart": {
+      "skill_tags": [
+        "attack",
+        "magic"
+      ],
+      "weight": 22
+    },
     "item_dark_carnival_relic_emberfall_gauntlets": {
-      "focus_skill": "W"
+      "focus_skill": "W",
+      "secondary_skill": "E"
     },
     "item_dark_carnival_relic_engorgers_orb": {
       "focus_skill": "R",
@@ -6147,11 +6233,24 @@
       "focus_skill": "R",
       "ult_level_1": true
     },
+    "item_dark_carnival_relic_fatal_bonds": {
+      "skill_tags": [
+        "debuff",
+        "aoe"
+      ],
+      "weight": 34
+    },
     "item_dark_carnival_relic_fatespinners_threads": {
       "focus_skill": "W"
     },
     "item_dark_carnival_relic_fertile_wraps": {
       "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_fire_remnant": {
+      "skill_tags": [
+        "mobility"
+      ],
+      "weight": 34
     },
     "item_dark_carnival_relic_flak_bombs": {
       "focus_skill": "Q"
@@ -6165,18 +6264,58 @@
     "item_dark_carnival_relic_frogling_flippers": {
       "focus_skill": "W"
     },
+    "item_dark_carnival_relic_froglings": {
+      "skill_tags": [
+        "ally_buff",
+        "cast_spam"
+      ],
+      "weight": 34
+    },
+    "item_dark_carnival_relic_frostbite_skull": {
+      "skill_tags": [
+        "magic",
+        "aoe"
+      ],
+      "weight": 32
+    },
     "item_dark_carnival_relic_frostbound_compass": {
       "focus_skill": "Q"
     },
     "item_dark_carnival_relic_frosty_locket": {
       "focus_skill": "Q"
     },
+    "item_dark_carnival_relic_gatling_core": {
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 32
+    },
     "item_dark_carnival_relic_gleaming_hammer": {
       "focus_skill": "W",
       "ult_level_1": true
     },
+    "item_dark_carnival_relic_gorgons_gem": {
+      "skill_tags": [
+        "magic",
+        "aoe"
+      ],
+      "weight": 36
+    },
     "item_dark_carnival_relic_gravediggers_cloak": {
       "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_gummy_vitamin": {
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 24
+    },
+    "item_dark_carnival_relic_healing_hammer": {
+      "skill_tags": [
+        "attack",
+        "heal"
+      ],
+      "weight": 26
     },
     "item_dark_carnival_relic_heavy_dice": {
       "focus_skill": "E"
@@ -6195,6 +6334,34 @@
     "item_dark_carnival_relic_ishkafels_kaleidoscope": {
       "focus_skill": "W"
     },
+    "item_dark_carnival_relic_jaw_of_the_vile": {
+      "skill_tags": [
+        "attack",
+        "tank"
+      ],
+      "weight": 20
+    },
+    "item_dark_carnival_relic_juxtapose": {
+      "focus_skill": "W",
+      "secondary_skill": "E",
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 44
+    },
+    "item_dark_carnival_relic_kazurai_katana": {
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 28
+    },
+    "item_dark_carnival_relic_kraken_shell": {
+      "skill_tags": [
+        "tank",
+        "debuff"
+      ],
+      "weight": 22
+    },
     "item_dark_carnival_relic_kraws_old_faithful": {
       "focus_skill": "W",
       "ult_level_1": true
@@ -6205,17 +6372,37 @@
     "item_dark_carnival_relic_lifeline_chain": {
       "focus_skill": "W"
     },
+    "item_dark_carnival_relic_lightning_hands": {
+      "skill_tags": [
+        "attack",
+        "magic"
+      ],
+      "weight": 28
+    },
+    "item_dark_carnival_relic_mark": {
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 28
+    },
     "item_dark_carnival_relic_medic_spring": {
       "focus_skill": "E"
     },
     "item_dark_carnival_relic_meteoric_lodestone": {
-      "focus_skill": "E"
+      "focus_skill": "E",
+      "secondary_skill": "W"
     },
     "item_dark_carnival_relic_miasma_fang": {
       "focus_skill": "Q"
     },
     "item_dark_carnival_relic_miniature_igloo": {
       "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_moon_glaive": {
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 32
     },
     "item_dark_carnival_relic_moonlit_fletching": {
       "focus_skill": "W"
@@ -6229,10 +6416,37 @@
     "item_dark_carnival_relic_nesting_urn": {
       "focus_skill": "E"
     },
+    "item_dark_carnival_relic_nishai_totem": {
+      "skill_tags": [
+        "cast_spam",
+        "magic"
+      ],
+      "weight": 34
+    },
     "item_dark_carnival_relic_nothl_sigil": {
       "focus_skill": "R",
       "ult_level_1": true,
       "ult_max_4": true
+    },
+    "item_dark_carnival_relic_old_pebble": {
+      "skill_tags": [
+        "attack",
+        "tank"
+      ],
+      "weight": 20
+    },
+    "item_dark_carnival_relic_overload": {
+      "skill_tags": [
+        "cast_spam",
+        "attack"
+      ],
+      "weight": 30
+    },
+    "item_dark_carnival_relic_oyo_malt_draught": {
+      "skill_tags": [
+        "tank"
+      ],
+      "weight": 16
     },
     "item_dark_carnival_relic_planeshifting_gauntlets": {
       "focus_skill": "R",
@@ -6250,10 +6464,22 @@
     "item_dark_carnival_relic_prayer_beads": {
       "focus_skill": "E"
     },
+    "item_dark_carnival_relic_proximity_mine": {
+      "skill_tags": [
+        "magic"
+      ],
+      "weight": 24
+    },
     "item_dark_carnival_relic_pulsar_explosion": {
       "focus_skill": "R",
       "ult_level_1": true,
       "ult_max_4": true
+    },
+    "item_dark_carnival_relic_purification": {
+      "skill_tags": [
+        "heal"
+      ],
+      "weight": 38
     },
     "item_dark_carnival_relic_pyrebrand": {
       "focus_skill": "W"
@@ -6265,7 +6491,8 @@
       "focus_skill": "Q"
     },
     "item_dark_carnival_relic_rage_band": {
-      "focus_skill": "E"
+      "focus_skill": "E",
+      "secondary_skill": "Q"
     },
     "item_dark_carnival_relic_raging_rotor": {
       "focus_skill": "E"
@@ -6280,6 +6507,14 @@
     },
     "item_dark_carnival_relic_resonant_uchigatana": {
       "focus_skill": "Q"
+    },
+    "item_dark_carnival_relic_resounding_gong": {
+      "focus_skill": "E",
+      "secondary_skill": "W",
+      "skill_tags": [
+        "magic"
+      ],
+      "weight": 40
     },
     "item_dark_carnival_relic_restless_round": {
       "focus_skill": "Q"
@@ -6317,6 +6552,13 @@
     "item_dark_carnival_relic_serpent_locket": {
       "focus_skill": "W"
     },
+    "item_dark_carnival_relic_shadow_wave": {
+      "skill_tags": [
+        "tank",
+        "heal"
+      ],
+      "weight": 18
+    },
     "item_dark_carnival_relic_shadowhawks_charm": {
       "focus_skill": "R",
       "ult_level_1": true,
@@ -6324,6 +6566,12 @@
     },
     "item_dark_carnival_relic_sharp_shredders": {
       "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_side_gunner": {
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 26
     },
     "item_dark_carnival_relic_smoldering_soul": {
       "focus_skill": "E"
@@ -6370,8 +6618,27 @@
     "item_dark_carnival_relic_stonehall_gauntlet": {
       "focus_skill": "E"
     },
+    "item_dark_carnival_relic_stormcrafters_armor": {
+      "skill_tags": [
+        "magic",
+        "tank"
+      ],
+      "weight": 20
+    },
+    "item_dark_carnival_relic_strygwyrs_tooth": {
+      "focus_skill": "Q",
+      "universal": true,
+      "weight": 42
+    },
     "item_dark_carnival_relic_sugarsnaps": {
       "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_sun_beam": {
+      "focus_skill": "W",
+      "skill_tags": [
+        "unit_target"
+      ],
+      "weight": 44
     },
     "item_dark_carnival_relic_sunbreeze_twine": {
       "focus_skill": "Q"
@@ -6384,13 +6651,40 @@
     "item_dark_carnival_relic_sunward_armor": {
       "focus_skill": "Q"
     },
+    "item_dark_carnival_relic_supernova": {
+      "skill_tags": [
+        "magic",
+        "aoe"
+      ],
+      "weight": 22
+    },
     "item_dark_carnival_relic_swan_song_score": {
       "focus_skill": "E"
+    },
+    "item_dark_carnival_relic_tag_team": {
+      "focus_skill": "Q",
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 38
+    },
+    "item_dark_carnival_relic_tailwind": {
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 24
     },
     "item_dark_carnival_relic_tempest_wraps": {
       "focus_skill": "R",
       "ult_level_1": true,
       "ult_max_4": true
+    },
+    "item_dark_carnival_relic_tether": {
+      "skill_tags": [
+        "heal",
+        "ally_buff"
+      ],
+      "weight": 32
     },
     "item_dark_carnival_relic_tiny_boat": {
       "focus_skill": "Q",
@@ -6404,8 +6698,21 @@
       "ult_level_1": true,
       "ult_max_4": true
     },
+    "item_dark_carnival_relic_trample_hooves": {
+      "skill_tags": [
+        "attack",
+        "mobility"
+      ],
+      "weight": 20
+    },
     "item_dark_carnival_relic_trick_hatchets": {
       "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_veil_of_avernus": {
+      "skill_tags": [
+        "tank"
+      ],
+      "weight": 22
     },
     "item_dark_carnival_relic_veilwalkers_shroud": {
       "focus_skill": "R",
@@ -6420,8 +6727,21 @@
     "item_dark_carnival_relic_wheel_of_fortune": {
       "focus_skill": "Q"
     },
+    "item_dark_carnival_relic_whirling_death": {
+      "skill_tags": [
+        "cast_spam",
+        "tank"
+      ],
+      "weight": 34
+    },
     "item_dark_carnival_relic_whirlwind_rig": {
       "focus_skill": "W"
+    },
+    "item_dark_carnival_relic_wild_raptors": {
+      "skill_tags": [
+        "tank"
+      ],
+      "weight": 14
     },
     "item_dark_carnival_relic_wingmans_badge": {
       "focus_skill": "R",
@@ -6550,5 +6870,1535 @@
       "troll_warlord",
       "kez"
     ]
+  },
+  "hero_skill_profiles": {
+    "arc_warden": {
+      "tags": {
+        "Q": [
+          "magic",
+          "debuff",
+          "unit_target",
+          "cast_spam"
+        ],
+        "W": [
+          "attack",
+          "ally_buff",
+          "tank"
+        ],
+        "E": [
+          "magic",
+          "aoe",
+          "cast_spam"
+        ],
+        "R": [
+          "magic",
+          "attack",
+          "tank"
+        ]
+      },
+      "scepter_skills": [
+        "E",
+        "Q"
+      ],
+      "shard_skills": [
+        "R"
+      ]
+    },
+    "axe": {
+      "tags": {
+        "Q": [
+          "tank",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "heal",
+          "ally_buff",
+          "cast_spam",
+          "unit_target"
+        ],
+        "E": [
+          "tank",
+          "attack",
+          "aoe"
+        ],
+        "R": [
+          "magic",
+          "aoe",
+          "mobility"
+        ]
+      },
+      "scepter_skills": [
+        "E"
+      ],
+      "shard_skills": [
+        "Q",
+        "W",
+        "R"
+      ]
+    },
+    "bex": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "tank",
+          "ally_buff",
+          "debuff",
+          "unit_target"
+        ],
+        "E": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "R": [
+          "magic",
+          "tank",
+          "aoe"
+        ]
+      },
+      "scepter_skills": [],
+      "shard_skills": [
+        "Q",
+        "R"
+      ]
+    },
+    "crystal_maiden": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "debuff",
+          "unit_target",
+          "cast_spam"
+        ],
+        "E": [
+          "heal",
+          "magic",
+          "ally_buff"
+        ],
+        "R": [
+          "magic",
+          "aoe",
+          "debuff"
+        ]
+      },
+      "scepter_skills": [
+        "R"
+      ],
+      "shard_skills": [
+        "Q"
+      ]
+    },
+    "dark_seer": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "debuff"
+        ],
+        "W": [
+          "magic",
+          "aoe",
+          "ally_buff",
+          "cast_spam",
+          "unit_target"
+        ],
+        "E": [
+          "ally_buff",
+          "mobility",
+          "cast_spam",
+          "unit_target"
+        ],
+        "R": [
+          "magic",
+          "aoe",
+          "debuff"
+        ]
+      },
+      "scepter_skills": [
+        "W"
+      ],
+      "shard_skills": [
+        "E"
+      ]
+    },
+    "dawnbreaker": {
+      "tags": {
+        "Q": [
+          "attack",
+          "aoe",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "aoe",
+          "debuff",
+          "mobility",
+          "cast_spam"
+        ],
+        "E": [
+          "attack",
+          "heal",
+          "tank"
+        ],
+        "R": [
+          "heal",
+          "tank",
+          "magic",
+          "aoe",
+          "mobility"
+        ]
+      },
+      "scepter_skills": [
+        "E",
+        "R"
+      ],
+      "shard_skills": [
+        "Q"
+      ]
+    },
+    "dazzle": {
+      "tags": {
+        "Q": [
+          "magic",
+          "debuff",
+          "aoe",
+          "cast_spam",
+          "unit_target"
+        ],
+        "W": [
+          "tank",
+          "ally_buff",
+          "unit_target"
+        ],
+        "E": [
+          "heal",
+          "magic",
+          "aoe",
+          "ally_buff",
+          "cast_spam",
+          "unit_target"
+        ],
+        "R": [
+          "magic",
+          "heal",
+          "cast_spam"
+        ]
+      },
+      "scepter_skills": [
+        "E"
+      ],
+      "shard_skills": [
+        "R"
+      ]
+    },
+    "gyrocopter": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "debuff",
+          "unit_target",
+          "cast_spam"
+        ],
+        "E": [
+          "attack",
+          "aoe"
+        ],
+        "R": [
+          "magic",
+          "aoe",
+          "debuff"
+        ]
+      },
+      "scepter_skills": [
+        "E"
+      ],
+      "shard_skills": [
+        "W",
+        "Q"
+      ]
+    },
+    "hoodwink": {
+      "tags": {
+        "Q": [
+          "attack",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "E": [
+          "tank",
+          "mobility",
+          "cast_spam"
+        ],
+        "R": [
+          "magic",
+          "debuff"
+        ]
+      },
+      "scepter_skills": [
+        "R"
+      ],
+      "shard_skills": [
+        "W"
+      ]
+    },
+    "invoker": {
+      "tags": {
+        "Q": [
+          "heal",
+          "tank",
+          "debuff"
+        ],
+        "W": [
+          "attack",
+          "magic",
+          "mobility"
+        ],
+        "E": [
+          "magic",
+          "aoe",
+          "attack"
+        ],
+        "R": [
+          "magic",
+          "cast_spam"
+        ]
+      },
+      "scepter_skills": [
+        "E",
+        "W",
+        "Q"
+      ],
+      "shard_skills": [
+        "E",
+        "W"
+      ]
+    },
+    "keeper_of_the_light": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "heal",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "E": [
+          "heal",
+          "magic",
+          "ally_buff",
+          "cast_spam",
+          "unit_target"
+        ],
+        "R": [
+          "magic",
+          "heal"
+        ]
+      },
+      "scepter_skills": [
+        "R"
+      ],
+      "shard_skills": [
+        "R",
+        "Q"
+      ]
+    },
+    "kez": {
+      "tags": {
+        "Q": [
+          "attack",
+          "aoe",
+          "cast_spam"
+        ],
+        "W": [
+          "attack",
+          "heal",
+          "mobility",
+          "unit_target",
+          "cast_spam"
+        ],
+        "E": [
+          "attack",
+          "debuff"
+        ],
+        "R": [
+          "attack",
+          "aoe",
+          "tank"
+        ]
+      },
+      "scepter_skills": [
+        "Q",
+        "W"
+      ],
+      "shard_skills": [
+        "E"
+      ]
+    },
+    "kunkka": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "attack",
+          "aoe"
+        ],
+        "E": [
+          "tank",
+          "cast_spam",
+          "unit_target"
+        ],
+        "R": [
+          "magic",
+          "tank",
+          "aoe",
+          "ally_buff"
+        ]
+      },
+      "scepter_skills": [
+        "R"
+      ],
+      "shard_skills": [
+        "Q"
+      ]
+    },
+    "largo": {
+      "tags": {
+        "Q": [
+          "magic",
+          "heal",
+          "ally_buff",
+          "debuff",
+          "cast_spam",
+          "unit_target"
+        ],
+        "W": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "E": [
+          "magic",
+          "ally_buff",
+          "cast_spam",
+          "unit_target"
+        ],
+        "R": [
+          "heal",
+          "magic",
+          "ally_buff",
+          "aoe"
+        ]
+      },
+      "scepter_skills": [
+        "R"
+      ],
+      "shard_skills": [
+        "E",
+        "Q"
+      ]
+    },
+    "legion_commander": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "tank",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "heal",
+          "ally_buff",
+          "attack",
+          "tank",
+          "cast_spam",
+          "unit_target"
+        ],
+        "E": [
+          "attack",
+          "heal",
+          "tank"
+        ],
+        "R": [
+          "attack",
+          "tank",
+          "heal",
+          "ally_buff",
+          "aoe"
+        ]
+      },
+      "scepter_skills": [
+        "W"
+      ],
+      "shard_skills": [
+        "Q"
+      ]
+    },
+    "lina": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "E": [
+          "attack",
+          "magic"
+        ],
+        "R": [
+          "magic",
+          "unit_target"
+        ]
+      },
+      "scepter_skills": [
+        "Q",
+        "W"
+      ],
+      "shard_skills": [
+        "R"
+      ]
+    },
+    "marci": {
+      "tags": {
+        "Q": [
+          "magic",
+          "debuff",
+          "unit_target",
+          "cast_spam"
+        ],
+        "W": [
+          "mobility",
+          "aoe",
+          "ally_buff",
+          "cast_spam"
+        ],
+        "E": [
+          "attack",
+          "heal",
+          "tank",
+          "ally_buff",
+          "unit_target"
+        ],
+        "R": [
+          "attack",
+          "aoe"
+        ]
+      },
+      "scepter_skills": [
+        "R"
+      ],
+      "shard_skills": [
+        "W"
+      ]
+    },
+    "mars": {
+      "tags": {
+        "Q": [
+          "magic",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "attack",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "E": [
+          "tank",
+          "attack"
+        ],
+        "R": [
+          "magic",
+          "tank",
+          "aoe"
+        ]
+      },
+      "scepter_skills": [
+        "E",
+        "R"
+      ],
+      "shard_skills": [
+        "Q"
+      ]
+    },
+    "mirana": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "debuff",
+          "cast_spam"
+        ],
+        "E": [
+          "attack",
+          "mobility",
+          "cast_spam"
+        ],
+        "R": [
+          "attack",
+          "ally_buff"
+        ]
+      },
+      "scepter_skills": [
+        "W",
+        "Q"
+      ],
+      "shard_skills": [
+        "E"
+      ]
+    },
+    "muerta": {
+      "tags": {
+        "Q": [
+          "magic",
+          "debuff",
+          "cast_spam",
+          "unit_target"
+        ],
+        "W": [
+          "magic",
+          "aoe",
+          "debuff"
+        ],
+        "E": [
+          "attack",
+          "aoe"
+        ],
+        "R": [
+          "magic",
+          "attack",
+          "aoe"
+        ]
+      },
+      "scepter_skills": [
+        "Q"
+      ],
+      "shard_skills": [
+        "R"
+      ]
+    },
+    "oracle": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam",
+          "unit_target"
+        ],
+        "W": [
+          "tank",
+          "ally_buff",
+          "unit_target"
+        ],
+        "E": [
+          "heal",
+          "magic",
+          "ally_buff",
+          "cast_spam",
+          "unit_target"
+        ],
+        "R": [
+          "heal",
+          "tank",
+          "ally_buff",
+          "unit_target"
+        ]
+      },
+      "scepter_skills": [
+        "E",
+        "Q"
+      ],
+      "shard_skills": [
+        "E"
+      ]
+    },
+    "shredder": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "mobility",
+          "aoe",
+          "cast_spam"
+        ],
+        "E": [
+          "tank",
+          "heal"
+        ],
+        "R": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ]
+      },
+      "scepter_skills": [
+        "E"
+      ],
+      "shard_skills": [
+        "Q"
+      ]
+    },
+    "snapfire": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "heal",
+          "aoe",
+          "ally_buff",
+          "mobility",
+          "cast_spam",
+          "unit_target"
+        ],
+        "E": [
+          "attack",
+          "debuff",
+          "cast_spam"
+        ],
+        "R": [
+          "magic",
+          "aoe",
+          "debuff"
+        ]
+      },
+      "scepter_skills": [
+        "R"
+      ],
+      "shard_skills": [
+        "W"
+      ]
+    },
+    "sniper": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "attack",
+          "debuff"
+        ],
+        "E": [
+          "attack",
+          "tank"
+        ],
+        "R": [
+          "magic",
+          "attack",
+          "unit_target"
+        ]
+      },
+      "scepter_skills": [
+        "R"
+      ],
+      "shard_skills": [
+        "Q"
+      ]
+    },
+    "spirit_breaker": {
+      "tags": {
+        "Q": [
+          "mobility",
+          "aoe",
+          "debuff",
+          "cast_spam",
+          "unit_target"
+        ],
+        "W": [
+          "tank",
+          "mobility",
+          "cast_spam"
+        ],
+        "E": [
+          "attack",
+          "magic",
+          "debuff"
+        ],
+        "R": [
+          "magic",
+          "mobility",
+          "debuff",
+          "unit_target"
+        ]
+      },
+      "scepter_skills": [
+        "E",
+        "R"
+      ],
+      "shard_skills": [
+        "W",
+        "Q"
+      ]
+    },
+    "techies": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "tank",
+          "ally_buff",
+          "debuff",
+          "cast_spam",
+          "unit_target"
+        ],
+        "E": [
+          "magic",
+          "aoe",
+          "mobility",
+          "debuff"
+        ],
+        "R": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ]
+      },
+      "scepter_skills": [
+        "R"
+      ],
+      "shard_skills": [
+        "W",
+        "E"
+      ]
+    },
+    "troll_warlord": {
+      "tags": {
+        "Q": [
+          "attack",
+          "tank",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "E": [
+          "attack",
+          "tank",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "R": [
+          "attack",
+          "heal",
+          "tank"
+        ]
+      },
+      "scepter_skills": [
+        "W",
+        "E"
+      ],
+      "shard_skills": [
+        "Q"
+      ]
+    },
+    "ursa": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "debuff",
+          "mobility",
+          "cast_spam"
+        ],
+        "W": [
+          "attack",
+          "cast_spam"
+        ],
+        "E": [
+          "attack",
+          "debuff"
+        ],
+        "R": [
+          "tank",
+          "cast_spam"
+        ]
+      },
+      "scepter_skills": [
+        "R"
+      ],
+      "shard_skills": [
+        "Q",
+        "E"
+      ]
+    },
+    "venomancer": {
+      "tags": {
+        "Q": [
+          "magic",
+          "aoe",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "heal",
+          "ally_buff",
+          "tank",
+          "cast_spam",
+          "unit_target"
+        ],
+        "E": [
+          "attack",
+          "magic",
+          "debuff",
+          "aoe",
+          "cast_spam"
+        ],
+        "R": [
+          "magic",
+          "aoe",
+          "debuff"
+        ]
+      },
+      "scepter_skills": [
+        "R"
+      ],
+      "shard_skills": [
+        "Q",
+        "E"
+      ]
+    },
+    "void_spirit": {
+      "tags": {
+        "Q": [
+          "magic",
+          "debuff",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "aoe",
+          "mobility",
+          "cast_spam"
+        ],
+        "E": [
+          "tank",
+          "magic",
+          "aoe",
+          "cast_spam"
+        ],
+        "R": [
+          "attack",
+          "magic",
+          "mobility",
+          "debuff",
+          "cast_spam"
+        ]
+      },
+      "scepter_skills": [
+        "E"
+      ],
+      "shard_skills": [
+        "Q"
+      ]
+    },
+    "windrunner": {
+      "tags": {
+        "Q": [
+          "magic",
+          "debuff",
+          "unit_target",
+          "cast_spam"
+        ],
+        "W": [
+          "magic",
+          "aoe",
+          "cast_spam"
+        ],
+        "E": [
+          "tank",
+          "mobility",
+          "cast_spam"
+        ],
+        "R": [
+          "attack",
+          "unit_target"
+        ]
+      },
+      "scepter_skills": [
+        "R",
+        "E"
+      ],
+      "shard_skills": [
+        "W"
+      ]
+    }
+  },
+  "item_build_axes": {
+    "item_abyssal_blade": {
+      "attack": 3,
+      "tank_heal": 2
+    },
+    "item_aeon_disk": {
+      "tank_heal": 2
+    },
+    "item_aether_lens": {
+      "magic": 2,
+      "cdr_aoe": 1
+    },
+    "item_ambient_sorcery": {
+      "magic": 1
+    },
+    "item_angels_demise": {
+      "magic": 2,
+      "tank_heal": 1
+    },
+    "item_arcane_boots": {
+      "magic": 1
+    },
+    "item_armlet": {
+      "attack": 2,
+      "tank_heal": 1
+    },
+    "item_assault": {
+      "attack": 2,
+      "tank_heal": 2
+    },
+    "item_basher": {
+      "attack": 2
+    },
+    "item_berserkers_sabatons": {
+      "attack": 3,
+      "tank_heal": 2
+    },
+    "item_bfury": {
+      "attack": 3
+    },
+    "item_blade_mail": {
+      "tank_heal": 2
+    },
+    "item_blade_of_alacrity": {
+      "attack": 1
+    },
+    "item_blitz_knuckles": {
+      "attack": 1
+    },
+    "item_bloodstone": {
+      "magic": 3,
+      "tank_heal": 2
+    },
+    "item_bloodthorn": {
+      "attack": 3,
+      "magic": 1
+    },
+    "item_bogduggs_baldric": {
+      "tank_heal": 1
+    },
+    "item_bogduggs_cudgel": {
+      "attack": 2,
+      "tank_heal": 1
+    },
+    "item_bogduggs_lucky_femur": {
+      "magic": 1,
+      "cdr_aoe": 2
+    },
+    "item_boots_of_bearing": {
+      "attack": 2,
+      "tank_heal": 2
+    },
+    "item_butterfly": {
+      "attack": 3,
+      "tank_heal": 1
+    },
+    "item_caduceus": {
+      "tank_heal": 3,
+      "magic": 2
+    },
+    "item_carapace_of_qaldin": {
+      "tank_heal": 3,
+      "magic": 1
+    },
+    "item_caster_rapier": {
+      "magic": 3
+    },
+    "item_consecrated_wraps": {
+      "tank_heal": 2
+    },
+    "item_crellas_crozier": {
+      "magic": 2,
+      "tank_heal": 1
+    },
+    "item_crimson_guard": {
+      "tank_heal": 3
+    },
+    "item_cyclone": {
+      "magic": 1
+    },
+    "item_dagon": {
+      "magic": 2
+    },
+    "item_dagon_2": {
+      "magic": 2
+    },
+    "item_dagon_3": {
+      "magic": 2
+    },
+    "item_dagon_4": {
+      "magic": 3
+    },
+    "item_dagon_5": {
+      "magic": 3
+    },
+    "item_dc_arcanists_armor": {
+      "tank_heal": 3,
+      "magic": 2
+    },
+    "item_dc_ballista": {
+      "attack": 3
+    },
+    "item_dc_boots_of_bearing": {
+      "attack": 2,
+      "tank_heal": 2
+    },
+    "item_dc_devils_will": {
+      "magic": 3,
+      "cdr_aoe": 1
+    },
+    "item_dc_elven_tunic": {
+      "attack": 3,
+      "tank_heal": 1
+    },
+    "item_dc_enchanted_quiver": {
+      "attack": 2
+    },
+    "item_dc_force_boots": {
+      "magic": 1,
+      "tank_heal": 1
+    },
+    "item_dc_giants_ring": {
+      "tank_heal": 3
+    },
+    "item_dc_havoc_hammer": {
+      "tank_heal": 2,
+      "cdr_aoe": 2,
+      "attack": 1
+    },
+    "item_dc_khanda": {
+      "magic": 2,
+      "attack": 1
+    },
+    "item_dc_minotaur_horn": {
+      "tank_heal": 2
+    },
+    "item_dc_paladin_sword": {
+      "attack": 3,
+      "tank_heal": 2
+    },
+    "item_dc_penta_edged_sword": {
+      "attack": 3,
+      "tank_heal": 1
+    },
+    "item_dc_quickening_charm": {
+      "magic": 2,
+      "cdr_aoe": 2
+    },
+    "item_dc_spell_prism": {
+      "magic": 3,
+      "cdr_aoe": 3
+    },
+    "item_dc_telescope": {
+      "magic": 2,
+      "cdr_aoe": 1
+    },
+    "item_dc_timeless_relic": {
+      "magic": 3,
+      "cdr_aoe": 2
+    },
+    "item_dc_trickster_cloak": {
+      "tank_heal": 2,
+      "magic": 1
+    },
+    "item_dc_trident": {
+      "magic": 2,
+      "attack": 2,
+      "tank_heal": 2
+    },
+    "item_dc_vermillion_robe": {
+      "tank_heal": 3,
+      "magic": 2
+    },
+    "item_dc_vindicators_axe": {
+      "attack": 3,
+      "tank_heal": 1
+    },
+    "item_demon_edge": {
+      "attack": 1
+    },
+    "item_desolator": {
+      "attack": 3
+    },
+    "item_devastator": {
+      "magic": 3,
+      "attack": 2
+    },
+    "item_diffusal_blade": {
+      "attack": 2
+    },
+    "item_disperser": {
+      "attack": 3
+    },
+    "item_dragon_lance": {
+      "attack": 1
+    },
+    "item_eagle": {
+      "attack": 1
+    },
+    "item_echo_sabre": {
+      "attack": 2
+    },
+    "item_ethereal_blade": {
+      "magic": 3
+    },
+    "item_glimmer_cape": {
+      "tank_heal": 1,
+      "magic": 1
+    },
+    "item_glimmerdark_shield": {
+      "tank_heal": 3
+    },
+    "item_greater_crit": {
+      "attack": 3
+    },
+    "item_guardian_greaves": {
+      "tank_heal": 3,
+      "magic": 1
+    },
+    "item_guardian_shell": {
+      "tank_heal": 3
+    },
+    "item_gungir": {
+      "magic": 2,
+      "cdr_aoe": 2
+    },
+    "item_hand_of_midas": {
+      "attack": 1
+    },
+    "item_harpoon": {
+      "attack": 2,
+      "tank_heal": 1
+    },
+    "item_heart": {
+      "tank_heal": 3
+    },
+    "item_heavens_halberd": {
+      "tank_heal": 2
+    },
+    "item_holy_locket": {
+      "tank_heal": 3
+    },
+    "item_hurricane_pike": {
+      "attack": 2,
+      "tank_heal": 1
+    },
+    "item_hydras_breath": {
+      "attack": 3
+    },
+    "item_hyperstone": {
+      "attack": 1
+    },
+    "item_ice_dragon_maw": {
+      "attack": 1
+    },
+    "item_invis_sword": {
+      "attack": 2
+    },
+    "item_kaya": {
+      "magic": 2
+    },
+    "item_kaya_and_sange": {
+      "magic": 3,
+      "tank_heal": 2
+    },
+    "item_lesser_crit": {
+      "attack": 2
+    },
+    "item_maelstrom": {
+      "attack": 2
+    },
+    "item_mage_slayer": {
+      "tank_heal": 1,
+      "attack": 1
+    },
+    "item_manta": {
+      "attack": 2
+    },
+    "item_mask_of_madness": {
+      "attack": 2
+    },
+    "item_mekansm": {
+      "tank_heal": 2
+    },
+    "item_meteor_hammer": {
+      "magic": 2,
+      "cdr_aoe": 1
+    },
+    "item_mjollnir": {
+      "attack": 3
+    },
+    "item_monkey_king_bar": {
+      "attack": 3
+    },
+    "item_moon_shard": {
+      "attack": 3
+    },
+    "item_mystic_staff": {
+      "magic": 1
+    },
+    "item_necronomicon": {
+      "magic": 1
+    },
+    "item_necronomicon_2": {
+      "magic": 2
+    },
+    "item_necronomicon_3": {
+      "magic": 2
+    },
+    "item_necronomicon_4": {
+      "magic": 2,
+      "tank_heal": 1
+    },
+    "item_nullifier": {
+      "attack": 2,
+      "tank_heal": 1
+    },
+    "item_octarine_core": {
+      "magic": 3,
+      "cdr_aoe": 3,
+      "tank_heal": 1
+    },
+    "item_orchid": {
+      "attack": 2,
+      "magic": 1
+    },
+    "item_paw_of_lucius": {
+      "attack": 1
+    },
+    "item_phase_boots": {
+      "attack": 1
+    },
+    "item_phylactery": {
+      "magic": 2
+    },
+    "item_pipe": {
+      "tank_heal": 3
+    },
+    "item_power_treads": {
+      "attack": 1
+    },
+    "item_preserved_skull": {
+      "magic": 2
+    },
+    "item_radiance": {
+      "tank_heal": 2,
+      "magic": 2
+    },
+    "item_rapier": {
+      "attack": 3,
+      "magic": 1
+    },
+    "item_reaver": {
+      "tank_heal": 2
+    },
+    "item_refresher": {
+      "magic": 2,
+      "cdr_aoe": 3
+    },
+    "item_relic": {
+      "attack": 2
+    },
+    "item_ring_of_tarrasque": {
+      "tank_heal": 1
+    },
+    "item_ristuls_devotion": {
+      "tank_heal": 3,
+      "magic": 1,
+      "attack": 1
+    },
+    "item_rod_of_atos": {
+      "magic": 2
+    },
+    "item_sange": {
+      "tank_heal": 2
+    },
+    "item_sange_and_yasha": {
+      "attack": 2,
+      "tank_heal": 2
+    },
+    "item_satanic": {
+      "attack": 3,
+      "tank_heal": 2
+    },
+    "item_sheepstick": {
+      "magic": 2,
+      "cdr_aoe": 1
+    },
+    "item_shivas_guard": {
+      "magic": 2,
+      "cdr_aoe": 2,
+      "tank_heal": 2
+    },
+    "item_sign_of_the_arachnid": {
+      "attack": 2
+    },
+    "item_silver_edge": {
+      "attack": 3
+    },
+    "item_skadi": {
+      "attack": 2,
+      "tank_heal": 2
+    },
+    "item_skypiercer": {
+      "tank_heal": 3,
+      "attack": 1
+    },
+    "item_slippers_of_the_abyss": {
+      "attack": 3,
+      "tank_heal": 2
+    },
+    "item_solar_crest": {
+      "tank_heal": 2
+    },
+    "item_specialists_array": {
+      "attack": 2
+    },
+    "item_sphere": {
+      "tank_heal": 2,
+      "magic": 1
+    },
+    "item_spirit_vessel": {
+      "tank_heal": 2,
+      "magic": 1
+    },
+    "item_staff_of_wizardry": {
+      "magic": 1
+    },
+    "item_starforge": {
+      "magic": 3,
+      "cdr_aoe": 1
+    },
+    "item_stonework_pendant": {
+      "magic": 2,
+      "tank_heal": 1
+    },
+    "item_stony_coat": {
+      "tank_heal": 2
+    },
+    "item_tiara_of_selemene": {
+      "magic": 1
+    },
+    "item_treads_of_ermacor": {
+      "attack": 2,
+      "tank_heal": 2
+    },
+    "item_vampire_fangs": {
+      "tank_heal": 1,
+      "attack": 1,
+      "magic": 1
+    },
+    "item_vanguard": {
+      "tank_heal": 1
+    },
+    "item_veil_of_discord": {
+      "magic": 2
+    },
+    "item_vitality_booster": {
+      "tank_heal": 1
+    },
+    "item_vladmir": {
+      "tank_heal": 2,
+      "attack": 1
+    },
+    "item_wand_of_the_brine": {
+      "magic": 3
+    },
+    "item_watchers_gaze": {
+      "attack": 3,
+      "tank_heal": 1
+    },
+    "item_wind_waker": {
+      "magic": 2,
+      "cdr_aoe": 1
+    },
+    "item_witch_blade": {
+      "magic": 2,
+      "attack": 1
+    },
+    "item_yasha": {
+      "attack": 1
+    },
+    "item_yasha_and_kaya": {
+      "magic": 3,
+      "attack": 1
+    }
   }
 }
