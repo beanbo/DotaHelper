@@ -300,278 +300,278 @@
   ],
   "curated_pve_cores": {
     "legion_commander": [
-      "item_ristuls_devotion",
-      "item_dc_giants_ring",
+      "item_berserkers_sabatons",
       "item_assault",
-      "item_slippers_of_the_abyss",
+      "item_ristuls_devotion",
+      "item_greater_crit",
       "item_satanic",
-      "item_dc_spell_prism"
+      "item_ultimate_scepter"
     ],
     "axe": [
-      "item_dc_giants_ring",
-      "item_dc_vermillion_robe",
       "item_ristuls_devotion",
-      "item_treads_of_ermacor",
+      "item_berserkers_sabatons",
+      "item_ultimate_scepter",
       "item_shivas_guard",
-      "item_dc_havoc_hammer"
+      "item_assault",
+      "item_dc_giants_ring"
     ],
     "kunkka": [
       "item_ristuls_devotion",
-      "item_dc_giants_ring",
-      "item_treads_of_ermacor",
-      "item_shivas_guard",
-      "item_dc_spell_prism",
-      "item_octarine_core"
+      "item_berserkers_sabatons",
+      "item_ultimate_scepter",
+      "item_greater_crit",
+      "item_octarine_core",
+      "item_shivas_guard"
     ],
     "mars": [
       "item_ristuls_devotion",
-      "item_dc_giants_ring",
-      "item_treads_of_ermacor",
+      "item_berserkers_sabatons",
+      "item_ultimate_scepter",
       "item_assault",
-      "item_satanic",
-      "item_shivas_guard"
+      "item_shivas_guard",
+      "item_dc_spell_prism"
     ],
     "shredder": [
-      "item_dc_giants_ring",
+      "item_guardian_greaves",
+      "item_kaya_and_sange",
       "item_shivas_guard",
-      "item_bloodstone",
-      "item_dc_force_boots",
+      "item_ultimate_scepter",
       "item_octarine_core",
-      "item_dc_spell_prism"
+      "item_bloodstone"
     ],
     "spirit_breaker": [
+      "item_berserkers_sabatons",
       "item_ristuls_devotion",
-      "item_dc_giants_ring",
-      "item_slippers_of_the_abyss",
-      "item_assault",
-      "item_dc_minotaur_horn",
-      "item_dc_paladin_sword"
+      "item_ultimate_scepter",
+      "item_octarine_core",
+      "item_dc_trident",
+      "item_wind_waker"
     ],
     "largo": [
-      "item_ristuls_devotion",
-      "item_dc_giants_ring",
       "item_guardian_greaves",
+      "item_ultimate_scepter",
+      "item_kaya_and_sange",
+      "item_ristuls_devotion",
       "item_shivas_guard",
-      "item_octarine_core",
-      "item_dc_spell_prism"
+      "item_bloodstone"
     ],
     "dark_seer": [
-      "item_dc_giants_ring",
       "item_ristuls_devotion",
       "item_shivas_guard",
-      "item_bloodstone",
-      "item_dc_force_boots",
-      "item_dc_spell_prism"
+      "item_ultimate_scepter",
+      "item_guardian_greaves",
+      "item_octarine_core",
+      "item_kaya_and_sange"
     ],
     "ursa": [
-      "item_ristuls_devotion",
       "item_satanic",
-      "item_dc_giants_ring",
-      "item_slippers_of_the_abyss",
-      "item_dc_paladin_sword",
-      "item_skadi"
+      "item_treads_of_ermacor",
+      "item_bfury",
+      "item_greater_crit",
+      "item_ultimate_scepter",
+      "item_sange_and_yasha"
     ],
     "troll_warlord": [
-      "item_ristuls_devotion",
       "item_satanic",
-      "item_dc_giants_ring",
-      "item_slippers_of_the_abyss",
-      "item_skadi",
-      "item_dc_paladin_sword"
+      "item_treads_of_ermacor",
+      "item_greater_crit",
+      "item_butterfly",
+      "item_mjollnir",
+      "item_ultimate_scepter"
     ],
     "marci": [
-      "item_ristuls_devotion",
+      "item_berserkers_sabatons",
       "item_satanic",
-      "item_dc_giants_ring",
-      "item_slippers_of_the_abyss",
-      "item_dc_paladin_sword",
-      "item_dc_minotaur_horn"
+      "item_ultimate_scepter",
+      "item_greater_crit",
+      "item_sange_and_yasha",
+      "item_ristuls_devotion"
     ],
     "kez": [
-      "item_ristuls_devotion",
       "item_satanic",
-      "item_slippers_of_the_abyss",
-      "item_skadi",
-      "item_dc_paladin_sword",
-      "item_greater_crit"
+      "item_treads_of_ermacor",
+      "item_greater_crit",
+      "item_ultimate_scepter",
+      "item_butterfly",
+      "item_watchers_gaze"
     ],
     "void_spirit": [
       "item_treads_of_ermacor",
-      "item_dc_trident",
       "item_bloodstone",
-      "item_dc_spell_prism",
+      "item_ultimate_scepter",
       "item_octarine_core",
-      "item_wind_waker"
+      "item_dc_trident",
+      "item_dc_spell_prism"
     ],
     "hoodwink": [
-      "item_dc_force_boots",
+      "item_treads_of_ermacor",
       "item_hydras_breath",
-      "item_dc_ballista",
-      "item_dc_spell_prism",
-      "item_octarine_core",
-      "item_wind_waker"
+      "item_greater_crit",
+      "item_mjollnir",
+      "item_butterfly",
+      "item_watchers_gaze"
     ],
     "gyrocopter": [
       "item_satanic",
-      "item_slippers_of_the_abyss",
+      "item_treads_of_ermacor",
       "item_hydras_breath",
-      "item_skadi",
       "item_greater_crit",
-      "item_dc_ballista"
+      "item_ultimate_scepter",
+      "item_butterfly"
     ],
     "muerta": [
-      "item_bloodstone",
       "item_slippers_of_the_abyss",
       "item_hydras_breath",
-      "item_dc_ballista",
       "item_greater_crit",
-      "item_mjollnir"
+      "item_mjollnir",
+      "item_devastator",
+      "item_dc_ballista"
     ],
     "lina": [
       "item_satanic",
-      "item_slippers_of_the_abyss",
+      "item_treads_of_ermacor",
       "item_hydras_breath",
-      "item_dc_ballista",
       "item_greater_crit",
-      "item_bloodstone"
+      "item_mjollnir",
+      "item_ultimate_scepter"
     ],
     "sniper": [
       "item_satanic",
       "item_treads_of_ermacor",
       "item_hydras_breath",
-      "item_dc_ballista",
-      "item_skadi",
-      "item_greater_crit"
+      "item_greater_crit",
+      "item_mjollnir",
+      "item_butterfly"
     ],
     "arc_warden": [
-      "item_satanic",
       "item_treads_of_ermacor",
+      "item_satanic",
+      "item_mjollnir",
       "item_hydras_breath",
-      "item_skadi",
-      "item_dc_ballista",
-      "item_mjollnir"
+      "item_greater_crit",
+      "item_dc_trident"
     ],
     "windrunner": [
       "item_satanic",
       "item_treads_of_ermacor",
       "item_hydras_breath",
-      "item_skadi",
-      "item_dc_ballista",
-      "item_mjollnir"
+      "item_greater_crit",
+      "item_mjollnir",
+      "item_dc_trident"
     ],
     "mirana": [
-      "item_satanic",
-      "item_slippers_of_the_abyss",
-      "item_hydras_breath",
-      "item_dc_trident",
-      "item_dc_ballista",
-      "item_greater_crit"
-    ],
-    "snapfire": [
-      "item_dc_giants_ring",
-      "item_satanic",
-      "item_slippers_of_the_abyss",
+      "item_treads_of_ermacor",
       "item_hydras_breath",
       "item_greater_crit",
-      "item_dc_spell_prism"
+      "item_ultimate_scepter",
+      "item_mjollnir",
+      "item_dc_trident"
+    ],
+    "snapfire": [
+      "item_satanic",
+      "item_treads_of_ermacor",
+      "item_greater_crit",
+      "item_hydras_breath",
+      "item_mjollnir",
+      "item_watchers_gaze"
     ],
     "crystal_maiden": [
-      "item_bloodstone",
+      "item_guardian_greaves",
       "item_shivas_guard",
-      "item_dc_force_boots",
+      "item_ultimate_scepter",
       "item_octarine_core",
-      "item_dc_spell_prism",
-      "item_dc_timeless_relic"
-    ],
-    "venomancer": [
-      "item_dc_giants_ring",
-      "item_bloodstone",
-      "item_shivas_guard",
-      "item_dc_force_boots",
-      "item_octarine_core",
+      "item_kaya_and_sange",
       "item_dc_spell_prism"
     ],
-    "invoker": [
+    "venomancer": [
+      "item_guardian_greaves",
       "item_bloodstone",
-      "item_shivas_guard",
-      "item_dc_force_boots",
+      "item_ultimate_scepter",
       "item_octarine_core",
-      "item_dc_spell_prism",
-      "item_dc_timeless_relic"
+      "item_shivas_guard",
+      "item_dc_trident"
+    ],
+    "invoker": [
+      "item_shivas_guard",
+      "item_bloodstone",
+      "item_ultimate_scepter",
+      "item_octarine_core",
+      "item_treads_of_ermacor",
+      "item_dc_trident"
     ],
     "techies": [
-      "item_dc_force_boots",
-      "item_dc_giants_ring",
+      "item_guardian_greaves",
       "item_bloodstone",
-      "item_shivas_guard",
       "item_octarine_core",
+      "item_ultimate_scepter",
+      "item_dc_trident",
       "item_dc_spell_prism"
     ],
     "dazzle": [
       "item_guardian_greaves",
-      "item_dc_trickster_cloak",
-      "item_necronomicon_4",
+      "item_ultimate_scepter",
       "item_octarine_core",
+      "item_wind_waker",
       "item_dc_spell_prism",
-      "item_wind_waker"
+      "item_dc_trident"
     ],
     "keeper_of_the_light": [
+      "item_guardian_greaves",
       "item_ristuls_devotion",
-      "item_dc_force_boots",
-      "item_bloodstone",
-      "item_shivas_guard",
       "item_octarine_core",
+      "item_ultimate_scepter",
+      "item_wind_waker",
       "item_dc_spell_prism"
     ],
     "oracle": [
       "item_guardian_greaves",
       "item_dc_trickster_cloak",
-      "item_bloodstone",
-      "item_shivas_guard",
       "item_octarine_core",
+      "item_ultimate_scepter",
+      "item_wind_waker",
       "item_dc_spell_prism"
     ],
     "bex": [
-      "item_bloodstone",
       "item_shivas_guard",
+      "item_bloodstone",
+      "item_ultimate_scepter",
       "item_octarine_core",
-      "item_dc_arcanists_armor",
-      "item_dc_force_boots",
-      "item_dc_spell_prism"
+      "item_guardian_greaves",
+      "item_dc_trident"
     ],
     "dawnbreaker": [
+      "item_berserkers_sabatons",
       "item_ristuls_devotion",
-      "item_dc_vermillion_robe",
-      "item_treads_of_ermacor",
       "item_assault",
-      "item_satanic",
-      "item_dc_paladin_sword"
+      "item_ultimate_scepter",
+      "item_greater_crit",
+      "item_watchers_gaze"
     ]
   },
   "hero_s_tier_souvenirs": {
     "legion_commander": [
-      "item_dark_carnival_relic_commanders_warhorn",
       "item_dark_carnival_relic_stonehall_gauntlet",
+      "item_dark_carnival_relic_commanders_warhorn",
       "item_dark_carnival_relic_bronze_legion_emblem",
       "item_dark_carnival_relic_pyrebrand"
     ],
     "hoodwink": [
+      "item_dark_carnival_relic_seed_repeater",
       "item_dark_carnival_relic_conifer_caltrops",
       "item_dark_carnival_relic_bandits_net",
-      "item_dark_carnival_relic_seed_repeater",
       "item_dark_carnival_relic_squirrel_scope"
     ],
     "kunkka": [
-      "item_dark_carnival_relic_captains_wheel",
       "item_dark_carnival_relic_claddish_cutlass",
+      "item_dark_carnival_relic_captains_wheel",
       "item_dark_carnival_relic_tiny_boat",
       "item_dark_carnival_relic_sea_legs"
     ],
     "gyrocopter": [
-      "item_dark_carnival_relic_rocket_rig",
+      "item_dark_carnival_relic_napalm_array",
       "item_dark_carnival_relic_wingmans_badge",
-      "item_dark_carnival_relic_aviators_radio",
-      "item_dark_carnival_relic_napalm_array"
+      "item_dark_carnival_relic_rocket_rig",
+      "item_dark_carnival_relic_aviators_radio"
     ],
     "axe": [
       "item_dark_carnival_relic_raging_rotor",
@@ -579,7 +579,7 @@
       "item_dark_carnival_relic_executioners_whetstone"
     ],
     "largo": [
-      "item_dark_carnival_relic_bottomless_gullet",
+      "item_dark_carnival_relic_swan_song_score",
       "item_dark_carnival_relic_stomping_metronome",
       "item_dark_carnival_relic_frogling_flippers"
     ],
@@ -590,9 +590,9 @@
       "item_dark_carnival_relic_gorgons_gem"
     ],
     "dark_seer": [
-      "item_dark_carnival_relic_damathryx_belt",
       "item_dark_carnival_relic_pocket_mirror",
-      "item_dark_carnival_relic_ishkafels_kaleidoscope"
+      "item_dark_carnival_relic_ishkafels_kaleidoscope",
+      "item_dark_carnival_relic_damathryx_belt"
     ],
     "muerta": [
       "item_dark_carnival_relic_deadeye_flintlocks",
@@ -612,6 +612,7 @@
     ],
     "shredder": [
       "item_dark_carnival_relic_barbed_plate",
+      "item_dark_carnival_relic_lifeline_chain",
       "item_dark_carnival_relic_warped_saw",
       "item_dark_carnival_relic_whirlwind_rig"
     ],
@@ -626,9 +627,9 @@
       "item_dark_carnival_relic_berserkers_kit"
     ],
     "mars": [
+      "item_dark_carnival_relic_total_rebuke",
       "item_dark_carnival_relic_legion_standard",
-      "item_dark_carnival_relic_colosseum",
-      "item_dark_carnival_relic_total_rebuke"
+      "item_dark_carnival_relic_colosseum"
     ],
     "spirit_breaker": [
       "item_dark_carnival_relic_heavy_dice",
@@ -636,9 +637,9 @@
       "item_dark_carnival_relic_planeshifting_gauntlets"
     ],
     "marci": [
-      "item_dark_carnival_relic_royal_escort_sash",
       "item_dark_carnival_relic_tempest_wraps",
-      "item_dark_carnival_relic_springstep_boots"
+      "item_dark_carnival_relic_springstep_boots",
+      "item_dark_carnival_relic_royal_escort_sash"
     ],
     "kez": [
       "item_dark_carnival_relic_adepts_talon",
@@ -648,6 +649,7 @@
     "arc_warden": [
       "item_dark_carnival_relic_attunement_core",
       "item_dark_carnival_relic_double_bubble",
+      "item_dark_carnival_relic_flux_repulsor",
       "item_dark_carnival_relic_blastfire_wraith"
     ],
     "invoker": [
@@ -656,10 +658,10 @@
       "item_dark_carnival_relic_emberfall_gauntlets"
     ],
     "venomancer": [
-      "item_dark_carnival_relic_fatal_bonds",
       "item_dark_carnival_relic_spiteblood_gland",
-      "item_dark_carnival_relic_miasma_fang",
-      "item_dark_carnival_relic_nesting_urn"
+      "item_dark_carnival_relic_nesting_urn",
+      "item_dark_carnival_relic_serpent_locket",
+      "item_dark_carnival_relic_miasma_fang"
     ],
     "techies": [
       "item_dark_carnival_relic_bombastic_ordnance",
@@ -680,12 +682,13 @@
     "windrunner": [
       "item_dark_carnival_relic_scattering_prism",
       "item_dark_carnival_relic_bladed_fletchettes",
+      "item_dark_carnival_relic_sunbreeze_twine",
       "item_dark_carnival_relic_behemoths_sinew"
     ],
     "mirana": [
       "item_dark_carnival_relic_sunburst_quiver",
-      "item_dark_carnival_relic_moonstrider_saddle",
-      "item_dark_carnival_relic_starcallers_sight"
+      "item_dark_carnival_relic_starcallers_sight",
+      "item_dark_carnival_relic_moonstrider_saddle"
     ],
     "dazzle": [
       "item_dark_carnival_relic_dezun_charm",
@@ -700,6 +703,7 @@
     "oracle": [
       "item_dark_carnival_relic_pyromancers_flint",
       "item_dark_carnival_relic_fatespinners_threads",
+      "item_dark_carnival_relic_wheel_of_fortune",
       "item_dark_carnival_relic_false_prophets_manuscripts"
     ],
     "bex": [
@@ -709,9 +713,9 @@
       "item_dark_carnival_relic_fertile_wraps"
     ],
     "dawnbreaker": [
-      "item_dark_carnival_relic_sunward_armor",
       "item_dark_carnival_relic_solar_battery",
       "item_dark_carnival_relic_pulsar_explosion",
+      "item_dark_carnival_relic_sunward_armor",
       "item_dark_carnival_relic_gleaming_hammer"
     ]
   },
@@ -2312,10 +2316,10 @@
     },
     "item_dark_carnival_relic_jaw_of_the_vile": {
       "pts": 34,
-      "tag": "S-тир выживание: 18% вампиризм + бесконечный стак макс. HP за убийства!",
-      "tag_en": "S-Tier Survival: 18% lifesteal + infinite max HP stacking from kills!",
-      "tag_zh_cn": "S 级生存：18% 吸血 + 击杀无限叠加最大生命值！",
-      "tag_zh_tw": "S 級生存：18% 吸血 + 擊殺無限疊加最大生命值！"
+      "tag": "18% вампиризма. +1 к здоровью за 10 крипов и +10 за капитана",
+      "tag_en": "18% lifesteal. +1 max HP per 10 creeps and +10 per Captain",
+      "tag_zh_cn": "18%吸血。每击杀10个小怪增加1点生命上限，每名队长增加10点",
+      "tag_zh_tw": "18%吸血。每擊殺10個小怪增加1點生命上限，每名隊長增加10點"
     },
     "item_dark_carnival_relic_curiosity": {
       "pts": 34,
@@ -2758,221 +2762,221 @@
   },
   "hero_meta_tier": {
     "largo": {
-      "label": "T0 · 71.6% WR",
-      "score": 22,
-      "label_en": "T0 · 71.6% WR",
-      "label_zh_cn": "T0 · 71.6% WR",
-      "label_zh_tw": "T0 · 71.6% WR"
+      "label": "Тир S · 12.12",
+      "score": 21,
+      "label_en": "Tier S · Dec 12",
+      "label_zh_cn": "S级 · 12月12日",
+      "label_zh_tw": "S級 · 12月12日"
     },
     "legion_commander": {
-      "label": "T0 · 68.4% WR",
-      "score": 20,
-      "label_en": "T0 · 68.4% WR",
-      "label_zh_cn": "T0 · 68.4% WR",
-      "label_zh_tw": "T0 · 68.4% WR"
+      "label": "Тир A · 12.12",
+      "score": 21,
+      "label_en": "Tier A · Dec 12",
+      "label_zh_cn": "A级 · 12月12日",
+      "label_zh_tw": "A級 · 12月12日"
     },
     "gyrocopter": {
-      "label": "S-тир · 64.3% WR",
-      "score": 18,
-      "label_en": "S-Tier · 64.3% WR",
-      "label_zh_cn": "S级 · 64.3% WR",
-      "label_zh_tw": "S級 · 64.3% WR"
+      "label": "Тир B · 12.12",
+      "score": 12,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "lina": {
-      "label": "S-тир · 64.0% WR",
-      "score": 18,
-      "label_en": "S-Tier · 64.0% WR",
-      "label_zh_cn": "S级 · 64.0% WR",
-      "label_zh_tw": "S級 · 64.0% WR"
+      "label": "Тир B · 12.12",
+      "score": 12,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "kunkka": {
-      "label": "S-тир · 63.3% WR",
-      "score": 17,
-      "label_en": "S-Tier · 63.3% WR",
-      "label_zh_cn": "S级 · 63.3% WR",
-      "label_zh_tw": "S級 · 63.3% WR"
+      "label": "Тир B · 12.12",
+      "score": 12,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "venomancer": {
-      "label": "S-тир · 61.5% WR",
-      "score": 17,
-      "label_en": "S-Tier · 61.5% WR",
-      "label_zh_cn": "S级 · 61.5% WR",
-      "label_zh_tw": "S級 · 61.5% WR"
+      "label": "Тир B · 12.12",
+      "score": 15,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "hoodwink": {
-      "label": "S-тир",
-      "score": 17,
-      "label_en": "S-Tier",
-      "label_zh_cn": "S级",
-      "label_zh_tw": "S級"
+      "label": "Тир B · 12.12",
+      "score": 15,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "muerta": {
-      "label": "S-тир",
-      "score": 16,
-      "label_en": "S-Tier",
-      "label_zh_cn": "S级",
-      "label_zh_tw": "S級"
+      "label": "Тир B · 12.12",
+      "score": 13,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "dark_seer": {
-      "label": "S-тир",
+      "label": "Тир B · 12.12",
       "score": 15,
-      "label_en": "S-Tier",
-      "label_zh_cn": "S级",
-      "label_zh_tw": "S級"
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "crystal_maiden": {
-      "label": "A-тир",
-      "score": 12,
-      "label_en": "A-Tier",
-      "label_zh_cn": "A级",
-      "label_zh_tw": "A級"
+      "label": "Тир C · 12.12",
+      "score": 8,
+      "label_en": "Tier C · Dec 12",
+      "label_zh_cn": "C级 · 12月12日",
+      "label_zh_tw": "C級 · 12月12日"
     },
     "shredder": {
-      "label": "A-тир",
-      "score": 11,
-      "label_en": "A-Tier",
-      "label_zh_cn": "A级",
-      "label_zh_tw": "A級"
+      "label": "Тир B · 12.12",
+      "score": 15,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "techies": {
-      "label": "A-тир",
-      "score": 11,
-      "label_en": "A-Tier",
-      "label_zh_cn": "A级",
-      "label_zh_tw": "A級"
+      "label": "Тир C · 12.12",
+      "score": 9,
+      "label_en": "Tier C · Dec 12",
+      "label_zh_cn": "C级 · 12月12日",
+      "label_zh_tw": "C級 · 12月12日"
     },
     "axe": {
-      "label": "A-тир",
-      "score": 10,
-      "label_en": "A-Tier",
-      "label_zh_cn": "A级",
-      "label_zh_tw": "A級"
+      "label": "Тир B · 12.12",
+      "score": 12,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "ursa": {
-      "label": "A · Глава 2",
-      "score": 12,
-      "label_en": "A · Ch. 2",
-      "label_zh_cn": "A · 第二章",
-      "label_zh_tw": "A · 第二章"
+      "label": "Тир D · 12.12",
+      "score": 5,
+      "label_en": "Tier D · Dec 12",
+      "label_zh_cn": "D级 · 12月12日",
+      "label_zh_tw": "D級 · 12月12日"
     },
     "dazzle": {
-      "label": "A+ · Глава 2",
-      "score": 14,
-      "label_en": "A+ · Ch. 2",
-      "label_zh_cn": "A+ · 第二章",
-      "label_zh_tw": "A+ · 第二章"
+      "label": "Тир C · 12.12",
+      "score": 10,
+      "label_en": "Tier C · Dec 12",
+      "label_zh_cn": "C级 · 12月12日",
+      "label_zh_tw": "C級 · 12月12日"
     },
     "mars": {
-      "label": "A+ · Глава 2",
-      "score": 14,
-      "label_en": "A+ · Ch. 2",
-      "label_zh_cn": "A+ · 第二章",
-      "label_zh_tw": "A+ · 第二章"
+      "label": "Тир B · 12.12",
+      "score": 12,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "troll_warlord": {
-      "label": "A-тир",
+      "label": "Тир C · 12.12",
       "score": 9,
-      "label_en": "A-Tier",
-      "label_zh_cn": "A级",
-      "label_zh_tw": "A級"
+      "label_en": "Tier C · Dec 12",
+      "label_zh_cn": "C级 · 12月12日",
+      "label_zh_tw": "C級 · 12月12日"
     },
     "sniper": {
-      "label": "A-тир",
-      "score": 8,
-      "label_en": "A-Tier",
-      "label_zh_cn": "A级",
-      "label_zh_tw": "A級"
+      "label": "Тир B · 12.12",
+      "score": 13,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "dawnbreaker": {
-      "label": "S-тир · Глава 2",
-      "score": 17,
-      "label_en": "S-Tier · Ch. 2",
-      "label_zh_cn": "S级 · 第二章",
-      "label_zh_tw": "S級 · 第二章"
+      "label": "Тир C · 12.12",
+      "score": 10,
+      "label_en": "Tier C · Dec 12",
+      "label_zh_cn": "C级 · 12月12日",
+      "label_zh_tw": "C級 · 12月12日"
     },
     "bex": {
-      "label": "S-тир · Новинка",
-      "score": 16,
-      "label_en": "S-Tier · New",
-      "label_zh_cn": "S级 · 新英雄",
-      "label_zh_tw": "S級 · 新英雄"
+      "label": "Тир C · 12.12",
+      "score": 10,
+      "label_en": "Tier C · Dec 12",
+      "label_zh_cn": "C级 · 12月12日",
+      "label_zh_tw": "C級 · 12月12日"
     },
     "invoker": {
-      "label": "A+ · Глава 2",
-      "score": 13,
-      "label_en": "A+ · Ch. 2",
-      "label_zh_cn": "A+ · 第二章",
-      "label_zh_tw": "A+ · 第二章"
+      "label": "Тир D · 12.12",
+      "score": 4,
+      "label_en": "Tier D · Dec 12",
+      "label_zh_cn": "D级 · 12月12日",
+      "label_zh_tw": "D級 · 12月12日"
     },
     "windrunner": {
-      "label": "A · Глава 2",
-      "score": 12,
-      "label_en": "A · Ch. 2",
-      "label_zh_cn": "A · 第二章",
-      "label_zh_tw": "A · 第二章"
+      "label": "Тир B · 12.12",
+      "score": 14,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "oracle": {
-      "label": "A · Глава 2",
-      "score": 12,
-      "label_en": "A · Ch. 2",
-      "label_zh_cn": "A · 第二章",
-      "label_zh_tw": "A · 第二章"
+      "label": "Тир B · 12.12",
+      "score": 14,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "keeper_of_the_light": {
-      "label": "A · Глава 2",
-      "score": 12,
-      "label_en": "A · Ch. 2",
-      "label_zh_cn": "A · 第二章",
-      "label_zh_tw": "A · 第二章"
+      "label": "Тир C · 12.12",
+      "score": 11,
+      "label_en": "Tier C · Dec 12",
+      "label_zh_cn": "C级 · 12月12日",
+      "label_zh_tw": "C級 · 12月12日"
     },
     "spirit_breaker": {
-      "label": "A · Глава 2",
-      "score": 11,
-      "label_en": "A · Ch. 2",
-      "label_zh_cn": "A · 第二章",
-      "label_zh_tw": "A · 第二章"
+      "label": "Тир D · 12.12",
+      "score": 2,
+      "label_en": "Tier D · Dec 12",
+      "label_zh_cn": "D级 · 12月12日",
+      "label_zh_tw": "D級 · 12月12日"
     },
     "arc_warden": {
-      "label": "A · Глава 2",
-      "score": 11,
-      "label_en": "A · Ch. 2",
-      "label_zh_cn": "A · 第二章",
-      "label_zh_tw": "A · 第二章"
+      "label": "Тир C · 12.12",
+      "score": 9,
+      "label_en": "Tier C · Dec 12",
+      "label_zh_cn": "C级 · 12月12日",
+      "label_zh_tw": "C級 · 12月12日"
     },
     "marci": {
-      "label": "A-тир",
-      "score": 11,
-      "label_en": "A-Tier",
-      "label_zh_cn": "A级",
-      "label_zh_tw": "A級"
+      "label": "Тир A · 12.12",
+      "score": 18,
+      "label_en": "Tier A · Dec 12",
+      "label_zh_cn": "A级 · 12月12日",
+      "label_zh_tw": "A級 · 12月12日"
     },
     "snapfire": {
-      "label": "A-тир",
+      "label": "Тир C · 12.12",
       "score": 11,
-      "label_en": "A-Tier",
-      "label_zh_cn": "A级",
-      "label_zh_tw": "A級"
+      "label_en": "Tier C · Dec 12",
+      "label_zh_cn": "C级 · 12月12日",
+      "label_zh_tw": "C級 · 12月12日"
     },
     "void_spirit": {
-      "label": "S-тир (Безумие)",
-      "score": 16,
-      "label_en": "S-Tier (Madness)",
-      "label_zh_cn": "S级 (疯狂模式)",
-      "label_zh_tw": "S級 (瘋狂模式)"
+      "label": "Тир C · 12.12",
+      "score": 9,
+      "label_en": "Tier C · Dec 12",
+      "label_zh_cn": "C级 · 12月12日",
+      "label_zh_tw": "C級 · 12月12日"
     },
     "mirana": {
-      "label": "B-тир",
-      "score": 9,
-      "label_en": "B-Tier",
-      "label_zh_cn": "B级",
-      "label_zh_tw": "B級"
+      "label": "Тир B · 12.12",
+      "score": 15,
+      "label_en": "Tier B · Dec 12",
+      "label_zh_cn": "B级 · 12月12日",
+      "label_zh_tw": "B級 · 12月12日"
     },
     "kez": {
-      "label": "C-тир",
-      "score": 6,
-      "label_en": "C-Tier",
-      "label_zh_cn": "C级",
-      "label_zh_tw": "C級"
+      "label": "Тир C · 12.12",
+      "score": 7,
+      "label_en": "Tier C · Dec 12",
+      "label_zh_cn": "C级 · 12月12日",
+      "label_zh_tw": "C級 · 12月12日"
     }
   },
   "tank_priority_items": [
@@ -3031,8 +3035,8 @@
       ],
       "balanced": [
         "Q",
-        "W",
-        "E"
+        "E",
+        "W"
       ],
       "one_point_early": [
         "Q",
@@ -3077,8 +3081,8 @@
       ],
       "balanced": [
         "E",
-        "Q",
-        "W"
+        "W",
+        "Q"
       ],
       "one_point_early": [
         "E",
@@ -3272,25 +3276,25 @@
         "Q": "Стан капитанов и контроль волн",
         "W": "Главный АоЕ-крит и вампиризм по толпе",
         "E": "Снижение входящего физ-урона спереди",
-        "R": "Арена изолирует волну и даёт время команде"
+        "R": "Арена сдерживает волну, но капитаны проходят сквозь стены"
       },
       "reasons_en": {
         "Q": "Stuns captains and controls waves",
         "W": "Main AoE crit and lifesteal cleave in crowds",
         "E": "Front physical damage reduction",
-        "R": "Arena isolates waves and buys time for the team"
+        "R": "Arena contains waves, but Captains can cross the walls"
       },
       "reasons_zh_cn": {
         "Q": "眩晕队长并控制怪群",
         "W": "怪堆中核心范围暴击与吸血",
         "E": "正面大幅物理减伤",
-        "R": "竞技场分割怪群为队友争取空间"
+        "R": "竞技场可以阻挡小怪，队长可穿墙"
       },
       "reasons_zh_tw": {
         "Q": "暈眩隊長並控制怪群",
         "W": "怪堆中核心範圍暴擊與吸血",
         "E": "正面大幅物理減傷",
-        "R": "競技場分割怪群為隊友爭取空間"
+        "R": "競技場可以阻擋小怪，隊長可穿牆"
       }
     },
     "shredder": {
@@ -3407,27 +3411,27 @@
         "E"
       ],
       "reasons": {
-        "Q": "Переключение стойки, броня и сетка",
-        "W": "АоЕ-урон и промахи врагов — отлично для выживания",
-        "E": "Бесконечный разгон скорости атаки по боссу",
+        "Q": "В ближней стойке атаки быстрее, а скорость атаки даёт броню",
+        "W": "Дальние топоры замедляют волну",
+        "E": "В ближнем бою топоры наносят урон вокруг и заставляют врагов промахиваться",
         "R": "Бессмертие и огромный вампиризм в критический момент"
       },
       "reasons_en": {
-        "Q": "Stance toggle, bonus armor and ensnare",
-        "W": "AoE damage and enemy miss chance for survival",
-        "E": "Infinite attack speed ramp on bosses",
+        "Q": "Melee stance improves attack time. Attack speed grants armor",
+        "W": "Ranged axes slow the wave",
+        "E": "Melee axes damage nearby enemies and make their attacks miss",
         "R": "Unkillable window + huge lifesteal in clutch moments"
       },
       "reasons_zh_cn": {
-        "Q": "切换形态提供护甲与缠绕",
-        "W": "范围伤害并致盲敌人大幅提高生存",
-        "E": "打首领无限叠高攻速",
+        "Q": "近战姿态提高攻击频率，攻速转化为护甲",
+        "W": "远程飞斧减速敌群",
+        "E": "近战飞斧造成范围伤害并使敌人攻击落空",
         "R": "绝境锁血不死 + 超高吸血"
       },
       "reasons_zh_tw": {
-        "Q": "切換形態提供護甲與纏繞",
-        "W": "範圍傷害並致盲敵人大幅提高生存",
-        "E": "打首領無限疊高攻速",
+        "Q": "近戰姿態提高攻擊頻率，攻速轉化為護甲",
+        "W": "遠程飛斧減速敵群",
+        "E": "近戰飛斧造成範圍傷害並使敵人攻擊落空",
         "R": "絕境鎖血不死 + 超高吸血"
       }
     },
@@ -3534,14 +3538,14 @@
         "W"
       ],
       "balanced": [
-        "Q",
         "E",
+        "Q",
         "W"
       ],
       "one_point_early": [
+        "E",
         "Q",
-        "W",
-        "E"
+        "W"
       ],
       "reasons": {
         "Q": "Конусный АоЕ-выстрел с бонусом вблизи",
@@ -3581,8 +3585,8 @@
       ],
       "balanced": [
         "E",
-        "W",
-        "Q"
+        "Q",
+        "W"
       ],
       "one_point_early": [
         "E",
@@ -3901,8 +3905,8 @@
         "W"
       ],
       "balanced": [
-        "E",
         "Q",
+        "E",
         "W"
       ],
       "one_point_early": [
@@ -3947,14 +3951,14 @@
         "E"
       ],
       "balanced": [
-        "Q",
         "W",
-        "E"
+        "E",
+        "Q"
       ],
       "one_point_early": [
-        "Q",
         "W",
-        "E"
+        "E",
+        "Q"
       ],
       "reasons": {
         "Q": "Подтяжка, диспел и реген HP на фронте",
@@ -4086,8 +4090,8 @@
       ],
       "balanced": [
         "W",
-        "E",
-        "Q"
+        "Q",
+        "E"
       ],
       "one_point_early": [
         "W",
@@ -4131,14 +4135,14 @@
         "E"
       ],
       "balanced": [
-        "W",
         "E",
+        "W",
         "Q"
       ],
       "one_point_early": [
-        "Q",
+        "E",
         "W",
-        "E"
+        "Q"
       ],
       "reasons": {
         "Q": "Замедление и урон по элитникам/боссам",
@@ -4178,8 +4182,8 @@
       ],
       "balanced": [
         "Q",
-        "E",
-        "W"
+        "W",
+        "E"
       ],
       "one_point_early": [
         "Q",
@@ -4269,36 +4273,36 @@
         "W"
       ],
       "balanced": [
-        "W",
         "E",
-        "Q"
+        "Q",
+        "W"
       ],
       "one_point_early": [
+        "E",
         "Q",
-        "W",
-        "E"
+        "W"
       ],
       "reasons": {
         "Q": "Venomous Gale — мощный АоЕ-яд и замедление волны",
-        "W": "Poison Sting постоянно вешает ДоТ и лечит через Bloodstone",
+        "W": "Snakekiss лечит союзника и ускоряет его атаки. Атаки повторяют начальное лечение",
         "E": "Plague Wards танкуют мобов и заливают стабильный ДПС",
         "R": "Noxious Plague заражает всю комнату и плавит босса!"
       },
       "reasons_en": {
         "Q": "Venomous Gale — heavy AoE poison and wave slow",
-        "W": "Poison Sting applies constant DoT and heals via Bloodstone",
+        "W": "Snakekiss heals an ally and speeds up attacks. Attacks repeat the initial heal",
         "E": "Plague Wards tank mobs and deal steady DPS",
         "R": "Noxious Plague infects the whole room and melts bosses!"
       },
       "reasons_zh_cn": {
         "Q": "瘴气——强力范围剧毒与减速",
-        "W": "毒刺持续挂毒并配合血精石回血",
+        "W": "蛇吻治疗友军并提高攻速，攻击可再次触发初始治疗",
         "E": "瘟疫守卫抗怪并提供稳定持续输出",
         "R": "剧毒新星感染全场并融化首领！"
       },
       "reasons_zh_tw": {
         "Q": "瘴氣——強力範圍劇毒與緩速",
-        "W": "毒刺持續掛毒並配合血精石回血",
+        "W": "蛇吻治療友軍並提高攻速，攻擊可再次觸發初始治療",
         "E": "瘟疫守衛抗怪並提供穩定持續輸出",
         "R": "劇毒新星感染全場並融化首領！"
       }
@@ -4316,8 +4320,8 @@
       ],
       "balanced": [
         "E",
-        "W",
-        "Q"
+        "Q",
+        "W"
       ],
       "one_point_early": [
         "W",
@@ -6066,7 +6070,8 @@
       "weight": 28
     },
     "item_dark_carnival_relic_berserkers_kit": {
-      "focus_skill": "W"
+      "focus_skill": "W",
+      "secondary_skill": "E"
     },
     "item_dark_carnival_relic_blade_dance": {
       "skill_tags": [
@@ -6490,8 +6495,10 @@
       "focus_skill": "Q"
     },
     "item_dark_carnival_relic_rage_band": {
-      "focus_skill": "E",
-      "secondary_skill": "Q"
+      "skill_tags": [
+        "attack"
+      ],
+      "weight": 28
     },
     "item_dark_carnival_relic_raging_rotor": {
       "focus_skill": "E"
@@ -6835,39 +6842,39 @@
   },
   "aghs_scepter_tiers": {
     "S": [
-      "bex",
-      "gyrocopter",
-      "kunkka",
-      "invoker",
-      "crystal_maiden",
-      "largo",
-      "lina",
-      "void_spirit",
-      "dawnbreaker",
-      "mars",
-      "dazzle",
-      "oracle",
-      "keeper_of_the_light",
-      "venomancer",
-      "shredder",
       "axe",
-      "legion_commander",
-      "hoodwink",
-      "marci",
-      "ursa",
-      "mirana"
-    ],
-    "A": [
+      "bex",
+      "crystal_maiden",
       "dark_seer",
-      "muerta",
-      "sniper",
-      "arc_warden",
+      "dawnbreaker",
+      "dazzle",
+      "gyrocopter",
+      "invoker",
+      "keeper_of_the_light",
+      "kez",
+      "kunkka",
+      "largo",
+      "legion_commander",
+      "lina",
+      "marci",
+      "mars",
+      "mirana",
+      "oracle",
+      "shredder",
       "spirit_breaker",
-      "windrunner",
-      "snapfire",
       "techies",
       "troll_warlord",
-      "kez"
+      "ursa",
+      "venomancer",
+      "void_spirit"
+    ],
+    "A": [
+      "arc_warden",
+      "hoodwink",
+      "muerta",
+      "snapfire",
+      "sniper",
+      "windrunner"
     ]
   },
   "hero_skill_profiles": {
@@ -7741,8 +7748,7 @@
           "cast_spam"
         ],
         "E": [
-          "attack",
-          "tank",
+          "magic",
           "aoe",
           "debuff",
           "cast_spam"

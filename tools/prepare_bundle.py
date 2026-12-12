@@ -40,7 +40,7 @@ def validate(folder):
         raise ValueError("Incomplete game database")
     for group in ("items", "heroes", "souvenirs"):
         for record in db[group].values():
-            for obj in [record, *record.get("abilities", [])]:
+            for obj in [record, *record.get("abilities", []), *record.get("augment_abilities", [])]:
                 icon = obj["cdn_image"]
                 if not icon.startswith("/icons/") or not (folder / icon[1:]).is_file():
                     raise ValueError(f"Missing icon for {obj['id']}")
@@ -51,7 +51,21 @@ def validate(folder):
         folder / "splashy_stats.bin"
     ).stat().st_size != 4 * 12 * 156 * 16 * 4:
         raise ValueError("Incomplete OCR atlas")
+    atlas = json.loads((folder / "shop_affixes.json").read_text(encoding="utf-8"))
     rules = json.loads((folder / "meta_rules.json").read_text(encoding="utf-8"))
+    for hid, hero in db["heroes"].items():
+        if not any(a["id"] in atlas for a in hero["abilities"] + hero["augment_abilities"]):
+            raise ValueError(f"No shop effect labels for {hid}")
+        core = rules["curated_pve_cores"][hid]
+        pool = set(hero["pool_items"] + hero["pool_antiques"])
+        forbidden = {*rules["default_trash_items"], "item_aghanims_shard"}
+        if (len(core) != 6 or len(set(core)) != 6 or not set(core) <= pool - forbidden
+                or len(set(core).intersection(rules["boot_items"])) > 1):
+            raise ValueError(f"Unusable six-slot build for {hid}")
+        picks = rules["hero_s_tier_souvenirs"][hid]
+        available = set(hero["pool_souvenirs"] + hero["pool_flex_souvenirs"])
+        if not picks or len(picks) != len(set(picks)) or not set(picks) <= available:
+            raise ValueError(f"Invalid souvenir priorities for {hid}")
     for group in (
         "tank_priority_items",
         "dps_priority_items",
@@ -98,7 +112,7 @@ def prepare(dota=DEFAULT_DOTA_PATH, ensure=False, export=False):
         for name in ("meta_rules.json", "gold_digits.bin"):
             shutil.copyfile(DATA_DIR / name, stage / name)
         db_path = stage / "dark_carnival_db.json"
-        write_database(str(base), db_path)
+        write_database(str(base), db_path, shop_atlas=stage / "shop_affixes.json")
         result = extract_all_icons(str(base), db_path, stage / "icons")
         if (
             result["missing_count"]

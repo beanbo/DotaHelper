@@ -506,7 +506,79 @@ def steam_build_id(dota_root: Path) -> str:
     return match.group(1)
 
 
-def write_database(dota_path: str, output_path: Path) -> dict[str, Any]:
+def _shop_text_atlas(dota_root: Path, heroes: dict, tokens: dict, output: Path) -> None:
+    """Render the first line of possible shop stats in the canonical 788px HUD."""
+    from PIL import ImageFont
+
+    game_font = dota_root / "game/dota/panorama/fonts/radiance-regular.otf"
+    windows = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+    regular = ImageFont.truetype(str(game_font), 10)
+    fonts = [regular, regular, ImageFont.truetype(str(windows / "msyh.ttc"), 10),
+             ImageFont.truetype(str(windows / "msjh.ttc"), 10)]
+    special = {
+        "additional_levels": ("Уровни", "Levels", "等级", "等級"),
+        "AbilityCooldown": ("Перезарядка", "Cooldown", "冷却时间", "冷卻時間"),
+        "AbilityManaCost": ("Расход маны", "Mana cost", "魔法消耗", "魔力消耗"),
+    }
+
+    def render(text, face):
+        # The value may wrap to the next line. Match just the label, never
+        # infer the numeric roll from the current patch when reading a replay.
+        while face.getlength(text) * .958 > 126 and " " in text:
+            text = text.rsplit(" ", 1)[0]
+        glyphs = face.getmask(text, mode="L")
+        w, h = glyphs.size
+        width = round(w * .958)
+        if width < 22 or not h:
+            return ""
+        # Bilinear sampling into an 8-row, 4-bit mask. Cap the comparison
+        # before the numeric suffix and the right-hand cog.
+        def samples(count, size, limit):
+            for i in range(min(size, limit)):
+                pos = max(0, min(count - 1, (i + .5) * count / size - .5))
+                yield int(pos), min(count - 1, int(pos) + 1), pos - int(pos)
+        columns = list(samples(w, width, 84))
+        mask = []
+        for y, yy, fy in samples(h, 8, 8):
+            for x, xx, fx in columns:
+                top = glyphs[y * w + x] * (1 - fx) + glyphs[y * w + xx] * fx
+                bottom = glyphs[yy * w + x] * (1 - fx) + glyphs[yy * w + xx] * fx
+                mask.append("0123456789abcdef"[round((top * (1 - fy) + bottom * fy) / 17)])
+        return "".join(mask)
+
+    atlas = {}
+    for hero in heroes.values():
+        for affix in hero["affixes"]:
+            for change in affix["changes"]:
+                ability, stat = change["ability"], change["stat"]
+                labels = special.get(stat)
+                if not labels:
+                    for key in (ability, ability.removesuffix("_dc")):
+                        raw = _loc4(tokens, f"dota_tooltip_ability_{key}_{stat}")
+                        if raw[1]:
+                            labels = [_clean_dota_html(x).lstrip("%").rstrip(" :：") for x in raw]
+                            break
+                if not labels:
+                    continue
+                masks = set()
+                for n, (label, font) in enumerate(zip(labels, fonts)):
+                    # The game's generic cooldown and level lines can remain
+                    # in English with a localized HUD.
+                    if n == 0 and stat in special:
+                        continue
+                    mask = render(label.upper() + (":" if n < 2 else "："), font)
+                    if mask:
+                        masks.add(mask)
+                if masks:
+                    atlas.setdefault(ability, []).append({
+                        "id": affix["id"], "stat": stat, "masks": sorted(masks),
+                        **dict(zip(("name_ru", "name_en", "name_zh_cn", "name_zh_tw"),
+                                   (s.capitalize() if s.isupper() else s for s in labels))),
+                    })
+    output.write_text(json.dumps(atlas, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def write_database(dota_path: str, output_path: Path, *, shop_atlas: Path | None = None) -> dict[str, Any]:
     """Read local Dota 2 Dark Carnival files and write structured data/dark_carnival_db.json."""
     dota_root = Path(dota_path)
     vpk_path = dota_root / "game" / "dota" / "pak01_dir.vpk"
@@ -741,6 +813,27 @@ def write_database(dota_path: str, output_path: Path) -> dict[str, Any]:
                 }
             )
 
+    # Shop augments can also target innates, invoked spells and alternate forms.
+    # Keep these separate from the four levelable HUD abilities.
+    for hero in heroes_out.values():
+        extra = {c["ability"] for a in hero["affixes"] for c in a["changes"]}
+        extra.difference_update(a["id"] for a in hero["abilities"])
+        hero["augment_abilities"] = []
+        for aid in sorted(extra):
+            base = aid.removesuffix("_dc")
+            token = f"dota_tooltip_ability_{aid}"
+            if not any(token in toks for toks in all_toks.values()):
+                token = f"dota_tooltip_ability_{base}"
+            names = _loc4(all_toks, token, _pretty_id(base, (hero["id"] + "_",)))
+            hero["augment_abilities"].append({
+                "id": aid,
+                **dict(zip(("name_ru", "name_en", "name_zh_cn", "name_zh_tw"), names)),
+                "texture": (custom_abilities_kv.get(aid) or {}).get("AbilityTextureName") or base,
+            })
+
+    if shop_atlas is not None:
+        _shop_text_atlas(dota_root, heroes_out, all_toks, shop_atlas)
+
     # 5. Parse Recipes -> map target item -> list of recipe dicts
     recipes_by_result: dict[str, list[dict[str, Any]]] = {}
     for item_id, entry in merged_items_kv.items():
@@ -950,6 +1043,7 @@ def write_database(dota_path: str, output_path: Path) -> dict[str, Any]:
         )
         souvenirs_out[souv_id] = {
             "id": souv_id,
+            "base_cost": _parse_int(entry.get("ItemCost")),
             "name_ru": name_ru,
             "name_en": name_en,
             "name_zh_cn": name_zh_cn,

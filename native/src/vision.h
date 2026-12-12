@@ -16,6 +16,14 @@ struct LimitedOffer {
     int y = 0;
 };
 
+struct ShopAugment {
+    std::string target_id;  // Ability, item augment or equipped souvenir. Empty when obscured.
+    std::string tier;
+    bool has_curse = false;
+    int price = -1;
+    json effect = json::object();  // Matched stat and localized labels, never an inferred roll.
+};
+
 struct DetectedShopComponent {
     int observed_price = -1;
     std::string item_id;
@@ -27,6 +35,8 @@ struct DetectedShopComponent {
     std::string augment_tier;  // common, uncommon, rare, legendary
     bool has_curse = false;
     bool price_markup = false;
+    std::string augment_target_id;
+    json augment_effect = json::object();
 };
 
 struct DetectedShopColumn {
@@ -73,6 +83,7 @@ struct LocalDetection {
     bool has_shard = false;
     std::vector<DetectedShopColumn> shop_columns;
     std::vector<LimitedOffer> limited_offers;
+    ShopAugment shop_augment;  // Separate, pinnable slot above the limited offers.
     bool shop_can_buy_life = false;
     int shop_life_price = -1;
     std::vector<DetectedSouvenirCard> souvenir_cards;
@@ -88,6 +99,11 @@ struct TemplateBank {
     std::vector<std::string> ids;
     std::vector<int> mask_indices;  // pixel indices (y*w+x) included, empty = all
     std::vector<float> mat;         // ids.size() * dim (row-major, zero-mean unit-norm BGR floats)
+};
+
+struct ShopTextPattern {
+    json effect;
+    std::vector<float> mask;
 };
 
 class LocalBitmapVision {
@@ -115,6 +131,10 @@ private:
     TemplateBank hero_52_;
     TemplateBank souv_40_;
     TemplateBank souv_30_;
+    std::unordered_map<std::string, TemplateBank> ability_augments_;
+    TemplateBank item_augments_;
+    TemplateBank souvenir_augments_;
+    std::unordered_map<std::string, std::vector<ShopTextPattern>> shop_text_;
     TemplateBank event_full_;
     TemplateBank event_inner_;
     TemplateBank event_leave_40_;

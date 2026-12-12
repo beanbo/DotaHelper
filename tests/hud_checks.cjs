@@ -63,6 +63,21 @@ const record = label => console.log("PASS " + label);
         await page.evaluate(()=>connectWS());
         await page.waitForFunction(()=>state.settings.language==="ru" && document.documentElement.lang==="ru" && state.heroes.length===31);
         record("R40 reconnect restores server language and hero catalogue");
+        const cards=await page.evaluate(()=>{
+            const node=document.createElement("section");
+            node.innerHTML=renderActiveChoiceHtml({screen_type:"shop",offers:[
+                {name:"Jaw of the Vile",source:"limited_offer",kind:"souvenir",price:2808,verdict:"SKIP",priority_rank:7},
+                {name:"Press The Attack",source:"shop_augment",kind:"augment",price:990,verdict:"CONSIDER",priority_rank:8},
+                {name:"Unknown price",source:"shop_augment",kind:"augment",price:null,verdict:"CONSIDER",priority_rank:9},
+                {name:"Boots",kind:"item",verdict:"SKIP",priority_rank:10}
+            ]});
+            return [...node.querySelectorAll(".offer-card")].map(c=>[c.textContent.trim(),!!c.closest("details")]);
+        });
+        assert(cards.some(([t,hidden])=>!hidden&&t.includes("Jaw of the Vile")&&t.includes("2808g")&&t.includes("Спецпредложение")));
+        assert(cards.some(([t,hidden])=>!hidden&&t.includes("Примочка")&&t.includes("990g")));
+        assert(cards.some(([t,hidden])=>!hidden&&t.includes("Проверь цену")));
+        assert(cards.some(([t,hidden])=>hidden&&t.includes("Boots")));
+        record("shop: visible limited and augment cards, explicit unknown price and collapsed ordinary skips");
         await post("/api/settings",{language:"en"});
         const live=await other.evaluate(()=>({ws:state.ws.readyState,scanning:state.scanning}));
         assert.equal(live.ws,1);assert.equal(live.scanning,false);

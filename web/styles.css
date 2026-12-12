@@ -558,9 +558,17 @@ html, body {
 .souv-thumb { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--purple); background: var(--bg); flex-shrink: 0; }
 .offer-main { flex: 1; min-width: 0; }
 .offer-name-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
-.offer-name { font-size: 15.5px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.offer-name { font-size: 15.5px; font-weight: 800; color: #fff; overflow-wrap: anywhere; }
 .offer-price { font-size: 13.5px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .offer-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.shop-side { display: grid; gap: 7px; margin-top: 10px; grid-template-columns: minmax(0, 1fr); }
+.shop-side .offer-card { padding: 9px; border-radius: 10px; cursor: default; }
+.shop-side .offer-rank { display: none; }
+.shop-side .offer-name { font-size: 14px; line-height: 1.28; }
+.shop-side .offer-top { gap: 8px; }
+.shop-side .offer-benefit { font-size: 12.5px; margin-top: 5px; }
+.shop-side .badge { white-space: normal; }
+.tb-souvenirs .badge { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 
 /* Upgrade Chain (This -> Next -> Final Antique) */
 .upgrade-chain {

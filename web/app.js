@@ -103,6 +103,9 @@ const I18N = {
     skip_toggle: "Skip ({cnt}) ▾",
     npc_ai_hint: "👉 Tap 🧠 in the bottom-right to analyze rare event text with AI.",
     verdict_default: "Pick the best option",
+    limited_offer: "Limited offer",
+    shop_augment: "Shop augment",
+    price_unknown: "Check price",
     slot_done: "Owned",
     target_build_title: "🧭 Target Build (tap any slot for recipe)",
     sheet_loading: "Loading crafting tree...",
@@ -284,6 +287,9 @@ const I18N = {
     skip_toggle: "Пропустить ({cnt}) ▾",
     npc_ai_hint: "👉 Нажми 🧠 справа внизу, если хочешь разобрать редкий текст.",
     verdict_default: "Выбери лучший вариант",
+    limited_offer: "Спецпредложение",
+    shop_augment: "Примочка",
+    price_unknown: "Проверь цену",
     slot_done: "Собрано",
     target_build_title: "🧭 Итоговая сборка (нажми на слот для рецепта)",
     sheet_loading: "Загружаю дерево крафта...",
@@ -465,6 +471,9 @@ const I18N = {
     skip_toggle: "跳过 ({cnt}) ▾",
     npc_ai_hint: "👉 点击右下角 🧠 让 AI 解读稀有事件文本。",
     verdict_default: "选择最佳选项",
+    limited_offer: "限时优惠",
+    shop_augment: "商店强化",
+    price_unknown: "确认价格",
     slot_done: "已合成",
     target_build_title: "🧭 目标六神装（点击查看合成路线）",
     sheet_loading: "正在加载合成树...",
@@ -646,6 +655,9 @@ const I18N = {
     skip_toggle: "跳過 ({cnt}) ▾",
     npc_ai_hint: "👉 點擊右下角 🧠 讓 AI 解讀稀有事件文字。",
     verdict_default: "選擇最佳選項",
+    limited_offer: "限時優惠",
+    shop_augment: "商店強化",
+    price_unknown: "確認價格",
     slot_done: "已合成",
     target_build_title: "🧭 目標六神裝（點擊裝備檢視合成樹）",
     sheet_loading: "正在載入合成樹...",
@@ -1271,9 +1283,9 @@ function renderLiveTab() {
 
   // 3. Active Match (in_game or previewing last match)
   const parts = [];
-  parts.push(renderDraftBarHtml());
-  parts.push(renderSkillCardHtml());
-  parts.push(renderActiveChoiceHtml(scan));
+  const heroInfo = renderDraftBarHtml() + renderSkillCardHtml();
+  if (scan?.screen_type === "shop") parts.push(renderActiveChoiceHtml(scan, heroInfo));
+  else parts.push(heroInfo, renderActiveChoiceHtml(scan));
   parts.push(renderTargetBuildGridHtml());
   root.innerHTML = parts.filter(Boolean).join("");
 }
@@ -1503,6 +1515,10 @@ function renderOfferCardHtml(o) {
   const isItem = o.matched_id && ["antique", "item", "component"].includes(o.kind);
   const isSouv = (o.matched_id && o.kind === "souvenir") || o.kind === "augment" || (o.cdn_image && o.cdn_image.includes("/icons/events/"));
   const badges = [`<span class="badge ${vCls}">${esc(vText)}</span>`];
+  if (o.source === "limited_offer" || o.source === "shop_augment")
+    badges.push(`<span class="badge badge-gold">${esc(t(o.source))}</span>`);
+  if (!o.price && (o.source === "limited_offer" || o.source === "shop_augment" || o.augment_tier))
+    badges.push(`<span class="badge">${esc(t("price_unknown"))}</span>`);
   if (o.is_wishlist_direct) badges.push(`<span class="badge badge-gold">${esc(t("badge_wishlist"))}</span>`);
 
   const chainHtml = renderUpgradeChainHtml(o.upgrade_chain);
@@ -1516,7 +1532,7 @@ function renderOfferCardHtml(o) {
         ${o.cdn_image ? `<img class="${isSouv ? "souv-thumb" : "item-thumb"}" src="${esc(o.cdn_image)}" alt="" data-image-fallback="hide" />` : ""}
         <div class="offer-main">
           <div class="offer-name-row">
-            <span class="offer-name">${esc(locName(o))}</span>
+            <span class="offer-name">${esc(o.display_name || locName(o))}</span>
             ${o.price ? `<span class="offer-price">${esc(o.price)}g</span>` : ""}
           </div>
           <div class="offer-badges">${badges.join("")}</div>
@@ -1528,7 +1544,7 @@ function renderOfferCardHtml(o) {
   `;
 }
 
-function renderActiveChoiceHtml(scan) {
+function renderActiveChoiceHtml(scan, afterVerdict = "") {
   if (!scan) return "";
   const isModal = ["shop", "souvenir_choice", "augment_choice", "event_choice"].includes(scan.screen_type);
   const isAi = scan.engine === "ai";
@@ -1558,8 +1574,11 @@ function renderActiveChoiceHtml(scan) {
     : "⚡ Live";
 
   const allOffers = scan.offers || [];
-  const mainOffers = allOffers.filter((o) => o.verdict !== "SKIP");
-  const skipOffers = allOffers.filter((o) => o.verdict === "SKIP");
+  // The right-hand shop slots stay next to the verdict, even when passing.
+  const side = (o) => o.source === "limited_offer" || o.source === "shop_augment";
+  const sideOffers = allOffers.filter(side);
+  const mainOffers = allOffers.filter((o) => !side(o) && o.verdict !== "SKIP");
+  const skipOffers = allOffers.filter((o) => !side(o) && o.verdict === "SKIP");
 
   const pinList = scan.screen_type === "shop" ? (scan.pin_advice || []) : [];
   const pinHtml = pinList.length
@@ -1618,11 +1637,13 @@ function renderActiveChoiceHtml(scan) {
       <div class="verdict-body">
         <div class="verdict-headline">${esc(scan.headline || t("verdict_default"))}</div>
         ${scan.summary ? `<p class="verdict-summary">${esc(scan.summary)}</p>` : ""}
+        ${sideOffers.length ? `<div class="shop-side">${sideOffers.map(renderOfferCardHtml).join("")}</div>` : ""}
         ${pinHtml}
         ${rerollHtml}
         ${npcHint}
       </div>
     </div>
+    ${afterVerdict}
     ${mainHtml}
     ${skipHtml}
   `;

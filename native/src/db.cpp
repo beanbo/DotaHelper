@@ -450,7 +450,7 @@ json GameDatabase::GetStrategiesForHero(const std::string& heroId, Lang lang) co
     for (const auto& x : hero->value("pool_flex_souvenirs", json::array())) poolSouv.insert(x.get<std::string>());
 
     json out = json::array();
-    // 1. Proven High-HP PvE Meta Strategy from curated_pve_cores
+    // 1. Hero-specific shop targets, in priority order.
     if (rules.contains("curated_pve_cores") && rules["curated_pve_cores"].contains(heroId)) {
         json wish = json::array();
         json recAnt = json::array(), recIt = json::array();
@@ -466,20 +466,17 @@ json GameDatabase::GetStrategiesForHero(const std::string& heroId, Lang lang) co
         if (rules.contains("hero_s_tier_souvenirs") && rules["hero_s_tier_souvenirs"].contains(heroId)) {
             for (const auto& s : rules["hero_s_tier_souvenirs"][heroId]) recSouvs.push_back(s);
         }
-        std::string coreName = Tr(lang,
-                                  "★ Проверенная PvE-мета (Высокий HP + Выживание)",
-                                  "★ Proven PvE Meta (High HP + Survival)",
-                                  "★ 版本验证 PvE 主流出装（高血量 + 生存）",
-                                  "★ 版本驗證 PvE 主流出裝（高血量 + 生存）");
+        std::string coreName = Tr(lang, "★ Сборка героя · 12 декабря", "★ Hero build · Dec 12",
+                                  "★ 英雄出装 · 12月12日", "★ 英雄出裝 · 12月12日");
         std::string coreSum = Tr(lang,
-                                 "Оптимальная 6-слотовая сборка по мировой мете (NGA / Reddit / 1.8M матчей): HP, броня, вампиризм и ключевые реликвии без BKB и блинков.",
-                                 "Optimal 6-slot build from global meta (NGA / Reddit / 1.8M games): HP, armor, lifesteal and key Antiques with no BKB or Blinks.",
-                                 "基于全球高难数据（NGA / Reddit / 180 万局）的最优 6 格神装：生命、护甲、吸血与核心古董，不买 BKB 和跳刀。",
-                                 "基於全球高難數據（NGA / Reddit / 180 萬局）的最優 6 格神裝：生命、護甲、吸血與核心古董，不買 BKB 與跳刀。");
+            "Шесть целей из лавки героя по статистике победных забегов. Порядок покупок зависит от примочек, сувениров и золота.",
+            "Six hero shop targets based on winning runs. Augments, souvenirs and gold determine what to buy next.",
+            "根据通关记录选择英雄商店的六件目标装备。根据强化、纪念品和金币调整购买顺序。",
+            "根據通關紀錄選擇英雄商店的六件目標裝備。根據強化、紀念品和金幣調整購買順序。");
         json corePrio = json::array({
-            Tr(lang, "Выживаемость и HP в первые 2 слота", "Survivability & HP in the first 2 slots", "前 2 格优先生存与血量", "前 2 格優先生存與血量"),
-            Tr(lang, "Реликвии строго из пула героя", "Antiques strictly from hero's craftable pool", "古董严格限定英雄可合成池", "古董嚴格限定英雄可合成池"),
-            Tr(lang, "Фокус примочек в 1 S-тир сувенир", "Focus augments into 1 S-tier souvenir", "强化集中堆入 1 个 S 级核心纪念品", "強化集中堆入 1 個 S 級核心紀念品"),
+            Tr(lang, "Оставь запас на выживание", "Keep enough gold for survival", "留足生存装备预算", "留足生存裝備預算"),
+            Tr(lang, "Сравни примочки на компонентах", "Compare component augments", "比较配件强化", "比較配件強化"),
+            Tr(lang, "Проверь связки сувениров", "Check souvenir combos", "查看纪念品搭配", "查看紀念品搭配"),
         });
         out.push_back({
             {"id", "pve_meta_core"},
@@ -1488,7 +1485,7 @@ bool ValidStateField(const std::string& key, const json& value, const json& defa
     if (defaults[key].is_string()) return value.is_string() && value.get_ref<const std::string&>().size() <= 8192;
     if (defaults[key].is_object()) return value.is_object();
     if (!value.is_array() || value.size() > 256) return false;
-    if ((key == "allies" && value.size() > 3) || ((key == "inventory" || key == "owned_souvenirs" || key == "target_build") && value.size() > 6) ||
+    if ((key == "allies" && value.size() > 3) || ((key == "inventory" || key == "target_build") && value.size() > 6) ||
         (key == "skill_augment_boosts" && value.size() > 4) || (key == "skill_levels" && !value.empty() && value.size() != 4)) return false;
     for (const auto& x : value) {
         if (key == "skill_levels") {
@@ -1576,7 +1573,6 @@ void RunStateStore::Load() {
         for (const auto& x : state_["target_build"])
             if (x.is_object() && !kBanned.count(x.value("id", ""))) tb.push_back(x);
         state_["target_build"] = tb;
-        if (state_["owned_souvenirs"].size() > 6) state_["owned_souvenirs"] = json::array();
     } catch (...) {}
 }
 
@@ -1656,7 +1652,7 @@ json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, b
             for (const auto& s : detSouvs) {
                 if (!s.is_string()) continue;
                 auto sid = s.get<std::string>();
-                if (std::find(merged.begin(), merged.end(), sid) == merged.end() && merged.size() < 6) merged.push_back(sid);
+                if (std::find(merged.begin(), merged.end(), sid) == merged.end()) merged.push_back(sid);
             }
             next["owned_souvenirs"] = merged;
         }

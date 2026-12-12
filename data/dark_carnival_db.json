@@ -1,8 +1,8 @@
 {
   "meta": {
     "schema_version": 1,
-    "extracted_at": "2026-12-12T00:30:44.966089+00:00",
-    "steam_build_id": "27328316",
+    "extracted_at": "2026-12-12T21:40:24.493174+00:00",
+    "steam_build_id": "27331355",
     "splashy": {
       "plunge": {
         "gain": 30,
@@ -356,7 +356,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/arc_warden.png"
+      "cdn_image": "/icons/heroes/arc_warden.png",
+      "augment_abilities": [
+        {
+          "id": "arc_warden_summon_runes_dc",
+          "name_ru": "Runic Infusion",
+          "name_en": "Runic Infusion",
+          "name_zh_cn": "神符灌注",
+          "name_zh_tw": "神符灌注",
+          "texture": "arc_warden_runic_infusion",
+          "cdn_image": "/icons/abilities/arc_warden_summon_runes_dc.png"
+        }
+      ]
     },
     "axe": {
       "id": "axe",
@@ -690,7 +701,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/axe.png"
+      "cdn_image": "/icons/heroes/axe.png",
+      "augment_abilities": [
+        {
+          "id": "axe_one_man_army_dc",
+          "name_ru": "One Man Army",
+          "name_en": "One Man Army",
+          "name_zh_cn": "一人之军",
+          "name_zh_tw": "一人之军",
+          "texture": "axe_one_man_army",
+          "cdn_image": "/icons/abilities/axe_one_man_army_dc.png"
+        }
+      ]
     },
     "bex": {
       "id": "bex",
@@ -1142,7 +1164,36 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/bex.png"
+      "cdn_image": "/icons/heroes/bex.png",
+      "augment_abilities": [
+        {
+          "id": "bex_engorge",
+          "name_ru": "Engorge",
+          "name_en": "Engorge",
+          "name_zh_cn": "鲸吞",
+          "name_zh_tw": "吞嚼",
+          "texture": "bex_engorge",
+          "cdn_image": "/icons/abilities/bex_engorge.png"
+        },
+        {
+          "id": "bex_madness",
+          "name_ru": "Mouth of Madness",
+          "name_en": "Mouth of Madness",
+          "name_zh_cn": "疯狂之渊",
+          "name_zh_tw": "瘋狂之口",
+          "texture": "bex_madness",
+          "cdn_image": "/icons/abilities/bex_madness.png"
+        },
+        {
+          "id": "bex_tendril",
+          "name_ru": "Tendril from Beyond",
+          "name_en": "Tendril from Beyond",
+          "name_zh_cn": "彼端触须",
+          "name_zh_tw": "彼岸觸手",
+          "texture": "bex_tendril",
+          "cdn_image": "/icons/abilities/bex_tendril.png"
+        }
+      ]
     },
     "crystal_maiden": {
       "id": "crystal_maiden",
@@ -1470,7 +1521,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/crystal_maiden.png"
+      "cdn_image": "/icons/heroes/crystal_maiden.png",
+      "augment_abilities": [
+        {
+          "id": "crystal_maiden_glacial_guard",
+          "name_ru": "Glacial Guard",
+          "name_en": "Glacial Guard",
+          "name_zh_cn": "冰川护体",
+          "name_zh_tw": "冰川護體",
+          "texture": "crystal_maiden_glacial_guard",
+          "cdn_image": "/icons/abilities/crystal_maiden_glacial_guard.png"
+        }
+      ]
     },
     "dark_seer": {
       "id": "dark_seer",
@@ -1857,7 +1919,27 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/dark_seer.png"
+      "cdn_image": "/icons/heroes/dark_seer.png",
+      "augment_abilities": [
+        {
+          "id": "dark_seer_aggrandize",
+          "name_ru": "Quick Wit",
+          "name_en": "Quick Wit",
+          "name_zh_cn": "才思敏捷",
+          "name_zh_tw": "智中生急",
+          "texture": "dark_seer_aggrandize",
+          "cdn_image": "/icons/abilities/dark_seer_aggrandize.png"
+        },
+        {
+          "id": "dark_seer_normal_punch_dc",
+          "name_ru": "Normal Punch",
+          "name_en": "Normal Punch",
+          "name_zh_cn": "普通一拳",
+          "name_zh_tw": "普通一拳",
+          "texture": "dark_seer_normal_punch",
+          "cdn_image": "/icons/abilities/dark_seer_normal_punch_dc.png"
+        }
+      ]
     },
     "dawnbreaker": {
       "id": "dawnbreaker",
@@ -2230,7 +2312,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/dawnbreaker.png"
+      "cdn_image": "/icons/heroes/dawnbreaker.png",
+      "augment_abilities": [
+        {
+          "id": "dawnbreaker_break_of_dawn_dc",
+          "name_ru": "Break of Dawn",
+          "name_en": "Break of Dawn",
+          "name_zh_cn": "辰星破晓",
+          "name_zh_tw": "辰星破晓",
+          "texture": "dawnbreaker_break_of_dawn",
+          "cdn_image": "/icons/abilities/dawnbreaker_break_of_dawn_dc.png"
+        }
+      ]
     },
     "dazzle": {
       "id": "dazzle",
@@ -2554,7 +2647,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/dazzle.png"
+      "cdn_image": "/icons/heroes/dazzle.png",
+      "augment_abilities": [
+        {
+          "id": "dazzle_innate_weave",
+          "name_ru": "Weave",
+          "name_en": "Weave",
+          "name_zh_cn": "编织",
+          "name_zh_tw": "編織",
+          "texture": "dazzle_innate_weave",
+          "cdn_image": "/icons/abilities/dazzle_innate_weave.png"
+        }
+      ]
     },
     "gyrocopter": {
       "id": "gyrocopter",
@@ -2918,7 +3022,27 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/gyrocopter.png"
+      "cdn_image": "/icons/heroes/gyrocopter.png",
+      "augment_abilities": [
+        {
+          "id": "gyrocopter_afterburner",
+          "name_ru": "Afterburner",
+          "name_en": "Afterburner",
+          "name_zh_cn": "加力燃烧器",
+          "name_zh_tw": "後燃器",
+          "texture": "gyrocopter_afterburner",
+          "cdn_image": "/icons/abilities/gyrocopter_afterburner.png"
+        },
+        {
+          "id": "gyrocopter_side_gunner_spawn_ability_dc",
+          "name_ru": "Side Gunner",
+          "name_en": "Side Gunner",
+          "name_zh_cn": "侧翼机枪",
+          "name_zh_tw": "侧翼机枪",
+          "texture": "gyrocopter_side_gunner_spawn_ability",
+          "cdn_image": "/icons/abilities/gyrocopter_side_gunner_spawn_ability_dc.png"
+        }
+      ]
     },
     "hoodwink": {
       "id": "hoodwink",
@@ -3281,7 +3405,36 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/hoodwink.png"
+      "cdn_image": "/icons/heroes/hoodwink.png",
+      "augment_abilities": [
+        {
+          "id": "hoodwink_decoy",
+          "name_ru": "Decoy",
+          "name_en": "Decoy",
+          "name_zh_cn": "诱敌奇术",
+          "name_zh_tw": "誘餌",
+          "texture": "hoodwink_decoy",
+          "cdn_image": "/icons/abilities/hoodwink_decoy.png"
+        },
+        {
+          "id": "hoodwink_hunters_boomerang",
+          "name_ru": "Hunter's Boomerang",
+          "name_en": "Hunter's Boomerang",
+          "name_zh_cn": "猎手旋镖",
+          "name_zh_tw": "獵人迴力鏢",
+          "texture": "hoodwink_hunters_boomerang",
+          "cdn_image": "/icons/abilities/hoodwink_hunters_boomerang.png"
+        },
+        {
+          "id": "hoodwink_mistwoods_wayfarer",
+          "name_ru": "Mistwoods Wayfarer",
+          "name_en": "Mistwoods Wayfarer",
+          "name_zh_cn": "林渊旅人",
+          "name_zh_tw": "林淵旅人",
+          "texture": "hoodwink_mistwoods_wayfarer",
+          "cdn_image": "/icons/abilities/hoodwink_mistwoods_wayfarer.png"
+        }
+      ]
     },
     "invoker": {
       "id": "invoker",
@@ -3782,7 +3935,99 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/invoker.png"
+      "cdn_image": "/icons/heroes/invoker.png",
+      "augment_abilities": [
+        {
+          "id": "invoker_alacrity",
+          "name_ru": "Alacrity",
+          "name_en": "Alacrity",
+          "name_zh_cn": "灵动迅捷",
+          "name_zh_tw": "靈動迅捷",
+          "texture": "invoker_alacrity",
+          "cdn_image": "/icons/abilities/invoker_alacrity.png"
+        },
+        {
+          "id": "invoker_chaos_meteor_dc",
+          "name_ru": "Chaos Meteor",
+          "name_en": "Chaos Meteor",
+          "name_zh_cn": "混沌陨石",
+          "name_zh_tw": "混沌陨石",
+          "texture": "invoker_chaos_meteor",
+          "cdn_image": "/icons/abilities/invoker_chaos_meteor_dc.png"
+        },
+        {
+          "id": "invoker_cold_snap_dc",
+          "name_ru": "Cold Snap",
+          "name_en": "Cold Snap",
+          "name_zh_cn": "急速冷却",
+          "name_zh_tw": "急速冷却",
+          "texture": "invoker_cold_snap",
+          "cdn_image": "/icons/abilities/invoker_cold_snap_dc.png"
+        },
+        {
+          "id": "invoker_deafening_blast",
+          "name_ru": "Deafening Blast",
+          "name_en": "Deafening Blast",
+          "name_zh_cn": "超震声波",
+          "name_zh_tw": "超震聲波",
+          "texture": "invoker_deafening_blast",
+          "cdn_image": "/icons/abilities/invoker_deafening_blast.png"
+        },
+        {
+          "id": "invoker_emp_dc",
+          "name_ru": "E.M.P.",
+          "name_en": "E.M.P.",
+          "name_zh_cn": "电磁脉冲",
+          "name_zh_tw": "电磁脉冲",
+          "texture": "invoker_emp",
+          "cdn_image": "/icons/abilities/invoker_emp_dc.png"
+        },
+        {
+          "id": "invoker_forge_spirit",
+          "name_ru": "Forge Spirit",
+          "name_en": "Forge Spirit",
+          "name_zh_cn": "熔炉精灵",
+          "name_zh_tw": "熔爐精靈",
+          "texture": "invoker_forge_spirit",
+          "cdn_image": "/icons/abilities/invoker_forge_spirit.png"
+        },
+        {
+          "id": "invoker_ghost_walk",
+          "name_ru": "Ghost Walk",
+          "name_en": "Ghost Walk",
+          "name_zh_cn": "幽灵漫步",
+          "name_zh_tw": "幽靈漫步",
+          "texture": "invoker_ghost_walk",
+          "cdn_image": "/icons/abilities/invoker_ghost_walk.png"
+        },
+        {
+          "id": "invoker_ice_wall",
+          "name_ru": "Ice Wall",
+          "name_en": "Ice Wall",
+          "name_zh_cn": "寒冰之墙",
+          "name_zh_tw": "寒冰之牆",
+          "texture": "invoker_ice_wall",
+          "cdn_image": "/icons/abilities/invoker_ice_wall.png"
+        },
+        {
+          "id": "invoker_sun_strike_dc",
+          "name_ru": "Sun Strike",
+          "name_en": "Sun Strike",
+          "name_zh_cn": "阳炎冲击",
+          "name_zh_tw": "阳炎冲击",
+          "texture": "invoker_sun_strike",
+          "cdn_image": "/icons/abilities/invoker_sun_strike_dc.png"
+        },
+        {
+          "id": "invoker_tornado_dc",
+          "name_ru": "Tornado",
+          "name_en": "Tornado",
+          "name_zh_cn": "飓风",
+          "name_zh_tw": "飓风",
+          "texture": "invoker_tornado",
+          "cdn_image": "/icons/abilities/invoker_tornado_dc.png"
+        }
+      ]
     },
     "keeper_of_the_light": {
       "id": "keeper_of_the_light",
@@ -4102,7 +4347,27 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/keeper_of_the_light.png"
+      "cdn_image": "/icons/heroes/keeper_of_the_light.png",
+      "augment_abilities": [
+        {
+          "id": "keeper_of_the_light_bright_speed_dc",
+          "name_ru": "Bright Speed",
+          "name_en": "Bright Speed",
+          "name_zh_cn": "光明速度",
+          "name_zh_tw": "光明速度",
+          "texture": "keeper_of_the_light_bright_speed",
+          "cdn_image": "/icons/abilities/keeper_of_the_light_bright_speed_dc.png"
+        },
+        {
+          "id": "keeper_of_the_light_will_o_wisp",
+          "name_ru": "Will-O-Wisp",
+          "name_en": "Will-O-Wisp",
+          "name_zh_cn": "灵光",
+          "name_zh_tw": "光團",
+          "texture": "keeper_of_the_light_will_o_wisp",
+          "cdn_image": "/icons/abilities/keeper_of_the_light_will_o_wisp.png"
+        }
+      ]
     },
     "kez": {
       "id": "kez",
@@ -4535,7 +4800,45 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/kez.png"
+      "cdn_image": "/icons/heroes/kez.png",
+      "augment_abilities": [
+        {
+          "id": "kez_falcon_rush",
+          "name_ru": "Falcon Rush",
+          "name_en": "Falcon Rush",
+          "name_zh_cn": "天隼冲击",
+          "name_zh_tw": "鷹隼衝鋒",
+          "texture": "kez_falcon_rush",
+          "cdn_image": "/icons/abilities/kez_falcon_rush.png"
+        },
+        {
+          "id": "kez_ravens_veil",
+          "name_ru": "Raven's Veil",
+          "name_en": "Raven's Veil",
+          "name_zh_cn": "渡鸦之纱",
+          "name_zh_tw": "渡鴉暗幕",
+          "texture": "kez_ravens_veil",
+          "cdn_image": "/icons/abilities/kez_ravens_veil.png"
+        },
+        {
+          "id": "kez_shodo_sai",
+          "name_ru": "Shodo Sai",
+          "name_en": "Shodo Sai",
+          "name_zh_cn": "翔影之钗",
+          "name_zh_tw": "將道雙釵",
+          "texture": "kez_shodo_sai",
+          "cdn_image": "/icons/abilities/kez_shodo_sai.png"
+        },
+        {
+          "id": "kez_talon_toss",
+          "name_ru": "Talon Toss",
+          "name_en": "Talon Toss",
+          "name_zh_cn": "利爪飞掷",
+          "name_zh_tw": "利爪飛擲",
+          "texture": "kez_talon_toss",
+          "cdn_image": "/icons/abilities/kez_talon_toss.png"
+        }
+      ]
     },
     "kunkka": {
       "id": "kunkka",
@@ -4910,7 +5213,27 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/kunkka.png"
+      "cdn_image": "/icons/heroes/kunkka.png",
+      "augment_abilities": [
+        {
+          "id": "kunkka_admirals_rum",
+          "name_ru": "Admiral's Rum",
+          "name_en": "Admiral's Rum",
+          "name_zh_cn": "统帅朗姆酒",
+          "name_zh_tw": "統帥的蘭姆酒",
+          "texture": "kunkka_admirals_rum",
+          "cdn_image": "/icons/abilities/kunkka_admirals_rum.png"
+        },
+        {
+          "id": "kunkka_tidal_wave",
+          "name_ru": "Tidal Wave",
+          "name_en": "Tidal Wave",
+          "name_zh_cn": "潮汐波",
+          "name_zh_tw": "浪潮",
+          "texture": "kunkka_tidal_wave",
+          "cdn_image": "/icons/abilities/kunkka_tidal_wave.png"
+        }
+      ]
     },
     "largo": {
       "id": "largo",
@@ -5232,7 +5555,45 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/largo.png"
+      "cdn_image": "/icons/heroes/largo.png",
+      "augment_abilities": [
+        {
+          "id": "largo_encore",
+          "name_ru": "Encore",
+          "name_en": "Encore",
+          "name_zh_cn": "安可",
+          "name_zh_tw": "安可",
+          "texture": "largo_encore",
+          "cdn_image": "/icons/abilities/largo_encore.png"
+        },
+        {
+          "id": "largo_song_double_time",
+          "name_ru": "Hotfeet Hustle",
+          "name_en": "Hotfeet Hustle",
+          "name_zh_cn": "疾步生风",
+          "name_zh_tw": "飛毛腿舞",
+          "texture": "largo_song_double_time",
+          "cdn_image": "/icons/abilities/largo_song_double_time.png"
+        },
+        {
+          "id": "largo_song_fight_song",
+          "name_ru": "Bullbelly Blitz",
+          "name_en": "Bullbelly Blitz",
+          "name_zh_cn": "巨腹闪电战",
+          "name_zh_tw": "鼓腹突擊",
+          "texture": "largo_song_fight_song",
+          "cdn_image": "/icons/abilities/largo_song_fight_song.png"
+        },
+        {
+          "id": "largo_song_good_vibrations",
+          "name_ru": "Island Elixir",
+          "name_en": "Island Elixir",
+          "name_zh_cn": "大屿灵药",
+          "name_zh_tw": "島嶼靈藥",
+          "texture": "largo_song_good_vibrations",
+          "cdn_image": "/icons/abilities/largo_song_good_vibrations.png"
+        }
+      ]
     },
     "legion_commander": {
       "id": "legion_commander",
@@ -5587,7 +5948,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/legion_commander.png"
+      "cdn_image": "/icons/heroes/legion_commander.png",
+      "augment_abilities": [
+        {
+          "id": "legion_commander_outfight_them",
+          "name_ru": "Outfight Them!",
+          "name_en": "Outfight Them!",
+          "name_zh_cn": "迎难而战！",
+          "name_zh_tw": "戰勝對方！",
+          "texture": "legion_commander_outfight_them",
+          "cdn_image": "/icons/abilities/legion_commander_outfight_them.png"
+        }
+      ]
     },
     "lina": {
       "id": "lina",
@@ -5930,7 +6302,27 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/lina.png"
+      "cdn_image": "/icons/heroes/lina.png",
+      "augment_abilities": [
+        {
+          "id": "lina_flame_cloak",
+          "name_ru": "Flame Cloak",
+          "name_en": "Flame Cloak",
+          "name_zh_cn": "腾焰斗篷",
+          "name_zh_tw": "烈焰斗篷",
+          "texture": "lina_flame_cloak",
+          "cdn_image": "/icons/abilities/lina_flame_cloak.png"
+        },
+        {
+          "id": "lina_slow_burn",
+          "name_ru": "Slow Burn",
+          "name_en": "Slow Burn",
+          "name_zh_cn": "慢热",
+          "name_zh_tw": "凌遲灼燒",
+          "texture": "lina_slow_burn",
+          "cdn_image": "/icons/abilities/lina_slow_burn.png"
+        }
+      ]
     },
     "marci": {
       "id": "marci",
@@ -6288,7 +6680,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/marci.png"
+      "cdn_image": "/icons/heroes/marci.png",
+      "augment_abilities": [
+        {
+          "id": "marci_special_delivery_dc",
+          "name_ru": "Special Delivery",
+          "name_en": "Special Delivery",
+          "name_zh_cn": "特快专递",
+          "name_zh_tw": "特快专递",
+          "texture": "marci_special_delivery",
+          "cdn_image": "/icons/abilities/marci_special_delivery_dc.png"
+        }
+      ]
     },
     "mars": {
       "id": "mars",
@@ -6647,7 +7050,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/mars.png"
+      "cdn_image": "/icons/heroes/mars.png",
+      "augment_abilities": [
+        {
+          "id": "mars_dauntless_dc",
+          "name_ru": "Dauntless",
+          "name_en": "Dauntless",
+          "name_zh_cn": "无畏",
+          "name_zh_tw": "无畏",
+          "texture": "mars_dauntless",
+          "cdn_image": "/icons/abilities/mars_dauntless_dc.png"
+        }
+      ]
     },
     "mirana": {
       "id": "mirana",
@@ -6963,7 +7377,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/mirana.png"
+      "cdn_image": "/icons/heroes/mirana.png",
+      "augment_abilities": [
+        {
+          "id": "mirana_celestial_quiver_dc",
+          "name_ru": "Celestial Quiver",
+          "name_en": "Celestial Quiver",
+          "name_zh_cn": "天界箭袋",
+          "name_zh_tw": "天界箭袋",
+          "texture": "mirana_celestial_quiver",
+          "cdn_image": "/icons/abilities/mirana_celestial_quiver_dc.png"
+        }
+      ]
     },
     "muerta": {
       "id": "muerta",
@@ -7333,7 +7758,27 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/muerta.png"
+      "cdn_image": "/icons/heroes/muerta.png",
+      "augment_abilities": [
+        {
+          "id": "muerta_spectral_blast",
+          "name_ru": "Spectral Blast",
+          "name_en": "Spectral Blast",
+          "name_zh_cn": "幽魂爆弹",
+          "name_zh_tw": "幽魂爆弹",
+          "texture": "muerta_spectral_slug",
+          "cdn_image": "/icons/abilities/muerta_spectral_blast.png"
+        },
+        {
+          "id": "muerta_supernatural_dc",
+          "name_ru": "Supernatural",
+          "name_en": "Supernatural",
+          "name_zh_cn": "超自然",
+          "name_zh_tw": "超自然",
+          "texture": "muerta_supernatural",
+          "cdn_image": "/icons/abilities/muerta_supernatural_dc.png"
+        }
+      ]
     },
     "oracle": {
       "id": "oracle",
@@ -7702,7 +8147,27 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/oracle.png"
+      "cdn_image": "/icons/heroes/oracle.png",
+      "augment_abilities": [
+        {
+          "id": "oracle_diviners_deck_dc",
+          "name_ru": "Diviner's Deck",
+          "name_en": "Diviner's Deck",
+          "name_zh_cn": "占卜师牌组",
+          "name_zh_tw": "占卜师牌组",
+          "texture": "oracle_diviners_deck",
+          "cdn_image": "/icons/abilities/oracle_diviners_deck_dc.png"
+        },
+        {
+          "id": "oracle_rain_of_destiny_dc",
+          "name_ru": "Rain of Destiny",
+          "name_en": "Rain of Destiny",
+          "name_zh_cn": "天命之雨",
+          "name_zh_tw": "天命之雨",
+          "texture": "oracle_rain_of_destiny",
+          "cdn_image": "/icons/abilities/oracle_rain_of_destiny_dc.png"
+        }
+      ]
     },
     "shredder": {
       "id": "shredder",
@@ -8062,7 +8527,27 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/shredder.png"
+      "cdn_image": "/icons/heroes/shredder.png",
+      "augment_abilities": [
+        {
+          "id": "shredder_exposure_therapy",
+          "name_ru": "Exposure Therapy",
+          "name_en": "Exposure Therapy",
+          "name_zh_cn": "暴露疗法",
+          "name_zh_tw": "暴露療法",
+          "texture": "shredder_exposure_therapy",
+          "cdn_image": "/icons/abilities/shredder_exposure_therapy.png"
+        },
+        {
+          "id": "shredder_flamethrower",
+          "name_ru": "Flamethrower",
+          "name_en": "Flamethrower",
+          "name_zh_cn": "喷火装置",
+          "name_zh_tw": "火焰噴射器",
+          "texture": "shredder_flamethrower",
+          "cdn_image": "/icons/abilities/shredder_flamethrower.png"
+        }
+      ]
     },
     "snapfire": {
       "id": "snapfire",
@@ -8420,7 +8905,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/snapfire.png"
+      "cdn_image": "/icons/heroes/snapfire.png",
+      "augment_abilities": [
+        {
+          "id": "snapfire_boomstick",
+          "name_ru": "Boomstick",
+          "name_en": "Boomstick",
+          "name_zh_cn": "猎枪",
+          "name_zh_tw": "炸裂散彈槍",
+          "texture": "snapfire_boomstick",
+          "cdn_image": "/icons/abilities/snapfire_boomstick.png"
+        }
+      ]
     },
     "sniper": {
       "id": "sniper",
@@ -8745,7 +9241,27 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/sniper.png"
+      "cdn_image": "/icons/heroes/sniper.png",
+      "augment_abilities": [
+        {
+          "id": "sniper_concussive_grenade",
+          "name_ru": "Concussive Grenade",
+          "name_en": "Concussive Grenade",
+          "name_zh_cn": "震荡手雷",
+          "name_zh_tw": "震撼彈",
+          "texture": "sniper_concussive_grenade",
+          "cdn_image": "/icons/abilities/sniper_concussive_grenade.png"
+        },
+        {
+          "id": "sniper_keen_scope",
+          "name_ru": "Keen Scope",
+          "name_en": "Keen Scope",
+          "name_zh_cn": "基恩瞄准镜",
+          "name_zh_tw": "基恩瞄準鏡",
+          "texture": "sniper_keen_scope",
+          "cdn_image": "/icons/abilities/sniper_keen_scope.png"
+        }
+      ]
     },
     "spirit_breaker": {
       "id": "spirit_breaker",
@@ -9062,7 +9578,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/spirit_breaker.png"
+      "cdn_image": "/icons/heroes/spirit_breaker.png",
+      "augment_abilities": [
+        {
+          "id": "spirit_breaker_bull_rush",
+          "name_ru": "Empowering Haste",
+          "name_en": "Empowering Haste",
+          "name_zh_cn": "神行太保",
+          "name_zh_tw": "神行太保",
+          "texture": "spirit_breaker_bull_rush",
+          "cdn_image": "/icons/abilities/spirit_breaker_bull_rush.png"
+        }
+      ]
     },
     "techies": {
       "id": "techies",
@@ -9380,7 +9907,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/techies.png"
+      "cdn_image": "/icons/heroes/techies.png",
+      "augment_abilities": [
+        {
+          "id": "techies_mutually_assured_destruction",
+          "name_ru": "M.A.D.",
+          "name_en": "M.A.D.",
+          "name_zh_cn": "同归于尽",
+          "name_zh_tw": "同歸於盡",
+          "texture": "techies_mutually_assured_destruction",
+          "cdn_image": "/icons/abilities/techies_mutually_assured_destruction.png"
+        }
+      ]
     },
     "troll_warlord": {
       "id": "troll_warlord",
@@ -9754,7 +10292,27 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/troll_warlord.png"
+      "cdn_image": "/icons/heroes/troll_warlord.png",
+      "augment_abilities": [
+        {
+          "id": "troll_warlord_berserkers_rage",
+          "name_ru": "Berserker's Rage",
+          "name_en": "Berserker's Rage",
+          "name_zh_cn": "狂战士之怒",
+          "name_zh_tw": "狂戰士之怒",
+          "texture": "troll_warlord_berserkers_rage",
+          "cdn_image": "/icons/abilities/troll_warlord_berserkers_rage.png"
+        },
+        {
+          "id": "troll_warlord_fervor",
+          "name_ru": "Fervor",
+          "name_en": "Fervor",
+          "name_zh_cn": "热血战魂",
+          "name_zh_tw": "熱血戰魂",
+          "texture": "troll_warlord_fervor",
+          "cdn_image": "/icons/abilities/troll_warlord_fervor.png"
+        }
+      ]
     },
     "ursa": {
       "id": "ursa",
@@ -10040,7 +10598,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/ursa.png"
+      "cdn_image": "/icons/heroes/ursa.png",
+      "augment_abilities": [
+        {
+          "id": "ursa_maul",
+          "name_ru": "Maul",
+          "name_en": "Maul",
+          "name_zh_cn": "暴烈之爪",
+          "name_zh_tw": "熊爪",
+          "texture": "ursa_maul",
+          "cdn_image": "/icons/abilities/ursa_maul.png"
+        }
+      ]
     },
     "venomancer": {
       "id": "venomancer",
@@ -10298,7 +10867,12 @@
             {
               "ability": "venomancer_plague_ward",
               "stat": "ward_base_damage",
-              "values": "15 20 25 30"
+              "values": "20 30 40 50"
+            },
+            {
+              "ability": "venomancer_plague_ward",
+              "stat": "ward_max_health",
+              "values": "50 100 150 200"
             }
           ]
         },
@@ -10373,7 +10947,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/venomancer.png"
+      "cdn_image": "/icons/heroes/venomancer.png",
+      "augment_abilities": [
+        {
+          "id": "venomancer_poison_sting",
+          "name_ru": "Poison Sting",
+          "name_en": "Poison Sting",
+          "name_zh_cn": "毒刺",
+          "name_zh_tw": "毒刺",
+          "texture": "venomancer_poison_sting",
+          "cdn_image": "/icons/abilities/venomancer_poison_sting.png"
+        }
+      ]
     },
     "void_spirit": {
       "id": "void_spirit",
@@ -10742,7 +11327,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/void_spirit.png"
+      "cdn_image": "/icons/heroes/void_spirit.png",
+      "augment_abilities": [
+        {
+          "id": "void_spirit_intrinsic_edge_dc",
+          "name_ru": "Intrinsic Edge",
+          "name_en": "Intrinsic Edge",
+          "name_zh_cn": "内在优势",
+          "name_zh_tw": "内在优势",
+          "texture": "void_spirit_intrinsic_edge",
+          "cdn_image": "/icons/abilities/void_spirit_intrinsic_edge_dc.png"
+        }
+      ]
     },
     "windrunner": {
       "id": "windrunner",
@@ -11085,7 +11681,18 @@
           ]
         }
       ],
-      "cdn_image": "/icons/heroes/windrunner.png"
+      "cdn_image": "/icons/heroes/windrunner.png",
+      "augment_abilities": [
+        {
+          "id": "windrunner_tailwind_dc",
+          "name_ru": "Tailwind",
+          "name_en": "Tailwind",
+          "name_zh_cn": "一路顺风",
+          "name_zh_tw": "一路顺风",
+          "texture": "windrunner_tailwind",
+          "cdn_image": "/icons/abilities/windrunner_tailwind_dc.png"
+        }
+      ]
     }
   },
   "items": {
@@ -21256,7 +21863,7 @@
         "troll_warlord",
         "ursa"
       ],
-      "description_ru": "[Пассивное: Ristul's Aura] Увеличивает урон союзников на 18%, их вампиризм на 20%, вампиризм заклинаниями на 18, броню на 2 и восстановление маны на 1.\n\nРадиус: 1200",
+      "description_ru": "[Пассивное: Ristul's Aura] Увеличивает урон союзников на 18%, их вампиризм на 20%, вампиризм заклинаниями на 18%, броню на 2 и восстановление маны на 1.\n\nРадиус: 1200",
       "description_en": "[Passive: Ristul's Aura] Grants 20% lifesteal, 18% spell lifesteal, 18% bonus damage, 1 mana regeneration, and 2 armor to nearby allies.\n\nRadius: 1200",
       "description_zh_cn": "[被动：瑞斯图尔光环] 向周围队友提供20%吸血，18%技能吸血，18%攻击力加成，1点/秒魔法恢复和2点护甲。\n\n作用范围：1200",
       "description_zh_tw": "[被動：瑞斯托靈氣] 提升附近隊友 20% 生命吸取、18% 技能生命吸取、18% 傷害加成、1 魔力恢復，和 2 護甲。\n\n範圍：1200",
@@ -24280,11 +24887,12 @@
   "souvenirs": {
     "item_dark_carnival_relic_adepts_talon": {
       "id": "item_dark_carnival_relic_adepts_talon",
+      "base_cost": 4000,
       "name_ru": "Adept's Talon",
       "name_en": "Adept's Talon",
       "name_zh_cn": "能手之爪",
       "name_zh_tw": "能手之爪",
-      "description_ru": "Shodo Sai может парировать любой урон. Атаки, активирующие метку парирования, обладают 50% вампиризмом.",
+      "description_ru": "Способностью Shodo Sai можно парировать любой вид урона. Атака по меченому врагу имеет на 50% больше вампиризма.",
       "description_en": "Shodo Sai can parry any type of damage. Attacks that trigger a parry mark have 50% lifesteal.",
       "description_zh_cn": "翔影之钗可以招架任何类型的伤害。触发招架标记的攻击拥有50%的吸血。",
       "description_zh_tw": "翔影之钗可以招架任何类型的伤害。触发招架标记的攻击拥有50%的吸血。",
@@ -24308,6 +24916,7 @@
     },
     "item_dark_carnival_relic_admirals_cutlass": {
       "id": "item_dark_carnival_relic_admirals_cutlass",
+      "base_cost": 4400,
       "name_ru": "Admiral's Cutlass",
       "name_en": "Admiral's Cutlass",
       "name_zh_cn": "统帅的弯刀",
@@ -24365,11 +24974,12 @@
     },
     "item_dark_carnival_relic_aether_echoes": {
       "id": "item_dark_carnival_relic_aether_echoes",
+      "base_cost": 4000,
       "name_ru": "Aether Echoes",
       "name_en": "Aether Echoes",
       "name_zh_cn": "以太回响",
       "name_zh_tw": "以太回响",
-      "description_ru": "Astral Step можно изучить на 1 уровне.\n\nПри каждой телепортации Void Spirit, в том числе с помощью Astral Step и Dissimilate, в начальной и конечной точках появляются копии Aether Remnant, обращённые друг к другу. Они существуют 4 секунды и обладают 70% урона и длительности притягивания Aether Remnant. Требуется изучить Aether Remnant.",
+      "description_ru": "Способность Astral Step можно изучить на первом уровне героя.\n\nКаждый раз, когда Void Spirit телепортируется, в том числе с помощью Astral Step и Dissimilate, он оставляет в начальной и конечной точках обращённые лицом друг к другу копии от Aether Remnant. Эти копии живут 4 сек. и имеют 70% от обычных урона и длительности притягивания. Не действует, если способность Aether Remnant не изучена.",
       "description_en": "Astral Step can be learned at level 1.\n\nWhenever Void Spirit teleports, including Astral Step and Dissimilate, he leaves an Aether Remnant at the start and end of the teleport, each one facing the other. These remnants last 4 seconds and have 70% of Aether Remnant's damage and pull duration. Requires Aether Remnant to be learned.",
       "description_zh_cn": "太虚之径可在1级时学习。\n\n每当虚无之灵传送（包括使用太虚之径和异化），他会在传送的起点和终点各留下一个残阴，两个残阴彼此相对。这些残阴持续4秒，拥有70%的残阴伤害和牵引持续时间。需要已学习残阴。",
       "description_zh_tw": "太虚之径可在1级时学习。\n\n每当虚无之灵传送（包括使用太虚之径和异化），他会在传送的起点和终点各留下一个残阴，两个残阴彼此相对。这些残阴持续4秒，拥有70%的残阴伤害和牵引持续时间。需要已学习残阴。",
@@ -24393,6 +25003,7 @@
     },
     "item_dark_carnival_relic_aggrons_lucky_tibia": {
       "id": "item_dark_carnival_relic_aggrons_lucky_tibia",
+      "base_cost": 4400,
       "name_ru": "Aggron's Lucky Tibia",
       "name_en": "Aggron's Lucky Tibia",
       "name_zh_cn": "阿格隆的幸运胫骨",
@@ -24442,7 +25053,7 @@
           "changes": [
             {
               "stat": "refresh_pct",
-              "values": "0 0 10 15"
+              "values": "0 0 7 12"
             }
           ]
         }
@@ -24451,6 +25062,7 @@
     },
     "item_dark_carnival_relic_arcane_bolt": {
       "id": "item_dark_carnival_relic_arcane_bolt",
+      "base_cost": 3600,
       "name_ru": "Staff of the Scion",
       "name_en": "Staff of the Scion",
       "name_zh_cn": "天裔之杖",
@@ -24516,6 +25128,7 @@
     },
     "item_dark_carnival_relic_arctic_coat": {
       "id": "item_dark_carnival_relic_arctic_coat",
+      "base_cost": 4000,
       "name_ru": "Arctic Coat",
       "name_en": "Arctic Coat",
       "name_zh_cn": "北极外套",
@@ -24548,11 +25161,12 @@
     },
     "item_dark_carnival_relic_attunement_core": {
       "id": "item_dark_carnival_relic_attunement_core",
+      "base_cost": 4000,
       "name_ru": "Attunement Core",
       "name_en": "Attunement Core",
       "name_zh_cn": "调谐核心",
       "name_zh_tw": "调谐核心",
-      "description_ru": "Tempest Double можно изучить на 1 уровне, а её максимальный уровень увеличивается на 1.\n\nTempest Double больше не имеет штрафов и действует на 6 сек. дольше.",
+      "description_ru": "Способность Tempest Double можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nКопия больше не становится слабее и существует на 6 сек. дольше.",
       "description_en": "Tempest Double can be learned at level 1 and gains +1 max level.\n\nTempest Double no longer has any penalties and lasts 6s longer.",
       "description_zh_cn": "风暴双雄可在1级时学习，且最高等级+1。\n\n风暴双雄不再有任何惩罚，持续时间延长6秒。",
       "description_zh_tw": "风暴双雄可在1级时学习，且最高等级+1。\n\n风暴双雄不再有任何惩罚，持续时间延长6秒。",
@@ -24576,11 +25190,12 @@
     },
     "item_dark_carnival_relic_autocannon": {
       "id": "item_dark_carnival_relic_autocannon",
+      "base_cost": 4000,
       "name_ru": "Autocannon",
       "name_en": "Autocannon",
       "name_zh_cn": "自动火炮",
       "name_zh_tw": "自动火炮",
-      "description_ru": "Способность Mortimer Kisses можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВо время применения способности герой каждые 1.0 сек. обстреливает ближайших врагов в радиусе 450 способностью Scatterblast.",
+      "description_ru": "Способность Mortimer Kisses можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВо время применения способности герой каждые 1.0 сек. выстреливает в ближайших врагов в радиусе 450 способностью Scatterblast.",
       "description_en": "Mortimer Kisses can be learned at level 1 and gains +1 max level.\n\nWhile Mortimer Kisses is active, Snapfire blasts the closest enemy within 450 range with Scatterblast every 1.0s.",
       "description_zh_cn": "蜥蜴绝吻可在1级时学习，且最高等级+1。\n\n蜥蜴绝吻激活时，电炎绝手每1.0秒会用电光石火轰击450内范围最近的敌人。",
       "description_zh_tw": "蜥蜴绝吻可在1级时学习，且最高等级+1。\n\n蜥蜴绝吻激活时，电炎绝手每1.0秒会用电光石火轰击450内范围最近的敌人。",
@@ -24604,6 +25219,7 @@
     },
     "item_dark_carnival_relic_aviators_radio": {
       "id": "item_dark_carnival_relic_aviators_radio",
+      "base_cost": 4000,
       "name_ru": "Aviator's Radio",
       "name_en": "Aviator's Radio",
       "name_zh_cn": "飞行员电台",
@@ -24632,11 +25248,12 @@
     },
     "item_dark_carnival_relic_bandits_net": {
       "id": "item_dark_carnival_relic_bandits_net",
+      "base_cost": 4000,
       "name_ru": "Bandit's Net",
       "name_en": "Bandit's Net",
       "name_zh_cn": "强盗之网",
       "name_zh_tw": "强盗之网",
-      "description_ru": "Сеть Bushwhack также создаёт дерево в месте приземления, которое существует 9 секунд. Каждое посаженное вами дерево становится миной Bushwhack, которая срабатывает вокруг себя каждые 3 секунды.",
+      "description_ru": "Способность Bushwhack выращивает в центре указанной области дерево, которое исчезнет через 9 сек. Все посаженные владельцем деревья становятся ловушками от способности Bushwhack каждые 3 сек.",
       "description_en": "Bushwhack's net also grows a tree where it lands, lasting 9 seconds. Every tree you plant is a Bushwhack mine that detonates around itself every 3 seconds.",
       "description_zh_cn": "野地奇袭的网在落地处还会长出一棵树，持续9秒。你种下的每一棵树都是一颗野地奇袭地雷，每3秒会在自身周围引爆一次。",
       "description_zh_tw": "野地奇袭的网在落地处还会长出一棵树，持续9秒。你种下的每一棵树都是一颗野地奇袭地雷，每3秒会在自身周围引爆一次。",
@@ -24664,11 +25281,12 @@
     },
     "item_dark_carnival_relic_barbed_plate": {
       "id": "item_dark_carnival_relic_barbed_plate",
+      "base_cost": 4000,
       "name_ru": "Barbed Plate",
       "name_en": "Barbed Plate",
       "name_zh_cn": "带刺护板",
       "name_zh_tw": "带刺护板",
-      "description_ru": "Chakram можно изучить на 1 уровне.\n\nЗа каждые 10 действующих эффектов Reactive Armor вокруг Timbersaw вращается миниатюрный чакрам, наносящий врагам на своём пути 50% урона Chakram от прохождения в виде чистого урона. Каждый чакрам может задеть одного и того же врага раз в 0.5 секунды.",
+      "description_ru": "Способность Chakram можно изучить на первом уровне героя.\n\nС каждым 10-м эффектом способности Reactive Armor вокруг владельца начинает кружиться маленькая пила от способности Chakram, наносящая 50% от обычного моментального урона. Каждая пила может нанести урон одному и тому же противнику лишь раз в 0.5 сек.",
       "description_en": "Chakram can be learned at level 1.\n\nFor every 10 active Reactive Armor stacks, a miniature chakram orbits Timbersaw, dealing 50% of Chakram's pass damage as pure damage to enemies it passes through. Each chakram can hit the same enemy once every 0.5 seconds.",
       "description_zh_cn": "锯齿飞轮可在1级时学习。\n\n每有10层活性护甲，就会有一个迷你锯齿飞轮环绕伐木机，对其穿过的敌人造成等同于锯齿飞轮穿越伤害50%的纯粹伤害。每个锯齿飞轮每0.5秒可击中同个敌人一次。",
       "description_zh_tw": "锯齿飞轮可在1级时学习。\n\n每有10层活性护甲，就会有一个迷你锯齿飞轮环绕伐木机，对其穿过的敌人造成等同于锯齿飞轮穿越伤害50%的纯粹伤害。每个锯齿飞轮每0.5秒可击中同个敌人一次。",
@@ -24692,6 +25310,7 @@
     },
     "item_dark_carnival_relic_bear_scouts_sash": {
       "id": "item_dark_carnival_relic_bear_scouts_sash",
+      "base_cost": 4000,
       "name_ru": "Bear Scout's Sash",
       "name_en": "Bear Scout's Sash",
       "name_zh_cn": "熊童军肩带",
@@ -24720,6 +25339,7 @@
     },
     "item_dark_carnival_relic_behemoths_sinew": {
       "id": "item_dark_carnival_relic_behemoths_sinew",
+      "base_cost": 4000,
       "name_ru": "Behemoth's Sinew",
       "name_en": "Behemoth's Sinew",
       "name_zh_cn": "巨兽之筋",
@@ -24748,6 +25368,7 @@
     },
     "item_dark_carnival_relic_berserkers_blood": {
       "id": "item_dark_carnival_relic_berserkers_blood",
+      "base_cost": 3600,
       "name_ru": "Nothl Spear",
       "name_en": "Nothl Spear",
       "name_zh_cn": "虚无之矛",
@@ -24797,11 +25418,12 @@
     },
     "item_dark_carnival_relic_berserkers_kit": {
       "id": "item_dark_carnival_relic_berserkers_kit",
+      "base_cost": 4000,
       "name_ru": "Berserker's Kit",
       "name_en": "Berserker's Kit",
       "name_zh_cn": "狂战士器具",
       "name_zh_tw": "狂战士器具",
-      "description_ru": "Whirling Axes всегда применяет эффекты Berserker's Rage. Whirling Axes (дальний бой) всегда накладывает Maim, а Whirling Axes (ближний бой) — Ensnare, с 50% их обычного урона и длительности.",
+      "description_ru": "Топоры обеих способностей Whirling Axes всегда накладывают эффекты от Berserker's Rage, гарантированно травмируя жертв дальними топорами и накладывая оцепенение ближними. Такие эффекты имеют 50% от обычных урона и длительности.",
       "description_en": "Whirling Axes always apply Berserker's Rage effects. Whirling Axes (Ranged) always Maim, and Whirling Axes (Melee) always Ensnare, at 50% of their normal damage and duration.",
       "description_zh_cn": "旋风飞斧总是会施加狂战士之怒的效果。旋风飞斧（远程）总是触发残废，旋风飞斧（近战）总是触发诱捕，伤害和持续时间为正常的50%。",
       "description_zh_tw": "旋风飞斧总是会施加狂战士之怒的效果。旋风飞斧（远程）总是触发残废，旋风飞斧（近战）总是触发诱捕，伤害和持续时间为正常的50%。",
@@ -24825,11 +25447,12 @@
     },
     "item_dark_carnival_relic_blade_dance": {
       "id": "item_dark_carnival_relic_blade_dance",
+      "base_cost": 3600,
       "name_ru": "Yurnero's Katana",
       "name_en": "Yurnero's Katana",
       "name_zh_cn": "尤涅若的太刀",
       "name_zh_tw": "尤涅若的太刀",
-      "description_ru": "Ваши атаки с вероятностью 15% наносят критический урон. Критический удар наносит 100% + 1% за каждую единицу ловкости.\n\nВаша следующая атака активирует Swiftslash на 2 сек. и даёт 50 скорости атаки. Каждая атака Swiftslash наносит критический урон.\nПерезарядка: 15 сек.",
+      "description_ru": "Владелец с шансом в 15% может совершить критическую атаку, которая нанесёт урон, равный 100% + 1% за единицу ловкости.\n\nСледующая атака владельца начнёт серию прыжков между врагами, которая продлится 2 сек. Во время неё владелец неуязвим, гарантированно совершает критические атаки и имеет +50 к скорости атаки. Неуязвимость длится ещё 0.3 сек. после окончания прыжков.\nПерезарядка: 0.3 сек.",
       "description_en": "Your attacks have a 15% chance to critically strike. The critical strike deals 100% + 1% per point of Agility.\n\nYour next attack triggers a Swiftslash for 2s, granting 50 attack speed. Every Swiftslash attack critically strikes. You are invulnerable for 0.3s after it ends.\nCooldown: 15s",
       "description_zh_cn": "你的攻击有15%的几率造成致命一击。致命一击造成100% + 1% * 敏捷值的伤害。\n\n你的下一次攻击会触发迅风斩，持续2秒，提供50攻击速度。迅风斩期间的每次攻击都会造成致命一击。结束后0.3秒内无敌。\n冷却时间：0.3秒",
       "description_zh_tw": "你的攻击有15%的几率造成致命一击。致命一击造成100% + 1% * 敏捷值的伤害。\n\n你的下一次攻击会触发迅风斩，持续2秒，提供50攻击速度。迅风斩期间的每次攻击都会造成致命一击。结束后0.3秒内无敌。\n冷却时间：0.3秒",
@@ -24877,6 +25500,7 @@
     },
     "item_dark_carnival_relic_bladed_fletchettes": {
       "id": "item_dark_carnival_relic_bladed_fletchettes",
+      "base_cost": 4000,
       "name_ru": "Bladed Fletchettes",
       "name_en": "Bladed Fletchettes",
       "name_zh_cn": "带刃箭羽",
@@ -24905,11 +25529,12 @@
     },
     "item_dark_carnival_relic_blastfire_wraith": {
       "id": "item_dark_carnival_relic_blastfire_wraith",
+      "base_cost": 4000,
       "name_ru": "Blastfire Wraith",
       "name_en": "Blastfire Wraith",
       "name_zh_cn": "爆火幽魂",
       "name_zh_tw": "爆火幽魂",
-      "description_ru": "Spark Wraith становится пассивной способностью. Каждые 3 атаки запускают Spark Wraith в другого врага.",
+      "description_ru": "Способность Spark Wraith становится пассивной: раз в несколько атак владелец запускает в ближайшего от жертвы врага искру, которая наносит 100% от обычного урона. Число атак для срабатывания: 3.",
       "description_en": "Spark Wraith becomes a passive ability. Every 3 attacks launches a Spark Wraith that deals 100% damage at the nearest enemy to your target.",
       "description_zh_cn": "闪光幽魂变为被动技能。每攻击3次就会向距离你的目标最近的敌人发射一个造成100%伤害的闪光幽魂。",
       "description_zh_tw": "闪光幽魂变为被动技能。每攻击3次就会向距离你的目标最近的敌人发射一个造成100%伤害的闪光幽魂。",
@@ -24933,6 +25558,7 @@
     },
     "item_dark_carnival_relic_bloated_bilesac": {
       "id": "item_dark_carnival_relic_bloated_bilesac",
+      "base_cost": 4000,
       "name_ru": "Bloated Bilesac",
       "name_en": "Bloated Bilesac",
       "name_zh_cn": "胆囊肿胀",
@@ -24965,11 +25591,12 @@
     },
     "item_dark_carnival_relic_bloody_stew": {
       "id": "item_dark_carnival_relic_bloody_stew",
+      "base_cost": 4000,
       "name_ru": "Bloody Stew",
       "name_en": "Bloody Stew",
       "name_zh_cn": "血腥浓汤",
       "name_zh_tw": "血腥浓汤",
-      "description_ru": "Лечение и вампиризм от Battle Hunger также восстанавливают здоровье союзникам в радиусе 600 от существа под действием способности с эффективностью 50%.",
+      "description_ru": "Лечение и вампиризм от способности Battle Hunger также восстанавливают 50% здоровья, получаемого с их помощью, всем союзникам в радиусе 600 от цели.",
       "description_en": "Battle Hunger's healing and lifesteal also restore health to allies within 600 units of the affected unit at 50% efficiency.",
       "description_zh_cn": "战斗饥渴的治疗和吸血还会使作用下单位600范围内的友军以50%的威力回复生命值。",
       "description_zh_tw": "战斗饥渴的治疗和吸血还会使作用下单位600范围内的友军以50%的威力回复生命值。",
@@ -24997,11 +25624,12 @@
     },
     "item_dark_carnival_relic_bombastic_ordnance": {
       "id": "item_dark_carnival_relic_bombastic_ordnance",
+      "base_cost": 4000,
       "name_ru": "Bombastic Ordnance",
       "name_en": "Bombastic Ordnance",
       "name_zh_cn": "爆炸性军械",
       "name_zh_tw": "爆炸性军械",
-      "description_ru": "Proximity Mines можно изучить на 1 уровне, а её максимальный уровень увеличивается на 1.\n\nКогда Techies подходит к своей Proximity Mine на расстояние 50, она мгновенно взрывается, отбрасывая его на 450 вперёд. Область взрыва составляет 100% от обычной, а попавшие в неё враги отбрасываются на 350 от мины.",
+      "description_ru": "Способность Proximity Mines можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nКогда владелец оказывается в радиусе 50 от своей же мины, она мгновенно детонирует и толкает его вперёд на расстояние в 450. Радиус взрыва составит 100% от обычного, а попавшие в него враги отлетят на расстояние в 350.",
       "description_en": "Proximity Mines can be learned at level 1 and gains +1 max level.\n\nWhen Techies steps within 50 units of one of his Proximity Mines, it detonates instantly, launching him 450 units forward. The explosion's area is 100% of normal, and enemies caught in it are knocked 350 units away from the mine.",
       "description_zh_cn": "感应地雷可在1级学习，并获得+1最高等级。\n\n当工程师走到距离他的任意一枚感应地雷50范围内，地雷会立即引爆，将他向前击飞450。爆炸范围为正常的100%，被波及的敌人会被击退350距离。",
       "description_zh_tw": "感应地雷可在1级学习，并获得+1最高等级。\n\n当工程师走到距离他的任意一枚感应地雷50范围内，地雷会立即引爆，将他向前击飞450。爆炸范围为正常的100%，被波及的敌人会被击退350距离。",
@@ -25025,6 +25653,7 @@
     },
     "item_dark_carnival_relic_bone_guard": {
       "id": "item_dark_carnival_relic_bone_guard",
+      "base_cost": 3600,
       "name_ru": "Skeletal Grimoire",
       "name_en": "Skeletal Grimoire",
       "name_zh_cn": "骷髅魔典",
@@ -25083,6 +25712,7 @@
     },
     "item_dark_carnival_relic_boomstick": {
       "id": "item_dark_carnival_relic_boomstick",
+      "base_cost": 4000,
       "name_ru": "Boomstick",
       "name_en": "Boomstick",
       "name_zh_cn": "猎枪",
@@ -25111,11 +25741,12 @@
     },
     "item_dark_carnival_relic_bottomless_gullet": {
       "id": "item_dark_carnival_relic_bottomless_gullet",
+      "base_cost": 4000,
       "name_ru": "Bottomless Gullet",
       "name_en": "Bottomless Gullet",
       "name_zh_cn": "无底食道",
       "name_zh_tw": "无底食道",
-      "description_ru": "Если Catchy Lick убивает основную цель, Largo навсегда получает 0.5 силы (в 3 раза больше за капитанов), а также барьер, поглощающий любой урон в размере 5-кратной силы героя на 10 секунд.",
+      "description_ru": "Каждый раз, когда применение способности Catchy Lick убивает основную цель, владелец навсегда получает +0.5 к силе (если это капитан, то бонус умножится на 3) и барьер от всех типов урона, равный силе владельца, умноженной на 5. Длительность барьера: 10 сек.",
       "description_en": "When Catchy Lick kills its primary target, Largo permanently gains 0.5 Strength (3x from Captains) and gains a barrier that blocks damage of all types equal to 5x his Strength for 10 seconds.",
       "description_zh_cn": "动人之舐击杀主目标后，朗戈永久获得0.5点力量（队长为3倍），并且获得抵挡全类型伤害的护盾，等同于5倍自身力量值，持续10秒。",
       "description_zh_tw": "动人之舐击杀主目标后，朗戈永久获得0.5点力量（队长为3倍），并且获得抵挡全类型伤害的护盾，等同于5倍自身力量值，持续10秒。",
@@ -25143,11 +25774,12 @@
     },
     "item_dark_carnival_relic_brightest_core": {
       "id": "item_dark_carnival_relic_brightest_core",
+      "base_cost": 4000,
       "name_ru": "Brightest Core",
       "name_en": "Brightest Core",
       "name_zh_cn": "最亮核心",
       "name_zh_tw": "最亮核心",
-      "description_ru": "При срабатывании Light Strike Array выпускает 5 огненных шаров в ближайших врагов в радиусе атаки Лины. Каждый шар летит со скоростью её атаки и атакует каждого врага на пути.",
+      "description_ru": "При попадании по врагам способность Light Strike Array создаёт огненные шары, которые летят в ближайших врагов в пределах дальности атаки владельца. Каждый шар летит со скоростью снарядов от атак владельца и наносит их урон всем задетым врагам. Число шаров: 5.",
       "description_en": "When Light Strike Array lands, it shoots out 5 fireballs toward the closest enemies within Lina's attack range. Each fireball flies at her attack projectile speed and attacks every enemy it passes through.",
       "description_zh_cn": "光击阵落下时，会向莉娜攻击距离内最近的敌人们发射5个火球。每个火球以她的攻击弹道速度飞行，并攻击途经的每一个敌人。",
       "description_zh_tw": "光击阵落下时，会向莉娜攻击距离内最近的敌人们发射5个火球。每个火球以她的攻击弹道速度飞行，并攻击途经的每一个敌人。",
@@ -25171,6 +25803,7 @@
     },
     "item_dark_carnival_relic_bristleback": {
       "id": "item_dark_carnival_relic_bristleback",
+      "base_cost": 3600,
       "name_ru": "Rigwarl's Backplate",
       "name_en": "Rigwarl's Backplate",
       "name_zh_cn": "瑞格沃的背甲",
@@ -25227,6 +25860,7 @@
     },
     "item_dark_carnival_relic_bronze_legion_emblem": {
       "id": "item_dark_carnival_relic_bronze_legion_emblem",
+      "base_cost": 4000,
       "name_ru": "Bronze Legion Emblem",
       "name_en": "Bronze Legion Emblem",
       "name_zh_cn": "古铜军团徽章",
@@ -25259,6 +25893,7 @@
     },
     "item_dark_carnival_relic_captains_wheel": {
       "id": "item_dark_carnival_relic_captains_wheel",
+      "base_cost": 4000,
       "name_ru": "Captain's Wheel",
       "name_en": "Captain's Wheel",
       "name_zh_cn": "船长舵轮",
@@ -25287,6 +25922,7 @@
     },
     "item_dark_carnival_relic_caustic_finale": {
       "id": "item_dark_carnival_relic_caustic_finale",
+      "base_cost": 3600,
       "name_ru": "King's Pincer",
       "name_en": "King's Pincer",
       "name_zh_cn": "王之钳",
@@ -25341,6 +25977,7 @@
     },
     "item_dark_carnival_relic_celestial_saddle": {
       "id": "item_dark_carnival_relic_celestial_saddle",
+      "base_cost": 4000,
       "name_ru": "Celestial Saddle",
       "name_en": "Celestial Saddle",
       "name_zh_cn": "天界鞍座",
@@ -25373,11 +26010,12 @@
     },
     "item_dark_carnival_relic_chaotic_sacrifice": {
       "id": "item_dark_carnival_relic_chaotic_sacrifice",
+      "base_cost": 3600,
       "name_ru": "Chaotic Sacrifice",
       "name_en": "Chaotic Sacrifice",
       "name_zh_cn": "混沌献身",
       "name_zh_tw": "混沌献身",
-      "description_ru": "В начале этапа или после вашей смерти призывает управляемого голема на 360 с. У голема 500 максимального здоровья, 5 восстановления здоровья, 8 брони, он наносит 50 урона атакой,",
+      "description_ru": "В начале зала и при смерти владельца или его союзника призывает контролируемого голема, оглушая всех врагов в радиусе 600 на 0.8 сек. Голем имеет 50 урона от атак, 500 здоровья и 5 его восстановления — эти три параметра растут с уровнем владельца. Время жизни голема: 360 сек. Броня: 8. Скорость передвижения: 340. Сопротивление замедлениям: 60%.",
       "description_en": "When a stage starts, when you die, or when an allied hero dies, summon a controllable golem which lasts for 360s. The Golem has 500 max health, 5 health regen, 8 armor, deals 50 attack damage,",
       "description_zh_cn": "关卡开始、自身阵亡或友方英雄阵亡时，会召唤一个可控制的地狱火，持续360秒。地狱火拥有500点最大生命值，5/秒生命恢复，8点护甲，50点攻击力。",
       "description_zh_tw": "关卡开始、自身阵亡或友方英雄阵亡时，会召唤一个可控制的地狱火，持续360秒。地狱火拥有500点最大生命值，5/秒生命恢复，8点护甲，50点攻击力。",
@@ -25438,11 +26076,12 @@
     },
     "item_dark_carnival_relic_chilling_cane": {
       "id": "item_dark_carnival_relic_chilling_cane",
+      "base_cost": 4000,
       "name_ru": "Chilling Cane",
       "name_en": "Chilling Cane",
       "name_zh_cn": "极寒手杖",
       "name_zh_tw": "极寒手杖",
-      "description_ru": "После изучения Arcane Aura появляется переключаемая способность: когда она включена, заклинания Crystal Maiden стоят на 20% больше маны, но наносят на 20% больше урона.",
+      "description_ru": "Делает способность Arcane Aura переключаемой. Если она включена, все заклинания владельца расходуют на 20% больше маны и наносят на 20% больше урона.",
       "description_en": "Once Arcane Aura is learned, gain a toggle ability. While toggled on, Crystal Maiden's spells cost 20% more mana but deal 20% more damage.",
       "description_zh_cn": "学会奥术光环后，获得一个开关技能。开启后，水晶室女的技能消耗的魔法增加20%，但造成的伤害提升 20%。",
       "description_zh_tw": "学会奥术光环后，获得一个开关技能。开启后，水晶室女的技能消耗的魔法增加20%，但造成的伤害提升 20%。",
@@ -25470,6 +26109,7 @@
     },
     "item_dark_carnival_relic_claddish_cutlass": {
       "id": "item_dark_carnival_relic_claddish_cutlass",
+      "base_cost": 4000,
       "name_ru": "Claddish Cutlass",
       "name_en": "Claddish Cutlass",
       "name_zh_cn": "铁帆弯刀",
@@ -25502,6 +26142,7 @@
     },
     "item_dark_carnival_relic_clasureme_cloak": {
       "id": "item_dark_carnival_relic_clasureme_cloak",
+      "base_cost": 3600,
       "name_ru": "Claszureme Cloak",
       "name_en": "Claszureme Cloak",
       "name_zh_cn": "超维视界披风",
@@ -25564,11 +26205,12 @@
     },
     "item_dark_carnival_relic_cluster_charge": {
       "id": "item_dark_carnival_relic_cluster_charge",
+      "base_cost": 4000,
       "name_ru": "Cluster Charge",
       "name_en": "Cluster Charge",
       "name_zh_cn": "集束电荷",
       "name_zh_tw": "集束电荷",
-      "description_ru": "При взрыве Sticky Bomb выпускает ещё 2 Sticky Bomb, каждая из которых наносит на 50% меньше урона.",
+      "description_ru": "Когда взрывается бомба-липучка от Sticky Bomb, из неё вылетают дополнительные бомбы-липучки, которые наносят на 50% меньше урона. Число дополнительных бомб: 2.",
       "description_en": "When a Sticky Bomb explodes, it releases 2 more Sticky Bombs, each dealing 50% less damage.",
       "description_zh_cn": "粘性炸弹爆炸时会额外释放2个粘性炸弹，每个造成的伤害减少50%。",
       "description_zh_tw": "粘性炸弹爆炸时会额外释放2个粘性炸弹，每个造成的伤害减少50%。",
@@ -25592,6 +26234,7 @@
     },
     "item_dark_carnival_relic_colosseum": {
       "id": "item_dark_carnival_relic_colosseum",
+      "base_cost": 4000,
       "name_ru": "Colosseum",
       "name_en": "Colosseum",
       "name_zh_cn": "大角斗场",
@@ -25620,11 +26263,12 @@
     },
     "item_dark_carnival_relic_commanders_warhorn": {
       "id": "item_dark_carnival_relic_commanders_warhorn",
+      "base_cost": 4000,
       "name_ru": "Commander's Warhorn",
       "name_en": "Commander's Warhorn",
       "name_zh_cn": "指挥官战号",
       "name_zh_tw": "指挥官战号",
-      "description_ru": "Gladiators, Unite! можно изучить на 1 уровне. Максимальный уровень способности увеличен на 1.\n\nGladiators, Unite! призывает 3 неуязвимых воинов Стоунхолла, которые сражаются с врагами внутри арены всё время её существования. Базовый урон атаки каждого воина равен 20 плюс 3-кратный максимальный постоянный урон, который Gladiators, Unite! может дать Legion Commander за одно применение, плюс весь постоянный дополнительный урон, полученный Legion Commander от этой способности. За убийства, совершённые воинами, награды Gladiators, Unite! получают все союзники на арене.",
+      "description_ru": "Способность Gladiators, Unite! можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВо время действия способности на арене сражаются неуязвимые солдаты Стоунхолла. Совершённые ими убийства приносят бонусы всем союзникам на арене. Число солдат: 3. Урон солдат: 20 + постоянный бонус к урону у владельца + максимальный урон за применение ульта, умноженный на 3.",
       "description_en": "Gladiators, Unite! can be learned at level 1 and gains +1 max level.\n\nGladiators Unite summons 3 invulnerable Stonehall Troopers that fight enemies inside its arena for its duration. Each Trooper's base attack damage is 20 plus 3x Gladiators Unite's max permanent damage per cast for Legion Commander, plus all the permanent bonus damage Legion Commander has earned from Gladiators Unite. Kills by Troopers grant Gladiators Unite's rewards to all allies in the arena.",
       "description_zh_cn": "格斗士集结！可在1级时学习，且最高等级+1。\n\n格斗士集结会召唤3名无敌的石堂城步兵，在持续时间内与竞技场内的敌人战斗。每个步兵的基础攻击力为20 + 3 * 军团指挥官每次施放格斗士集结的最高永久攻击力 + 军团指挥官从格斗士集结获得的全部永久额外攻击力。步兵达成的击杀会使竞技场内所有友军获得格斗士集结的奖励。",
       "description_zh_tw": "格斗士集结！可在1级时学习，且最高等级+1。\n\n格斗士集结会召唤3名无敌的石堂城步兵，在持续时间内与竞技场内的敌人战斗。每个步兵的基础攻击力为20 + 3 * 军团指挥官每次施放格斗士集结的最高永久攻击力 + 军团指挥官从格斗士集结获得的全部永久额外攻击力。步兵达成的击杀会使竞技场内所有友军获得格斗士集结的奖励。",
@@ -25648,11 +26292,12 @@
     },
     "item_dark_carnival_relic_conifer_caltrops": {
       "id": "item_dark_carnival_relic_conifer_caltrops",
+      "base_cost": 4000,
       "name_ru": "Conifer Caltrops",
       "name_en": "Conifer Caltrops",
       "name_zh_cn": "针叶铁蒺藜",
       "name_zh_tw": "针叶铁蒺藜",
-      "description_ru": "Во время действия Scurry вы мгновенно сажаете дерево, а затем сажаете ещё по одному за каждые 300 пройденного расстояния. Дерево сразу же выпускает Acorn Shot во врага в радиусе 500 от него. Число отскоков составляет 30% от числа отскоков Acorn Shot.",
+      "description_ru": "Активировав способность Scurry, владелец сразу сажает дерево под собой, а затем — ещё по дереву каждые 400 ед. преодолённого расстояния. Посаженное дерево тут же запускает во врага в радиусе 500 жёлудем от способности Acorn Shot, имеющим 25% от числа отскоков.",
       "description_en": "While Scurry is active, you instantly plant a tree and once every 400 distance traveled. The tree immediately fires an Acorn Shot at an enemy within 500 units of it that bounces 25% as many times as Acorn Shot.",
       "description_zh_cn": "密林奔走生效时会立刻种下一棵树，并且每行进400距离都会种下一棵。树木会立刻向附近500范围内的一个敌人发射爆栗出击，弹跳次数为爆栗出击的25%。",
       "description_zh_tw": "密林奔走生效时会立刻种下一棵树，并且每行进400距离都会种下一棵。树木会立刻向附近500范围内的一个敌人发射爆栗出击，弹跳次数为爆栗出击的25%。",
@@ -25680,11 +26325,12 @@
     },
     "item_dark_carnival_relic_counter_helix": {
       "id": "item_dark_carnival_relic_counter_helix",
+      "base_cost": 3600,
       "name_ru": "Axe",
       "name_en": "Axe",
       "name_zh_cn": "斧王",
       "name_zh_tw": "斧王",
-      "description_ru": "Каждые 5 совершённых или полученных атак вы совершаете оборот, нанося врагам в радиусе 275 чистый урон в размере 50% от урона вашей атаки.",
+      "description_ru": "После определённого числа атак, совершённых как по владельцу, так и им самим, происходит круговой взмах, наносящий всем врагам в радиусе 275 от владельца чистый урон, равный 50% от его атаки. Число атак для взмаха: 5.",
       "description_en": "Every 5 attacks you perform or receive, spin and deal 50% of your attack damage as pure damage to enemies within 275 units.",
       "description_zh_cn": "每发动或受到5次攻击，会旋转并对275范围内的敌人造成50%攻击伤害的纯粹伤害。",
       "description_zh_tw": "每发动或受到5次攻击，会旋转并对275范围内的敌人造成50%攻击伤害的纯粹伤害。",
@@ -25731,6 +26377,7 @@
     },
     "item_dark_carnival_relic_curiosity": {
       "id": "item_dark_carnival_relic_curiosity",
+      "base_cost": 3600,
       "name_ru": "Grand Magus Staff",
       "name_en": "Grand Magus Staff",
       "name_zh_cn": "大魔导师法杖",
@@ -25790,6 +26437,7 @@
     },
     "item_dark_carnival_relic_curse_whistle": {
       "id": "item_dark_carnival_relic_curse_whistle",
+      "base_cost": 4000,
       "name_ru": "Curse Whistle",
       "name_en": "Curse Whistle",
       "name_zh_cn": "诅咒口哨",
@@ -25818,11 +26466,12 @@
     },
     "item_dark_carnival_relic_damathryx_belt": {
       "id": "item_dark_carnival_relic_damathryx_belt",
+      "base_cost": 4000,
       "name_ru": "Damathryx' Belt",
       "name_en": "Damathryx' Belt",
       "name_zh_cn": "达玛瑞克斯的腰带",
       "name_zh_tw": "达玛瑞克斯的腰带",
-      "description_ru": "Существа под действием Surge восстанавливают 1 здоровья за каждые 10 пройденного расстояния.",
+      "description_ru": "Способность Surge восстанавливает 1 здоровья каждые %tree_distance% ед. преодолённого расстояния.",
       "description_en": "Units affected by Surge heal 1 health for every 10 units traveled.",
       "description_zh_cn": "奔腾作用下的单位每移动10距离都会治疗1点生命。",
       "description_zh_tw": "奔腾作用下的单位每移动10距离都会治疗1点生命。",
@@ -25846,11 +26495,12 @@
     },
     "item_dark_carnival_relic_dancing_dragon": {
       "id": "item_dark_carnival_relic_dancing_dragon",
+      "base_cost": 4000,
       "name_ru": "Dragon Wings",
       "name_en": "Dragon Wings",
       "name_zh_cn": "龙翼",
       "name_zh_tw": "龙翼",
-      "description_ru": "Увеличивает дальность применения Dragon Slave на 100.\n\nЕсли включено альтернативное применение Dragon Slave, Lina перемещается на волне к указанной точке. Пока она не достигнет цели, она неуязвима и отсутствует на поле боя.",
+      "description_ru": "Дальность способности Dragon Slave увеличивается на 100. Каждые 250 ед. расстояния, преодолённого пламенем, создаётся столб огня от Light Strike Array, имеющий 50% от радиуса и урона.\n\nДобавляет альтернативное применение, которое переносит владельца в указанную точку, на время полёта делая его спрятанным и полностью неуязвимым.",
       "description_en": "Dragon Slave gains 100 cast range. Every 250 units Dragon Slave travels, it calls down a Light Strike Array with 50% radius and damage.\n\nWhile Dragon Slave is on alt-cast, Lina rides it to the target location, invulnerable and out of the world until she arrives.",
       "description_zh_cn": "龙破斩获得100施法距离。龙破斩每行进250距离，就会召唤一个50%范围和伤害的光击阵。\n\n龙破斩设为多样施法（右键点击技能栏图标）时，莉娜会乘着龙破斩前往目标位置，期间处于无敌状态并脱离世界，直到抵达为止。",
       "description_zh_tw": "龙破斩获得100施法距离。龙破斩每行进250距离，就会召唤一个50%范围和伤害的光击阵。\n\n龙破斩设为多样施法（右键点击技能栏图标）时，莉娜会乘着龙破斩前往目标位置，期间处于无敌状态并脱离世界，直到抵达为止。",
@@ -25878,6 +26528,7 @@
     },
     "item_dark_carnival_relic_dark_rift_scythe": {
       "id": "item_dark_carnival_relic_dark_rift_scythe",
+      "base_cost": 4400,
       "name_ru": "Aziyog Scythe",
       "name_en": "Aziyog Scythe",
       "name_zh_cn": "艾兹尤格镰刀",
@@ -25930,11 +26581,12 @@
     },
     "item_dark_carnival_relic_deadeye_flintlocks": {
       "id": "item_dark_carnival_relic_deadeye_flintlocks",
+      "base_cost": 4000,
       "name_ru": "Deadeye Flintlocks",
       "name_en": "Deadeye Flintlocks",
       "name_zh_cn": "神枪手燧发枪",
       "name_zh_tw": "神枪手燧发枪",
-      "description_ru": "При срабатывании Gunslinger основной и дополнительный выстрелы рикошетят от своих целей, как при отскоке Dead Shot, нанося врагам на пути 25% урона Dead Shot. Отскок останавливается при попадании в первого героя или капитана. Уходя на перезарядку, Gunslinger не может вызвать этот эффект до её окончания. Требуется изучить Dead Shot.",
+      "description_ru": "Когда срабатывает способность Gunslinger, снаряды обоих выстрелов не останавливаются при попадании в цель, а продолжают лететь в виде рикошетов от способности Dead Shot, наносящих 25% от её урона всем врагам на пути. Пуля остановится, если попадёт в капитана или босса. Этот эффект может сработать не чаще, чем раз в 4 сек. Не действует, если способность Dead Shot не изучена.",
       "description_en": "When Gunslinger procs, both the main shot and the offhand shot ricochet onward from their targets like a Dead Shot bounce, dealing 25% of Dead Shot's damage to enemies in its path. The bounce stops at the first hero or Captain it hits. Puts Gunslinger on cooldown, and cannot trigger while Gunslinger is on cooldown. Requires Dead Shot to be learned.",
       "description_zh_cn": "当神枪在手触发时，主射击和副射击都会像弹无虚发的弹跳一样，从各自的目标处继续跳弹，对路径上的敌人造成25%的弹无虚发伤害。弹跳会在命中第一个英雄或队长时停止。会使神枪在手进入冷却时间，并且神枪在手处于冷却时无法触发。需要已学习弹无虚发。",
       "description_zh_tw": "当神枪在手触发时，主射击和副射击都会像弹无虚发的弹跳一样，从各自的目标处继续跳弹，对路径上的敌人造成25%的弹无虚发伤害。弹跳会在命中第一个英雄或队长时停止。会使神枪在手进入冷却时间，并且神枪在手处于冷却时无法触发。需要已学习弹无虚发。",
@@ -25958,11 +26610,12 @@
     },
     "item_dark_carnival_relic_death_ward": {
       "id": "item_dark_carnival_relic_death_ward",
+      "base_cost": 4000,
       "name_ru": "Voodoo Staff",
       "name_en": "Voodoo Staff",
       "name_zh_cn": "巫毒法杖",
       "name_zh_tw": "巫毒法杖",
-      "description_ru": "Применение ультимативной способности призывает на вашем месте Death Ward на 7 с. Тотем атакует ближайших врагов, нанося 75 чистого урона, а его атаки отскакивают до 6 раз между врагами в радиусе 575 друг от друга.\n\nПерезарядка: 20",
+      "description_ru": "Применив ульт, владелец на 7 сек. призывает тотем смерти, который атакует врагов поблизости. Каждая атака тотема наносит 75 чистого урона и отскакивает между врагами в радиусе 575.\n\nМаксимум отскоков: 6. Перезарядка: 20",
       "description_en": "Casting your ultimate summons a Death Ward at your location for 7s. The ward attacks nearby enemies for 75 pure damage, and its attacks bounce up to 6 times between enemies within 575 units.\n\nCooldown: 20",
       "description_zh_cn": "施放终极技能会在所在位置召唤一个死亡守卫，持续7秒。守卫攻击附近敌人，造成75点纯粹伤害，而且攻击会在575范围内的敌人之间弹跳6次。\n\n冷却时间：20",
       "description_zh_tw": "施放终极技能会在所在位置召唤一个死亡守卫，持续7秒。守卫攻击附近敌人，造成75点纯粹伤害，而且攻击会在575范围内的敌人之间弹跳6次。\n\n冷却时间：20",
@@ -26016,6 +26669,7 @@
     },
     "item_dark_carnival_relic_deploy_turrets": {
       "id": "item_dark_carnival_relic_deploy_turrets",
+      "base_cost": 3600,
       "name_ru": "Keen Beacon",
       "name_en": "Keen Beacon",
       "name_zh_cn": "基恩信标",
@@ -26082,6 +26736,7 @@
     },
     "item_dark_carnival_relic_dezun_charm": {
       "id": "item_dark_carnival_relic_dezun_charm",
+      "base_cost": 4000,
       "name_ru": "Dezun Charm",
       "name_en": "Dezun Charm",
       "name_zh_cn": "德尊护符",
@@ -26110,11 +26765,12 @@
     },
     "item_dark_carnival_relic_dimensional_blade": {
       "id": "item_dark_carnival_relic_dimensional_blade",
+      "base_cost": 4000,
       "name_ru": "Dimensional Blade",
       "name_en": "Dimensional Blade",
       "name_zh_cn": "跨维度之刃",
       "name_zh_tw": "跨维度之刃",
-      "description_ru": "Astral Step можно изучить на 1 уровне, а её максимальный уровень увеличен на 1.\n\nПосле применения Astral Step следующая атака Void Spirit наносит прорубающий урон на расстоянии 700 перед ним. Все враги в области прорубающего урона получают удар и метку Astral Step.",
+      "description_ru": "Способность Astral Step можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nСледующая атака владельца после применения способности Astral Step будет иметь прорубание дальностью 700, накладывающее метку пустоты на всех жертв.",
       "description_en": "Astral Step can be learned at level 1 and gains +1 max level.\n\nAfter casting Astral Step, Void Spirit's next 3 attacks cleave 700 units ahead of him. Every enemy caught in the cleave is struck and marked by Astral Step.",
       "description_zh_cn": "太虚之径可在1级时学习，且最高等级+1。\n\n施放太虚之径后，虚无之灵的下次攻击会在他前方700距离内分裂。分裂范围的每个敌人会被太虚之径打击并标记。",
       "description_zh_tw": "太虚之径可在1级时学习，且最高等级+1。\n\n施放太虚之径后，虚无之灵的下次攻击会在他前方700距离内分裂。分裂范围的每个敌人会被太虚之径打击并标记。",
@@ -26146,6 +26802,7 @@
     },
     "item_dark_carnival_relic_dirty_claws": {
       "id": "item_dark_carnival_relic_dirty_claws",
+      "base_cost": 4000,
       "name_ru": "Dirty Claws",
       "name_en": "Dirty Claws",
       "name_zh_cn": "脏脏利爪",
@@ -26178,6 +26835,7 @@
     },
     "item_dark_carnival_relic_double_bubble": {
       "id": "item_dark_carnival_relic_double_bubble",
+      "base_cost": 4000,
       "name_ru": "Double Bubble",
       "name_en": "Double Bubble",
       "name_zh_cn": "双倍泡泡",
@@ -26210,11 +26868,12 @@
     },
     "item_dark_carnival_relic_dragon_shells": {
       "id": "item_dark_carnival_relic_dragon_shells",
+      "base_cost": 4000,
       "name_ru": "Dragon Shells",
       "name_en": "Dragon Shells",
       "name_zh_cn": "龙炎炮弹",
       "name_zh_tw": "龙炎炮弹",
-      "description_ru": "Mortimer Kisses можно изучить на 1 уровне.\n\nScatterblast получает 2 заряда. Враги, задетые Scatterblast, отталкиваются на 300 и получают урон от магмы Mortimer Kisses в течение времени действия её луж.",
+      "description_ru": "Способность Mortimer Kisses можно изучить на первом уровне героя.\n\nСпособность Scatterblast получает заряды вместо перезарядки, отталкивает врагов на расстояние в 300 и поджигает их, отчего они получают урон от лужи Mortimer Kisses. Число зарядов: 2. Длительность поджога равна времени существования лужи.",
       "description_en": "Mortimer Kisses can be learned at level 1.\n\nScatterblast gains 2 charges. Enemies hit by Scatterblast are knocked back 300 units and burned by Mortimer Kisses' magma for the duration of its pools.",
       "description_zh_cn": "蜥蜴绝吻可在1级时学习。\n\n电光石火获得2点能量。被电光石火击中的敌人会被击退300距离，并在蜥蜴绝吻的岩洼持续期间被灼烧。",
       "description_zh_tw": "蜥蜴绝吻可在1级时学习。\n\n电光石火获得2点能量。被电光石火击中的敌人会被击退300距离，并在蜥蜴绝吻的岩洼持续期间被灼烧。",
@@ -26238,14 +26897,15 @@
     },
     "item_dark_carnival_relic_drum_magazine": {
       "id": "item_dark_carnival_relic_drum_magazine",
+      "base_cost": 4000,
       "name_ru": "Drum Magazine",
       "name_en": "Drum Magazine",
       "name_zh_cn": "弹鼓",
       "name_zh_tw": "弹鼓",
-      "description_ru": "Пока действует Take Aim, каждая атака Sniper даёт ему +50 к скорости атаки до конца действия способности. Эффект суммируется.",
+      "description_ru": "При активации Take Aim каждая совершённая атака увеличивает скорость атаки на 50 до окончания действия способности.",
       "description_en": "While Take Aim is active, each attack Sniper fires grants a stacking +50 attack speed for the rest of the duration.",
-      "description_zh_cn": "开启瞄准后，狙击手发动的每次攻击都会在剩余持续时间内获得一个可叠加的+5050攻击速度。",
-      "description_zh_tw": "开启瞄准后，狙击手发动的每次攻击都会在剩余持续时间内获得一个可叠加的+5050攻击速度。",
+      "description_zh_cn": "开启瞄准后，狙击手发动的每次攻击都会在剩余持续时间内获得一个可叠加的+50攻击速度。",
+      "description_zh_tw": "开启瞄准后，狙击手发动的每次攻击都会在剩余持续时间内获得一个可叠加的+50攻击速度。",
       "heroes_primary": [
         "sniper"
       ],
@@ -26266,6 +26926,7 @@
     },
     "item_dark_carnival_relic_eldwurms_heart": {
       "id": "item_dark_carnival_relic_eldwurms_heart",
+      "base_cost": 4400,
       "name_ru": "Slyrak's Heart",
       "name_en": "Slyrak's Heart",
       "name_zh_cn": "斯莱瑞克之心",
@@ -26324,6 +26985,7 @@
     },
     "item_dark_carnival_relic_emberfall_gauntlets": {
       "id": "item_dark_carnival_relic_emberfall_gauntlets",
+      "base_cost": 4000,
       "name_ru": "Gaster's Focusing Lens",
       "name_en": "Gaster's Focusing Lens",
       "name_zh_cn": "盖斯特的聚焦透镜",
@@ -26360,6 +27022,7 @@
     },
     "item_dark_carnival_relic_engorgers_orb": {
       "id": "item_dark_carnival_relic_engorgers_orb",
+      "base_cost": 4000,
       "name_ru": "Engorger's Orb",
       "name_en": "Engorger's Orb",
       "name_zh_cn": "鲸吞宝珠",
@@ -26388,11 +27051,12 @@
     },
     "item_dark_carnival_relic_executioners_whetstone": {
       "id": "item_dark_carnival_relic_executioners_whetstone",
+      "base_cost": 4000,
       "name_ru": "Executioner's Whetstone",
       "name_en": "Executioner's Whetstone",
       "name_zh_cn": "刽子手的磨刀石",
       "name_zh_tw": "刽子手的磨刀石",
-      "description_ru": "Каждый крип, убитый Axe с помощью Culling Blade, добавляет 20 чистого урона к его следующему применению Culling Blade, которое попадёт по цели рядом с капитаном или боссом. Этот дополнительный урон получают все враги, задетые способностью.",
+      "description_ru": "За каждого крипа, убитого с помощью Culling Blade, к следующему применению этой способности прибавится 20 чистого урона, если владелец попадёт по капитану или боссу. Этот урон наносится каждому задетому врагу.",
       "description_en": "Each creep Axe kills with Culling Blade adds 20 pure damage to his next Culling Blade that lands near a Captain or Boss. That Culling Blade deals the bonus damage to every enemy it hits.",
       "description_zh_cn": "斧王每次使用淘汰之刃击杀小兵就能使下次在队长或首领附近落下的淘汰之刃增加20点纯粹伤害。该次淘汰之刃会对击中的每个敌人都造成额外伤害。",
       "description_zh_tw": "斧王每次使用淘汰之刃击杀小兵就能使下次在队长或首领附近落下的淘汰之刃增加20点纯粹伤害。该次淘汰之刃会对击中的每个敌人都造成额外伤害。",
@@ -26416,11 +27080,12 @@
     },
     "item_dark_carnival_relic_false_prophets_manuscripts": {
       "id": "item_dark_carnival_relic_false_prophets_manuscripts",
+      "base_cost": 4000,
       "name_ru": "False Prophet's Manuscripts",
       "name_en": "False Prophet's Manuscripts",
       "name_zh_cn": "虚妄先知的手稿",
       "name_zh_tw": "虚妄先知的手稿",
-      "description_ru": "Когда действие False Promise на герое заканчивается, а также когда союзный герой умирает и возрождается, он получает 15% скорости передвижения и 20% усиления урона до конца этапа. Эффект суммируется. Oracle получает бонусы в 1.5 раза больше.",
+      "description_ru": "Способность False Promise можно изучить на первом уровне героя.\n\nКогда союзный герой возрождается после смерти или теряет эффект способности False Promise, ему до конца зала даётся +15% к скорости передвижения и +20% к увеличению урона. Эти бонусы складываются, а для владельца они в 1.5 раз(а) больше.",
       "description_en": "False Promise can be learned at level 1.\n\nAfter False Promise ends on a hero or whenever an allied hero dies and is revived, they gain 15% movement speed and 20% damage amplification for the rest of the stage, stacking. Oracle receives 1.5x the bonuses.",
       "description_zh_cn": "虚妄之诺可在1级时学习。\n\n虚妄之诺在一名英雄身上结束后，或者每当友方英雄阵亡再复活，他们都会获得15%移动速度和20%伤害增强，持续到关卡结束，可以叠加。神谕者获得1.5倍加成效果。",
       "description_zh_tw": "虚妄之诺可在1级时学习。\n\n虚妄之诺在一名英雄身上结束后，或者每当友方英雄阵亡再复活，他们都会获得15%移动速度和20%伤害增强，持续到关卡结束，可以叠加。神谕者获得1.5倍加成效果。",
@@ -26444,11 +27109,12 @@
     },
     "item_dark_carnival_relic_fatal_bonds": {
       "id": "item_dark_carnival_relic_fatal_bonds",
+      "base_cost": 3600,
       "name_ru": "Ultimyr Hellchains",
       "name_en": "Ultimyr Hellchains",
       "name_zh_cn": "秘湮地狱锁链",
       "name_zh_tw": "秘湮地狱锁链",
-      "description_ru": "При наложении отрицательного эффекта на врага он также связывается роковыми узами на 8 сек. Когда вы наносите урон связанному врагу, все остальные враги, связанные вами, получают 15% этого урона.",
+      "description_ru": "Наложив на врага отрицательный эффект, владелец связывает его смертельными узами на 8 сек. Если нанести урон одному связанному узами врагу, остальные получат 15% от него.",
       "description_en": "Applying a debuff to an enemy fatally bonds it for 8s. When you damage a Fatally Bonded enemy, every other enemy you have Fatally Bonded takes 15% of that damage.",
       "description_zh_cn": "对敌人施加减益效果时，会使其产生持续8秒的致命连接。对任意致命连接下的敌人造成伤害时，其他所有被你致命连接的敌人会受到该伤害的15%。",
       "description_zh_tw": "对敌人施加减益效果时，会使其产生持续8秒的致命连接。对任意致命连接下的敌人造成伤害时，其他所有被你致命连接的敌人会受到该伤害的15%。",
@@ -26492,11 +27158,12 @@
     },
     "item_dark_carnival_relic_fatespinners_threads": {
       "id": "item_dark_carnival_relic_fatespinners_threads",
+      "base_cost": 4000,
       "name_ru": "Fatespinner's Threads",
       "name_en": "Fatespinner's Threads",
       "name_zh_cn": "命运纺织者的丝线",
       "name_zh_tw": "命运纺织者的丝线",
-      "description_ru": "Урон, предотвращённый Fate's Edict, также отражается в виде магического урона всем врагам в радиусе 600 от союзника. Отражённый урон равен 200% от предотвращённого. Урон от Purifying Flames отражается с учётом обычных значений снижения урона, а не полностью.",
+      "description_ru": "300% от урона, уменьшенного способностью Fate's Edict, наносится в виде магического урона всем врагам в радиусе 900 от цели.\n\nУрон от Purifying Flames отражается не полностью, а с обычными для Fate's Edict значениями.",
       "description_en": "Damage reduced by Fate's Edict is also reflected as 300% of the reduced amount as magic damage to all enemies within 900 units of the ally. Purifying Flames damage is reflected at the normal damage reduction values instead of the full amount.",
       "description_zh_cn": "命运敕令减免的伤害也会以300%减免数值作为魔法伤害反弹给该友军900范围内所有敌人。涤罪之焰的伤害会以平常伤害减免量进行反弹，而不是全额伤害。",
       "description_zh_tw": "命运敕令减免的伤害也会以300%减免数值作为魔法伤害反弹给该友军900范围内所有敌人。涤罪之焰的伤害会以平常伤害减免量进行反弹，而不是全额伤害。",
@@ -26520,6 +27187,7 @@
     },
     "item_dark_carnival_relic_fertile_wraps": {
       "id": "item_dark_carnival_relic_fertile_wraps",
+      "base_cost": 4000,
       "name_ru": "Fertile Wraps",
       "name_en": "Fertile Wraps",
       "name_zh_cn": "丰饶外衣",
@@ -26548,11 +27216,12 @@
     },
     "item_dark_carnival_relic_fire_remnant": {
       "id": "item_dark_carnival_relic_fire_remnant",
+      "base_cost": 4000,
       "name_ru": "Xin's Flame",
       "name_en": "Xin's Flame",
       "name_zh_cn": "炘之烈焰",
       "name_zh_tw": "炘之烈焰",
-      "description_ru": "Когда вы телепортируетесь или вас перемещает способность либо предмет союзника, вы оставляете после себя Fire Remnant, который действует 60 сек. Нажмите правой кнопкой мыши на остаток, чтобы рывком переместиться к нему, нанеся 180 магического урона врагам на пути и врагам в радиусе 450 от остатка по прибытии.",
+      "description_ru": "Даёт ауру радиусом 300, которая каждую секунду наносит врагам магический урон, равный 50% от основного атрибута владельца.\n\nКогда владелец телепортируется или перемещается каким-либо заклинанием, он оставляет в начальной точке огненную копию, которая существует 60 сек. Если нажать на копию правой кнопкой мыши, то владелец полетит к ней и вызовет взрыв радиусом 450. Все враги на пути и в области взрыва получают магический урон, равный 500% от основного атрибута владельца.",
       "description_en": "Enemies within 300 units of you take 50% of your primary attribute as magical damage per second.\n\nWhen you teleport or are moved by an allied spell or item, leave a Fire Remnant of yourself which lasts for 60s. Right click the remnant to dash to it and explode in a 450 unit radius. All enemies you pass through and are caught in the explosion are dealt 500% of your primary attribute as magical damage.",
       "description_zh_cn": "自身300范围内的敌人每秒受到50%主属性的魔法伤害。\n\n传送或者被友方技能或物品移动后，会留下一个自身的残焰，持续60秒。右键点击残焰会向其冲去，在450范围内发生爆炸。经过和爆炸波及的所有单位都会受到500%自身主属性的魔法伤害。",
       "description_zh_tw": "自身300范围内的敌人每秒受到50%主属性的魔法伤害。\n\n传送或者被友方技能或物品移动后，会留下一个自身的残焰，持续60秒。右键点击残焰会向其冲去，在450范围内发生爆炸。经过和爆炸波及的所有单位都会受到500%自身主属性的魔法伤害。",
@@ -26592,11 +27261,12 @@
     },
     "item_dark_carnival_relic_flak_bombs": {
       "id": "item_dark_carnival_relic_flak_bombs",
+      "base_cost": 4000,
       "name_ru": "Flak Bombs",
       "name_en": "Flak Bombs",
       "name_zh_cn": "高射炮弹",
       "name_zh_tw": "高射炮弹",
-      "description_ru": "Враги, убитые под действием Shrapnel, взрываются, нанося 50% урона, полученного от способности, всем врагам в радиусе 325, и оглушая их на 1.0 сек.",
+      "description_ru": "Враги, убитые под действием Shrapnel, взрываются. Взрыв наносит 50% урона, полученного от способности, всем врагам в радиусе 325, и оглушает их на 1.0 сек.",
       "description_en": "Enemies that die under Shrapnel explode, stunning enemies within 325 units for 1.0s and dealing 50% of the Shrapnel damage they took.",
       "description_zh_cn": "在榴霰弹效果下阵亡的敌人会爆炸，对325范围内敌人造成1.0秒眩晕和所受榴霰弹伤害的50%。",
       "description_zh_tw": "在榴霰弹效果下阵亡的敌人会爆炸，对325范围内敌人造成1.0秒眩晕和所受榴霰弹伤害的50%。",
@@ -26624,11 +27294,12 @@
     },
     "item_dark_carnival_relic_flux_repulsor": {
       "id": "item_dark_carnival_relic_flux_repulsor",
+      "base_cost": 4000,
       "name_ru": "Flux Capacitor",
       "name_en": "Flux Capacitor",
       "name_zh_cn": "乱流电容器",
       "name_zh_tw": "乱流电容器",
-      "description_ru": "Flux наносит в 1.5 раза больше урона всем врагам вокруг области отталкивания.",
+      "description_ru": "+75 к радиусу отталкивания у способности Flux. Врагам на его границе способность наносит умноженный на 2.0 урон.",
       "description_en": "Flux deals 2.0x damage to all enemies around the knockback area. Increases Flux knockback radius by 75.",
       "description_zh_cn": "乱流对击退区域附近的所有敌人造成2.0倍伤害。乱流的击退范围提升75。",
       "description_zh_tw": "乱流对击退区域附近的所有敌人造成2.0倍伤害。乱流的击退范围提升75。",
@@ -26656,6 +27327,7 @@
     },
     "item_dark_carnival_relic_frenzied_whistle": {
       "id": "item_dark_carnival_relic_frenzied_whistle",
+      "base_cost": 4000,
       "name_ru": "Frenzied Whistle",
       "name_en": "Frenzied Whistle",
       "name_zh_cn": "狂乱哨声",
@@ -26684,11 +27356,12 @@
     },
     "item_dark_carnival_relic_frogling_flippers": {
       "id": "item_dark_carnival_relic_frogling_flippers",
+      "base_cost": 4000,
       "name_ru": "Frogling Flippers",
       "name_en": "Frogling Flippers",
       "name_zh_cn": "蛙仔脚蹼",
       "name_zh_tw": "蛙仔脚蹼",
-      "description_ru": "Frogstomp наносит на 1% больше урона за каждые 2 силы Largo.",
+      "description_ru": "Урон от способности Frogstomp увеличивается на 1% за каждые 2 ед. силы владельца.",
       "description_en": "Frogstomp deals 1% more damage for every 2 Strength Largo has.",
       "description_zh_cn": "朗戈每拥有2点力量，蛙力千钧造成的伤害增加1%。",
       "description_zh_tw": "朗戈每拥有2点力量，蛙力千钧造成的伤害增加1%。",
@@ -26712,11 +27385,12 @@
     },
     "item_dark_carnival_relic_froglings": {
       "id": "item_dark_carnival_relic_froglings",
+      "base_cost": 3600,
       "name_ru": "Frogling Bell",
       "name_en": "Frogling Bell",
       "name_zh_cn": "青蛙铃铛",
       "name_zh_tw": "青蛙铃铛",
-      "description_ru": "Применение способности или наложение положительного эффекта на союзника призывает лягушонка на 10 сек., который исполняет песню каждые 2 сек. Каждый новый лягушонок исполняет следующую песню по очереди:\n\nBullbelly Blitz: наносит 30 магического урона ближайшим врагам и даёт союзным героям дополнительный магический урон в размере 25% от урона атаки и 8% усиления заклинаний.\nHotfeet Hustle: даёт союзникам 12% скорости передвижения и 75% сопротивления замедлениям.\nIsland Elixir: исцеляет союзных героев на 40.",
+      "description_ru": "Применение заклинания или накладывание эффекта на союзника призывает лягушонка, который существует 10 сек. и с интервалом в 2 сек. играет разные песни. Их порядок одинаковый, и каждый новый лягушонок начинает с той, что должна быть следующей:\n\nBullbelly Blitz: наносит 30 магического урона врагам неподалёку. Союзники получают +25% магического урона к своим атакам и +8% к урону от заклинаний.\nHotfeet Hustle: даёт союзникам +12% к скорости передвижения и +75% к сопротивлению замедлениям.\nIsland Elixir: излечивает союзников на 40 здоровья.",
       "description_en": "Casting a spell or applying a buff to an ally summons a Frogling for 10s that plays a song every 2s. Each new Frogling plays the next song in turn:\n\nBullbelly Blitz: deals 30 magical damage to nearby enemies and gives allied heroes 25% of attack damage as bonus magical damage and 8% spell amplification.\nHotfeet Hustle: gives allies 12% movement speed and 75% slow resistance.\nIsland Elixir: heals allied heroes for 40.",
       "description_zh_cn": "施放技能或对友军施加增益会召唤一只小青蛙，持续10秒，每隔2秒演奏一首乐曲。每只新的小青蛙会依次演奏下一首乐曲。\n\n巨腹闪电战：对附近敌人造成30点魔法伤害并使友方英雄获得25%攻击力的额外魔法伤害，和8%技能增强。\n疾步生风：使友军获得12%移动速度和75%减速抗性。\n大屿灵药：治疗友方英雄40点生命。",
       "description_zh_tw": "施放技能或对友军施加增益会召唤一只小青蛙，持续10秒，每隔2秒演奏一首乐曲。每只新的小青蛙会依次演奏下一首乐曲。\n\n巨腹闪电战：对附近敌人造成30点魔法伤害并使友方英雄获得25%攻击力的额外魔法伤害，和8%技能增强。\n疾步生风：使友军获得12%移动速度和75%减速抗性。\n大屿灵药：治疗友方英雄40点生命。",
@@ -26762,6 +27436,7 @@
     },
     "item_dark_carnival_relic_frostbite_skull": {
       "id": "item_dark_carnival_relic_frostbite_skull",
+      "base_cost": 3600,
       "name_ru": "Frostburn Skull",
       "name_en": "Frostburn Skull",
       "name_zh_cn": "霜燃颅骨",
@@ -26827,6 +27502,7 @@
     },
     "item_dark_carnival_relic_frostbound_compass": {
       "id": "item_dark_carnival_relic_frostbound_compass",
+      "base_cost": 4000,
       "name_ru": "Sadron's Fourfold Splinter",
       "name_en": "Sadron's Fourfold Splinter",
       "name_zh_cn": "塞卓昂的四重碎片",
@@ -26863,6 +27539,7 @@
     },
     "item_dark_carnival_relic_frosty_locket": {
       "id": "item_dark_carnival_relic_frosty_locket",
+      "base_cost": 4000,
       "name_ru": "Frosty Locket",
       "name_en": "Frosty Locket",
       "name_zh_cn": "霜冻吊坠",
@@ -26891,6 +27568,7 @@
     },
     "item_dark_carnival_relic_gatling_core": {
       "id": "item_dark_carnival_relic_gatling_core",
+      "base_cost": 4400,
       "name_ru": "Gatling Core",
       "name_en": "Gatling Core",
       "name_zh_cn": "加特林核心",
@@ -26938,6 +27616,7 @@
     },
     "item_dark_carnival_relic_gleaming_hammer": {
       "id": "item_dark_carnival_relic_gleaming_hammer",
+      "base_cost": 4000,
       "name_ru": "Gleaming Hammer",
       "name_en": "Gleaming Hammer",
       "name_zh_cn": "闪光重锤",
@@ -26966,6 +27645,7 @@
     },
     "item_dark_carnival_relic_goblins_greed": {
       "id": "item_dark_carnival_relic_goblins_greed",
+      "base_cost": 3600,
       "name_ru": "Razzil's Midas Tonic",
       "name_en": "Razzil's Midas Tonic",
       "name_zh_cn": "拉泽尔的迈达斯补剂",
@@ -27028,6 +27708,7 @@
     },
     "item_dark_carnival_relic_gorgons_gem": {
       "id": "item_dark_carnival_relic_gorgons_gem",
+      "base_cost": 4400,
       "name_ru": "Gorgon's Gem",
       "name_en": "Gorgon's Gem",
       "name_zh_cn": "蛇发女妖宝石",
@@ -27073,6 +27754,7 @@
     },
     "item_dark_carnival_relic_gravediggers_cloak": {
       "id": "item_dark_carnival_relic_gravediggers_cloak",
+      "base_cost": 4000,
       "name_ru": "Gravedigger's Cloak",
       "name_en": "Gravedigger's Cloak",
       "name_zh_cn": "掘墓人斗篷",
@@ -27101,6 +27783,7 @@
     },
     "item_dark_carnival_relic_gummy_vitamin": {
       "id": "item_dark_carnival_relic_gummy_vitamin",
+      "base_cost": 5200,
       "name_ru": "Gummy Vitamin",
       "name_en": "Gummy Vitamin",
       "name_zh_cn": "维生素软糖",
@@ -27165,6 +27848,7 @@
     },
     "item_dark_carnival_relic_healing_hammer": {
       "id": "item_dark_carnival_relic_healing_hammer",
+      "base_cost": 4400,
       "name_ru": "Paragon's Hammer",
       "name_en": "Paragon's Hammer",
       "name_zh_cn": "完人之锤",
@@ -27209,11 +27893,12 @@
     },
     "item_dark_carnival_relic_healing_ward": {
       "id": "item_dark_carnival_relic_healing_ward",
+      "base_cost": 3600,
       "name_ru": "Calming Mask",
       "name_en": "Calming Mask",
       "name_zh_cn": "安抚面具",
       "name_zh_tw": "安抚面具",
-      "description_ru": "Если стоять на месте, не атакуя и не применяя способности в течение 0.5 сек., вы превратитесь в Healing Ward. Пока вы находитесь в этом облике, вы и союзники в радиусе 400 восстанавливаете 4% от максимального здоровья в секунду.",
+      "description_ru": "Если владелец на 0.5 сек. встанет на месте, никого не атакуя и не используя заклинания, он превратится в исцеляющий тотем и каждую секунду будет восстанавливать себе и всем союзникам в радиусе 400 по 4% от их максимального здоровья.",
       "description_en": "Standing still without attacking or casting for 0.5s turns you into a Healing Ward. While you are a ward, you and allies within 400 units heal 4% of their max health per second.",
       "description_zh_cn": "站立不动且不攻击和施法达到0.5秒后自身会变成治疗守卫。变成守卫时自身和400范围内友军每秒治疗4%最大生命值。",
       "description_zh_tw": "站立不动且不攻击和施法达到0.5秒后自身会变成治疗守卫。变成守卫时自身和400范围内友军每秒治疗4%最大生命值。",
@@ -27262,6 +27947,7 @@
     },
     "item_dark_carnival_relic_heavy_dice": {
       "id": "item_dark_carnival_relic_heavy_dice",
+      "base_cost": 4000,
       "name_ru": "Heavy Dice",
       "name_en": "Heavy Dice",
       "name_zh_cn": "沉重骰子",
@@ -27290,6 +27976,7 @@
     },
     "item_dark_carnival_relic_hexbloom_orchid": {
       "id": "item_dark_carnival_relic_hexbloom_orchid",
+      "base_cost": 4000,
       "name_ru": "Hexbloom Orchid",
       "name_en": "Hexbloom Orchid",
       "name_zh_cn": "咒术兰华",
@@ -27318,6 +28005,7 @@
     },
     "item_dark_carnival_relic_holy_persuasion": {
       "id": "item_dark_carnival_relic_holy_persuasion",
+      "base_cost": 5200,
       "name_ru": "Aiushtha's Pendant",
       "name_en": "Aiushtha's Pendant",
       "name_zh_cn": "爱由莎的吊坠",
@@ -27370,11 +28058,12 @@
     },
     "item_dark_carnival_relic_hypnotic_salts": {
       "id": "item_dark_carnival_relic_hypnotic_salts",
+      "base_cost": 4000,
       "name_ru": "Hypnotic Salts",
       "name_en": "Hypnotic Salts",
       "name_zh_cn": "迷幻盐",
       "name_zh_tw": "迷幻盐",
-      "description_ru": "Battle Trance можно изучить на 1 уровне, а его максимальный уровень повышается на +1.\n\nКогда Troll Warlord убивает врага во время действия Battle Trance, длительность способности увеличивается на 0.1 секунды, а при убийстве капитанов и боссов — на 2 секунды.",
+      "description_ru": "Способность Battle Trance можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВремя действия Battle Trance продлевается на %unit_duration% сек. за каждого убитого во время неё крипа и на %captain_duration% сек. — за капитана или босса (но не больше, чем на 200% от обычной длительности).",
       "description_en": "Battle Trance can be learned at level 1 and gains +1 max level.\n\nWhen Troll Warlord kills an enemy during Battle Trance, its duration is extended by 0.1 seconds, or 2 seconds for captains and bosses. Bonus duration is capped at 200% of the base duration.",
       "description_zh_cn": "战斗专注可在1级时学习，且最高等级+1。\n\n当巨魔战将在战斗专注期间击杀敌人时，其持续时间延长0.1秒，击杀队长和首领为2秒。额外持续时间最高为200%基础持续时间。",
       "description_zh_tw": "战斗专注可在1级时学习，且最高等级+1。\n\n当巨魔战将在战斗专注期间击杀敌人时，其持续时间延长0.1秒，击杀队长和首领为2秒。额外持续时间最高为200%基础持续时间。",
@@ -27402,6 +28091,7 @@
     },
     "item_dark_carnival_relic_imperators_regalia": {
       "id": "item_dark_carnival_relic_imperators_regalia",
+      "base_cost": 4000,
       "name_ru": "Imperator's Regalia",
       "name_en": "Imperator's Regalia",
       "name_zh_cn": "统帅华服",
@@ -27430,11 +28120,12 @@
     },
     "item_dark_carnival_relic_ishkafels_kaleidoscope": {
       "id": "item_dark_carnival_relic_ishkafels_kaleidoscope",
+      "base_cost": 4000,
       "name_ru": "Ishkafel's Kaleidoscope",
       "name_en": "Ishkafel's Kaleidoscope",
       "name_zh_cn": "依什卡菲尔的万花筒",
       "name_zh_tw": "依什卡菲尔的万花筒",
-      "description_ru": "Ion Shell можно применять на землю, создавая оболочку в указанной точке на 50% от обычной длительности, но больше нельзя применять на врагов. Враги внутри любой из ваших оболочек Ion Shell замедляются на 20%.",
+      "description_ru": "Щит от способности Ion Shell больше нельзя накладывать на врагов, но можно установить на землю, и тогда он просуществует 50% обычного времени. Враги внутри щита замедляются на 20%.",
       "description_en": "Ion Shell can target the ground, creating an Ion Shell at that location that lasts 50% as long, but can no longer target enemies. Enemies inside any of your Ion Shells are slowed by 20%.",
       "description_zh_cn": "离子外壳能以地面为目标，在该地点制造一个离子外壳，持续时间为50%，但不再能以敌人为目标。在任意离子外壳内的敌人被减速20%。",
       "description_zh_tw": "离子外壳能以地面为目标，在该地点制造一个离子外壳，持续时间为50%，但不再能以敌人为目标。在任意离子外壳内的敌人被减速20%。",
@@ -27458,6 +28149,7 @@
     },
     "item_dark_carnival_relic_jaw_of_the_vile": {
       "id": "item_dark_carnival_relic_jaw_of_the_vile",
+      "base_cost": 3600,
       "name_ru": "Jaw of the Vile",
       "name_en": "Jaw of the Vile",
       "name_zh_cn": "邪恶之颚",
@@ -27514,11 +28206,12 @@
     },
     "item_dark_carnival_relic_juxtapose": {
       "id": "item_dark_carnival_relic_juxtapose",
+      "base_cost": 4000,
       "name_ru": "Azwraith's Spear",
       "name_en": "Azwraith's Spear",
       "name_zh_cn": "阿兹瑞斯的长矛",
       "name_zh_tw": "阿兹瑞斯的长矛",
-      "description_ru": "Ваши атаки с вероятностью 40% создают иллюзию, которая атакует вашу цель в течение 7 сек. Иллюзии наносят 60% урона и получают 300% урона. Иллюзии с вероятностью 9% создают иллюзии с половиной длительности. Одновременно могут существовать до 6 иллюзий.",
+      "description_ru": "Ваши атаки с шансом в 40% создают иллюзию, которая в течение 7 сек. будет атаковать ту же цель, что и вы. Иллюзия наносит 40% урона и получает 300% урона, а с шансом в 9% может сама создать иллюзию, которая просуществует в два раза меньше. Максимум иллюзий одновременно: 6.",
       "description_en": "Your attacks have a 40% chance to create an illusion that attacks your target for 7s. Illusions deal 40% damage and take 300% damage. Illusions have a 9% chance to create illusions with half the duration. Up to 6 illusions can exist at once.",
       "description_zh_cn": "你的攻击有40%的几率制造一个幻象，该幻象会攻击你的目标，持续7秒。幻象造成40%的伤害，并承受300%的伤害。幻象有9%的几率制造持续时间减半的幻象。同一时间最多可存在6个幻象。",
       "description_zh_tw": "你的攻击有40%的几率制造一个幻象，该幻象会攻击你的目标，持续7秒。幻象造成40%的伤害，并承受300%的伤害。幻象有9%的几率制造持续时间减半的幻象。同一时间最多可存在6个幻象。",
@@ -27565,6 +28258,7 @@
     },
     "item_dark_carnival_relic_kazurai_katana": {
       "id": "item_dark_carnival_relic_kazurai_katana",
+      "base_cost": 3600,
       "name_ru": "Flightless Tachi",
       "name_en": "Flightless Tachi",
       "name_zh_cn": "陆行太刀",
@@ -27604,6 +28298,7 @@
     },
     "item_dark_carnival_relic_kraken_shell": {
       "id": "item_dark_carnival_relic_kraken_shell",
+      "base_cost": 3600,
       "name_ru": "Fishing Pole",
       "name_en": "Fishing Pole",
       "name_zh_cn": "鱼竿",
@@ -27661,11 +28356,12 @@
     },
     "item_dark_carnival_relic_kraws_old_faithful": {
       "id": "item_dark_carnival_relic_kraws_old_faithful",
+      "base_cost": 4000,
       "name_ru": "Kraw's Old Faithful",
       "name_en": "Kraw's Old Faithful",
       "name_zh_cn": "克洛的老伙计",
       "name_zh_tw": "克洛的老伙计",
-      "description_ru": "Raptor Dance можно изучить на 1 уровне.\n\nАтака от Grappling Claw имеет 100% вампиризма.\n\nПри применении Grappling Claw создаются образы: в начальной точке, через каждые 250 единиц расстояния при притягивании и в точке приземления. Через 1.0 секунды каждый образ наносит удар Raptor Dance с радиусом и уроном, равными 25% от обычных.",
+      "description_ru": "Способность Raptor Dance можно изучить на первом уровне героя.\n\nДаёт атаке от способности Grappling Claw +100% к вампиризму.\n\nПрименение способности Grappling Claw оставляет копии героя в начальной и конечной точках, и на пути между ними с интервалом в 250. Через 1.0 сек. каждая копия применит способность Raptor Dance, имеющую 25% от радиуса и 100% от урона.",
       "description_en": "Raptor Dance can be learned at level 1.\n\nGrappling Claw's attack has 100% lifesteal.\n\nCasting Grappling Claw leaves an image behind at your starting position, every 250 distance you are pulled, and where you land. After 1.0 second, each image performs a Raptor Dance strike with 25% of its radius and 100% of its damage.",
       "description_zh_cn": "猛禽之舞可在1级时学习。\n\n制敌爪钩的攻击具有100%的吸血。\n\n施放制敌爪钩时，会在起始位置、每移动动250距离和落地点留下一个镜像。1.0秒后，每个镜像会释放一次猛禽之舞的打击，其范围为正常的25%，伤害为100%。",
       "description_zh_tw": "猛禽之舞可在1级时学习。\n\n制敌爪钩的攻击具有100%的吸血。\n\n施放制敌爪钩时，会在起始位置、每移动动250距离和落地点留下一个镜像。1.0秒后，每个镜像会释放一次猛禽之舞的打击，其范围为正常的25%，伤害为100%。",
@@ -27693,6 +28389,7 @@
     },
     "item_dark_carnival_relic_legion_standard": {
       "id": "item_dark_carnival_relic_legion_standard",
+      "base_cost": 4000,
       "name_ru": "Legion Standard",
       "name_en": "Legion Standard",
       "name_zh_cn": "军团战旗",
@@ -27721,11 +28418,12 @@
     },
     "item_dark_carnival_relic_lifeline_chain": {
       "id": "item_dark_carnival_relic_lifeline_chain",
+      "base_cost": 4000,
       "name_ru": "Lifeline Chain",
       "name_en": "Lifeline Chain",
       "name_zh_cn": "生命锯链",
       "name_zh_tw": "生命锯链",
-      "description_ru": "Timber Chain можно применять на союзных героев. Timbersaw цепляется за союзника и притягивается к нему, нанося урон врагам на пути, а затем накладывает на союзника Reactive Armor с максимальным числом эффектов. Timbersaw и союзник получают барьер, который на 10 секунд блокирует урон в размере 100% от урона Timber Chain.",
+      "description_ru": "Способность Timber Chain можно применить на союзного героя, чтобы притянуться к нему, нанеся урон всем врагам на пути, и дать ему максимум эффектов Reactive Armor. Владелец и цель на 10 сек. получают барьер, здоровье которого составляет 100% от урона Timber Chain.",
       "description_en": "Casting Timber Chain grants Timbersaw a barrier equal to 100% of Timber Chain's damage for 10 seconds. Additionally Timber Chain can target allied heroes, also granting them the barrier.",
       "description_zh_cn": "伐木锯链能以友方英雄为目标。伐木机的锁链会连接到友军并将自己拉向他们，沿途对敌人造成伤害，然后该友军获得满层数的活性护甲增益，同时伐木机和友军都获得等同于100%伐木锯链伤害的护盾，持续10秒。",
       "description_zh_tw": "伐木锯链能以友方英雄为目标。伐木机的锁链会连接到友军并将自己拉向他们，沿途对敌人造成伤害，然后该友军获得满层数的活性护甲增益，同时伐木机和友军都获得等同于100%伐木锯链伤害的护盾，持续10秒。",
@@ -27753,11 +28451,12 @@
     },
     "item_dark_carnival_relic_lightning_hands": {
       "id": "item_dark_carnival_relic_lightning_hands",
+      "base_cost": 3600,
       "name_ru": "Olympian Gauntlets",
       "name_en": "Olympian Gauntlets",
       "name_zh_cn": "奥林匹斯护手",
       "name_zh_tw": "奥林匹斯护手",
-      "description_ru": "Ваши атаки с вероятностью 50% выпускают Arc Lightning, которая наносит магический урон в размере %int_damage_multiplier%x от вашего интеллекта и перескакивает между 6 врагами в радиусе 450.",
+      "description_ru": "Атаки владельца с шансом в 50% могут вызвать цепную молнию, которая скачет между врагами в радиусе 450 друг от друга и наносит магический урон, равный 10 + 50% от интеллекта владельца. Число скачков: 6.",
       "description_en": "Your attacks have a 50% chance to release an Arc Lightning that deals 10 + 50% of your intelligence as magical damage and jumps between up to 6 enemies within 450 units.",
       "description_zh_cn": "你的攻击有50%几率会释放一道弧形闪电，造成等同于10 + %int_damage_multiplier%%自身智力值的魔法伤害，并在450范围内的最多6个敌人之间跳跃。",
       "description_zh_tw": "你的攻击有50%几率会释放一道弧形闪电，造成等同于10 + %int_damage_multiplier%%自身智力值的魔法伤害，并在450范围内的最多6个敌人之间跳跃。",
@@ -27818,11 +28517,12 @@
     },
     "item_dark_carnival_relic_mark": {
       "id": "item_dark_carnival_relic_mark",
+      "base_cost": 3600,
       "name_ru": "Shodo Tanto",
       "name_en": "Shodo Tanto",
       "name_zh_cn": "翔影短刀",
       "name_zh_tw": "翔影短刀",
-      "description_ru": "На врага с наибольшим здоровьем в радиусе 700 накладывается метка на 10.0 сек. Атака по отмеченной цели наносит 175% критического урона и оглушает её и всех врагов в радиусе 250 на 0.6 сек.\n\nСледующая метка накладывается через 4 сек.",
+      "description_ru": "Враг с самым большим запасом здоровья в радиусе 700 от владельца получает метку на 10.0 сек. Если атаковать меченую цель, она и все враги в радиусе 250 от неё получат 175% критического урона и оглушатся на 0.6 сек.\n\nМетка накладывается раз в 4 сек.",
       "description_en": "The highest health enemy within 700 units becomes Marked for 10.0s. Attacking the Marked target deals 175% Critical Damage and stuns for 0.6s to them and all enemies within 250 units.\n\nThe next Mark gets applied after 4s.",
       "description_zh_cn": "700范围内血量最高的敌人会被标记，持续10.0秒。攻击被标记的目标会造成175%暴击伤害，并使其与250范围内的所有敌人眩晕0.6秒。\n\n下一次标记将在4秒后施加。",
       "description_zh_tw": "700范围内血量最高的敌人会被标记，持续10.0秒。攻击被标记的目标会造成175%暴击伤害，并使其与250范围内的所有敌人眩晕0.6秒。\n\n下一次标记将在4秒后施加。",
@@ -27871,6 +28571,7 @@
     },
     "item_dark_carnival_relic_medic_spring": {
       "id": "item_dark_carnival_relic_medic_spring",
+      "base_cost": 4000,
       "name_ru": "Medic Spring",
       "name_en": "Medic Spring",
       "name_zh_cn": "医疗弹簧",
@@ -27903,6 +28604,7 @@
     },
     "item_dark_carnival_relic_meteoric_lodestone": {
       "id": "item_dark_carnival_relic_meteoric_lodestone",
+      "base_cost": 4000,
       "name_ru": "Tarak's Triune Orb",
       "name_en": "Tarak's Triune Orb",
       "name_zh_cn": "塔拉克的三重天球",
@@ -27931,11 +28633,12 @@
     },
     "item_dark_carnival_relic_miasma_fang": {
       "id": "item_dark_carnival_relic_miasma_fang",
+      "base_cost": 4000,
       "name_ru": "Miasma Fang",
       "name_en": "Miasma Fang",
       "name_zh_cn": "瘴毒之牙",
       "name_zh_tw": "瘴毒之牙",
-      "description_ru": "Раз в 5 секунд при смерти врага под действием Venomous Gale из места его гибели расходится кольцо Poison Nova радиусом до 500. Задетые враги каждую секунду получают магический урон, равный урону за одно срабатывание Venomous Gale, и теряют 15% сопротивления магии на 7 секунд.",
+      "description_ru": "Когда умирает жертва способности Venomous Gale, вокруг неё распыляется кольцо токсинов радиусом 500. Враги, покрытые токсином, теряют 15% от сопротивления магии и каждую секунду получают урон, равный периодическому урону от Venomous Gale. Длительность: 7 сек. Перезарядка: 5 сек.",
       "description_en": "Once every 5 seconds, when an enemy affected by Venomous Gale dies, a ring of Poison Nova expands from where it died out to 500 units. Enemies it touches take magic damage equal to Venomous Gale's damage per tick every second and lose 15% magic resistance for 7 seconds.",
       "description_zh_cn": "每隔5秒，瘴气作用下的敌人阵亡时，会在其死亡位置向外扩散一圈500范围的剧毒新星。碰到的敌人会受到等同于瘴气每次伤害的每秒魔法伤害，并失去15%魔法抗性，持续7秒。",
       "description_zh_tw": "每隔5秒，瘴气作用下的敌人阵亡时，会在其死亡位置向外扩散一圈500范围的剧毒新星。碰到的敌人会受到等同于瘴气每次伤害的每秒魔法伤害，并失去15%魔法抗性，持续7秒。",
@@ -27963,6 +28666,7 @@
     },
     "item_dark_carnival_relic_miniature_igloo": {
       "id": "item_dark_carnival_relic_miniature_igloo",
+      "base_cost": 4000,
       "name_ru": "Miniature Igloo",
       "name_en": "Miniature Igloo",
       "name_zh_cn": "微型冰屋",
@@ -27999,6 +28703,7 @@
     },
     "item_dark_carnival_relic_monkeys_paw": {
       "id": "item_dark_carnival_relic_monkeys_paw",
+      "base_cost": 3600,
       "name_ru": "Monkey's Paw",
       "name_en": "Monkey's Paw",
       "name_zh_cn": "猴爪",
@@ -28014,6 +28719,7 @@
     },
     "item_dark_carnival_relic_moon_glaive": {
       "id": "item_dark_carnival_relic_moon_glaive",
+      "base_cost": 4400,
       "name_ru": "Nightsilver Glaive",
       "name_en": "Nightsilver Glaive",
       "name_zh_cn": "银夜战刃",
@@ -28070,11 +28776,12 @@
     },
     "item_dark_carnival_relic_moonlit_fletching": {
       "id": "item_dark_carnival_relic_moonlit_fletching",
+      "base_cost": 4000,
       "name_ru": "Moonlit Fletching",
       "name_en": "Moonlit Fletching",
       "name_zh_cn": "月光箭羽",
       "name_zh_tw": "月光箭羽",
-      "description_ru": "Убийство капитана или босса способностью Sacred Arrow навсегда увеличивает её урон на 2%.",
+      "description_ru": "Урон от способности Sacred Arrow навсегда увеличивается на 3% с каждым убитым ей капитаном или боссом.",
       "description_en": "Killing a Captain or Boss with Sacred Arrow permanently increases Sacred Arrow's damage by 3%.",
       "description_zh_cn": "使用月神之箭击杀队长或首领会使月神之箭的伤害永久提升3%。",
       "description_zh_tw": "使用月神之箭击杀队长或首领会使月神之箭的伤害永久提升3%。",
@@ -28098,11 +28805,12 @@
     },
     "item_dark_carnival_relic_moonstrider_saddle": {
       "id": "item_dark_carnival_relic_moonstrider_saddle",
+      "base_cost": 4000,
       "name_ru": "Moonstrider Saddle",
       "name_en": "Moonstrider Saddle",
       "name_zh_cn": "月行者鞍座",
       "name_zh_tw": "月行者鞍座",
-      "description_ru": "Во время Leap Mirana невосприимчива к отрицательным эффектам и урону. При приземлении союзники в радиусе 300 также получают бонусы Leap, а Mirana и эти союзники получают эффект Moonlight Shadow и 20% сопротивления магии на время действия бонусов Leap. Невидимость от Moonlight Shadow наступает с задержкой в 1.0 секунды.",
+      "description_ru": "Во время прыжка от способности Leap владелец невосприимчив к эффектам и урону. Приземлившись, он даёт союзникам в радиусе 300 бонусы этой способности, +20% к сопротивлению магии и невидимость с задержкой в 1.0 сек. Длительность всех эффектов равна длительности Leap.",
       "description_en": "Mirana is immune to debuffs and damage during Leap. When she lands, allies within 300 units also gain Leap's bonuses, and Mirana and those allies gain Moonlight Shadow and 20% magic resistance for the duration of Leap's bonuses. Moonlight Shadow's invisibility has a 1.0 second fade delay.",
       "description_zh_cn": "米拉娜在跳跃期间免疫减益效果和伤害。她落地时，附近300范围内的友军也会获得跳跃的加成效果，并且米拉娜和那些友军都会在跳跃的加成持续时间内获得月之暗面和20%魔法抗性。月之暗面的隐身效果拥有1.0秒渐隐延迟。",
       "description_zh_tw": "米拉娜在跳跃期间免疫减益效果和伤害。她落地时，附近300范围内的友军也会获得跳跃的加成效果，并且米拉娜和那些友军都会在跳跃的加成持续时间内获得月之暗面和20%魔法抗性。月之暗面的隐身效果拥有1.0秒渐隐延迟。",
@@ -28126,11 +28834,12 @@
     },
     "item_dark_carnival_relic_napalm_array": {
       "id": "item_dark_carnival_relic_napalm_array",
+      "base_cost": 4000,
       "name_ru": "Napalm Array",
       "name_en": "Napalm Array",
       "name_zh_cn": "燃油阵列",
       "name_zh_tw": "燃油阵列",
-      "description_ru": "Каждый выстрел от первых 1 атак с Flak Cannon оставляет на своём пути огненный след на 4 секунды. След каждые 0.5 секунды наносит находящимся в нём врагам урон в размере 50% от урона атаки Gyrocopter.",
+      "description_ru": "Снаряды от первых нескольких залпов способности Flak Cannon на 4 сек. оставляют за собой огненный след, который наносит 40% от урона владельца каждые 0.5 сек. Число залпов: 1.",
       "description_en": "Every shot from Flak Cannon's first 1 attack(s) leaves a trail of fire along its path for 4 seconds, dealing 40% of Gyrocopter's attack damage to enemies in it every 0.5 seconds.",
       "description_zh_cn": "高射火炮前1次攻击的每发炮弹都会沿其路径留下火焰路径，持续4秒，每0.5秒对路径中的敌人造成等同于矮人直升机40%攻击力的伤害。",
       "description_zh_tw": "高射火炮前1次攻击的每发炮弹都会沿其路径留下火焰路径，持续4秒，每0.5秒对路径中的敌人造成等同于矮人直升机40%攻击力的伤害。",
@@ -28162,11 +28871,12 @@
     },
     "item_dark_carnival_relic_nesting_urn": {
       "id": "item_dark_carnival_relic_nesting_urn",
+      "base_cost": 4000,
       "name_ru": "Nesting Urn",
       "name_en": "Nesting Urn",
       "name_zh_cn": "巢居之瓮",
       "name_zh_tw": "巢居之瓮",
-      "description_ru": "При применении Plague Ward поглощает другие ваши Plague Ward в радиусе 200, превращаясь в улучшенный Plague Ward с обновлённой длительностью, 85% от их суммарного максимального здоровья и 85% от их суммарного урона.",
+      "description_ru": "Применение способности Plague Ward поглощает уже созданные чумные тотемы в радиусе 200, чтобы создать более крупный тотем, имеющий 85% от здоровья всех поглощённых тотемов и 85% от их урона.",
       "description_en": "Casting Plague Ward absorbs your other Plague Wards within 200 units into a greater Plague Ward with a refreshed duration, 85% of their combined max health and 85% of their combined damage.",
       "description_zh_cn": "施放瘟疫守卫会吸收200范围内其他瘟疫守卫，变为更大的瘟疫守卫，持续时间刷新，生命值为最大生命值总计的85%，攻击力为攻击力总计的85%。",
       "description_zh_tw": "施放瘟疫守卫会吸收200范围内其他瘟疫守卫，变为更大的瘟疫守卫，持续时间刷新，生命值为最大生命值总计的85%，攻击力为攻击力总计的85%。",
@@ -28194,6 +28904,7 @@
     },
     "item_dark_carnival_relic_nishai_totem": {
       "id": "item_dark_carnival_relic_nishai_totem",
+      "base_cost": 4400,
       "name_ru": "Nishai Totem",
       "name_en": "Nishai Totem",
       "name_zh_cn": "尼西埃图腾",
@@ -28252,6 +28963,7 @@
     },
     "item_dark_carnival_relic_nothl_sigil": {
       "id": "item_dark_carnival_relic_nothl_sigil",
+      "base_cost": 4000,
       "name_ru": "Nothl Sigil",
       "name_en": "Nothl Sigil",
       "name_zh_cn": "虚无徽记",
@@ -28284,6 +28996,7 @@
     },
     "item_dark_carnival_relic_old_pebble": {
       "id": "item_dark_carnival_relic_old_pebble",
+      "base_cost": 4400,
       "name_ru": "Old Pebble",
       "name_en": "Old Pebble",
       "name_zh_cn": "老石头",
@@ -28351,6 +29064,7 @@
     },
     "item_dark_carnival_relic_overload": {
       "id": "item_dark_carnival_relic_overload",
+      "base_cost": 3600,
       "name_ru": "Lightning General's Hat",
       "name_en": "Lightning General's Hat",
       "name_zh_cn": "闪电将军之帽",
@@ -28410,6 +29124,7 @@
     },
     "item_dark_carnival_relic_oyo_malt_draught": {
       "id": "item_dark_carnival_relic_oyo_malt_draught",
+      "base_cost": 3600,
       "name_ru": "Oyo Malt Draught",
       "name_en": "Oyo Malt Draught",
       "name_zh_cn": "奥尤社麦芽生啤",
@@ -28473,6 +29188,7 @@
     },
     "item_dark_carnival_relic_planeshifting_gauntlets": {
       "id": "item_dark_carnival_relic_planeshifting_gauntlets",
+      "base_cost": 4000,
       "name_ru": "Planeshifting Gauntlets",
       "name_en": "Planeshifting Gauntlets",
       "name_zh_cn": "位面转移护手",
@@ -28501,11 +29217,12 @@
     },
     "item_dark_carnival_relic_pocket_mirror": {
       "id": "item_dark_carnival_relic_pocket_mirror",
+      "base_cost": 4000,
       "name_ru": "Pocket Mirror",
       "name_en": "Pocket Mirror",
       "name_zh_cn": "袖珍镜",
       "name_zh_tw": "袖珍镜",
-      "description_ru": "Wall of Replica можно изучить на 1-м уровне героя, а её макс. уровень увеличен на 1.\n\nПри каждом применении заклинания создаёт вашу иллюзию от Wall of Replica на 12 сек. Такие иллюзии получают в 2 раза больше урона, чем обычные иллюзии стены.",
+      "description_ru": "Способность Wall of Replica можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nПрименение любой способности создаёт копию владельца от способности Wall of Replica, существующую 12 сек. Увеличение урона по этой копии умножается на 2.",
       "description_en": "Wall of Replica can be learned at level 1 and gains +1 max level.\n\nWhenever you cast a spell, create a Wall of Replica illusion of yourself that lasts 12s. These illusions take 2x as much damage as Wall of Replica illusions.",
       "description_zh_cn": "复制之墙可在1级时学习，且最高等级+1。\n\n每当施放技能，会创造一个持续12秒的复制之墙幻象。这些幻象承受的伤害为复制之墙幻象的2倍。",
       "description_zh_tw": "复制之墙可在1级时学习，且最高等级+1。\n\n每当施放技能，会创造一个持续12秒的复制之墙幻象。这些幻象承受的伤害为复制之墙幻象的2倍。",
@@ -28529,11 +29246,12 @@
     },
     "item_dark_carnival_relic_porters_gauntlets": {
       "id": "item_dark_carnival_relic_porters_gauntlets",
+      "base_cost": 4000,
       "name_ru": "Porter's Gauntlets",
       "name_en": "Porter's Gauntlets",
       "name_zh_cn": "搬运工护手",
       "name_zh_tw": "搬运工护手",
-      "description_ru": "Dispose захватывает всех существ в радиусе 250 от цели и удерживает их над головой до 4 секунд. Пока существа удерживаются, Dispose заменяется способностью Throw, которая бросает их в указанную точку на расстояние до дальности броска Dispose плюс 600. Враги в области приземления получают урон от Dispose плюс 20 за каждого брошенного врага, а также замедление от Dispose.",
+      "description_ru": "Применив способность Dispose, владелец хватает всех существ в радиусе 250 от цели и до 4 сек. держит их над своей головой. В это время способность Dispose заменяется способностью Throw, которая позволяет бросить всех схваченных существ с увеличенной на 600 дальностью. По приземлении существа будут замедлены и получат урон. Урон броска увеличивается на 20 за каждое существо.",
       "description_en": "Dispose grabs every unit within 250 units of the target and holds them overhead for up to 4 seconds. While holding, Dispose is replaced by Throw, which hurls all held units to a location up to Dispose's throw distance plus 600 units away, dealing Dispose's damage plus 20 for each thrown enemy, and Dispose's slow, to enemies in the landing area.",
       "description_zh_cn": "过肩摔会抓住目标附近250范围内的所有单位，并将它们举过头顶，最多持续4秒。举起期间，过肩摔会被投掷取代，可将所有被举起的单位投向最远为过肩摔投掷距离 + 600的地点，对落点区域内的敌人造成过肩摔的伤害，每个被投掷的敌人额外造成20点伤害，并附带过肩摔的减速效果。",
       "description_zh_tw": "过肩摔会抓住目标附近250范围内的所有单位，并将它们举过头顶，最多持续4秒。举起期间，过肩摔会被投掷取代，可将所有被举起的单位投向最远为过肩摔投掷距离 + 600的地点，对落点区域内的敌人造成过肩摔的伤害，每个被投掷的敌人额外造成20点伤害，并附带过肩摔的减速效果。",
@@ -28565,11 +29283,12 @@
     },
     "item_dark_carnival_relic_prayer_beads": {
       "id": "item_dark_carnival_relic_prayer_beads",
+      "base_cost": 4000,
       "name_ru": "Prayer Beads",
       "name_en": "Prayer Beads",
       "name_zh_cn": "念珠",
       "name_zh_tw": "念珠",
-      "description_ru": "Chakra Magic действует на 1 дополнительного героя.",
+      "description_ru": "Способность Chakra Magic применяется на нескольких героев сразу. Число дополнительных целей: 1.",
       "description_en": "Chakra Magic affects 1 additional heroes.",
       "description_zh_cn": "查克拉魔法额外影响1个英雄。",
       "description_zh_tw": "查克拉魔法额外影响1个英雄。",
@@ -28593,6 +29312,7 @@
     },
     "item_dark_carnival_relic_proximity_mine": {
       "id": "item_dark_carnival_relic_proximity_mine",
+      "base_cost": 3600,
       "name_ru": "Explosive Boots",
       "name_en": "Explosive Boots",
       "name_zh_cn": "爆炸靴",
@@ -28655,6 +29375,7 @@
     },
     "item_dark_carnival_relic_pulsar_explosion": {
       "id": "item_dark_carnival_relic_pulsar_explosion",
+      "base_cost": 4000,
       "name_ru": "Pulsar Explosion",
       "name_en": "Pulsar Explosion",
       "name_zh_cn": "脉冲星爆炸",
@@ -28687,6 +29408,7 @@
     },
     "item_dark_carnival_relic_purification": {
       "id": "item_dark_carnival_relic_purification",
+      "base_cost": 3600,
       "name_ru": "Circlet of the Omniscience",
       "name_en": "Circlet of the Omniscience",
       "name_zh_cn": "全能之神的圆环",
@@ -28734,6 +29456,7 @@
     },
     "item_dark_carnival_relic_pyrebrand": {
       "id": "item_dark_carnival_relic_pyrebrand",
+      "base_cost": 4000,
       "name_ru": "Pyrebrand",
       "name_en": "Pyrebrand",
       "name_zh_cn": "焚火烙印",
@@ -28766,6 +29489,7 @@
     },
     "item_dark_carnival_relic_pyromancers_flint": {
       "id": "item_dark_carnival_relic_pyromancers_flint",
+      "base_cost": 4000,
       "name_ru": "Flameweaver's Spark",
       "name_en": "Flameweaver's Spark",
       "name_zh_cn": "织焰者的火花",
@@ -28794,11 +29518,12 @@
     },
     "item_dark_carnival_relic_quantum_knuckles": {
       "id": "item_dark_carnival_relic_quantum_knuckles",
+      "base_cost": 4000,
       "name_ru": "Quantum Knuckles",
       "name_en": "Quantum Knuckles",
       "name_zh_cn": "量子指套",
       "name_zh_tw": "量子指套",
-      "description_ru": "Квантовые кастеты\nКаждый враг, притянутый способностью Vacuum, даёт 3 интеллекта на 12 сек. Пока действует этот эффект, атаки наносят 30% своего урона прорубающим уроном в области радиусом 100% от радиуса Vacuum.",
+      "description_ru": "Способность Vacuum даёт владельцу +3 к интеллекту за каждого втянутого врага. Эффект действует 12 сек. и даёт атакам владельца 30% прорубающего урона в области, равной 100% от радиуса Vacuum.",
       "description_en": "Each enemy pulled by Vacuum grants 3 Intelligence for 12s. While active, your attacks cleave for 30% of their damage in an area 100% the size of Vacuum's radius.",
       "description_zh_cn": "真空每牵引一个敌人都会获得3点智力，持续12秒。生效期间，你的攻击会造成分裂，分裂伤害为其伤害的30%，范围为真空范围的100%。",
       "description_zh_tw": "真空每牵引一个敌人都会获得3点智力，持续12秒。生效期间，你的攻击会造成分裂，分裂伤害为其伤害的30%，范围为真空范围的100%。",
@@ -28826,6 +29551,7 @@
     },
     "item_dark_carnival_relic_rage_band": {
       "id": "item_dark_carnival_relic_rage_band",
+      "base_cost": 4000,
       "name_ru": "Rage Band",
       "name_en": "Rage Band",
       "name_zh_cn": "狂暴乐队",
@@ -28854,11 +29580,12 @@
     },
     "item_dark_carnival_relic_raging_rotor": {
       "id": "item_dark_carnival_relic_raging_rotor",
+      "base_cost": 4000,
       "name_ru": "Raging Rotor",
       "name_en": "Raging Rotor",
       "name_zh_cn": "狂暴旋翼",
       "name_zh_tw": "狂暴旋翼",
-      "description_ru": "Неистовый ротор\nCounter Helix можно активировать за 50 маны, и у способности нет перезарядки. Если активировать её 5 раз за 2 секунды, Axe впадает в неистовство: он взлетает и автоматически применяет Counter Helix каждые 0.25 секунды в течение 3 секунд.",
+      "description_ru": "Способность Counter Helix можно активировать за 60 маны. Если активировать её несколько раз за 2 сек., владелец придёт в такой гнев, что начнёт автоматически делать обороты от Counter Helix раз в 0.25 сек. и взлетит. Число применений для гнева: 5. Длительность гнева: 3 сек.",
       "description_en": "Counter Helix can be activated for 60 mana. Activating it 5 times within 2 seconds sends Axe into a frenzy: he takes flight and automatically Counter Helixes every 0.25 seconds for 3 seconds.",
       "description_zh_cn": "反击螺旋可以主动激活，消耗60点魔法。2秒内激活技能5次会使斧王进入癫狂状态，他会起飞，并且每0.25秒自动释放一次反击螺旋，持续3秒。",
       "description_zh_tw": "反击螺旋可以主动激活，消耗60点魔法。2秒内激活技能5次会使斧王进入癫狂状态，他会起飞，并且每0.25秒自动释放一次反击螺旋，持续3秒。",
@@ -28882,6 +29609,7 @@
     },
     "item_dark_carnival_relic_rampage_paws": {
       "id": "item_dark_carnival_relic_rampage_paws",
+      "base_cost": 4000,
       "name_ru": "Rampage Paws",
       "name_en": "Rampage Paws",
       "name_zh_cn": "横行之爪",
@@ -28910,11 +29638,12 @@
     },
     "item_dark_carnival_relic_red_mist_war_drum": {
       "id": "item_dark_carnival_relic_red_mist_war_drum",
+      "base_cost": 4000,
       "name_ru": "Bloody Banner",
       "name_en": "Bloody Banner",
       "name_zh_cn": "血腥战旗",
       "name_zh_tw": "血腥战旗",
-      "description_ru": "Кровавое знамя\nBerserker's Call действует вокруг Axe в течение 7 секунд, провоцируя приблизившихся врагов. Каждый новый спровоцированный враг продлевает действие на 0.1 секунды и даёт Axe 0.5 дополнительной брони. Атаки спровоцированных врагов засчитываются как 2 атаки для срабатывания Counter Helix.",
+      "description_ru": "После активации способность Berserker's Call действует вокруг владельца ещё 7 сек., продолжая провоцировать врагов, которые приблизятся к нему. Каждая новая жертва даёт +0.5 к броне и продлевает время действия на 0.1 сек. (но не больше, чем на 200% от обычной длительности). Каждая атака от спровоцированных врагов считается за 2 для счётчика атак Counter Helix.",
       "description_en": "Berserker's Call stays active around Axe for 7 seconds, taunting enemies that come near him. Each new enemy taunted extends the duration by 0.1 seconds and grants Axe 0.5 bonus armor. Attacks from taunted enemies count as 2 attacks towards Counter Helix. Bonus duration is capped at 200% of the base duration.",
       "description_zh_cn": "狂战士之吼会在斧王周围持续生效7秒，嘲讽靠近他的敌人。每嘲讽一名新的敌人，持续时间延长0.1秒，并且斧王获得0.5点额外护甲。被嘲讽敌人的攻击计为反击螺旋的2次攻击。额外持续时间最高为200%基础持续时间。",
       "description_zh_tw": "狂战士之吼会在斧王周围持续生效7秒，嘲讽靠近他的敌人。每嘲讽一名新的敌人，持续时间延长0.1秒，并且斧王获得0.5点额外护甲。被嘲讽敌人的攻击计为反击螺旋的2次攻击。额外持续时间最高为200%基础持续时间。",
@@ -28942,11 +29671,12 @@
     },
     "item_dark_carnival_relic_resonant_uchigatana": {
       "id": "item_dark_carnival_relic_resonant_uchigatana",
+      "base_cost": 4000,
       "name_ru": "Resonant Uchigatana",
       "name_en": "Resonant Uchigatana",
       "name_zh_cn": "共鸣打刀",
       "name_zh_tw": "共鸣打刀",
-      "description_ru": "Резонирующая утигатана\nШирина Echo Slash увеличена на 10. Через половину интервала между ударами после каждого удара Echo Slash возникает эхо, наносящее удар в обратном направлении от места, где Kez начал применение способности.",
+      "description_ru": "Увеличивает ширину выпадов от способности Echo Slash на 10. Спустя половину задержки перед повтором после каждого выпада происходит повторный выпад в обратном направлении.",
       "description_en": "Echo Slash width is increased by 10. Each Echo Slash strike is followed half a strike interval later by an echo slashing backwards from where Kez started.",
       "description_zh_cn": "回音重斩的宽度增加10。每次回音重斩攻击后，在一半的间隔后会有一道回音从凯的起始位置向后斩出。",
       "description_zh_tw": "回音重斩的宽度增加10。每次回音重斩攻击后，在一半的间隔后会有一道回音从凯的起始位置向后斩出。",
@@ -28970,6 +29700,7 @@
     },
     "item_dark_carnival_relic_resounding_gong": {
       "id": "item_dark_carnival_relic_resounding_gong",
+      "base_cost": 4000,
       "name_ru": "Buluphont's Aureal Halo",
       "name_en": "Buluphont's Aureal Halo",
       "name_zh_cn": "布鲁冯特之金辉光环",
@@ -29006,11 +29737,12 @@
     },
     "item_dark_carnival_relic_restless_round": {
       "id": "item_dark_carnival_relic_restless_round",
+      "base_cost": 4000,
       "name_ru": "Restless Round",
       "name_en": "Restless Round",
       "name_zh_cn": "无休之弹",
       "name_zh_tw": "无休之弹",
-      "description_ru": "Беспокойная сцена\nКогда Dead Shot попадает во врага, на месте попадания появляется призрак, который кружит там до 4 секунд. Он исчезает, совершив полный круг или поразив врагов 1 раз. Прикосновение призрака наносит урон и накладывает безмолвие как от The Calling. Каждый призрак может поразить одного врага только раз. Попадание по капитану призывает 2 призраков. Требуется изучить The Calling.",
+      "description_ru": "Когда рикошет способности Dead Shot попадает по врагу, появляется призрак от The Calling, который кружит возле места попадания 4 сек. Он исчезнет, как только сделает полный круг или заденет достаточно врагов. Призрак наносит урон и применяет безмолвие от способности The Calling на каждого врага только один раз. Попадание рикошетом по капитану создаёт больше духов — 2. Максимальное число жертв: 1. Не действует, если способность The Calling не изучена.",
       "description_en": "When Dead Shot hits an enemy, a revenant rises and circles where it was struck for up to 4 seconds. It vanishes after one full circle or after striking 1 time(s), dealing The Calling's damage and silence to the enemies it touches. Each enemy can only be struck once per revenant. Hitting a Captain raises 2 revenants. Requires The Calling to be learned.",
       "description_zh_cn": "弹无虚发击中敌人时，会出现一个亡魂，在击中的位置盘旋，最多持续4秒。经过完整一圈或打击1次后亡魂会消失，造成唤魂的伤害，并沉默碰到的敌人。每个敌人只会被每个亡魂打击一次。击中队长会出现2个亡魂。需要已学习唤魂。",
       "description_zh_tw": "弹无虚发击中敌人时，会出现一个亡魂，在击中的位置盘旋，最多持续4秒。经过完整一圈或打击1次后亡魂会消失，造成唤魂的伤害，并沉默碰到的敌人。每个敌人只会被每个亡魂打击一次。击中队长会出现2个亡魂。需要已学习唤魂。",
@@ -29038,11 +29770,12 @@
     },
     "item_dark_carnival_relic_revenant_charm": {
       "id": "item_dark_carnival_relic_revenant_charm",
+      "base_cost": 4000,
       "name_ru": "Revenant Charm",
       "name_en": "Revenant Charm",
       "name_zh_cn": "亡魂护符",
       "name_zh_tw": "亡魂护符",
-      "description_ru": "Амулет призрака\nПризраки The Calling больше не образуют кольцо. Вместо этого они появляются как неуязвимые духи, преследующие ближайших врагов со скоростью, равной радиусу The Calling. Каждая атака призрака наносит урон, а также накладывает безмолвие и замедление как от The Calling. Призраки существуют столько же, сколько действует The Calling, и атакуют каждые 2.25 секунды.",
+      "description_ru": "Призраки от способности The Calling не образуют круг, а превращаются в неуязвимых духов и нападают на врагов поблизости. Скорость передвижения духов равна радиусу способности. Атакуя, духи наносят её урон и накладывают её безмолвие и замедление. Интервал атак: 2.25 сек.",
       "description_en": "The Calling no longer forms a ring. Instead, its revenants rise as invulnerable spirits that hunt nearby enemies, moving at a speed equal to The Calling's radius. Each revenant attack deals The Calling's damage and applies its silence and slow. Revenants last as long as The Calling and attack every 2.25 seconds.",
       "description_zh_cn": "唤魂不再形成圆环。而是亡魂会化为无敌的幽魂，追击附近的敌人，移动速度等同于唤魂的作用范围。每个亡魂的攻击都会造成唤魂的伤害，并施加其沉默和减速效果。亡魂持续时间与唤魂相同，每2.25秒攻击一次。",
       "description_zh_tw": "唤魂不再形成圆环。而是亡魂会化为无敌的幽魂，追击附近的敌人，移动速度等同于唤魂的作用范围。每个亡魂的攻击都会造成唤魂的伤害，并施加其沉默和减速效果。亡魂持续时间与唤魂相同，每2.25秒攻击一次。",
@@ -29066,11 +29799,12 @@
     },
     "item_dark_carnival_relic_reverberating_gloves": {
       "id": "item_dark_carnival_relic_reverberating_gloves",
+      "base_cost": 4000,
       "name_ru": "Reverberating Gloves",
       "name_en": "Reverberating Gloves",
       "name_zh_cn": "回荡手套",
       "name_zh_tw": "回荡手套",
-      "description_ru": "Перчатки отзвука\nПока действует барьер Resonant Pulse, Void Spirit получает скорость атаки в размере 50% от полной прочности барьера. Бонус не уменьшается при получении барьером урона.",
+      "description_ru": "Пока на владельце находится барьер от способности Resonant Pulse, он получает бонус к скорости атаки, равный 50% от полного здоровья барьера. Получение урона не уменьшает этот бонус.",
       "description_en": "While Resonant Pulse's barrier is up, Void Spirit gains attack speed equal to 50% of the barrier's full amount, even as the barrier takes damage.",
       "description_zh_cn": "共鸣脉冲的护盾存在期间，虚无之灵获得等同于50%护盾全额数值的攻击速度，即使护盾受到了若干伤害。",
       "description_zh_tw": "共鸣脉冲的护盾存在期间，虚无之灵获得等同于50%护盾全额数值的攻击速度，即使护盾受到了若干伤害。",
@@ -29094,11 +29828,12 @@
     },
     "item_dark_carnival_relic_rift_aid_kit": {
       "id": "item_dark_carnival_relic_rift_aid_kit",
+      "base_cost": 4000,
       "name_ru": "Rift Aid Kit",
       "name_en": "Rift Aid Kit",
       "name_zh_cn": "裂隙急救包",
       "name_zh_tw": "裂隙急救包",
-      "description_ru": "Аптечка разлома\nУвеличивает длительность фазы Dissimilate до 1.5 секунды.\nVoid Spirit может взять с собой в Dissimilate союзных существ в радиусе 350. Также рядом с каждым союзным героем вне этого радиуса открывается портал. Союзники перемещаются вместе с ним к выходному порталу, а при выходе все восстанавливают здоровье в размере 50% от урона Dissimilate.",
+      "description_ru": "Увеличивает длительность исчезновения от способности Dissimilate на 1.5 сек.\n\nПока владелец скрыт способностью Dissimilate, он может забирать к себе союзников в радиусе 350. Также создаёт по порталу рядом с каждым союзным героем, где бы те ни находились. Когда владелец выходит из выбранного портала, он приводит с собой подобранных союзников и восстанавливает им и себе здоровье, равное 50% от урона способности.",
       "description_en": "Increases Dissimilate's phase duration to 1.5 seconds.\nVoid Spirit can load allied units into Dissimilate who are within 350 units. Additionally opens a portal next to every allied hero not nearby. Loaded allies travel with him to the exit portal and upon exiting, all receive a heal for 50% of Dissimilate's damage.",
       "description_zh_cn": "异化的相位持续时间提升至1.5秒。\n虚无之灵可以把350范围内的友方单位带入异化。另外，每个不在附近的友方英雄身旁也会开启一扇门扉。带入的友军会随他一起前往灵扉出口，退出时所有单位都会受到一次治疗，治疗量为50%异化伤害。",
       "description_zh_tw": "异化的相位持续时间提升至1.5秒。\n虚无之灵可以把350范围内的友方单位带入异化。另外，每个不在附近的友方英雄身旁也会开启一扇门扉。带入的友军会随他一起前往灵扉出口，退出时所有单位都会受到一次治疗，治疗量为50%异化伤害。",
@@ -29122,11 +29857,12 @@
     },
     "item_dark_carnival_relic_riftshadow_crystal": {
       "id": "item_dark_carnival_relic_riftshadow_crystal",
+      "base_cost": 4000,
       "name_ru": "Riftshadow Crystal",
       "name_en": "Riftshadow Crystal",
       "name_zh_cn": "影墟水晶",
       "name_zh_tw": "裂影水晶",
-      "description_ru": "Кристалл теневого разлома\nСоздаёт вашего клона. Клон носит копии ваших предметов, сувениров и усилений, а его максимальное здоровье составляет 70% от вашего. Если один из вас погибнет, погибнете вы оба.",
+      "description_ru": "Создаёт клона владельца. Он имеет все его предметы, сувениры и примочки, но только 70% его здоровья. Если погибнет один, то умрёт и другой.",
       "description_en": "Gain a clone of yourself. The clone carries copies of your items, souvenirs and augments, and has 70% of your max health. If either of you dies, you both die.",
       "description_zh_cn": "获得一个自己的克隆体。克隆体会携带你的物品、纪念品和强化的复制品，并拥有你70%的最大生命值。你们中任何一人死亡，双方都会死亡。",
       "description_zh_tw": "获得一个自己的克隆体。克隆体会携带你的物品、纪念品和强化的复制品，并拥有你70%的最大生命值。你们中任何一人死亡，双方都会死亡。",
@@ -29137,11 +29873,12 @@
     },
     "item_dark_carnival_relic_rocket_rig": {
       "id": "item_dark_carnival_relic_rocket_rig",
+      "base_cost": 4000,
       "name_ru": "Rocket Rig",
       "name_en": "Rocket Rig",
       "name_zh_cn": "火箭装置",
       "name_zh_tw": "火箭装置",
-      "description_ru": "Ракетная установка\nRocket Barrage длится на 1 секунду дольше.\n\nRocket Barrage применяется на союзника или точку в радиусе 650. При применении на союзника залп выпускает он. При применении на точку появляется неуязвимая для врагов турель, выпускающая залп.",
+      "description_ru": "Способность Rocket Barrage длится на 1 сек. дольше и становится направленной на существо или точку с дальностью применения в 650.\n\nЕсли применить на союзника, то способность сработает вокруг него. Если применить на землю, в указанной точке появится бессмертная турель, и способность сработает вокруг неё.",
       "description_en": "Rocket Barrage lasts 1 second(s) longer.\n\nRocket Barrage becomes ally or ground targeted with 650 cast range. Targeting an ally makes them fire the barrage. Targeting the ground deploys a turret that fires the barrage and is invulnerable to enemies.",
       "description_zh_cn": "火箭弹幕的持续时间延长1秒。\n\n火箭弹幕变为可对友军或地面目标施放，施法距离为650。以友军为目标时，该友军会发射弹幕。以地面为目标时，会部署一座发射弹幕的炮塔，且该炮塔对敌人无敌。",
       "description_zh_tw": "火箭弹幕的持续时间延长1秒。\n\n火箭弹幕变为可对友军或地面目标施放，施法距离为650。以友军为目标时，该友军会发射弹幕。以地面为目标时，会部署一座发射弹幕的炮塔，且该炮塔对敌人无敌。",
@@ -29165,11 +29902,12 @@
     },
     "item_dark_carnival_relic_royal_escort_sash": {
       "id": "item_dark_carnival_relic_royal_escort_sash",
+      "base_cost": 4000,
       "name_ru": "Royal Escort Sash",
       "name_en": "Royal Escort Sash",
       "name_zh_cn": "皇家护卫肩带",
       "name_zh_tw": "皇家护卫肩带",
-      "description_ru": "Делает способность Bodyguard пассивной аурой, которая действует на всех союзников в радиусе 400 от владельца. Барьер полностью делится между всеми, на кого действует аура, и имеет 175% от своих обычных значений. Союзники тоже могут восполнять здоровье барьера, когда наносят урон капитанам.",
+      "description_ru": "Делает способность Bodyguard пассивной аурой, которая действует на всех союзников в радиусе 400 от владельца. Барьер полностью делится между всеми, на кого действует аура, и имеет 175% от своих обычных значений. Союзники тоже восполняют здоровье барьера, когда наносят урон капитанам.",
       "description_en": "Bodyguard no longer needs a target to be casted and is instead an aura, applying to all nearby allies within 400 of Marci. The barrier is fully shared and is 175% of its base value. Allies can replenish the barrier by dealing damage to Captains.",
       "description_zh_cn": "护卫术不再需要目标进行施法，而是变为光环，施加给玛西400范围内的所有附近友军。护盾完全共享，数值为其基础值的175%。友军对队长造成伤害时可以补充护盾。",
       "description_zh_tw": "护卫术不再需要目标进行施法，而是变为光环，施加给玛西400范围内的所有附近友军。护盾完全共享，数值为其基础值的175%。友军对队长造成伤害时可以补充护盾。",
@@ -29193,6 +29931,7 @@
     },
     "item_dark_carnival_relic_runic_infusion": {
       "id": "item_dark_carnival_relic_runic_infusion",
+      "base_cost": 3600,
       "name_ru": "Rune Cache",
       "name_en": "Rune Cache",
       "name_zh_cn": "神符宝库",
@@ -29237,11 +29976,12 @@
     },
     "item_dark_carnival_relic_sanctified_shroud": {
       "id": "item_dark_carnival_relic_sanctified_shroud",
+      "base_cost": 4000,
       "name_ru": "Sanctified Shroud",
       "name_en": "Sanctified Shroud",
       "name_zh_cn": "神圣法衣",
       "name_zh_tw": "神圣法衣",
-      "description_ru": "Освящённый покров\nBlinding Light даёт союзникам в области действия уклонение, равное 100% от шанса промаха Blinding Light. Усиление длится 200% от длительности ослабления Blinding Light.",
+      "description_ru": "Способность Blinding Light даёт всем союзникам в радиусе применения барьер, который впитывает урон всех типов в размере 75% от урона способности. Время существования барьера составляет 150% от длительности ослепления.",
       "description_en": "Blinding Light gives allies in its area of effect a barrier that blocks all damage equal to 75% of Blinding Light's damage. The barrier lasts 150% of Blinding Light's debuff duration.",
       "description_zh_cn": "致盲之光使其作用范围内的友军获得护盾，抵挡等同于75%致盲之光丢失几率的所有伤害。护盾的持续时间为致盲之光减益效果持续时间的150%。",
       "description_zh_tw": "致盲之光使其作用范围内的友军获得护盾，抵挡等同于75%致盲之光丢失几率的所有伤害。护盾的持续时间为致盲之光减益效果持续时间的150%。",
@@ -29265,11 +30005,12 @@
     },
     "item_dark_carnival_relic_sawed_off_barrel": {
       "id": "item_dark_carnival_relic_sawed_off_barrel",
+      "base_cost": 4000,
       "name_ru": "Sawed-off Barrel",
       "name_en": "Sawed-off Barrel",
       "name_zh_cn": "短管枪筒",
       "name_zh_tw": "短管枪筒",
-      "description_ru": "Обрезанный ствол\nHeadshot можно активировать, чтобы Sniper атаковал всех врагов в конусе перед собой на расстоянии до 600. Каждая атака гарантированно вызывает Headshot с замедлением в 10 раз сильнее и отталкиванием, равным 50% от этого множителя.\n\nПерезарядка: 10 сек. Расход маны: 50.",
+      "description_ru": "Способность Headshot можно применить, чтобы выстрелить во всех врагов в конусе перед собой. На всех жертв срабатывает эффект Headshot, замедление которого умножается на 10, а отталкивание — на 50% от этого множителя.\n\nДальность действия: 600. Расход маны: 50. Перезарядка: 10 сек.",
       "description_en": "Headshot can be cast to fire Sniper's attack at every enemy in a 600 range cone in front of him. Each enemy hit takes a guaranteed Headshot with 10x slow and 50% of that multiplier as knockback.\n\nCooldown: 10s. Mana cost: 50.",
       "description_zh_cn": "可以施放爆头，对前方600距离的锥形区域内的每个敌人发动狙击手的攻击。每个击中的敌人都必定受到爆头效果，减速为10倍，击退距离为该倍数的50%。\n\n冷却时间：10秒。魔法消耗：50。",
       "description_zh_tw": "可以施放爆头，对前方600距离的锥形区域内的每个敌人发动狙击手的攻击。每个击中的敌人都必定受到爆头效果，减速为10倍，击退距离为该倍数的50%。\n\n冷却时间：10秒。魔法消耗：50。",
@@ -29297,6 +30038,7 @@
     },
     "item_dark_carnival_relic_scattering_prism": {
       "id": "item_dark_carnival_relic_scattering_prism",
+      "base_cost": 4000,
       "name_ru": "Scattering Prism",
       "name_en": "Scattering Prism",
       "name_zh_cn": "散射棱镜",
@@ -29325,6 +30067,7 @@
     },
     "item_dark_carnival_relic_sea_legs": {
       "id": "item_dark_carnival_relic_sea_legs",
+      "base_cost": 4000,
       "name_ru": "Sea Legs",
       "name_en": "Sea Legs",
       "name_zh_cn": "深海之足",
@@ -29353,11 +30096,12 @@
     },
     "item_dark_carnival_relic_seed_repeater": {
       "id": "item_dark_carnival_relic_seed_repeater",
+      "base_cost": 4000,
       "name_ru": "Seed Repeater",
       "name_en": "Seed Repeater",
       "name_zh_cn": "种子连发器",
       "name_zh_tw": "种子连发器",
-      "description_ru": "Семенной скорострел\nВаши атаки с вероятностью 24% выпускают в цель снаряд Acorn Shot.",
+      "description_ru": "К атакам владельца с шансом в 24% может добавиться жёлудь от способности Acorn Shot.",
       "description_en": "Your attacks have a 24% chance to fire an Acorn Shot at the target.",
       "description_zh_cn": "你的攻击拥有24%几率向目标发射爆栗出击。",
       "description_zh_tw": "你的攻击拥有24%几率向目标发射爆栗出击。",
@@ -29381,11 +30125,12 @@
     },
     "item_dark_carnival_relic_serpent_locket": {
       "id": "item_dark_carnival_relic_serpent_locket",
+      "base_cost": 4000,
       "name_ru": "Serpent Locket",
       "name_en": "Serpent Locket",
       "name_zh_cn": "毒蛇挂坠",
       "name_zh_tw": "毒蛇挂坠",
-      "description_ru": "Змеиный медальон\nАтаки союзников под действием Snakekiss мгновенно наносят 40% оставшегося урона Poison Sting на цели, расходуя его. Если на цели нет эффекта Poison Sting, атака накладывает его.\n\nКроме того, Snakekiss расходуется, чтобы применить сильное развеивание к следующим 1 отрицательным эффектам, которые враги наложат на цель.",
+      "description_ru": "Пока на союзника действует способность Snakekiss, каждая его атака накладывает на жертву яд от Poison Sting. Если он уже действует на неё, то развеивается и мгновенно наносит 40% от остававшегося урона.\n\nОтродье от способности Snakekiss жертвует собой, чтобы защитить цель от нескольких отрицательных эффектов, каждый раз применяя на неё сильное развеивание. Число развеиваний: 1.",
       "description_en": "Attacks by allies under the effect of Snakekiss instantly deal 40% of the target's remaining Poison Sting damage, consuming it. If the target has no Poison Sting, the attack applies it instead.\n\nSnakekiss also sacrifices itself to strong dispel the next 1 debuff(s) enemies apply to its target.",
       "description_zh_cn": "蛇吻效果下的友军发动的攻击会立刻造成40%目标剩余毒刺伤害，将其消耗。如果目标身上没有毒刺效果，则攻击会施加毒刺。\n\n蛇吻还会牺牲自己，对接下来敌人施加给目标的1个负面效果施加强驱散。",
       "description_zh_tw": "蛇吻效果下的友军发动的攻击会立刻造成40%目标剩余毒刺伤害，将其消耗。如果目标身上没有毒刺效果，则攻击会施加毒刺。\n\n蛇吻还会牺牲自己，对接下来敌人施加给目标的1个负面效果施加强驱散。",
@@ -29413,6 +30158,7 @@
     },
     "item_dark_carnival_relic_shadow_wave": {
       "id": "item_dark_carnival_relic_shadow_wave",
+      "base_cost": 3600,
       "name_ru": "Shadow Priest's Chasuble",
       "name_en": "Shadow Priest's Chasuble",
       "name_zh_cn": "暗影牧师的祭披",
@@ -29468,11 +30214,12 @@
     },
     "item_dark_carnival_relic_shadowhawks_charm": {
       "id": "item_dark_carnival_relic_shadowhawks_charm",
+      "base_cost": 4000,
       "name_ru": "Shadowhawk's Charm",
       "name_en": "Shadowhawk's Charm",
       "name_zh_cn": "隼影护符",
       "name_zh_tw": "隼影护符",
-      "description_ru": "Амулет теневого ястреба\nRaven's Veil можно изучить на 1 уровне, а её максимальный уровень увеличен на +1.\n\nПри распространении Raven's Veil также накладывает положительный эффект на союзников. Срабатывание метки сокращает на 3 сек. оставшуюся перезарядку способности Kez с наибольшей оставшейся перезарядкой и парной ей способности, а также дарует невидимость Raven's Veil на 3 сек.",
+      "description_ru": "Способность Raven's Veil можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nПрименение Raven's Veil даёт её эффект всем задетым союзникам. Атака по меченому врагу отнимет 3 сек. от самой большой текущей перезарядки способности и даст 3 сек. невидимости от Raven's Veil.",
       "description_en": "Raven's Veil can be learned at level 1 and gains +1 max level.\n\nRaven's Veil also grants its buff to allies as it spreads. Triggering a mark reduces the cooldown of Kez's ability with the longest cooldown and its paired ability by 3s, and grants 3s of Raven's Veil invisibility.",
       "description_zh_cn": "渡鸦之纱可在1级时学习，且最高等级+1。\n\n渡鸦之纱在扩散时还会给予友军其加成。触发标记会使凯冷却时间最长的技能及其相对技能的冷却时间减少3秒，并提供3秒渡鸦之纱隐身。",
       "description_zh_tw": "渡鸦之纱可在1级时学习，且最高等级+1。\n\n渡鸦之纱在扩散时还会给予友军其加成。触发标记会使凯冷却时间最长的技能及其相对技能的冷却时间减少3秒，并提供3秒渡鸦之纱隐身。",
@@ -29500,6 +30247,7 @@
     },
     "item_dark_carnival_relic_sharp_shredders": {
       "id": "item_dark_carnival_relic_sharp_shredders",
+      "base_cost": 4000,
       "name_ru": "Sharp Shredders",
       "name_en": "Sharp Shredders",
       "name_zh_cn": "利爪撕碎者",
@@ -29528,6 +30276,7 @@
     },
     "item_dark_carnival_relic_shopkeepers_favor": {
       "id": "item_dark_carnival_relic_shopkeepers_favor",
+      "base_cost": 3600,
       "name_ru": "Shopkeeper's Favor",
       "name_en": "Shopkeeper's Favor",
       "name_zh_cn": "神秘商人的恩惠",
@@ -29586,11 +30335,12 @@
     },
     "item_dark_carnival_relic_shukuchi": {
       "id": "item_dark_carnival_relic_shukuchi",
+      "base_cost": 3600,
       "name_ru": "Loomkeeper's Chausses",
       "name_en": "Loomkeeper's Chausses",
       "name_zh_cn": "织机卫士的护腿",
       "name_zh_tw": "织机卫士的护腿",
-      "description_ru": "Поножи хранителя ткацкого станка\nНажмите клавишу нейтрального предмета, чтобы получить максимальную скорость передвижения и стать невидимым на 4 сек. Проходя сквозь существ, вы наносите 150 магического урона каждому задетому врагу. Перезарядка: 9 сек.",
+      "description_ru": "Нажав на клавишу нейтрального предмета, владелец на 4 сек. получает максимальную скорость передвижения и невидимость. Пробегая через врагов, он наносит каждому из них 150 магического урона. Перезарядка: 9 сек.",
       "description_en": "Press your neutral item key to gain max movement speed and become invisible for 4s. Passing through units deals 150 magical damage to each enemy you touch. Cooldown: 9s",
       "description_zh_cn": "按下中立物品按键，获得最大移动速度并且变为隐身，持续4秒。穿过单位时对每个碰到的敌人造成150点魔法伤害。冷却时间：9秒",
       "description_zh_tw": "按下中立物品按键，获得最大移动速度并且变为隐身，持续4秒。穿过单位时对每个碰到的敌人造成150点魔法伤害。冷却时间：9秒",
@@ -29629,6 +30379,7 @@
     },
     "item_dark_carnival_relic_side_gunner": {
       "id": "item_dark_carnival_relic_side_gunner",
+      "base_cost": 5200,
       "name_ru": "Side Gunner",
       "name_en": "Side Gunner",
       "name_zh_cn": "侧翼机枪",
@@ -29682,11 +30433,12 @@
     },
     "item_dark_carnival_relic_smoldering_soul": {
       "id": "item_dark_carnival_relic_smoldering_soul",
+      "base_cost": 4000,
       "name_ru": "Smoldering Soul",
       "name_en": "Smoldering Soul",
       "name_zh_cn": "隐燃之魂",
       "name_zh_tw": "隐燃之魂",
-      "description_ru": "Тлеющая душа\nАтаки Lina накладывают Slow Burn в зависимости от нанесённого урона. Сила эффекта составляет 3% за каждый заряд Fiery Soul.",
+      "description_ru": "Способность Slow Burn срабатывает и от атак владельца. Становящийся горением урон составляет 3% за активный эффект Fiery Soul.",
       "description_en": "Lina's attacks apply Slow Burn based on their damage, at 3% power per Fiery Soul stack.",
       "description_zh_cn": "莉娜的攻击会根据其伤害施加慢热，每层炽魂提供3%的威力。",
       "description_zh_tw": "莉娜的攻击会根据其伤害施加慢热，每层炽魂提供3%的威力。",
@@ -29710,6 +30462,7 @@
     },
     "item_dark_carnival_relic_solar_battery": {
       "id": "item_dark_carnival_relic_solar_battery",
+      "base_cost": 4000,
       "name_ru": "Solar Battery",
       "name_en": "Solar Battery",
       "name_zh_cn": "太阳能电池",
@@ -29742,6 +30495,7 @@
     },
     "item_dark_carnival_relic_solar_mirror": {
       "id": "item_dark_carnival_relic_solar_mirror",
+      "base_cost": 4000,
       "name_ru": "Sol Apex Mirror",
       "name_en": "Sol Apex Mirror",
       "name_zh_cn": "邪阳之镜",
@@ -29774,11 +30528,12 @@
     },
     "item_dark_carnival_relic_spare_coil": {
       "id": "item_dark_carnival_relic_spare_coil",
+      "base_cost": 4000,
       "name_ru": "Spare Coil",
       "name_en": "Spare Coil",
       "name_zh_cn": "备用线圈",
       "name_zh_tw": "备用线圈",
-      "description_ru": "Запасная катушка\nРадиус взрыва Reactive Tazer увеличен на 200. Кроме того, способность каждые 1.0 сек. бьёт током ближайших врагов в радиусе взрыва.\n\nReactive Tazer также можно применить на землю, чтобы установить катушку Теслы. Она бьёт врагов током, действует вдвое дольше Reactive Tazer и взрывается по окончании действия.",
+      "description_ru": "Способность Reactive Tazer имеет увеличенный на 200 радиус взрыва и бьёт током врагов в этой области каждые 1.0 сек.\n\nСпособность можно применить на землю, чтобы создать там катушку Теслы, которая также периодически бьёт врагов током и взрывается после окончания. Время существования катушки равно удвоенной длительности заряда от Reactive Tazer.",
       "description_en": "Reactive Tazer's explosion radius is increased by 200 and causes it to periodically shock nearby enemies within Reactive Tazer's explosion radius every 1.0 second(s).\n\nReactive Tazer can also target the ground to place a Tesla Coil that shocks enemies and that lasts twice as long as Reactive Tazer's duration, exploding when it expires.",
       "description_zh_cn": "活性电击的爆炸范围增加200，并且每1.0秒会周期性地电击活性电击爆炸范围内附近的敌人。\n\n活性电击还可以以地面为目标，放置一个特斯拉线圈来电击敌人，其持续时间为活性电击持续时间的两倍，结束时会爆炸。",
       "description_zh_tw": "活性电击的爆炸范围增加200，并且每1.0秒会周期性地电击活性电击爆炸范围内附近的敌人。\n\n活性电击还可以以地面为目标，放置一个特斯拉线圈来电击敌人，其持续时间为活性电击持续时间的两倍，结束时会爆炸。",
@@ -29802,6 +30557,7 @@
     },
     "item_dark_carnival_relic_spectral_prowlers": {
       "id": "item_dark_carnival_relic_spectral_prowlers",
+      "base_cost": 3600,
       "name_ru": "Spectral Prowlers",
       "name_en": "Spectral Prowlers",
       "name_zh_cn": "幽影潜行者",
@@ -29852,11 +30608,12 @@
     },
     "item_dark_carnival_relic_spiteblood_gland": {
       "id": "item_dark_carnival_relic_spiteblood_gland",
+      "base_cost": 4000,
       "name_ru": "Spiteblood Gland",
       "name_en": "Spiteblood Gland",
       "name_zh_cn": "怨血腺体",
       "name_zh_tw": "怨血腺体",
-      "description_ru": "Железа ядовитой крови\nNoxious Plague можно изучить на 1 уровне, а её максимальный уровень увеличен на +1.\n\nНе чаще чем раз в 6 секунд, когда Venomancer теряет более 30% от максимального здоровья за 2.0 секунды, он заражает атакующего способностью Noxious Plague. Эта болезнь наносит 50% урона от попадания и урона в секунду.\n\nVenomancer получает на 20% меньше урона от врагов под действием его Noxious Plague.",
+      "description_ru": "Способность Noxious Plague можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nКогда владелец теряет 30% здоровья за 2.0 сек., он применяет способность Noxious Plague на своего обидчика. Такое применение наносит 50% обычного урона и срабатывает не чаще, чем раз в 6 сек.\n\nВладелец получает на 20% меньше урона от врагов, на которых действует Noxious Plague.",
       "description_en": "Noxious Plague can be learned at level 1 and gains +1 max level.\n\nOnce every 6 seconds, when Venomancer loses more than 30% of his max health within 2.0 seconds, he spreads Noxious Plague to the attacker. That plague deals 50% of its impact damage and damage per second.\n\nVenomancer takes 20% less damage from enemies affected by his Noxious Plague.",
       "description_zh_cn": "恶性瘟疫可在1级时学习，且最高等级+1。\n\n每隔6秒，当剧毒术士在2.0秒内损失超过30%最大生命值，会将恶性瘟疫传播给攻击者。该瘟疫会造成50%的冲击伤害和每秒伤害。\n\n恶性瘟疫作用下的敌人对剧毒术士造成的伤害降低20%。",
       "description_zh_tw": "恶性瘟疫可在1级时学习，且最高等级+1。\n\n每隔6秒，当剧毒术士在2.0秒内损失超过30%最大生命值，会将恶性瘟疫传播给攻击者。该瘟疫会造成50%的冲击伤害和每秒伤害。\n\n恶性瘟疫作用下的敌人对剧毒术士造成的伤害降低20%。",
@@ -29890,11 +30647,12 @@
     },
     "item_dark_carnival_relic_splintered_bolt": {
       "id": "item_dark_carnival_relic_splintered_bolt",
+      "base_cost": 4000,
       "name_ru": "Splintered Bolt",
       "name_en": "Splintered Bolt",
       "name_zh_cn": "碎裂之矢",
       "name_zh_tw": "碎裂之矢",
-      "description_ru": "Расщеплённая молния\nLaguna Blade можно изучить на 1 уровне, а её максимальный уровень увеличен на +1.\n\nLaguna Blade наносит на 200 больше урона. При применении она также выпускает 2 дополнительные молнии во врагов с наибольшим запасом здоровья в конусе перед Lina, по одной каждые 0.4 секунды. Дополнительные молнии могут попасть в одну и ту же цель, если поблизости нет других целей.",
+      "description_ru": "Способность Laguna Blade можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nСпособность наносит на 200 больше урона, а при применении также выпускает дополнительные молнии по врагам с наибольшим здоровьем в конусной области перед героем. Молнии могут бить по одному и тому же врагу, если нет других доступных целей. Число дополнительных молний: 2. Интервал между молниями: 0.4 сек.",
       "description_en": "Laguna Blade can be learned at level 1 and gains +1 max level.\n\nLaguna Blade deals 200 more damage. Casting it also fires 2 extra bolts at the highest health enemies in a cone in front of Lina, one every 0.4 seconds. Extra bolts can hit the same target if no other targets are around.",
       "description_zh_cn": "神灭斩可在1级时学习，且最高等级+1。\n\n神灭斩额外造成200伤害。施法时，还会向莉娜前方锥形范围内血量最高的敌人发射2道额外光束，每0.4秒发射一道。如果周围没有其他目标，额外光束可以命中同个目标。",
       "description_zh_tw": "神灭斩可在1级时学习，且最高等级+1。\n\n神灭斩额外造成200伤害。施法时，还会向莉娜前方锥形范围内血量最高的敌人发射2道额外光束，每0.4秒发射一道。如果周围没有其他目标，额外光束可以命中同个目标。",
@@ -29918,11 +30676,12 @@
     },
     "item_dark_carnival_relic_spread_shooter": {
       "id": "item_dark_carnival_relic_spread_shooter",
+      "base_cost": 4000,
       "name_ru": "Spread Shooter",
       "name_en": "Spread Shooter",
       "name_zh_cn": "散射铁手",
       "name_zh_tw": "散射铁手",
-      "description_ru": "Рассеиватель\nАтаки Lil' Shredder также попадают в 2 дополнительных врагов.",
+      "description_ru": "Под действием Lil' Shredder владелец атакует дополнительные цели. Число доп. целей: 2.",
       "description_en": "Lil' Shredder attacks also fire at 2 additional enemies.",
       "description_zh_cn": "霹雳铁手的攻击还会额外攻击2个敌人。",
       "description_zh_tw": "霹雳铁手的攻击还会额外攻击2个敌人。",
@@ -29946,11 +30705,12 @@
     },
     "item_dark_carnival_relic_springstep_boots": {
       "id": "item_dark_carnival_relic_springstep_boots",
+      "base_cost": 4000,
       "name_ru": "Springstep Boots",
       "name_en": "Springstep Boots",
       "name_zh_cn": "弹跳之靴",
       "name_zh_tw": "弹跳之靴",
-      "description_ru": "Способность Unleash можно изучить на первом уровне.\n\nПриземление от способности Rebound позволяет владельцу совершить комбинацию ярости с эффективностью в 50% от значений текущего уровня Unleash. Если ульт не изучен, то этот эффект не действует. Если он уже активен, то его длительность увеличится на 3 сек.",
+      "description_ru": "Способность Unleash можно изучить на первом уровне героя.\n\nПриземление от способности Rebound позволяет владельцу совершить комбинацию ярости, имеющую 50 от текущей мощи Unleash. Если этот эффект уже активен, то его длительность увеличится на 3 сек. Не действует, если способность Unleash не изучена.",
       "description_en": "Unleash can be learned at level 1.\n\nIf Marci has Unleash leveled, after landing from Rebound she gains a full Fury combo with 50% effectiveness. If Unleash is already active, its duration is instead extended by 3 seconds.",
       "description_zh_cn": "怒拳破可在1级时学习。\n\n如果玛西已学习怒拳破，回身踢落地后她会获得一次50%威力的完整狂怒连技。如果怒拳破已在生效，则改为持续时间延长3秒。",
       "description_zh_tw": "怒拳破可在1级时学习。\n\n如果玛西已学习怒拳破，回身踢落地后她会获得一次50%威力的完整狂怒连技。如果怒拳破已在生效，则改为持续时间延长3秒。",
@@ -29978,11 +30738,12 @@
     },
     "item_dark_carnival_relic_squirrel_scope": {
       "id": "item_dark_carnival_relic_squirrel_scope",
+      "base_cost": 4000,
       "name_ru": "Squirrel Scope",
       "name_en": "Squirrel Scope",
       "name_zh_cn": "松鼠瞄准镜",
       "name_zh_tw": "松鼠瞄准镜",
-      "description_ru": "Беличий прицел\nSharpshooter можно изучить на 1 уровне, а её максимальный уровень увеличен на +1.\n\nУбийство вражеского капитана с помощью Sharpshooter сбрасывает её перезарядку и навсегда даёт 1% усиления заклинаний, вплоть до 3% за этап.",
+      "description_ru": "Способность Sharpshooter можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nУбив этой способностью капитана, владелец сбросит её перезарядку и навсегда получит +1% к урону от заклинаний (но не больше, чем 5% за зал).",
       "description_en": "Sharpshooter can be learned at level 1 and gains +1 max level.\n\nKilling an enemy Captain with Sharpshooter refreshes its cooldown and permanently grants 1% Spell Amplification, up to 5% per stage.",
       "description_zh_cn": "一箭穿心可在1级时学习，且最高等级+1。\n\n使用一箭穿心击杀敌方队长会刷新其冷却时间，并永久获得1%技能增强，每关最高为5%。",
       "description_zh_tw": "一箭穿心可在1级时学习，且最高等级+1。\n\n使用一箭穿心击杀敌方队长会刷新其冷却时间，并永久获得1%技能增强，每关最高为5%。",
@@ -30010,11 +30771,12 @@
     },
     "item_dark_carnival_relic_starcallers_sight": {
       "id": "item_dark_carnival_relic_starcallers_sight",
+      "base_cost": 4000,
       "name_ru": "Starcaller's Sight",
       "name_en": "Starcaller's Sight",
       "name_zh_cn": "唤星者之视",
       "name_zh_tw": "唤星者之视",
-      "description_ru": "Взор призывательницы звёзд\nStarstorm становится прерываемой способностью, которую можно применить на область на расстоянии до 800. Пока Mirana поддерживает способность, вплоть до 4 секунд, каждые 0.25 секунды на случайного врага в области падает метеор. Каждая дополнительная цель Starstorm добавляет ещё один метеор к каждому удару.",
+      "description_ru": "Способность Starstorm становится прерываемой и применяемой на область. Пока идёт применение, на нескольких случайных врагов внутри неё раз в 0.25 сек. обрушиваются звёзды. Число целей: 1 + число вторичных целей способности. Дальность применения: 800. Максимальная длительность: 4 сек.",
       "description_en": "Starstorm becomes a channeled ability cast at a target area up to 800 units away. While Mirana channels, for up to 4 seconds, a meteor strikes a random enemy in the area every 0.25 seconds. Each Starstorm secondary target adds another meteor per strike.",
       "description_zh_cn": "群星风暴变为持续施法技能，可对最远800距离内的目标区域施放。米拉娜在最多为4秒的持续施法期间，每0.25秒会有一颗流星击中区域内的一名随机敌人。每有一个群星风暴的次级目标，每次打击就会再增加一颗流星。",
       "description_zh_tw": "群星风暴变为持续施法技能，可对最远800距离内的目标区域施放。米拉娜在最多为4秒的持续施法期间，每0.25秒会有一颗流星击中区域内的一名随机敌人。每有一个群星风暴的次级目标，每次打击就会再增加一颗流星。",
@@ -30042,11 +30804,12 @@
     },
     "item_dark_carnival_relic_stomping_metronome": {
       "id": "item_dark_carnival_relic_stomping_metronome",
+      "base_cost": 4000,
       "name_ru": "Stomping Metronome",
       "name_en": "Stomping Metronome",
       "name_zh_cn": "跺脚节拍器",
       "name_zh_tw": "跺脚节拍器",
-      "description_ru": "Метроном топота\nAmphibian Rhapsody можно изучить на 1 уровне, а её максимальный уровень увеличен на +1.\n\nКаждый раз, когда Largo попадает в ритм песни во время Amphibian Rhapsody, в случайного врага в радиусе 400 вылетает однократный импульс Frogstomp, наносящий 30% от урона Frogstomp.",
+      "description_ru": "Способность Amphibian Rhapsody можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nКаждый раз, когда владелец попадает в ритм песни, он выпускает в случайного врага в радиусе 400 лягушонка, который делает один притоп способности Frogstomp, наносящий 30% урона.",
       "description_en": "Amphibian Rhapsody can be learned at level 1 and gains +1 max level.\n\nWhenever Largo hits a song on the beat during Amphibian Rhapsody, a single-pulse Frogstomp dealing 30% of Frogstomp's damage flies out at a random enemy within 400 units.",
       "description_zh_cn": "两栖狂想曲可在1级学习，且最高等级+1。\n\n每当朗戈在两栖狂想曲期间踩着节拍命中一首歌曲，就会向400范围内的一个随机敌人发射一个单次的蛙力千钧，造成30%蛙力千钧伤害。",
       "description_zh_tw": "两栖狂想曲可在1级学习，且最高等级+1。\n\n每当朗戈在两栖狂想曲期间踩着节拍命中一首歌曲，就会向400范围内的一个随机敌人发射一个单次的蛙力千钧，造成30%蛙力千钧伤害。",
@@ -30070,11 +30833,12 @@
     },
     "item_dark_carnival_relic_stonehall_gauntlet": {
       "id": "item_dark_carnival_relic_stonehall_gauntlet",
+      "base_cost": 4000,
       "name_ru": "Stonehall Gauntlet",
       "name_en": "Stonehall Gauntlet",
       "name_zh_cn": "石堂城护手",
       "name_zh_tw": "石堂城护手",
-      "description_ru": "Рукавица Каменного чертога\nВаши атаки с вероятностью 25% вызывают Moment of Courage, не сбрасывая её счётчик. Атаки союзных героев с вдвое меньшей вероятностью вызывают для них собственную контратаку Moment of Courage.",
+      "description_ru": "Владелец имеет шанс в 25% контратаковать, не сбрасывая счётчик атак у Moment of Courage. Все союзные герои имеют вдвое меньший шанс совершить контратаку от этой способности.",
       "description_en": "Your attacks have a 25% chance to trigger Moment of Courage without resetting its count. Allied heroes' attacks have half that chance to trigger a Moment of Courage counter-attack of their own.",
       "description_zh_cn": "你的攻击有25%的几率触发勇气之霎，不会重置其计数。友方英雄的攻击有一半的几率触发属于他们自己的勇气之霎反击。",
       "description_zh_tw": "你的攻击有25%的几率触发勇气之霎，不会重置其计数。友方英雄的攻击有一半的几率触发属于他们自己的勇气之霎反击。",
@@ -30098,6 +30862,7 @@
     },
     "item_dark_carnival_relic_stormcrafters_armor": {
       "id": "item_dark_carnival_relic_stormcrafters_armor",
+      "base_cost": 3600,
       "name_ru": "Stormcrafter's Armor",
       "name_en": "Stormcrafter's Armor",
       "name_zh_cn": "风暴术师的护甲",
@@ -30160,6 +30925,7 @@
     },
     "item_dark_carnival_relic_strygwyrs_tooth": {
       "id": "item_dark_carnival_relic_strygwyrs_tooth",
+      "base_cost": 3600,
       "name_ru": "Strygwyr's Tooth",
       "name_en": "Strygwyr's Tooth",
       "name_zh_cn": "史德利古尔之牙",
@@ -30232,11 +30998,12 @@
     },
     "item_dark_carnival_relic_sugarsnaps": {
       "id": "item_dark_carnival_relic_sugarsnaps",
+      "base_cost": 4000,
       "name_ru": "Sugarsnaps",
       "name_en": "Sugarsnaps",
       "name_zh_cn": "翻糖饼干",
       "name_zh_tw": "翻糖饼干",
-      "description_ru": "Firesnap Cookie восстанавливает цели здоровье в размере урона от приземления. После приземления цель получает 40% к скорости передвижения на 2 сек.",
+      "description_ru": "Способность Firesnap Cookie восстанавливает цели здоровье, равное урону от приземления, и увеличивает её скорость передвижения на 40%. Длительность ускорения: 2 сек.",
       "description_en": "Firesnap Cookie heals its target for the cookie's impact damage. After landing, the target gains 40% movement speed for 2s.",
       "description_zh_cn": "龙炎饼干会治疗其目标，治疗量等同于饼干的撞击伤害。落地后，目标获得40%移动速度，持续2秒。",
       "description_zh_tw": "龙炎饼干会治疗其目标，治疗量等同于饼干的撞击伤害。落地后，目标获得40%移动速度，持续2秒。",
@@ -30264,6 +31031,7 @@
     },
     "item_dark_carnival_relic_sun_beam": {
       "id": "item_dark_carnival_relic_sun_beam",
+      "base_cost": 3600,
       "name_ru": "Bright Feather",
       "name_en": "Bright Feather",
       "name_zh_cn": "夺目之羽",
@@ -30321,11 +31089,12 @@
     },
     "item_dark_carnival_relic_sunbreeze_twine": {
       "id": "item_dark_carnival_relic_sunbreeze_twine",
+      "base_cost": 4000,
       "name_ru": "Sunbreeze Twine",
       "name_en": "Sunbreeze Twine",
       "name_zh_cn": "晴风细绳",
       "name_zh_tw": "晴风细绳",
-      "description_ru": "За каждую цель, задетую Shackleshot (включая основную), Windranger получает 12% к усилению урона на 7 сек. Крипы и деревья дают 25% от этого бонуса.",
+      "description_ru": "Способность Shackleshot увеличивает весь наносимый владельцем урон на 20% за каждого связанного врага. Крипы и деревья дают 10% от бонуса. Длительность: 8 сек.",
       "description_en": "For each target Shackleshot hits (including the primary target), Windranger gains 20% damage amplification for 8s. Creeps and trees grant 10% of the bonus.",
       "description_zh_cn": "束缚击每击中一个目标（包括主目标），风行者都会获得20%伤害增强，持续8秒。非英雄单位和树木提供10%加成效果。",
       "description_zh_tw": "束缚击每击中一个目标（包括主目标），风行者都会获得20%伤害增强，持续8秒。非英雄单位和树木提供10%加成效果。",
@@ -30349,11 +31118,12 @@
     },
     "item_dark_carnival_relic_sunburst_quiver": {
       "id": "item_dark_carnival_relic_sunburst_quiver",
+      "base_cost": 4000,
       "name_ru": "Sunburst Quiver",
       "name_en": "Sunburst Quiver",
       "name_zh_cn": "旭日箭袋",
       "name_zh_tw": "旭日箭袋",
-      "description_ru": "Solar Flare можно изучить на 1 уровне, а её максимальный уровень увеличен на 1.\n\nПрименение Solar Flare на время её действия даёт атакам Mirana и её союзников 50% от дополнительного магического урона и усиления предметов способности Celestial Quiver.",
+      "description_ru": "Способность Solar Flare можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nПрименение Solar Flare даёт атакам владельца и его союзников 50% дополнительного магического урона и действенности предметов от способности Celestial Quiver.",
       "description_en": "Solar Flare can be learned at level 1 and gains +1 max level.\n\nCasting Solar Flare gives Mirana and her allies' attacks 50% of Celestial Quiver's bonus magical damage and item potency for the duration.",
       "description_zh_cn": "太阳金辉可在1级时学习，且最高等级+1。\n\n施放太阳金辉后，在持续时间内，米拉娜及其友军的攻击将带有50%的天界箭袋额外魔法伤害和物品威力加成。",
       "description_zh_tw": "太阳金辉可在1级时学习，且最高等级+1。\n\n施放太阳金辉后，在持续时间内，米拉娜及其友军的攻击将带有50%的天界箭袋额外魔法伤害和物品威力加成。",
@@ -30377,6 +31147,7 @@
     },
     "item_dark_carnival_relic_sunward_armor": {
       "id": "item_dark_carnival_relic_sunward_armor",
+      "base_cost": 4000,
       "name_ru": "Sunward Armor",
       "name_en": "Sunward Armor",
       "name_zh_cn": "向阳铠甲",
@@ -30405,6 +31176,7 @@
     },
     "item_dark_carnival_relic_supernova": {
       "id": "item_dark_carnival_relic_supernova",
+      "base_cost": 5200,
       "name_ru": "Phoenix Ash",
       "name_en": "Phoenix Ash",
       "name_zh_cn": "凤凰余烬",
@@ -30477,11 +31249,12 @@
     },
     "item_dark_carnival_relic_swan_song_score": {
       "id": "item_dark_carnival_relic_swan_song_score",
+      "base_cost": 4000,
       "name_ru": "Swan Song Score",
       "name_en": "Swan Song Score",
       "name_zh_cn": "绝唱乐谱",
       "name_zh_tw": "绝唱乐谱",
-      "description_ru": "Враги, умершие до получения всего урона от Croak of Genius, взрываются, нанося 50% оставшегося урона врагам в радиусе 350.",
+      "description_ru": "Когда враг умирает под эффектом Croak of Genius, 50% от оставшегося урона эха наносится всем врагам в радиусе 350 от убитого.",
       "description_en": "Enemies that die with Croak of Genius damage still remaining explode, dealing 50% of the remaining damage to enemies within 350 units.",
       "description_zh_cn": "因灵呱一闪伤害阵亡的敌人，若仍有剩余伤害，则会发生爆炸，对350范围内的敌人造成50%剩余伤害。",
       "description_zh_tw": "因灵呱一闪伤害阵亡的敌人，若仍有剩余伤害，则会发生爆炸，对350范围内的敌人造成50%剩余伤害。",
@@ -30505,11 +31278,12 @@
     },
     "item_dark_carnival_relic_tag_team": {
       "id": "item_dark_carnival_relic_tag_team",
+      "base_cost": 3600,
       "name_ru": "Snowball from Cobalt",
       "name_en": "Snowball from Cobalt",
       "name_zh_cn": "钴蓝雪球",
       "name_zh_tw": "钴蓝雪球",
-      "description_ru": "Враги в радиусе 350 замедляются на 10%, теряют 40 скорости атаки и получают на 10% больше физического урона.",
+      "description_ru": "Даёт владельцу морозную ауру радиусом 350, которая замедляет передвижение врагов на 10%, снижает их скорость атаки на 40 и увеличивает получаемый ими физический урон на 10%.\n\nАтакуя, владелец с шансом в 20% может совершить МОРЖОВЫЙ УДАР!, который нанесёт 250% критического урона и оглушит цель. Также есть шанс в 5% совершить МОРЖОВЫЙ ПИНОК!, который нанесёт 150% критического урона и откинет цель назад.",
       "description_en": "Enemies within 350 units are slowed by 10%, lose 40 attack speed and take 10% more physical damage.\n\nYour attacks have a 20% chance to Walrus Punch for a 250% critical strike, and a 5% chance to Walrus Kick for a 150% critical strike.",
       "description_zh_cn": "350范围内的敌人被减速10%，失去40攻击速度并且承受的物理伤害增加10%。\n\n你的攻击有20%几率触发海象神拳，造成250%致命一击，还有5%几率触发海象飞踢，造成150%致命一击。",
       "description_zh_tw": "350范围内的敌人被减速10%，失去40攻击速度并且承受的物理伤害增加10%。\n\n你的攻击有20%几率触发海象神拳，造成250%致命一击，还有5%几率触发海象飞踢，造成150%致命一击。",
@@ -30561,6 +31335,7 @@
     },
     "item_dark_carnival_relic_tailwind": {
       "id": "item_dark_carnival_relic_tailwind",
+      "base_cost": 3600,
       "name_ru": "Zaru'Kina Cape",
       "name_en": "Zaru'Kina Cape",
       "name_zh_cn": "扎茹吉娜披风",
@@ -30614,11 +31389,12 @@
     },
     "item_dark_carnival_relic_tempest_wraps": {
       "id": "item_dark_carnival_relic_tempest_wraps",
+      "base_cost": 4000,
       "name_ru": "Tempest Wraps",
       "name_en": "Tempest Wraps",
       "name_zh_cn": "风暴束衣",
       "name_zh_tw": "风暴束衣",
-      "description_ru": "Unleash можно изучить на 1 уровне, а её максимальный уровень увеличен на 1.\n\nВсякий раз, когда Marci завершает серию ударов Fury, она получает 500 скорости передвижения на 2.5 секунды. Эта скорость игнорирует ограничение скорости передвижения.\n\nКаждый импульс Unleash, попавший во врага, сокращает оставшееся время перезарядки основных способностей Marci на 2 секунды.",
+      "description_ru": "Способность Unleash можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nКогда владелец завершает комбинацию ярости от Unleash, он получает +500 к скорости передвижения на 2.5 сек., игнорируя ограничение на максимальную скорость.\n\nКаждая пульсация Unleash, задевающая вражеских капитанов, снижает все текущие перезарядки базовых способностей на 2 сек.",
       "description_en": "Unleash can be learned at level 1 and gains +1 max level.\n\nWhenever Marci finishes a Fury combo, she gains 500 movement speed for 2.5 seconds. This speed ignores the movement speed limit.\n\nEach Unleash pulse that hits an enemy reduces the remaining cooldowns of Marci's non-ultimate abilities by 2 seconds.",
       "description_zh_cn": "怒拳破可在1级学习，并获得+1最高等级。\n\n每当玛西完成一次狂怒连技，她会获得500移动速度，持续2.5秒。该速度无视移动速度上限。\n\n每个命中敌人的怒拳破脉冲会使玛西非终极技能的剩余冷却时间减少2秒。",
       "description_zh_tw": "怒拳破可在1级学习，并获得+1最高等级。\n\n每当玛西完成一次狂怒连技，她会获得500移动速度，持续2.5秒。该速度无视移动速度上限。\n\n每个命中敌人的怒拳破脉冲会使玛西非终极技能的剩余冷却时间减少2秒。",
@@ -30642,6 +31418,7 @@
     },
     "item_dark_carnival_relic_tether": {
       "id": "item_dark_carnival_relic_tether",
+      "base_cost": 5200,
       "name_ru": "Fundamental Threads",
       "name_en": "Fundamental Threads",
       "name_zh_cn": "基本法则之线",
@@ -30709,6 +31486,7 @@
     },
     "item_dark_carnival_relic_tiny_boat": {
       "id": "item_dark_carnival_relic_tiny_boat",
+      "base_cost": 4000,
       "name_ru": "Tiny Boat",
       "name_en": "Tiny Boat",
       "name_zh_cn": "小船",
@@ -30737,6 +31515,7 @@
     },
     "item_dark_carnival_relic_total_rebuke": {
       "id": "item_dark_carnival_relic_total_rebuke",
+      "base_cost": 4000,
       "name_ru": "Total Rebuke",
       "name_en": "Total Rebuke",
       "name_zh_cn": "全面谴戒",
@@ -30765,11 +31544,12 @@
     },
     "item_dark_carnival_relic_training_scope": {
       "id": "item_dark_carnival_relic_training_scope",
+      "base_cost": 4000,
       "name_ru": "Training Scope",
       "name_en": "Training Scope",
       "name_zh_cn": "训练瞄准镜",
       "name_zh_tw": "训练瞄准镜",
-      "description_ru": "Assassinate можно изучить на 1 уровне, а её максимальный уровень увеличен на 1.\n\nВыстрел Assassinate проходит сквозь цель конусом и наносит всем за ней 60% от своего урона. Каждый капитан, убитый способностью Assassinate, навсегда даёт Sniper +3 ловкости, +30 к урону Assassinate и снижает время её применения на 5%, вплоть до 50%.",
+      "description_ru": "Способность Assassinate можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВыстрел от Assassinate пробивает цель, нанося 60% урона всем врагам в конусе за ней. Если владелец убьёт этой способностью капитана, то навсегда получит +3 к ловкости, +30 к урону способности Assassinate и +5% к снижению её времени подготовки (но не больше 50%). Максимум постоянных бонусов за зал: 5.",
       "description_en": "Assassinate can be learned at level 1 and gains +1 max level.\n\nAssassinate punches through into a cone behind the target, dealing 60% of its damage to everything caught in it. Each Captain killed by Assassinate permanently grants Sniper +3 agility, +30 Assassinate damage, and 5% Assassinate cast time reduction, up to 50%. Up to 5 Captain kills count per stage.",
       "description_zh_cn": "暗杀可在1级时学习，且最高等级+1。\n\n暗杀会穿透目标身后的锥形区域，对区域内的所有单位造成60%的伤害。暗杀每击杀一个队长，狙击手就会永久+3敏捷、+30点暗杀伤害，并减少5%暗杀施法前摇，最高为50%。每个关卡最多计入5次队长击杀。",
       "description_zh_tw": "暗杀可在1级时学习，且最高等级+1。\n\n暗杀会穿透目标身后的锥形区域，对区域内的所有单位造成60%的伤害。暗杀每击杀一个队长，狙击手就会永久+3敏捷、+30点暗杀伤害，并减少5%暗杀施法前摇，最高为50%。每个关卡最多计入5次队长击杀。",
@@ -30805,6 +31585,7 @@
     },
     "item_dark_carnival_relic_trample_hooves": {
       "id": "item_dark_carnival_relic_trample_hooves",
+      "base_cost": 4400,
       "name_ru": "Trample Claws",
       "name_en": "Trample Claws",
       "name_zh_cn": "踏之爪",
@@ -30862,11 +31643,12 @@
     },
     "item_dark_carnival_relic_trick_hatchets": {
       "id": "item_dark_carnival_relic_trick_hatchets",
+      "base_cost": 4000,
       "name_ru": "Trick Hatchets",
       "name_en": "Trick Hatchets",
       "name_zh_cn": "飞斧戏法",
       "name_zh_tw": "飞斧戏法",
-      "description_ru": "После переключения в форму дальнего боя первая атака Troll Warlord также бросает Whirling Axe (Ranged) в каждого из не более чем 1 другого случайного врага в радиусе 700. После переключения в форму ближнего боя его первая атака выпускает один Whirling Axe (Melee), который вращается вокруг него.\nПерезарядка: 3 сек.",
+      "description_ru": "Когда владелец переходит в дальний бой, первая его атака также выпускает топоры от способности Whirling Axe дальнего боя в случайных врагов в радиусе 700. Число целей: 1.\n\nКогда владелец переходит в ближний бой, первая его атака запускает вокруг него один топор от способности Whirling Axe ближнего боя.\nПерезарядка каждого из эффектов составляет 3 сек.",
       "description_en": "After switching to Ranged Form, Troll Warlord's first attack also throws a Whirling Axe (Ranged) at each of up to 1 different random enemies within 700 range. After switching to Melee Form, his first attack releases a single Whirling Axe (Melee) that whirls around him.\nCooldown: 3s",
       "description_zh_cn": "切换为远程形态后，巨魔战将的第一次攻击还会向700范围内最多1个不同的随机敌人投掷一把旋风飞斧（远程）。切换为近战形态后，他的第一次攻击还会释放一把旋风飞斧（近战）环绕自己。\n冷却时间：3秒",
       "description_zh_tw": "切换为远程形态后，巨魔战将的第一次攻击还会向700范围内最多1个不同的随机敌人投掷一把旋风飞斧（远程）。切换为近战形态后，他的第一次攻击还会释放一把旋风飞斧（近战）环绕自己。\n冷却时间：3秒",
@@ -30898,11 +31680,12 @@
     },
     "item_dark_carnival_relic_unicycle": {
       "id": "item_dark_carnival_relic_unicycle",
+      "base_cost": 3600,
       "name_ru": "Unicycle",
       "name_en": "Unicycle",
       "name_zh_cn": "独轮车",
       "name_zh_tw": "独轮车",
-      "description_ru": "Нажмите клавишу нейтрального предмета, чтобы сесть на одноколёсный велосипед. Во время езды вы резко поворачиваете в направлении щелчка, можете атаковать и применять заклинания, а также проезжаете сквозь врагов, нанося каждому задетому врагу 200 магического урона. Нажмите клавишу нейтрального предмета, остановки или удержания позиции, чтобы спешиться.",
+      "description_ru": "Нажав на клавишу нейтрального предмета, владелец оседлает моноцикл. На нём можно атаковать врагов и применять заклинания, а проезжая по врагам, он наносит каждому 200 магического урона. Во время езды можно резко поворачивать правой кнопкой мыши. Чтобы сойти с моноцикла, надо нажать клавишу остановки или удержания позиции, либо вновь нажать клавишу нейтрального предмета.",
       "description_en": "Press your neutral item key to mount a unicycle. While riding, you turn sharply toward where you click, can still attack and cast spells, and ride through enemies, dealing 200 magical damage to each enemy you hit. Press your neutral item key, Stop or Hold to dismount.",
       "description_zh_cn": "按下中立物品按键，骑上独轮车。骑行时会朝点击方向急转弯，仍然可以攻击和施法，还能穿过敌人，对撞到的每个敌人造成200点魔法伤害。按下中立物品按键，S或H键可以下车。",
       "description_zh_tw": "按下中立物品按键，骑上独轮车。骑行时会朝点击方向急转弯，仍然可以攻击和施法，还能穿过敌人，对撞到的每个敌人造成200点魔法伤害。按下中立物品按键，S或H键可以下车。",
@@ -30959,6 +31742,7 @@
     },
     "item_dark_carnival_relic_veil_of_avernus": {
       "id": "item_dark_carnival_relic_veil_of_avernus",
+      "base_cost": 3600,
       "name_ru": "Veil of Avernus",
       "name_en": "Veil of Avernus",
       "name_zh_cn": "魔霭面纱",
@@ -31027,11 +31811,12 @@
     },
     "item_dark_carnival_relic_veilwalkers_shroud": {
       "id": "item_dark_carnival_relic_veilwalkers_shroud",
+      "base_cost": 4000,
       "name_ru": "Veilwalker's Shroud",
       "name_en": "Veilwalker's Shroud",
       "name_zh_cn": "越界行者之衣",
       "name_zh_tw": "越界行者之衣",
-      "description_ru": "Pierce the Veil можно изучить на 1-м уровне героя, а его макс. уровень увеличен на 1.\n\nВо время Pierce the Veil Muerta получает +20% скорости передвижения и свободный полёт. Каждое убийство продлевает ульт на 0.1 сек. (или на 2 сек. за капитанов и боссов, максимум до 200% базовой длительности).",
+      "description_ru": "Способность Pierce the Veil можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nПод действием Pierce the Veil герой летает, а его скорость передвижения увеличивается на 20%. Также способность продлевается на 0.10000 сек. за каждого убитого крипа и на 2 сек. — за капитана или босса (но не больше, чем на 200% от обычной длительности).",
       "description_en": "Pierce the Veil can be learned at level 1 and gains +1 max level.\n\nWhile Pierce the Veil is active, Muerta gains 20% movement speed and flying movement. Each kill extends Pierce the Veil by 0.10000s, or 2s for captains and bosses. Bonus duration is capped at 200% of the base duration.",
       "description_zh_cn": "越界可在1级时学习，且最高等级+1。\n\n在越界生效期间，琼英碧灵获得20%移动速度和飞行移动状态。每次击杀都会使越界的持续时间延长0.10000秒，击杀队长或首领为2秒。额外持续时间最高为200%基础持续时间。",
       "description_zh_tw": "越界可在1级时学习，且最高等级+1。\n\n在越界生效期间，琼英碧灵获得20%移动速度和飞行移动状态。每次击杀都会使越界的持续时间延长0.10000秒，击杀队长或首领为2秒。额外持续时间最高为200%基础持续时间。",
@@ -31059,6 +31844,7 @@
     },
     "item_dark_carnival_relic_warped_saw": {
       "id": "item_dark_carnival_relic_warped_saw",
+      "base_cost": 4000,
       "name_ru": "Warped Saw",
       "name_en": "Warped Saw",
       "name_zh_cn": "扭曲锯刃",
@@ -31082,11 +31868,12 @@
     },
     "item_dark_carnival_relic_wheel_of_fortune": {
       "id": "item_dark_carnival_relic_wheel_of_fortune",
+      "base_cost": 4000,
       "name_ru": "Wheel of Fortune",
       "name_en": "Wheel of Fortune",
       "name_zh_cn": "命运之轮",
       "name_zh_tw": "命运之轮",
-      "description_ru": "Fortune's End с вероятностью 30% наносит критический урон в размере 350% всем задетым врагам.",
+      "description_ru": "Способность Fortune's End имеет шанс в 35% нанести всем задетым врагам 400% критического урона.",
       "description_en": "Fortune's End has a 35% chance to critically strike for 400% damage to all enemies hit.",
       "description_zh_cn": "气运之末拥有35%几率致命一击，对所有击中的敌人造成400%伤害。",
       "description_zh_tw": "气运之末拥有35%几率致命一击，对所有击中的敌人造成400%伤害。",
@@ -31110,11 +31897,12 @@
     },
     "item_dark_carnival_relic_whirling_death": {
       "id": "item_dark_carnival_relic_whirling_death",
+      "base_cost": 3600,
       "name_ru": "Rizzrak's Saw",
       "name_en": "Rizzrak's Saw",
       "name_zh_cn": "瑞兹拉克的电锯",
       "name_zh_tw": "瑞兹拉克的电锯",
-      "description_ru": "Применение способности запускает вокруг вас вращение острых лезвий, которые наносят 100 чистого урона врагам в радиусе 325 и срубают деревья. Каждое срубленное дерево увеличивает урон на 16. За каждого задетого врага вы получаете по 1 единице каждого атрибута на 6 сек.",
+      "description_ru": "Применение способностей прокручивает в радиусе 325 вокруг владельца острейшие лезвия, которые срубают все деревья и наносят врагам чистый урон, равный 100 + броне владельца, умноженной на 10 + 16 за каждое срубленное дерево.\n\nКаждый раз, когда владельца атакуют, он на 10 сек. получает один эффект адаптивной брони, который даёт +1 к броне и +0.5 к восстановлению здоровья. Максимум эффектов: 10.",
       "description_en": "Casting an ability whirls extremely sharp edges around you, dealing 100 + 10 times your armor as pure damage to enemies within 325 units and cutting down trees, with 16 bonus damage per tree.\n\nBeing attacked grants a Reactive Armor stack for 10s, up to 10 stacks. Each stack grants 1 armor and 0.5 health regeneration.",
       "description_zh_cn": "施放技能会在周围旋转出极为锋利的刃片，对325范围内敌人造成100 + 10*自身护甲值的纯粹伤害，并砍倒树木，每棵砍倒的树木为16点额外伤害。\n\n被攻击会获得10秒的活性护甲叠加效果，最高为10层。每层叠加提供1点护甲和0.5点/秒生命恢复。",
       "description_zh_tw": "施放技能会在周围旋转出极为锋利的刃片，对325范围内敌人造成100 + 10*自身护甲值的纯粹伤害，并砍倒树木，每棵砍倒的树木为16点额外伤害。\n\n被攻击会获得10秒的活性护甲叠加效果，最高为10层。每层叠加提供1点护甲和0.5点/秒生命恢复。",
@@ -31166,11 +31954,12 @@
     },
     "item_dark_carnival_relic_whirlwind_rig": {
       "id": "item_dark_carnival_relic_whirlwind_rig",
+      "base_cost": 4000,
       "name_ru": "Whirlwind Rig",
       "name_en": "Whirlwind Rig",
       "name_zh_cn": "旋风装置",
       "name_zh_tw": "旋风装置",
-      "description_ru": "Timber Chain применяет Whirling Death с эффективностью 40% при зацеплении и ещё раз, когда Timbersaw достигает цели.",
+      "description_ru": "Применив Timber Chain, владелец также активирует способность Whirling Death с уменьшенной до 40% мощью, когда начинает и заканчивает притягиваться.",
       "description_en": "Timber Chain triggers Whirling Death at 40% power when it latches and again when Timbersaw arrives.",
       "description_zh_cn": "伐木锯链在钩中目标时会以40%的威力触发死亡旋风，伐木机到达目标位置时会再次触发。",
       "description_zh_tw": "伐木锯链在钩中目标时会以40%的威力触发死亡旋风，伐木机到达目标位置时会再次触发。",
@@ -31194,6 +31983,7 @@
     },
     "item_dark_carnival_relic_wild_raptors": {
       "id": "item_dark_carnival_relic_wild_raptors",
+      "base_cost": 3600,
       "name_ru": "Slom Whistle",
       "name_en": "Slom Whistle",
       "name_zh_cn": "斯洛姆哨声",
@@ -31260,6 +32050,7 @@
     },
     "item_dark_carnival_relic_wingmans_badge": {
       "id": "item_dark_carnival_relic_wingmans_badge",
+      "base_cost": 4000,
       "name_ru": "Wingman's Badge",
       "name_en": "Wingman's Badge",
       "name_zh_cn": "僚机徽章",
@@ -31288,11 +32079,12 @@
     },
     "item_dark_carnival_relic_wisp_spirits": {
       "id": "item_dark_carnival_relic_wisp_spirits",
+      "base_cost": 4000,
       "name_ru": "Ball of Light",
       "name_en": "Ball of Light",
       "name_zh_cn": "光之球",
       "name_zh_tw": "光之球",
-      "description_ru": "Каждые 2 сек. создаётся дух, вплоть до 3. Духи взрываются при попадании в капитанов, нанося урон в размере 125 + 20% от суммы ваших атрибутов, и проходят сквозь обычных существ, нанося им 50% урона от взрыва.",
+      "description_ru": "Каждые 2 сек. вокруг владельца начинает кружиться дух, который при столкновении с капитаном взорвётся и нанесёт урон, равный 125 + 20% от суммы атрибутов владельца. Сквозь крипов дух свободно проходит, нанося им 50% от урона взрыва. Максимум духов: 3.",
       "description_en": "Spawn a spirit every 2s, up to 3. Spirits explode upon hitting Captains, dealing 125 + 20% of your combined attributes as damage, and pass through normal units for 50% of their explosion damage.",
       "description_zh_cn": "每2秒召唤一个幽魂，最多为3个。幽魂击中队长时爆炸，造成125 + 20%属性总和的伤害，并且穿过普通单位时造成50%爆炸伤害。",
       "description_zh_tw": "每2秒召唤一个幽魂，最多为3个。幽魂击中队长时爆炸，造成125 + 20%属性总和的伤害，并且穿过普通单位时造成50%爆炸伤害。",
@@ -31353,6 +32145,7 @@
     },
     "item_dark_carnival_relic_wizards_staff": {
       "id": "item_dark_carnival_relic_wizards_staff",
+      "base_cost": 4000,
       "name_ru": "Wizard's Staff",
       "name_en": "Wizard's Staff",
       "name_zh_cn": "巫师法杖",

@@ -672,12 +672,17 @@ json AppCore::StateEnvelope() const {
 std::string AppCore::ModalSignature(const LocalDetection& det) const {
     std::ostringstream ss;
     ss << det.screen_type << "|" << det.shop_can_buy_life << ":" << det.shop_life_price << "|";
+    const auto& scroll = det.shop_augment;
+    ss << scroll.target_id << ":" << scroll.effect.value("id", "") << ":" << scroll.tier
+       << ":" << scroll.has_curse << ":" << scroll.price << "|";
     for (const auto& offer : det.limited_offers)
         ss << offer.kind << ":" << offer.id << ":" << offer.price << "|";
     for (const auto& c : det.shop_columns) {
         ss << c.target_id << (c.is_pinned ? "P(" : "(");
         for (const auto& cp : c.components)
-            ss << cp.item_id << cp.owned_dimmed << cp.has_discount << cp.price_markup << cp.has_augment << cp.observed_price << cp.has_curse << cp.augment_tier << ",";
+            ss << cp.item_id << cp.owned_dimmed << cp.has_discount << cp.price_markup << cp.has_augment
+               << cp.observed_price << cp.has_curse << cp.augment_tier << ":" << cp.augment_target_id
+               << ":" << cp.augment_effect.value("id", "") << ",";
         ss << ")";
     }
     for (const auto& s : det.souvenir_cards) ss << s.kind << ":" << s.souvenir_id << ":" << s.has_curse << ";";
@@ -867,9 +872,69 @@ json AiState(const LocalDetection& det, json state, const MetaProgressStore& met
         state = std::move(fresh);
     }
     state["observed"] = {{"screen", det.screen_type}, {"hero", det.hero_id}, {"allies", det.ally_ids}, {"inventory", det.inventory_ids}, {"souvenirs", det.owned_souvenir_ids}, {"skills", det.skill_levels}, {"gold", det.gold >= 0 ? json(det.gold) : json(nullptr)}, {"lives", det.lives >= 0 ? json(det.lives) : json(nullptr)}, {"scepter", det.has_scepter}, {"shard", det.has_shard}};
+    if (det.screen_type == "shop") {
+        auto& shop = state["observed"]["shop"];
+        auto price = [](int cost) { return cost > 0 ? json(cost) : json(nullptr); };
+        const auto& a = det.shop_augment;
+        if (!a.tier.empty())
+            shop["shop_augment"] = {{"target", a.target_id}, {"tier", a.tier}, {"curse", a.has_curse},
+                                    {"stat", a.effect.value("stat", "")}, {"price", price(a.price)}};
+        for (const auto& o : det.limited_offers)
+            shop["limited_offers"].push_back({{"id", o.id}, {"kind", o.kind}, {"price", price(o.price)}});
+        for (const auto& col : det.shop_columns)
+            for (const auto& p : col.components)
+                if (!p.owned_dimmed && (p.has_augment || p.has_curse))
+                    shop["components"].push_back({{"id", p.item_id}, {"column", col.col_index}, {"target", p.augment_target_id},
+                        {"stat", p.augment_effect.value("stat", "")}, {"tier", p.augment_tier}, {"curse", p.has_curse},
+                        {"price", price(p.observed_price)}});
+    }
     state["meta_unlocked"] = meta.GetUnlocked();
     state["meta_build_type"] = meta.GetSelectedBuildType();
     return state;
+}
+
+// Keep recognized side slots visible if the optional model only discusses
+// the columns. Do not mix two purchase budgets or replace the AI's priorities.
+void KeepShopOffers(json& reply, const json& local, Lang lang) {
+    if (local.value("screen_type", "") != "shop" || reply.value("screen_type", "") != "shop") return;
+    auto& offers = reply["offers"];
+    if (!offers.is_array()) offers = json::array();
+    int remaining = local["detected_gold"].is_number_integer() ? local["detected_gold"].get<int>() : -1;
+    for (const auto& candidate : local.at("offers")) {
+        std::string source = candidate.value("source", "");
+        if (source.empty()) continue;
+        auto match = std::find_if(offers.begin(), offers.end(), [&](const json& o) {
+            if (source == "shop_augment") return o.value("source", "") == source;
+            return candidate.at("matched_id").is_string() && o.contains("matched_id") &&
+                   o.at("matched_id") == candidate.at("matched_id");
+        });
+        if (match != offers.end()) {
+            if (candidate.at("price").is_number_integer()) (*match)["price"] = candidate.at("price");
+            continue;
+        }
+        json extra = candidate;
+        extra["priority_rank"] = offers.size() + 1;
+        if (extra["verdict"] != "SKIP") {
+            extra["verdict"] = "CONSIDER";
+            extra["reason"] = Tr(lang, "Дополнительный вариант из локального скана", "Additional option from the local scan",
+                                 "本地扫描发现的其他选项", "本機掃描找到的其他選項");
+        }
+        offers.push_back(std::move(extra));
+    }
+    for (auto& offer : offers) {
+        if (offer["verdict"] != "MUST_BUY" && offer["verdict"] != "BUY") continue;
+        const auto& price = offer["price"];
+        if (!price.is_number_integer() || price <= 0 || price > remaining) {
+            // The headline can also contain the invalid recommendation.
+            for (const char* key : {"offers", "headline", "top_pick", "action_mode", "summary",
+                                    "should_reroll", "reroll_reason", "pin_advice", "next_steps"})
+                reply[key] = local.at(key);
+            reply["engine"] = "local";
+            reply["model"] = local.at("model");
+            return;
+        }
+        remaining -= price.get<int>();
+    }
 }
 }
 
@@ -935,6 +1000,13 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
                 }
                 res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang,
                                        meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
+            } else if (det.screen_type == "shop") {
+                auto local = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang,
+                                              meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
+                KeepShopOffers(res, local, lang);
+                for (const auto& field : local.items())
+                    if (field.key().starts_with("detected_") || field.key() == "target_build" ||
+                        field.key() == "skill_advice" || field.key() == "skill_point_ready") res[field.key()] = field.value();
             }
         } else {
             res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang,
@@ -1001,6 +1073,7 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
             return nullptr;
         }
 
+        KeepShopOffers(res, preview, lang);
         for (const auto& field : preview.items()) {
             if (field.key().starts_with("detected_") || field.key() == "skill_point_ready" ||
                 field.key() == "target_build" || field.key() == "draft_analysis" || field.key() == "skill_advice") res[field.key()] = field.value();
@@ -1009,7 +1082,7 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
         run_store_.RecordScan(res, set.auto_sync_inventory, false, false);
         {
             std::lock_guard lock(liveMu_);
-            ai_pinned_sig_ = ModalSignature(det);
+            ai_pinned_sig_ = res.value("engine", "") == "ai" ? ModalSignature(det) : std::string{};
         }
         scanning_.store(false);
         auto env = StateEnvelope();
@@ -1418,6 +1491,12 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
                 next["target_build"] = advice.at("target_build");
             }
         });
+        // A pin or wishlist change can reorder offers on an otherwise static frame.
+        // Keep the modal signature so the phone does not vibrate a second time.
+        {
+            std::lock_guard<std::mutex> lk(liveMu_);
+            last_live_sig_.clear();
+        }
         auto env = StateEnvelope();
         BroadcastWs("state_updated", env);
         if (patch.contains("hero_id")) {

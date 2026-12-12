@@ -147,6 +147,94 @@ struct AppCoreTest {
         d.has_shard = true;
         d.limited_offers = {{"item_aghanims_shard", "item", 1, 1000, 250}};
         check(offer(advise(), "item_aghanims_shard").is_null(), "R15 consumed shard excluded");
+        // Price, cooldown and ability are independent inputs to the same budget.
+        clean = RunStateStore::DefaultState();
+        d = {};
+        d.screen_type = "shop";
+        d.hero_id = "legion_commander";
+        d.gold = 3120;
+        const std::string glove = "item_dark_carnival_relic_stonehall_gauntlet";
+        const std::string horn = "item_dark_carnival_relic_commanders_warhorn";
+        d.limited_offers = {{glove, "souvenir", 1, 3120, 257}};
+        check(offer(advise(), glove)["verdict"] == "MUST_BUY", "shop: hero souvenir at exact price");
+        d.gold--;
+        check(offer(advise(), glove)["verdict"] == "CONSIDER", "shop: one gold short");
+        d.gold = 6000;
+        d.limited_offers[0].price = -1;
+        auto unknownPrice = advise();
+        check(offer(unknownPrice, glove)["price"].is_null() && offer(unknownPrice, glove)["verdict"] == "CONSIDER" &&
+              !unknownPrice.at("should_reroll").get<bool>(), "shop: obscured price cannot trigger a purchase or reroll");
+        d.limited_offers = {{glove, "souvenir", 1, 3120, 256}, {horn, "souvenir", 1, 3120, 346}};
+        auto two = advise();
+        check(offer(two, glove)["verdict"] == "MUST_BUY" && offer(two, horn)["verdict"] == "CONSIDER",
+              "shop: both limited offers visible and budget spent only once");
+        d.shop_augment = {"legion_commander_gladiators_unite", "rare", false, 1600};
+        auto combined = advise();
+        check(offer(combined, horn)["reason"].get<std::string>().find("1840g") != std::string::npos &&
+              combined["reroll_reason"].get<std::string>().find("1280g") != std::string::npos,
+              "shop: shortfall includes lower-ranked purchases");
+        d.shop_augment = {};
+        d.owned_souvenir_ids = {glove};
+        check(offer(advise(), glove)["verdict"] == "SKIP", "shop: skip an equipped souvenir");
+        d.limited_offers.clear();
+        d.gold = 495;
+        d.shop_augment = {"legion_commander_moment_of_courage_dc", "common", false, 495};
+        auto focused = advise();
+        check(focused["offers"][0]["source"] == "shop_augment" && focused["action_mode"] == "BUY_ITEMS" &&
+              focused["summary"].get<std::string>().find("Stonehall") != std::string::npos,
+              "shop: standalone skill augment pairs with owned souvenir");
+        auto sig = core.ModalSignature(d);
+        d.shop_augment.has_curse = true;
+        check(core.ModalSignature(d) != sig && advise()["offers"][0]["verdict"] == "SKIP", "shop: independent curse on scroll");
+        d.shop_augment.has_curse = false;
+        d.shop_augment.price = -1;
+        check(advise()["offers"][0]["verdict"] == "CONSIDER", "shop: no blind purchase of a scroll");
+        d.shop_augment = {};
+        d.owned_souvenir_ids.clear();
+        d.gold = 1250;
+        part = {};
+        part.observed_price = 1250;
+        part.item_id = "item_ogre_axe";
+        part.has_augment = true;
+        part.augment_tier = "common";
+        part.augment_target_id = "legion_commander_overwhelming_odds_dc";
+        first.components = {part};
+        part.augment_target_id = "legion_commander_press_the_attack";
+        second.components = {part};
+        d.shop_columns = {first, second};
+        clean["wishlist_items"] = {"item_ogre_axe"};
+        clean["skill_augment_boosts"] = {"Q"};
+        auto pickQ = offer(advise(), "item_ogre_axe");
+        clean["skill_augment_boosts"] = {"W"};
+        auto pickW = offer(advise(), "item_ogre_axe");
+        check(pickQ["col_index"] == 1 && pickW["col_index"] == 2 &&
+              pickW["reason"].get<std::string>().find("Press The Attack") != std::string::npos,
+              "shop: pin changes the best copy at the same price and rarity");
+        sig = core.ModalSignature(d);
+        d.shop_columns[1].components[0].augment_effect = {{"id","hp_regen"}, {"stat","hp_regen"}};
+        check(sig != core.ModalSignature(d), "shop: text-only changes invalidate live advice");
+        d.shop_columns[1].components[0].has_curse = true;
+        check(offer(advise(), "item_ogre_axe")["col_index"] == 1, "shop: curse overrides the preferred copy");
+        d.shop_columns.clear();
+        d.gold = 30000;
+        for (const auto& id : db.Heroes().at(d.hero_id).at("pool_souvenirs"))
+            d.limited_offers.push_back({id.get<std::string>(), "souvenir", 1, 3120, 250});
+        d.shop_augment = {"", "rare", false, 1600};
+        auto crowded = advise();
+        check(crowded["offers"].size() == 17 && offer(crowded, glove)["price"] == 3120,
+              "shop: side offers not lost after six entries");
+        clean = RunStateStore::DefaultState();
+        d = {};
+        for (const auto& h : db.Heroes().items()) {
+            d.hero_id = h.key();
+            auto plan = advise()["target_build"];
+            json items = json::array();
+            for (const auto& slot : plan) items.push_back(slot.at("id"));
+            const auto& coreIds = db.rules.at("curated_pve_cores").at(h.key());
+            if (items.size() != 6 || items != coreIds || db.GetStrategiesForHero(h.key())[0]["recommended_wishlist"] != items)
+                throw std::runtime_error("Mismatched shop and strategy targets for " + h.key());
+        }
+        check(true, "shop: all 31 live builds agree with their strategies");
         d = {};
         d.screen_type = "event_choice";
         d.hero_id = "axe";
@@ -177,6 +265,13 @@ struct AppCoreTest {
         auto six = core.vision_.Analyze(image, db);
         std::cout << "souvenir count=" << six.owned_souvenir_ids.size() << '\n';
         check(six.owned_souvenir_ids.size() == 6, "R18 six different HUD souvenirs");
+        store.RecordScan({{"detected_souvenir_ids", six.owned_souvenir_ids}}, true, true, false);
+        store.RecordScan({{"detected_souvenir_ids", {glove, horn, glove}}}, true, true, false);
+        RunStateStore reloaded;
+        reloaded.Load();
+        check(reloaded.Snapshot()["owned_souvenirs"].size() == 8,
+              "shop: distinct souvenirs from later scans survive restart beyond six equipment slots");
+        store.ResetRun(false);
         for (auto [w, h] : {std::pair{1920, 1080}, std::pair{1920, 1200}, std::pair{2560, 1080}}) {
             RgbaImage wide;
             wide.w = w;
@@ -221,6 +316,14 @@ struct AppCoreTest {
             limited.insert(l.id);
         std::cout << "physical offers=" << repeated << "," << alternate << ", LTO=" << json(limited) << '\n';
         check(repeated == 2 && alternate == 1 && limited.contains("item_sange") && limited.contains("item_ogre_axe"), "R17 duplicate parts, alternative variant and two limited offers");
+        auto mixed = image;
+        std::fill(mixed.bgra.begin() + 4 * (380 * mixed.w), mixed.bgra.begin() + 4 * (456 * mixed.w), 0);
+        paste(mixed, icons / "souvenirs" / (glove + ".png"), 832, 400, 30, 30);
+        auto mixedShop = core.vision_.Analyze(mixed, db);
+        check(mixedShop.limited_offers.size() == 2 &&
+              std::any_of(mixedShop.limited_offers.begin(), mixedShop.limited_offers.end(),
+                  [&](const auto& o) {return o.kind == "souvenir" && o.id == glove && o.price < 0;}),
+              "shop: a second limited slot can be a souvenir with no visible price");
         auto file = icons / "heroes/axe.png", hidden = file;
         hidden += L".fixture";
         fs::rename(file, hidden);
@@ -238,6 +341,67 @@ struct AppCoreTest {
                 if (!DecodeImageFile(f.path(), frame)) throw std::runtime_error("Invalid replay");
                 auto hit = core.vision_.Analyze(frame, db);
                 ++screens[hit.screen_type];
+                if (f.path().stem() == L"17f5fb37df82" || f.path().stem() == L"d1a93ea1c04e") {
+                    const bool pipe = f.path().stem() == L"17f5fb37df82";
+                    auto compacted = core.vision_.Analyze(CompactUltrawideDota(frame), db);
+                    auto compactAdvice = BuildLocalAdvice(compacted, db, RunStateStore::DefaultState(), "compact");
+                    check(offer(compactAdvice, pipe ? "item_pipe" : "item_ogre_axe")["price"] == (pipe ? 2906 : 1000),
+                          "shop: ultrawide compact capture preserves discounted and red prices");
+                }
+                if (f.path().stem() == L"abd79d6080b9" || f.path().stem() == L"fec20499f3de" ||
+                    f.path().stem() == L"fffe05c4e18b") {
+                    const bool jaw = f.path().stem() == L"abd79d6080b9";
+                    std::string id = jaw ? "item_dark_carnival_relic_jaw_of_the_vile" : "item_dark_carnival_relic_tether";
+                    const int expected = jaw ? 2808 : 4056;
+                    auto scan = BuildLocalAdvice(hit, db, RunStateStore::DefaultState(), "shop");
+                    auto special = offer(scan, id);
+                    check(special.is_object() && special["source"] == "limited_offer" &&
+                          special["price"] == expected && hit.shop_augment.price == (jaw ? 990 : 495),
+                          "shop: recorded souvenir and standalone prices survive ranking");
+                    if (jaw)
+                        check(hit.shop_augment.effect.value("stat", "") == "hp_regen" &&
+                              offer(scan, "item_blade_of_alacrity").value("augment_id", "").ends_with("shield_duration") &&
+                              offer(scan, "item_hyperstone").value("augment_id", "").ends_with("shard_barrier_per_captain"),
+                              "shop: two augments on one ability distinguished by label");
+                }
+                if (f.path().stem() == L"b8d1aecfaf28") {
+                    auto scan = BuildLocalAdvice(hit, db, RunStateStore::DefaultState(), "shop");
+                    check(hit.shop_augment.effect.value("stat", "") == "AbilityCooldown" &&
+                          hit.shop_augment.price == 495 && std::any_of(scan.at("offers").begin(), scan.at("offers").end(),
+                          [](const json& o) {return o.value("source", "") == "shop_augment" && o.at("verdict") == "MUST_BUY";}),
+                          "shop: recorded cooldown scroll benefits Warhorn");
+                }
+                if (f.path().stem() == L"abd79d6080b9") {
+                    auto previousAi = core.analyzeAi_;
+                    json observedShop;
+                    core.analyzeAi_ = [&](const auto&, int, int, const auto&, const json& input,
+                                          const auto&, const auto&, const auto&, json& response, std::string&) {
+                        auto context = BuildAiContext(input, "");
+                        observedShop = context["observed"]["shop"];
+                        response = {{"engine", "ai"}, {"headline", "fixture"}, {"screen_type", "shop"}};
+                        return true;
+                    };
+                    std::vector<uint8_t> bytes;
+                    ReadFileBytes(f.path(), bytes);
+                    std::string error;
+                    auto reply = core.RunManualScan("upload", "", &bytes, "ai", error);
+                    core.analyzeAi_ = [](const auto&, int, int, const auto&, const json&, const auto&, const auto&,
+                                         const auto&, json& response, std::string&) {
+                        response = {{"engine", "ai"}, {"headline", "invalid purchase"}, {"screen_type", "shop"},
+                                    {"offers", json::array({{{"price", 3000}, {"verdict", "BUY"}},
+                                                            {{"price", 1000}, {"verdict", "BUY"}}})}};
+                        return true;
+                    };
+                    auto tooExpensive = core.RunManualScan("upload", "", &bytes, "ai", error);
+                    core.analyzeAi_ = previousAi;
+                    check(reply.is_object() && observedShop["shop_augment"]["price"] == 990 &&
+                          observedShop["limited_offers"][0]["price"] == 2808 &&
+                          observedShop["limited_offers"][0]["kind"] == "souvenir" &&
+                          observedShop["components"].size() >= 2, "shop: AI context includes side offers and component modifiers");
+                    check(reply["scan"]["engine"] == "ai" && reply["scan"]["offers"].size() == 2 &&
+                          tooExpensive["scan"]["engine"] == "local" && tooExpensive["scan"]["headline"] != "invalid purchase",
+                          "shop: missing side slots restored, conflicting AI budget replaced");
+                }
                 if (frame.w == 1280 && frame.h == 788 && hit.screen_type == "shop" &&
                     std::any_of(hit.shop_columns.begin(), hit.shop_columns.end(), [](const auto& c) { return c.target_id == "item_echo_sabre"; }) &&
                     std::any_of(hit.limited_offers.begin(), hit.limited_offers.end(), [](const auto& l) { return l.id == "item_soul_ring"; })) {

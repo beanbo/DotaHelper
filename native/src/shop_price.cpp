@@ -50,6 +50,92 @@ bool colored(const uint8_t* p, bool red) {
     return r > 125 && r - b > 53 && (red ? (r - g > 45 && g < 155) : (g > 113 && g - b > 40 && r - g < 85));
 }
 const uint8_t* pixel(const RgbaImage& img, int x, int y) { return img.bgra.data() + 4 * ((size_t)y * img.w + x); }
+// Antialiasing can join adjacent digits after normalizing a wide capture. Anchor
+// three/four-digit prices to the coin, then compare the luminance of each glyph
+// before falling back to separated spans. 0..9 are quantized intensities.
+constexpr char priceCoin[] =
+    "1111111001111111111"
+    "0111111112344320111"
+    "0245665336888873101"
+    "1588888667899885101"
+    "1588888777777663101"
+    "0246888877644441111"
+    "0014788888521210111"
+    "1003677766310001111"
+    "1012334333200001111"
+    "0001333232110111111"
+    "0000111111000111111";
+constexpr char priceDigits[][64] = {
+    "000100002686202697961497379359405955840585474057327647620466630",
+    "000111001256300158940013794000038400003740000363000037300002530",
+    "011221114787411467972022389300027820114861113772103786421477663",
+    "001221002687410256983011279400258620137851001157301226730246751",
+    "000011100014410013761002696101468611465763146677401236620001440",
+    "122321015887411696531178321116975211357841100385123358412566520",
+    "000132000157301158400149842026987522674473265017414644730245531",
+    "122222215787742567994111387120048511126721103751111663111254111",
+    "012320014887313884972388387226989412576841374157237636620366520",
+    "001221003677412786784397248628735851477884012575100156300135300",
+};
+
+template<int W, int H>
+float glyphMatch(const RgbaImage& img, int x, int y, int channel, const char* pattern) {
+    int a = 0, b = 0, aa = 0, bb = 0, ab = 0;
+    for (int j = 0; j < H; ++j) {
+        const auto* row = pixel(img, x, y + j);
+        for (int i = 0; i < W; ++i) {
+            int v = row[4 * i + channel], t = *pattern++ - '0';
+            a += v; b += t; aa += v * v; bb += t * t; ab += v * t;
+        }
+    }
+    constexpr float n = W * H;
+    float variance = aa - a * (a / n);
+    if (variance < 22 * 22 * n) return 0;
+    return (ab - a * (b / n)) / std::sqrt(variance * (bb - b * (b / n)));
+}
+
+int readJoinedPrice(const RgbaImage& img, int x0, int y0, int w, int h) {
+    int cx = 0, cy = 0;
+    float best = .83f;
+    for (int y = y0; y + 11 <= y0 + h; ++y) {
+        for (int x = x0 + 24; x + 19 <= x0 + w; ++x) {
+            if (!colored(pixel(img, x + 6, y + 5), false)) continue;
+            float match = glyphMatch<19, 11>(img, x, y, 1, priceCoin);
+            if (match > best) { best = match; cx = x; cy = y; }
+        }
+    }
+    if (!cx) return -1;
+
+    // The triangular markup indicator sits low. A real thousands digit also
+    // has ink near its top. Never turn an ambiguous leading digit into change.
+    auto topInk = [&](int offset) {
+        int peak = 0;
+        for (int y = cy; y < cy + 4; ++y)
+            for (int x = std::max(x0, cx - offset - 1); x < cx - offset + 7; ++x)
+                peak = std::max(peak, (int)pixel(img, x, y)[2]);
+        return peak;
+    };
+    if (topInk(39) > 150) return -1;
+    const bool thousands = topInk(32) > 150;
+    if (thousands && cx < x0 + 33) return -1;
+    constexpr int offsets[] = {9, 16, 23, 32};
+    int amount = 0;
+    for (int pos = thousands ? 3 : 2; pos >= 0; --pos) {
+        std::array<float, 10> scores{};
+        for (int dy = 0; dy <= 2; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+                for (int d = 0; d < 10; ++d)
+                    scores[d] = std::max(scores[d], glyphMatch<7, 9>(img, cx - offsets[pos] + dx, cy + dy, 2, priceDigits[d]));
+        auto winner = std::max_element(scores.begin(), scores.end());
+        int digit = (int)(winner - scores.begin());
+        float score = *winner;
+        *winner = 0;
+        if (score < .73f || score - *std::max_element(scores.begin(), scores.end()) < .04f || (!amount && !digit))
+            return -1;
+        amount = 10 * amount + digit;
+    }
+    return amount;
+}
 std::vector<Span> spans(const RgbaImage& img, int x0, int y0, int x1, int y1, bool red) {
     std::vector<Span> result;
     for (int x = x0; x < x1; ++x) {
@@ -93,6 +179,7 @@ int digitAt(const RgbaImage& img, Span column, int top, int bottom, bool red) {
 }
 int ReadShopPrice(const RgbaImage& img, int x0, int y0, int width, int height) {
     if (img.empty() || x0 < 0 || y0 < 0 || x0 + width > img.w || y0 + height > img.h) return -1;
+    if (int joined = readJoinedPrice(img, x0, y0, width, height); joined > 0) return joined;
     const auto golden = spans(img, x0, y0, x0 + width, y0 + height, false);
     for (auto coin = golden.rbegin(); coin != golden.rend(); ++coin) {
         int cw = coin->last - coin->first + 1;

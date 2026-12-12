@@ -322,7 +322,7 @@ bool DownloadAndLaunchInstaller(const UpdateInfo& update, std::string& outErr, L
 json BuildAiContext(const json& state, const std::string& note) {
     json context = json::object();
     for (const char* key : {"hero_id", "allies", "difficulty", "strategy_name", "strategy_summary", "strategy_priorities",
-                            "inventory", "owned_souvenirs", "wishlist_items", "target_build", "banned_items", "skill_levels",
+                            "inventory", "owned_souvenirs", "wishlist_items", "wishlist_souvenirs", "target_build", "banned_items", "skill_levels",
                             "skill_augment_boosts", "meta_unlocked", "meta_build_type", "observed", "stage"})
         if (state.contains(key)) context[key] = state.at(key);
     for (const char* key : {"gold", "lives", "gold_observed_at"})
@@ -375,8 +375,8 @@ bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, in
         "Ты грандмастер-помощник по PvE-режиму Dota 2 «Балаган безумия» (Dark Carnival). Отвечай СТРОГО на русском языке в валидном JSON.\n"
         "ЖЁСТКИЕ ПРАВИЛА МЕТЫ:\n"
         "- НИКОГДА не советуй Black King Bar (BKB) и ЛЮБЫЕ Blink Dagger — в PvE они бесполезны!\n"
-        "- Всегда приоритет выживаемости (HP, броня, вампиризм) и СКИДКИ 22% в лавке!\n"
-        "- По сувенирам: не разбавляй пул, если уже есть 1 сильный сувенир — качай его примочки!\n"
+        "- Сравни примочки на компонентах с учётом навыка, эффекта, проклятия и доплаты. Учитывай выживаемость и связки.\n"
+        "- В лавке включи в offers отдельную примочку и каждый платный сувенир даже при SKIP. Сверь цену на экране. Все покупки вместе должны укладываться в видимое золото. Если цена или баланс неизвестны, не советуй покупку.\n"
         "Верни JSON строго со схемой:\n"
         "{\"screen_type\":\"shop|souvenir_choice|augment_choice|event_choice|gameplay|other\","
         "\"action_mode\":\"BUY_ITEMS|REROLL_FIRST|SKIP_AND_SAVE|PICK_CARD|SOCKET_AUGMENT\","
@@ -389,8 +389,8 @@ bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, in
         "You are a Grandmaster coach for Dota 2 PvE mode 'Midway of Madness' (Dark Carnival). Reply STRICTLY in English as valid JSON.\n"
         "HARD META RULES:\n"
         "- NEVER recommend Black King Bar (BKB) or ANY Blink Dagger — they are useless in PvE!\n"
-        "- Always prioritize survivability (HP, armor, lifesteal) and 22% shop DISCOUNTS!\n"
-        "- For Souvenirs: do not dilute your augment pool once you have 1 strong souvenir — stack augments on it!\n"
+        "- Compare component augments by skill, stat, curse and premium. Account for survival and synergies.\n"
+        "- In shops include the standalone augment and every paid souvenir in offers, even for SKIP. Verify displayed prices. Combined purchases must fit visible gold. Avoid buys with unknown price or balance.\n"
         "Return strict JSON matching this schema:\n"
         "{\"screen_type\":\"shop|souvenir_choice|augment_choice|event_choice|gameplay|other\","
         "\"action_mode\":\"BUY_ITEMS|REROLL_FIRST|SKIP_AND_SAVE|PICK_CARD|SOCKET_AUGMENT\","
@@ -403,8 +403,8 @@ bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, in
         "你是 Dota 2 PvE 模式「迷乱奇境」(Midway of Madness / Dark Carnival) 的大师级助手。请严格使用简体中文返回合法 JSON。\n"
         "核心版本铁律：\n"
         "- 绝不推荐黑皇杖 (BKB) 或任何闪烁匕首（跳刀）——在 PvE 中毫无用处！\n"
-        "- 始终优先保证生存（生命、护甲、吸血）并优先拿下商店 22% 折扣商品！\n"
-        "- 纪念品策略：拿到 1 个强力核心纪念品后不要稀释强化池，集中给它叠强化！\n"
+        "- 比较配件强化的技能、属性、诅咒及额外花费，考虑生存与搭配。\n"
+        "- 商店的独立强化和每个付费纪念品都要列入 offers，即使建议跳过。核对画面价格，总花费不得超过当前金币。价格或余额不明时不要建议购买。\n"
         "严格按以下 JSON 结构返回：\n"
         "{\"screen_type\":\"shop|souvenir_choice|augment_choice|event_choice|gameplay|other\","
         "\"action_mode\":\"BUY_ITEMS|REROLL_FIRST|SKIP_AND_SAVE|PICK_CARD|SOCKET_AUGMENT\","
@@ -417,8 +417,8 @@ bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, in
         "你是 Dota 2 PvE 模式「瘋狂遊樂園」(Midway of Madness / Dark Carnival) 的大師級助手。請嚴格使用繁體中文回傳合法 JSON。\n"
         "核心版本鐵律：\n"
         "- 絕不推薦黑皇杖 (BKB) 或任何閃爍匕首（跳刀）——在 PvE 中毫無用處！\n"
-        "- 始終優先保證生存（生命、護甲、吸血）並優先搶下商店 22% 折扣商品！\n"
-        "- 紀念品策略：拿到 1 個強力核心紀念品後不要稀釋強化池，集中幫它疊強化！\n"
+        "- 比較配件強化的技能、屬性、詛咒及額外花費，考慮生存與搭配。\n"
+        "- 商店的獨立強化和每個付費紀念品都要列入 offers，即使建議跳過。核對畫面價格，總花費不得超過目前金幣。價格或餘額不明時不要建議購買。\n"
         "嚴格按以下 JSON 結構回傳：\n"
         "{\"screen_type\":\"shop|souvenir_choice|augment_choice|event_choice|gameplay|other\","
         "\"action_mode\":\"BUY_ITEMS|REROLL_FIRST|SKIP_AND_SAVE|PICK_CARD|SOCKET_AUGMENT\","
@@ -472,6 +472,8 @@ bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, in
                 offersOut.push_back({
                     {"name", nm},
                     {"kind", kind},
+                    {"source", parsed.value("screen_type", "") != "shop" ? "" :
+                        kind == "souvenir" ? "limited_offer" : kind == "augment" ? "shop_augment" : ""},
                     {"verdict", o.value("verdict", "CONSIDER")},
                     {"priority_rank", o.value("priority_rank", rank)},
                     {"price", o.contains("price") ? o["price"] : json(nullptr)},

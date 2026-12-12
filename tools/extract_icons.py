@@ -731,16 +731,18 @@ def extract_all_icons(
         else:
             missing.append(f"hero:{hid}")
 
-        for idx_ab, ab in enumerate(hobj.get("abilities") or []):
-            ab_id = ab.get("id", "")
-            hint = ab.get("texture", "") or tex_hints.get(ab_id, "")
-            avp = _resolve_icon_vpk_path(ab_id, "ability", hint, vpk_idx, by_basename)
-            if avp:
-                jobs_by_vpk.setdefault(avp, []).append(
-                    (out_icons / "abilities" / f"{ab_id}.png", f"/icons/abilities/{ab_id}.png", "abilities", f"{hid}:{idx_ab}")
-                )
-            else:
-                missing.append(f"ability:{ab_id}")
+        for group in ("abilities", "augment_abilities"):
+            for idx_ab, ab in enumerate(hobj.get(group, [])):
+                ab_id = ab["id"]
+                hint = ab.get("texture", "") or tex_hints.get(ab_id, "")
+                avp = _resolve_icon_vpk_path(ab_id, "ability", hint, vpk_idx, by_basename)
+                if avp:
+                    jobs_by_vpk.setdefault(avp, []).append(
+                        (out_icons / "abilities" / f"{ab_id}.png", f"/icons/abilities/{ab_id}.png",
+                         "abilities", f"{hid}:{group}:{idx_ab}")
+                    )
+                else:
+                    missing.append(f"ability:{ab_id}")
 
     for iid in db.get("items", {}):
         hint = tex_hints.get(iid, "") or FALLBACK_TEX_HINTS.get(iid, "")
@@ -779,8 +781,8 @@ def extract_all_icons(
         for out_file, web_url, cat, eid in targets:
             im.save(out_file, format="PNG", optimize=True)
             if cat == "abilities":
-                hid, idx_s = eid.split(":", 1)
-                db["heroes"][hid]["abilities"][int(idx_s)]["cdn_image"] = web_url
+                hid, group, idx_s = eid.split(":")
+                db["heroes"][hid][group][int(idx_s)]["cdn_image"] = web_url
             else:
                 db[cat][eid]["cdn_image"] = web_url
             counts[cat] += 1

@@ -111,8 +111,8 @@ bool NormalizeZeroMean(float* v, int n) {
 
 void BuildMaskIndices(int w, int h, const std::string& mode, std::vector<int>& outIdx) {
     outIdx.clear();
-    if (mode == "circle") {
-        float cx = (w - 1) * 0.5f, cy = (h - 1) * 0.5f, r2 = (std::min(w, h) * 0.43f);
+    if (mode == "circle" || mode == "cog") {
+        float cx = (w - 1) * 0.5f, cy = (h - 1) * 0.5f, r2 = mode == "cog" ? 10.0f : std::min(w, h) * 0.43f;
         r2 *= r2;
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
@@ -225,6 +225,97 @@ void MatchPatchXY(const RgbaImage& img, int x, int y, const TemplateBank& bank,
 void MatchPatch(const RgbaImage& img, int x, int y, const TemplateBank& bank,
                 int searchPad, int step, std::string& bestId, float& bestScore, int& bestX, int& bestY) {
     MatchPatchXY(img, x, y, bank, searchPad, searchPad, step, bestId, bestScore, bestX, bestY);
+}
+
+// A card can have BOTH a bonus and a red penalty. Look for broad strips,
+// ignoring the gear, small price arrows, the gold frame and the next card.
+ShopAugment ReadAugmentBands(const RgbaImage& img, int x0, int y0, int end) {
+    int rows[5]{};
+    for (int y = y0; y < end; ++y) {
+        int pixels[5]{};
+        for (int x = x0 + 5; x < x0 + 139; ++x) {
+            const auto* p = img.bgra.data() + 4 * ((size_t)y * img.w + x);
+            int h, s, v;
+            BgrToHsv(p[0], p[1], p[2], h, s, v);
+            if (s < 85 || v < 40) continue;
+            if (h <= 7 || h >= 170) ++pixels[0];
+            else if (h >= 48 && h <= 82) ++pixels[1];
+            else if (h >= 95 && h <= 122) ++pixels[2];
+            else if (h >= 128 && h <= 164) ++pixels[3];
+            else if (h >= 10 && h <= 34 && s >= 125 && v >= 90) ++pixels[4];
+        }
+        for (int i = 0; i < 5; ++i) if (pixels[i] >= 55) ++rows[i];
+    }
+    ShopAugment result;
+    result.has_curse = rows[0] >= 5;
+    constexpr const char* names[] = {"", "common", "uncommon", "rare", "legendary"};
+    for (int i = 1; i < 5; ++i)
+        if (rows[i] >= 5) result.tier = names[i];
+    return result;
+}
+
+using ShopTextBank = std::unordered_map<std::string, std::vector<ShopTextPattern>>;
+
+ShopTextBank LoadShopText(const std::filesystem::path& path) {
+    ShopTextBank bank;
+    std::string raw;
+    if (!ReadFileString(path, raw)) return bank;
+    auto atlas = json::parse(raw, nullptr, false);
+    if (!atlas.is_object()) return bank;
+    for (auto& [ability, stats] : atlas.items()) {
+        for (auto& stat : stats) {
+            if (!stat.is_object() || !stat["id"].is_string() || !stat["stat"].is_string() ||
+                !stat["masks"].is_array()) return {};
+            auto masks = std::move(stat["masks"]);
+            stat.erase("masks");
+            for (const auto& text : masks) {
+                if (!text.is_string()) return {};
+                const auto& hex = text.get_ref<const std::string&>();
+                if (hex.size() < 22 * 8 || hex.size() > 84 * 8 || hex.size() % 8) return {};
+                std::vector<float> mask;
+                mask.reserve(hex.size());
+                for (char c : hex) mask.push_back((float)(c <= '9' ? c - '0' : c - 'a' + 10));
+                if (NormalizeZeroMean(mask.data(), (int)mask.size()))
+                    bank[ability].push_back({stat, std::move(mask)});
+            }
+        }
+    }
+    return bank;
+}
+
+// Only compare stats belonging to the recognized ability. Multiple labels
+// of one affix (e.g. cooldown and mana) count as one possible effect.
+json ReadShopEffect(const RgbaImage& img, const ShopTextBank& bank,
+                    const std::string& ability, int x, int y) {
+    auto group = bank.find(ability);
+    if (group == bank.end() || x < 4 || y < 3 || x + 89 > img.w || y + 13 > img.h) return json::object();
+    float best = 0, second = 0;
+    const json* effect = nullptr;
+    float pixels[8 * 84];
+    for (const auto& pattern : group->second) {
+        int n = (int)pattern.mask.size();
+        float score = 0;
+        for (int dy = -3; dy <= 5; ++dy) {
+            for (int dx = -4; dx <= 5; ++dx) {
+                int k = 0;
+                for (int row = 0; row < 8; ++row) {
+                    const auto* p = img.bgra.data() + 4 * ((size_t)(y + dy + row) * img.w + x + dx);
+                    for (int col = 0; col < n / 8; ++col, p += 4)
+                        pixels[k++] = (float)std::min({p[0], p[1], p[2]});
+                }
+                if (NormalizeZeroMean(pixels, n))
+                    score = std::max(score, DotProd(pixels, pattern.mask.data(), n));
+            }
+        }
+        bool same = effect && effect->at("id") == pattern.effect.at("id");
+        if (score > best) {
+            if (!same) second = best;
+            best = score;
+            effect = &pattern.effect;
+        } else if (!same) second = std::max(second, score);
+    }
+    if (!effect || best < .58f || best - second < .09f) return json::object();
+    return *effect;
 }
 
 uint64_t ComputeFrameHash(const RgbaImage& image) {
@@ -790,6 +881,11 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
     TemplateBank itemInv, item44, item56, hero68, hero52, souv40, souv30, evFull, evInner;
     TemplateBank evLeave40, evItem56;
     TemplateBank randAug52, randAug62, randAug38;
+    TemplateBank itemAugs, souvenirAugs;
+    std::unordered_map<std::string, TemplateBank> abilityAugs;
+    ShopTextBank shopText = LoadShopText(dir.parent_path() / "shop_affixes.json");
+    InitBankMeta(itemAugs, 38, 38, "cog");
+    InitBankMeta(souvenirAugs, 24, 24, "circle");
     InitBankMeta(itemInv, 44, 32, "inv");
     InitBankMeta(item44, 44, 32, "full");
     InitBankMeta(item56, 56, 41, "full");
@@ -804,6 +900,22 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
     InitBankMeta(randAug38, 38, 38, "full");
 
     std::vector<float> tmp(14000);
+    if (db) {
+        for (const auto& [hid, hero] : db->Heroes().items()) {
+            auto& bank = abilityAugs[hid];
+            InitBankMeta(bank, 24, 24, "circle");
+            for (const char* group : {"abilities", "augment_abilities"}) {
+                if (!hero.contains(group)) continue;
+                for (const auto& ability : hero.at(group)) {
+                    std::string id = ability.at("id");
+                    RgbaImage icon;
+                    if (DecodeImageFile(dir / "abilities" / (id + ".png"), icon, false))
+                        AppendBankEntry(icon, id, bank, tmp);
+                    else if (missing.empty()) missing = "abilities/" + id + ".png";
+                }
+            }
+        }
+    }
     // Decode each PNG ONCE (cuts startup WIC decode by 3x!) and filter out orphan Act-I PNGs not in db.Items()!
     for (const auto& p : SortedPngs(dir / "items")) {
         std::string stem = WideToUtf8(p.stem().wstring());
@@ -828,6 +940,7 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
         if (!DecodeImageFile(p, im, false)) continue;
         AppendBankEntry(im, stem, souv40, tmp);
         AppendBankEntry(im, stem, souv30, tmp);
+        AppendBankEntry(im, stem, souvenirAugs, tmp);
     }
 
     // Event icons composited onto dark card-top gradient RGB(12, 34, 30) -> BGR(30, 34, 12)
@@ -854,6 +967,9 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
                 px[3] = 255;
             }
             std::string stem = WideToUtf8(p.stem().wstring());
+            if (stem == "evt_stat_bonus" || stem == "evt_extra_charge" ||
+                stem == "evt_support_all" || stem == "evt_support_adjacent")
+                AppendBankEntry(im, stem, itemAugs, tmp);
             if (stem == "evt_leave") {
                 AppendBankEntry(im, stem, evLeave40, tmp);
                 continue;
@@ -920,6 +1036,10 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
         hero_52_ = std::move(hero52);
         souv_40_ = std::move(souv40);
         souv_30_ = std::move(souv30);
+        ability_augments_ = std::move(abilityAugs);
+        shop_text_ = std::move(shopText);
+        item_augments_ = std::move(itemAugs);
+        souvenir_augments_ = std::move(souvenirAugs);
         event_full_ = std::move(evFull);
         event_inner_ = std::move(evInner);
         event_leave_40_ = std::move(evLeave40);
@@ -1108,6 +1228,24 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
 
     // Allow greenCard up to 0.55 on shop screens because Column 3 can contain 2 large green ("ОБЫЧНАЯ") augment cards!
     if (goldLavka >= 0.032f && greenCard < 0.55f) {
+        auto identifyAugment = [&](int cx, int cy) -> std::string {
+            // Only the inner artwork is invariant across gear colors and curse overlays.
+            std::string id;
+            float score;
+            int x, y;
+            if (auto h = ability_augments_.find(det.hero_id); h != ability_augments_.end()) {
+                MatchPatch(img, cx - 12, cy - 12, h->second, 4, 1, id, score, x, y);
+                if (score >= .72f) return id;
+            }
+            MatchPatch(img, cx - 19, cy - 19, item_augments_, 4, 1, id, score, x, y);
+            if (score >= .74f) return id;
+            if (!det.owned_souvenir_ids.empty()) {
+                MatchPatch(img, cx - 12, cy - 12, souvenir_augments_, 3, 1, id, score, x, y);
+                if (score >= .74f && std::find(det.owned_souvenir_ids.begin(), det.owned_souvenir_ids.end(), id)
+                        != det.owned_souvenir_ids.end()) return id;
+            }
+            return {};
+        };
         static const int kColHeaderX[3] = {223, 444, 664};
         static const int kColBaseX[3] = {160, 381, 603};
         for (int ci = 0; ci < 3; ci++) {
@@ -1240,22 +1378,14 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
 
                 if (cardH >= 75) {
                     int belowEnd = std::min(610, absY + std::min(cardH - 6, 155));
-                    int redCurse = 0, blueAug = 0, greenAug = 0, purpleAug = 0;
-                    for (int y = absY + 34; y < belowEnd; y++) {
-                        const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
-                        for (int x = absX; x < std::min(img.w, absX + 182); x++) {
-                            int H, S, V;
-                            BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
-                            if ((H <= 10 || H >= 170) && S > 95 && V > 65) redCurse++;
-                            else if (H >= 95 && H <= 122 && S > 95 && V > 75) blueAug++;
-                            else if (H >= 48 && H <= 80 && S > 85 && V > 65) greenAug++;
-                            else if (H >= 128 && H <= 158 && S > 85 && V > 75) purpleAug++;
-                        }
+                    auto aug = ReadAugmentBands(img, absX, absY + 34, belowEnd);
+                    compDet.has_curse = aug.has_curse;
+                    compDet.augment_tier = aug.tier;
+                    compDet.has_augment = !aug.tier.empty();
+                    if (compDet.has_augment) {
+                        compDet.augment_target_id = identifyAugment(absX + 156, absY + 57);
+                        compDet.augment_effect = ReadShopEffect(img, shop_text_, compDet.augment_target_id, absX + 6, absY + 59);
                     }
-                    compDet.has_curse = (redCurse >= 950);
-                    if (purpleAug >= 350) { compDet.has_augment = true; compDet.augment_tier = "rare"; }
-                    else if (blueAug >= 350) { compDet.has_augment = true; compDet.augment_tier = "uncommon"; }
-                    else if (greenAug >= 280) { compDet.has_augment = true; compDet.augment_tier = "common"; }
                 }
                 col.components.push_back(std::move(compDet));
             }
@@ -1271,6 +1401,14 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 if (det.gold < 0 || (shopGold != det.gold && shopGoldConf >= hudGoldConf - 0.06f)) {
                     det.gold = shopGold;
                 }
+            }
+            // The standalone scroll has its own currency line ABOVE the LTO header.
+            auto scroll = ReadAugmentBands(img, 823, 116, 225);
+            if (!scroll.tier.empty()) {
+                scroll.target_id = identifyAugment(984, 135);
+                scroll.effect = ReadShopEffect(img, shop_text_, scroll.target_id, 831, 137);
+                scroll.price = ReadShopPrice(img, 866, 174, 103, 87);
+                if (scroll.price > 0 || !scroll.target_id.empty()) det.shop_augment = std::move(scroll);
             }
             // LTO item or souvenir (single-pass sweep without redundant overlapping dy!)
             for (int top = 237; top <= 460; top += 50) {
@@ -1342,6 +1480,13 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 }
                 if (!offer.id.empty()) {
                     offer.price = ReadShopPrice(img, 865, offer.y + 33, 102, 27);
+                    // Dropping the leading digit can make an unaffordable
+                    // souvenir look cheap. Never substitute its list price.
+                    if (offer.kind == "souvenir" && offer.price > 0) {
+                        const auto* s = db.FindSouvenir(offer.id);
+                        int base = s ? s->value("base_cost", 0) : 0;
+                        if (base > 0 && (offer.price < base / 3 || offer.price > 2 * base)) offer.price = -1;
+                    }
                     auto same = std::find_if(det.limited_offers.begin(), det.limited_offers.end(), [&](const auto& other) { return std::abs(other.y - offer.y) < 34; });
                     if (same == det.limited_offers.end())
                         det.limited_offers.push_back(std::move(offer));
@@ -1355,7 +1500,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             if (slv >= 0) det.lives = slv;
         }
     } else if (greenCard >= 0.50f) {
-        // Test souvenir cards first (supports all 178 souvenirs + ALL 3 Valve random augment cog icons!)
+        // Test souvenir cards first, including all three random augment cog icons.
         static const int kSouvX[3] = {453, 682, 912};
         std::vector<DetectedSouvenirCard> cards;
         int knownCnt = 0, highConf = 0;
@@ -1644,8 +1789,8 @@ RgbaImage CanonicalizeTo1280x788(const RgbaImage& rawImg) {
     if (rawImg.empty()) return rawImg;
     float aspect = (float)rawImg.w / (float)std::max(1, rawImg.h);
     constexpr float kCanonAspect = 1280.0f / 788.0f;  // 1.624365
-    if (rawImg.compacted_ultrawide || (rawImg.w == 1280 && rawImg.h == 788) ||
-        std::fabs(aspect - kCanonAspect) < 0.015f) {
+    if ((rawImg.w == 1280 && rawImg.h == 788) ||
+        (!rawImg.compacted_ultrawide && std::fabs(aspect - kCanonAspect) < 0.015f)) {
         return (rawImg.w == 1280 && rawImg.h == 788) ? rawImg : ResizeBgra(rawImg, 1280, 788);
     }
 
@@ -1659,8 +1804,11 @@ RgbaImage CanonicalizeTo1280x788(const RgbaImage& rawImg) {
     constexpr float kCxCanon = 1280.0f * ((0.50f - 0.19f) / 0.68f);  // 583.5294 px
 
     // 1. Center-anchored canvas (Shop, Souvenir/Event choices, Augment socketing, Inventory, Skills)
-    const float sx0 = (float)rawImg.w * 0.5f - kCxCanon * pp;
-    const float sx1 = (float)rawImg.w * 0.5f + (1280.0f - kCxCanon) * pp;
+    // CompactUltrawideDota keeps the original 19%..87% strip. Its width
+    // varies with aspect ratio. Preserve the same scale as an uncropped scan.
+    const float center = rawImg.w * (rawImg.compacted_ultrawide ? kCxCanon / 1280.0f : 0.5f);
+    const float sx0 = center - kCxCanon * pp;
+    const float sx1 = center + (1280.0f - kCxCanon) * pp;
     BlitResampleSubrect(rawImg, sx0, 0.0f, sx1, (float)rawImg.h, out, 0, 0, 1280, 788);
 
     // 2. Top-left HUD strip (Hero portrait, Allies, Lives — horizontal-align: left)
