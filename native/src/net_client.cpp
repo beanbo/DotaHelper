@@ -144,9 +144,30 @@ std::string ReadTrustedSignerKey(const std::filesystem::path& file) {
     return key;
 }
 
+std::string CurrentPublisherKey() {
+    wchar_t exe[32768]{};
+    DWORD length = GetModuleFileNameW(nullptr, exe, (DWORD)std::size(exe));
+    if (!length || length >= std::size(exe)) return {};
+    return ReadTrustedSignerKey(exe);
+}
+
 }  // namespace
 
 std::string VerifiedPublisherKey(const std::filesystem::path& file) { return ReadTrustedSignerKey(file); }
+
+UpdateAction UpdateInfo::Action() const {
+    if (!available || !error.empty() || asset_name != "DotaHelperSetup.exe" || asset_bytes <= 0 ||
+        digest.size() != 71 || !digest.starts_with("sha256:") ||
+        digest.find_first_not_of("0123456789abcdef", 7) != std::string::npos) return UpdateAction::None;
+
+    // Both the browser button and the installer must target the exact official release.
+    const std::string prefix = std::string("https://github.com/") + kGithubRepo + "/releases/download/";
+    const std::string suffix = latest_version + "/" + asset_name;
+    if (latest_version.empty() || latest_version.find_first_not_of("0123456789.") != std::string::npos ||
+        (download_url != prefix + "v" + suffix && download_url != prefix + "V" + suffix && download_url != prefix + suffix))
+        return UpdateAction::None;
+    return trusted_publisher ? UpdateAction::Install : UpdateAction::Download;
+}
 
 json UpdateInfo::ToJson() const {
     return {
@@ -210,6 +231,8 @@ UpdateInfo CheckForUpdates(const std::string& repo, const std::string& curVer, L
                 }
             }
         }
+        // WinVerifyTrust can block. Resolve the button on the update worker, never during painting.
+        if (info.Action() != UpdateAction::None) info.trusted_publisher = !CurrentPublisherKey().empty();
     } catch (const std::exception& e) {
         info.error = std::string(Tr(lang, "Ошибка разбора ответа GitHub: ", "Failed to parse GitHub response: ", "解析 GitHub 响应失败：", "解析 GitHub 回應失敗：")) + e.what();
     }
@@ -221,21 +244,13 @@ bool ReleaseContentMatches(const UpdateInfo& update, const std::vector<uint8_t>&
            update.digest == "sha256:" + Sha256Hex(bytes.data(), bytes.size());
 }
 bool DownloadAndLaunchInstaller(const UpdateInfo& update, std::string& outErr, Lang lang) {
-    const std::string prefix = std::string("https://github.com/") + kGithubRepo + "/releases/download/";
-    if (!update.available || update.asset_name != "DotaHelperSetup.exe" ||
-        update.download_url.rfind(prefix, 0) != 0 || update.asset_bytes <= 0 ||
-        update.digest.size() != 71 || update.digest.rfind("sha256:", 0) != 0) {
-        outErr = "Release metadata is incomplete. Open the official Releases page.";
+    if (update.Action() != UpdateAction::Install) {
+        outErr = Tr(lang, "Проверьте выпуск на GitHub.", "Check the release on GitHub.", "请在 GitHub 上查看版本。", "請在 GitHub 上查看版本。");
         return false;
     }
-    wchar_t exe[32768]{};
-    if (!GetModuleFileNameW(nullptr, exe, (DWORD)std::size(exe))) {
-        outErr = "Unable to identify this installation";
-        return false;
-    }
-    std::string trustedKey = VerifiedPublisherKey(exe);
+    std::string trustedKey = CurrentPublisherKey();
     if (trustedKey.empty()) {
-        outErr = "Automatic installation requires a signed DotaHelper. Use the official Releases page.";
+        outErr = Tr(lang, "Скачайте установщик с GitHub.", "Download the installer from GitHub.", "请从 GitHub 下载安装程序。", "請從 GitHub 下載安裝程式。");
         return false;
     }
     DWORD status = 0;
@@ -273,7 +288,7 @@ bool DownloadAndLaunchInstaller(const UpdateInfo& update, std::string& outErr, L
             lock.handle = INVALID_HANDLE_VALUE;
         }
         std::filesystem::remove(target, ec);
-        outErr = "Installer publisher verification failed.";
+        outErr = Tr(lang, "Проверка установщика не пройдена.", "Installer verification failed.", "安装程序验证失败。", "安裝程式驗證失敗。");
         return false;
     }
 

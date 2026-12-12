@@ -60,7 +60,7 @@ public:
     std::vector<LanAddress> PeekLanAddressesCached() const { std::lock_guard<std::mutex> lk(cacheMu_); return addr_cache_; }
     UpdateInfo GetUpdateInfo() const;
     UpdateInfo CheckUpdatesNow();
-    bool InstallUpdateNow(std::string& err);
+    bool InstallUpdateNow(const UpdateInfo& update, std::string& err);
 
     json GetMetaTreeJson() const;
     json ChangeMetaNode(const std::string& id, bool enabled);

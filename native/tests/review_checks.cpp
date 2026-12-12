@@ -396,11 +396,26 @@ struct AppCoreTest {
         std::string err;
         check(!DownloadAndLaunchInstaller(update, err) && !err.empty(), "R01 rejected unverified release metadata");
         update.available = true;
+        update.latest_version = "99.0.0";
         update.asset_name = "DotaHelperSetup.exe";
-        update.download_url = std::string("https://github.com/") + kGithubRepo + "/releases/download/v99/DotaHelperSetup.exe";
+        const auto official = std::string("https://github.com/") + kGithubRepo + "/releases/download/v99.0.0/DotaHelperSetup.exe";
+        update.download_url = official;
         std::vector<uint8_t> verified = {'a', 'b', 'c'};
         update.asset_bytes = 3;
         update.digest = "sha256:" + Sha256Hex(verified.data(), verified.size());
+        check(update.Action() == UpdateAction::Download && !DownloadAndLaunchInstaller(update, err),
+              "R01 unsigned update offers browser download only");
+        update.trusted_publisher = true;
+        check(update.Action() == UpdateAction::Install, "R01 signed app offers verified installation");
+        update.download_url = official + ".other";
+        check(update.Action() == UpdateAction::None, "R01 unexpected release link has no action");
+        update.download_url = official;
+        update.digest.back() = 'x';
+        check(update.Action() == UpdateAction::None, "R01 malformed release digest has no action");
+        update.digest = "sha256:" + Sha256Hex(verified.data(), verified.size());
+        update.available = false;
+        check(update.Action() == UpdateAction::None, "R01 current version offers no update");
+        update.available = true;
         check(ReleaseContentMatches(update, verified), "R01 genuine catalogue digest and expected byte count");
         verified.back() = 'd';
         check(!ReleaseContentMatches(update, verified), "R01 wrong digest rejected");

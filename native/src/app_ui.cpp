@@ -64,8 +64,9 @@ void CopyUtf8ToClipboard(HWND hwnd, const std::string& s) {
     CloseClipboard();
 }
 
-void OpenUrlBrowser(const std::string& url) {
-    ShellExecuteW(nullptr, L"open", Utf8ToWide(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+bool OpenUrlBrowser(const std::string& url) {
+    auto result = ShellExecuteW(nullptr, L"open", Utf8ToWide(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    return reinterpret_cast<INT_PTR>(result) > 32;
 }
 
 std::string GetEditUtf8(HWND ed) {
@@ -1420,6 +1421,7 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     Lang lang = core_.GetLang();
     float startY = y;
     auto upd = core_.GetUpdateInfo();
+    const auto action = upd.Action();
     auto set = core_.GetSettings();
 
     // Card 1: GitHub Releases Auto-Updater
@@ -1432,7 +1434,7 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     float uCardH = !cleanNotes.empty() ? (122.0f + notesBoxH + 14.0f) : 124.0f;
     canvas_.FillRoundRect(x, y, x + w, y + uCardH, 12.0f, kSurface);
     canvas_.StrokeRoundRect(x, y, x + w, y + uCardH, 12.0f, 1.0f, upd.available ? kGold : kBorder, upd.available ? 0.55f : 1.0f);
-    canvas_.DrawTextUtf8(Tr(lang, "🔄 Автообновления через GitHub Releases", "🔄 Auto-Updates via GitHub Releases", "🔄 GitHub Releases 自动更新", "🔄 GitHub Releases 自動更新"),
+    canvas_.DrawTextUtf8(Tr(lang, "🔄 Обновления через GitHub Releases", "🔄 Updates via GitHub Releases", "🔄 GitHub Releases 更新", "🔄 GitHub Releases 更新"),
                          x + 16.0f, y + 14.0f, w - 190.0f, 22.0f, 14.5f, kText, true);
     canvas_.DrawTextUtf8(std::string(Tr(lang, "Текущая версия: v", "Current version: v", "当前版本：v", "目前版本：v")) + kAppVersion,
                          x + w - 180.0f, y + 16.0f, 164.0f, 18.0f, 12.0f, kGoldBright, true, UiCanvas::Align::Right);
@@ -1449,12 +1451,19 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     } else if (!upd.error.empty()) {
         msg = upd.error;
         msgCol = kRed;
+    } else if (upd.available && action == UpdateAction::None) {
+        msg = Tr(lang, "Новая версия доступна на GitHub.", "A new version is available on GitHub.",
+                 "新版本已在 GitHub 上发布。", "新版本已在 GitHub 上發布。");
+        msgCol = kGoldBright;
     } else if (upd.available) {
         char buf[160];
         snprintf(buf, sizeof(buf),
                  Tr(lang, "🎉 Доступна новая версия v%s (%.1f МБ)!", "🎉 New version v%s available (%.1f MB)!", "🎉 发现新版本 v%s (%.1f MB)！", "🎉 發現新版本 v%s (%.1f MB)！"),
                  upd.latest_version.c_str(), upd.asset_size_mb);
         msg = buf;
+        if (action == UpdateAction::Download)
+            msg += Tr(lang, " После скачивания запустите DotaHelperSetup.exe.", " Run DotaHelperSetup.exe after downloading.",
+                      " 下载后请运行 DotaHelperSetup.exe。", " 下載後請執行 DotaHelperSetup.exe。");
         msgCol = kGreen;
     } else if (upd.checked) {
         msg = std::string(Tr(lang, "✅ У тебя установлена актуальная версия v", "✅ You are on the latest version v", "✅ 已是最新版本 v", "✅ 已是最新版本 v")) +
@@ -1480,22 +1489,30 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     });
     bx += btnCheckW + 10.0f;
 
-    if (upd.available && !upd.download_url.empty()) {
+    if (action != UpdateAction::None) {
         float btnInstW = std::min(188.0f, (w - 52.0f) * 0.36f);
         canvas_.FillRoundRect(bx, by, bx + btnInstW, by + 32.0f, 8.0f, hoveredId_ == "upd_inst" ? kGoldBright : kGold);
-        canvas_.DrawTextUtf8(std::string(Tr(lang, "⬇️ Установить v", "⬇️ Install v", "⬇️ 安装 v", "⬇️ 安裝 v")) + upd.latest_version,
+        const char* label = action == UpdateAction::Download
+            ? Tr(lang, "⬇️ Скачать v", "⬇️ Download v", "⬇️ 下载 v", "⬇️ 下載 v")
+            : Tr(lang, "⬇️ Установить v", "⬇️ Install v", "⬇️ 安装 v", "⬇️ 安裝 v");
+        canvas_.DrawTextUtf8(std::string(label) + upd.latest_version,
                              bx, by + 7.5f, btnInstW, 18.0f, 12.0f, 0x0b0e14, true, UiCanvas::Align::Center);
-        AddHit(bx, by, bx + btnInstW, by + 32.0f, "upd_inst", [this, upd]() {
+        AddHit(bx, by, bx + btnInstW, by + 32.0f, "upd_inst", [this, upd, action]() {
             if (updateBusy_) return;
-            updateBusy_ = true;
             Lang l = core_.GetLang();
+            if (action == UpdateAction::Download) {
+                if (!OpenUrlBrowser(upd.download_url))
+                    ShowToast(Tr(l, "Не удалось открыть браузер.", "Could not open the browser.", "无法打开浏览器。", "無法開啟瀏覽器。"));
+                return;
+            }
+            updateBusy_ = true;
             ShowToast(std::string(Tr(l, "⬇️ Скачиваю v", "⬇️ Downloading v", "⬇️ 正在下载 v", "⬇️ 正在下載 v")) + upd.latest_version +
                           Tr(l, " — приложение обновится и перезапустится...", " — app will update and relaunch...", " ——更新后将自动重启...", " ——更新後將自動重新啟動..."),
                       8.0);
             InvalidateRect(hwnd_, nullptr, FALSE);
             RunWorker([this, upd]() {
                 std::string err;
-                bool ok = core_.InstallUpdateNow(err);
+                bool ok = core_.InstallUpdateNow(upd, err);
                 QueueUi([this, ok, err] {
                     updateBusy_ = false;
                     if (!ok) {

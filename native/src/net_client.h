@@ -5,6 +5,8 @@
 
 namespace dh {
 
+enum class UpdateAction { None, Download, Install };
+
 struct UpdateInfo {
     bool checked = false;
     bool available = false;
@@ -18,7 +20,9 @@ struct UpdateInfo {
     double asset_size_mb = 0.0;
     std::string notes;
     std::string error;
+    bool trusted_publisher = false;
 
+    UpdateAction Action() const;
     json ToJson() const;
 };
 

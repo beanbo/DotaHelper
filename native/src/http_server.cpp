@@ -346,8 +346,8 @@ UpdateInfo AppCore::CheckUpdatesNow() {
     return info;
 }
 
-bool AppCore::InstallUpdateNow(std::string& err) {
-    if (!DownloadAndLaunchInstaller(GetUpdateInfo(), err, GetLang())) return false;
+bool AppCore::InstallUpdateNow(const UpdateInfo& update, std::string& err) {
+    if (!DownloadAndLaunchInstaller(update, err, GetLang())) return false;
     RequestQuit();
     return true;
 }
