@@ -1,7 +1,11 @@
 #include "net_client.h"
+#include "http_body.h"
 
 #include <shellapi.h>
 #include <winhttp.h>
+#include <wintrust.h>
+#include <softpub.h>
+#include <wincrypt.h>
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +23,7 @@ void ParseSemver(const std::string& s, int v[3]) {
         if (i >= s.size()) break;
         int num = 0;
         while (i < s.size() && s[i] >= '0' && s[i] <= '9') {
+            if (num > (INT_MAX - 9) / 10) return;
             num = num * 10 + (s[i] - '0');
             i++;
         }
@@ -60,7 +65,13 @@ bool WinHttpRequest(const std::wstring& method, const std::wstring& url,
     if (!Trim(proxyUtf8).empty()) {
         std::string p = Trim(proxyUtf8);
         auto pos = p.find("://");
-        if (pos != std::string::npos) p = p.substr(pos + 3);
+        if (pos != std::string::npos) {
+            if (ToLowerAscii(p.substr(0, pos)) != "http") {
+                outErr = "Unsupported proxy scheme. Use an HTTP proxy.";
+                return false;
+            }
+            p = p.substr(pos + 3);
+        }
         proxyW = Utf8ToWide(p);
         accessType = WINHTTP_ACCESS_TYPE_NAMED_PROXY;
     }
@@ -79,28 +90,22 @@ bool WinHttpRequest(const std::wstring& method, const std::wstring& url,
         HINTERNET hReq = WinHttpOpenRequest(hConn, method.c_str(), path, nullptr, WINHTTP_NO_REFERER,
                                             WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
         if (hReq) {
-            DWORD redir = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
-            WinHttpSetOption(hReq, WINHTTP_OPTION_REDIRECT_POLICY, &redir, sizeof(redir));
+            DWORD redir = postBody ? WINHTTP_OPTION_REDIRECT_POLICY_NEVER : WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
+            bool redirectPolicySet = WinHttpSetOption(hReq, WINHTTP_OPTION_REDIRECT_POLICY, &redir, sizeof(redir)) != FALSE;
             const void* bodyPtr = (postBody && !postBody->empty()) ? postBody->data() : WINHTTP_NO_REQUEST_DATA;
             DWORD bodyLen = (postBody && !postBody->empty()) ? (DWORD)postBody->size() : 0;
             LPCWSTR hdrPtr = extraHeaders.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : extraHeaders.c_str();
             DWORD hdrLen = extraHeaders.empty() ? 0 : (DWORD)extraHeaders.size();
 
-            if (WinHttpSendRequest(hReq, hdrPtr, hdrLen, (LPVOID)bodyPtr, bodyLen, bodyLen, 0) &&
+            if (redirectPolicySet && WinHttpSendRequest(hReq, hdrPtr, hdrLen, (LPVOID)bodyPtr, bodyLen, bodyLen, 0) &&
                 WinHttpReceiveResponse(hReq, nullptr)) {
                 DWORD sz = sizeof(outStatus);
                 WinHttpQueryHeaders(hReq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                                     WINHTTP_HEADER_NAME_BY_INDEX, &outStatus, &sz, WINHTTP_NO_HEADER_INDEX);
-                for (;;) {
-                    DWORD avail = 0;
-                    if (!WinHttpQueryDataAvailable(hReq, &avail) || avail == 0) { ok = true; break; }
-                    if (outBody.size() + avail > maxBytes) { outErr = "Response exceeded size limit"; break; }
-                    size_t at = outBody.size();
-                    outBody.resize(at + avail);
-                    DWORD got = 0;
-                    if (!WinHttpReadData(hReq, outBody.data() + at, avail, &got)) { outErr = "Failed to read response"; break; }
-                    outBody.resize(at + got);
-                }
+                DWORD length = 0, lenSize = sizeof(length);
+                bool hasLength = WinHttpQueryHeaders(hReq, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
+                                                     WINHTTP_HEADER_NAME_BY_INDEX, &length, &lenSize, WINHTTP_NO_HEADER_INDEX) != FALSE;
+                ok = ReadResponseBody(maxBytes, hasLength ? std::optional<size_t>(length) : std::nullopt, [&](DWORD& n) { return WinHttpQueryDataAvailable(hReq, &n) != FALSE; }, [&](uint8_t* p, DWORD n, DWORD& got) { return WinHttpReadData(hReq, p, n, &got) != FALSE; }, outBody, outErr);
             } else {
                 outErr = "WinHTTP network error (" + std::to_string(GetLastError()) + ")";
             }
@@ -109,10 +114,39 @@ bool WinHttpRequest(const std::wstring& method, const std::wstring& url,
         WinHttpCloseHandle(hConn);
     }
     WinHttpCloseHandle(hSess);
+    if (!ok) outBody.clear();
     return ok;
 }
 
+std::string ReadTrustedSignerKey(const std::filesystem::path& file) {
+    WINTRUST_FILE_INFO info{};
+    info.cbStruct = sizeof(info);
+    info.pcwszFilePath = file.c_str();
+    WINTRUST_DATA trust{};
+    trust.cbStruct = sizeof(trust);
+    trust.dwUIChoice = WTD_UI_NONE;
+    trust.fdwRevocationChecks = WTD_REVOKE_WHOLECHAIN;
+    trust.dwUnionChoice = WTD_CHOICE_FILE;
+    trust.pFile = &info;
+    trust.dwStateAction = WTD_STATEACTION_VERIFY;
+    GUID policy = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+    std::string key;
+    if (WinVerifyTrust(nullptr, &policy, &trust) == ERROR_SUCCESS) {
+        auto* provider = WTHelperProvDataFromStateData(trust.hWVTStateData);
+        auto* signer = provider ? WTHelperGetProvSignerFromChain(provider, 0, FALSE, 0) : nullptr;
+        if (signer && signer->csCertChain && signer->pasCertChain[0].pCert) {
+            const auto& bits = signer->pasCertChain[0].pCert->pCertInfo->SubjectPublicKeyInfo.PublicKey;
+            key = Sha256Hex(bits.pbData, bits.cbData);
+        }
+    }
+    trust.dwStateAction = WTD_STATEACTION_CLOSE;
+    WinVerifyTrust(nullptr, &policy, &trust);
+    return key;
+}
+
 }  // namespace
+
+std::string VerifiedPublisherKey(const std::filesystem::path& file) { return ReadTrustedSignerKey(file); }
 
 json UpdateInfo::ToJson() const {
     return {
@@ -164,12 +198,13 @@ UpdateInfo CheckForUpdates(const std::string& repo, const std::string& curVer, L
         if (j.contains("assets") && j["assets"].is_array()) {
             for (const auto& a : j["assets"]) {
                 std::string nm = a.value("name", "");
-                std::string low = ToLowerAscii(nm);
-                if (low.size() > 4 && low.compare(low.size() - 4, 4, ".exe") == 0 &&
-                    (low.find("setup") != std::string::npos || low.find("dotahelper") != std::string::npos)) {
+                std::string expected = "https://github.com/" + repo + "/releases/download/" + j.value("tag_name", "") + "/DotaHelperSetup.exe";
+                if (nm == "DotaHelperSetup.exe" && a.value("browser_download_url", "") == expected) {
                     info.asset_name = nm;
-                    info.download_url = a.value("browser_download_url", "");
+                    info.download_url = expected;
+                    info.digest = a.contains("digest") && a["digest"].is_string() ? a["digest"].get<std::string>() : "";
                     int64_t sz = a.value("size", (int64_t)0);
+                    info.asset_bytes = sz;
                     info.asset_size_mb = sz > 0 ? std::round((double)sz / (1024.0 * 1024.0) * 10.0) / 10.0 : 0.0;
                     break;
                 }
@@ -181,19 +216,32 @@ UpdateInfo CheckForUpdates(const std::string& repo, const std::string& curVer, L
     return info;
 }
 
-bool DownloadAndLaunchInstaller(const std::string& downloadUrl, const std::string& assetName, std::string& outErr, Lang lang) {
-    if (downloadUrl.rfind("https://github.com/", 0) != 0) {
-        outErr = Tr(lang,
-                    "Некорректная ссылка на установочник (ожидается https://github.com/...)",
-                    "Invalid installer URL (expected https://github.com/...)",
-                    "安装程序链接无效（应为 https://github.com/...）",
-                    "安裝程式連結無效（應為 https://github.com/...）");
+bool ReleaseContentMatches(const UpdateInfo& update, const std::vector<uint8_t>& bytes) {
+    return update.asset_bytes > 0 && (uint64_t)update.asset_bytes == bytes.size() &&
+           update.digest == "sha256:" + Sha256Hex(bytes.data(), bytes.size());
+}
+bool DownloadAndLaunchInstaller(const UpdateInfo& update, std::string& outErr, Lang lang) {
+    const std::string prefix = std::string("https://github.com/") + kGithubRepo + "/releases/download/";
+    if (!update.available || update.asset_name != "DotaHelperSetup.exe" ||
+        update.download_url.rfind(prefix, 0) != 0 || update.asset_bytes <= 0 ||
+        update.digest.size() != 71 || update.digest.rfind("sha256:", 0) != 0) {
+        outErr = "Release metadata is incomplete. Open the official Releases page.";
+        return false;
+    }
+    wchar_t exe[32768]{};
+    if (!GetModuleFileNameW(nullptr, exe, (DWORD)std::size(exe))) {
+        outErr = "Unable to identify this installation";
+        return false;
+    }
+    std::string trustedKey = VerifiedPublisherKey(exe);
+    if (trustedKey.empty()) {
+        outErr = "Automatic installation requires a signed DotaHelper. Use the official Releases page.";
         return false;
     }
     DWORD status = 0;
     std::vector<uint8_t> data;
-    if (!WinHttpRequest(L"GET", Utf8ToWide(downloadUrl), L"", nullptr, "", 180000, 160u << 20, status, data, outErr) ||
-        status != 200 || data.size() < 500000) {
+    if (!WinHttpRequest(L"GET", Utf8ToWide(update.download_url), L"", nullptr, "", 180000, 160u << 20, status, data, outErr) ||
+        status != 200 || !ReleaseContentMatches(update, data)) {
         if (outErr.empty())
             outErr = std::string(Tr(lang, "Не удалось скачать установочник (HTTP ", "Failed to download installer (HTTP ", "下载安装程序失败 (HTTP ", "下載安裝程式失敗 (HTTP ")) + std::to_string(status) + ")";
         return false;
@@ -203,15 +251,29 @@ bool DownloadAndLaunchInstaller(const std::string& downloadUrl, const std::strin
     std::filesystem::path dir = std::filesystem::path(tmpDir) / L"DotaHelperUpdate";
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
-    std::string safe = assetName.empty() ? "DotaHelperSetup.exe" : assetName;
-    for (char& c : safe) {
-        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
-        if (!ok) c = '_';
-    }
-    auto target = dir / Utf8ToWide(safe);
-    std::filesystem::remove(target, ec);
+    auto target = dir / (L"DotaHelperSetup-" + Utf8ToWide(RandomHex(16)) + L".exe");
     if (!WriteFileBytes(target, data.data(), data.size())) {
         outErr = Tr(lang, "Не удалось записать установочник на диск", "Failed to save installer to disk", "无法将安装程序写入磁盘", "無法將安裝程式寫入磁碟");
+        return false;
+    }
+
+    // Hold the verified file against writes and replacement until process creation.
+    struct ReadLock {
+        HANDLE handle;
+        ~ReadLock() {
+            if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
+        }
+    };
+    ReadLock lock{CreateFileW(target.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
+    LARGE_INTEGER written{};
+    if (lock.handle == INVALID_HANDLE_VALUE || !GetFileSizeEx(lock.handle, &written) || written.QuadPart != update.asset_bytes ||
+        !ReadFileBytes(target, data) || !ReleaseContentMatches(update, data) || VerifiedPublisherKey(target) != trustedKey) {
+        if (lock.handle != INVALID_HANDLE_VALUE) {
+            CloseHandle(lock.handle);
+            lock.handle = INVALID_HANDLE_VALUE;
+        }
+        std::filesystem::remove(target, ec);
+        outErr = "Installer publisher verification failed.";
         return false;
     }
 
@@ -242,6 +304,39 @@ bool DownloadAndLaunchInstaller(const std::string& downloadUrl, const std::strin
     return true;
 }
 
+json BuildAiContext(const json& state, const std::string& note) {
+    json context = json::object();
+    for (const char* key : {"hero_id", "allies", "difficulty", "strategy_name", "strategy_summary", "strategy_priorities",
+                            "inventory", "owned_souvenirs", "wishlist_items", "target_build", "banned_items", "skill_levels",
+                            "skill_augment_boosts", "meta_unlocked", "meta_build_type", "observed", "stage"})
+        if (state.contains(key)) context[key] = state.at(key);
+    for (const char* key : {"gold", "lives", "gold_observed_at"})
+        if (state.contains(key)) context["last_known"][key] = state[key];
+    context["note"] = note;
+    return context;
+}
+
+json BuildVisionRequest(const Settings& settings, const std::string& sysPrompt, const std::string& userTxt, const std::string& b64) {
+    std::string model = Trim(settings.openai_model);
+    if (model.empty()) model = "gpt-6.2-sol";
+
+    json reqJson = {
+        {"model", model},
+        {"response_format", {{"type", "json_object"}}},
+        {"messages", json::array({
+                         {{"role", "system"}, {"content", sysPrompt}},
+                         {{"role", "user"}, {"content", json::array({
+                                                            {{"type", "text"}, {"text", userTxt}},
+                                                            {{"type", "image_url"}, {"image_url", {{"url", "data:image/jpeg;base64," + b64}}}},
+                                                        })}},
+                     })},
+    };
+    const bool reasoningModel = model.starts_with("gpt-5") || model.starts_with("gpt-6") ||
+                                model.starts_with("o1") || model.starts_with("o3") || model.starts_with("o4");
+    if (reasoningModel && !settings.reasoning_effort.empty()) reqJson["reasoning_effort"] = settings.reasoning_effort;
+    return reqJson;
+}
+
 bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, int imgH,
                              const GameDatabase& db, const json& runState, const Settings& settings,
                              const std::string& scanId, const std::string& extraNote,
@@ -260,9 +355,6 @@ bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, in
     double t0 = MonotonicSec();
     std::string b64 = Base64Encode(jpegBytes.data(), jpegBytes.size());
 
-    std::string heroId = runState.value("hero_id", "");
-    std::string heroName = !heroId.empty() ? db.HeroName(heroId, lang)
-                                           : Tr(lang, "Не определён", "Unknown", "未识别", "未識別");
     std::string sysPrompt = Tr(
         lang,
         "Ты грандмастер-помощник по PvE-режиму Dota 2 «Балаган безумия» (Dark Carnival). Отвечай СТРОГО на русском языке в валидном JSON.\n"
@@ -322,31 +414,10 @@ bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, in
         "\"verdict\":\"MUST_BUY|BUY|CONSIDER|SKIP\",\"priority_rank\":1,\"price\":null,\"reason\":\"原因\"}]}"
     );
 
-    std::string userTxt = std::string(Tr(lang, "Герой: ", "Hero: ", "英雄：", "英雄：")) + heroName +
-                          Tr(lang, "\nЗолото: ", "\nGold: ", "\n金钱：", "\n金錢：") +
-                          (runState.contains("gold") && runState["gold"].is_number_integer() ? std::to_string(runState["gold"].get<int>()) : "?") +
-                          Tr(lang, "\nЖизни: ", "\nLives: ", "\n生命数：", "\n生命數：") +
-                          (runState.contains("lives") && runState["lives"].is_number_integer() ? std::to_string(runState["lives"].get<int>()) : "?") +
-                          Tr(lang, "\nИнвентарь: ", "\nInventory: ", "\n物品栏：", "\n物品欄：") +
-                          runState.value("inventory", json::array()).dump() +
-                          Tr(lang, "\nСувениры: ", "\nSouvenirs: ", "\n纪念品：", "\n紀念品：") +
-                          runState.value("owned_souvenirs", json::array()).dump();
-    if (!extraNote.empty()) userTxt += std::string(Tr(lang, "\nКонтекст:\n", "\nContext:\n", "\n当前上下文：\n", "\n目前上下文：\n")) + extraNote;
+    std::string userTxt = BuildAiContext(runState, extraNote).dump();
 
-    std::string model = Trim(settings.openai_model);
-    if (model.empty()) model = "gpt-6.2-sol";
-
-    json reqJson = {
-        {"model", model},
-        {"response_format", {{"type", "json_object"}}},
-        {"messages", json::array({
-            {{"role", "system"}, {"content", sysPrompt}},
-            {{"role", "user"}, {"content", json::array({
-                {{"type", "text"}, {"text", userTxt}},
-                {{"type", "image_url"}, {"image_url", {{"url", "data:image/jpeg;base64," + b64}}}},
-            })}},
-        })},
-    };
+    std::string model = settings.openai_model.empty() ? "gpt-6.2-sol" : settings.openai_model;
+    auto reqJson = BuildVisionRequest(settings, sysPrompt, userTxt, b64);
     std::string bodyStr = reqJson.dump();
     std::wstring hdrs = L"Content-Type: application/json\r\nAuthorization: Bearer " + Utf8ToWide(apiKey) + L"\r\n";
 

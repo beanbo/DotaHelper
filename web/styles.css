@@ -48,6 +48,7 @@ html, body {
   width: 100%;
   max-width: 680px;
   margin: 0 auto;
+  min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -59,9 +60,9 @@ html, body {
   position: sticky;
   top: 0;
   z-index: 40;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   padding: 10px 12px;
   background: rgba(11, 14, 20, 0.96);
@@ -81,7 +82,8 @@ html, body {
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
-  max-width: 58vw;
+  justify-self: start;
+  max-width: 100%;
   min-width: 0;
 }
 .live-status-pill img {
@@ -92,6 +94,7 @@ html, body {
   flex-shrink: 0;
 }
 .live-status-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -161,6 +164,16 @@ html, body {
   flex-shrink: 0;
 }
 .icon-btn.active { border-color: var(--gold); background: var(--gold-soft); }
+.hud-icon {
+  display: block;
+  flex: none;
+  width: 1.4em;
+  text-align: center;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  font-weight: normal;
+  line-height: 1.4;
+  pointer-events: none;
+}
 
 /* ---------- Scan Banner & Toast ---------- */
 .scan-banner {
@@ -421,7 +434,7 @@ html, body {
   cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
-.skill-pip-chip:hover { border-color: rgba(251, 191, 36, 0.45); color: var(--text-1); }
+.skill-pip-chip:hover { border-color: rgba(251, 191, 36, 0.45); color: var(--text); }
 .skill-pip-chip.next { color: var(--gold); border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.1); }
 .skill-pip-chip.boosted { color: #e9d5ff; border-color: rgba(192, 132, 252, 0.65); background: rgba(168, 85, 247, 0.22); }
 .skill-order-pill {
@@ -642,13 +655,15 @@ html, body {
 .bottom-dock {
   position: fixed;
   bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(680px, 100%);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 680px;
   z-index: 45;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
   padding: 8px 14px calc(8px + var(--safe-bottom));
   background: rgba(11, 14, 20, 0.96);
@@ -659,9 +674,10 @@ html, body {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  flex: 1;
+  min-width: 0;
 }
 .dock-tab {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -698,6 +714,29 @@ html, body {
 }
 .btn-ai-fab:active { transform: scale(0.94); }
 .btn-ai-fab:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.top-bar .icon-btn, .btn-ai-fab {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+}
+
+@media (max-width: 420px) {
+  .top-bar { padding: 6px 8px; gap: 5px; }
+  .top-bar-right { gap: 4px; }
+  .top-bar .icon-btn { width: 44px; height: 44px; }
+  .live-status-pill { gap: 4px; padding-inline: 6px; }
+  .stat-pill { padding-inline: 4px; }
+  .bottom-dock { padding: 6px 8px calc(6px + var(--safe-bottom)); gap: 6px; }
+  .dock-tabs { gap: 4px; }
+  .dock-tab { flex-direction: column; gap: 2px; padding: 2px; font-size: 12px; line-height: 1.1; }
+  .dock-tab-ico { line-height: 1; }
+  .btn-ai-fab { width: 44px; }
+}
 
 /* ---------- Secondary Tab (Build / Hero / Pool) ---------- */
 .text-input {
@@ -806,6 +845,7 @@ html, body {
 }
 .sheet-card {
   width: min(680px, 100%);
+  max-height: 86vh;
   max-height: 86dvh;
   overflow-y: auto;
   background: #141923;
@@ -980,3 +1020,8 @@ html, body {
 .meta-hero-row img { width: 44px; height: 26px; border-radius: 5px; object-fit: cover; flex-shrink: 0; }
 .meta-tips { margin: 6px 0 0; padding-left: 16px; color: var(--text-2); font-size: 12.5px; line-height: 1.5; }
 .meta-tips li { margin-bottom: 5px; }
+
+[data-action]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+button.hero-tile, button.strat-card { font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
+.hero-tile-name, .strat-card { display: block; }

@@ -1,16 +1,32 @@
 #include "capture.h"
+#include <dwmapi.h>
 
 #include <algorithm>
 #include <cstring>
 
 namespace dh {
 
-bool FindDotaRect(RECT& outRect) {
+static HWND GameWindow() {
     HWND hwnd = FindWindowW(L"SDL_app", L"Dota 2");
     if (!hwnd) hwnd = FindWindowW(nullptr, L"Dota 2");
-    if (!hwnd || IsIconic(hwnd) || !IsWindowVisible(hwnd)) return false;
+    if (!hwnd || IsIconic(hwnd) || !IsWindowVisible(hwnd)) return nullptr;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return nullptr;
+    wchar_t file[32768]{};
+    DWORD size = (DWORD)std::size(file);
+    bool found = QueryFullProcessImageNameW(process, 0, file, &size) && _wcsicmp(std::filesystem::path(file).filename().c_str(), L"dota2.exe") == 0;
+    CloseHandle(process);
+    return found ? hwnd : nullptr;
+}
+
+bool FindDotaRect(RECT& outRect) {
+    HWND hwnd = GameWindow();
+    if (!hwnd) return false;
     RECT rc{};
-    if (!GetWindowRect(hwnd, &rc)) return false;
+    if (GetForegroundWindow() != hwnd || !GetClientRect(hwnd, &rc)) return false;
+    MapWindowPoints(hwnd, nullptr, (POINT*)&rc, 2);
     if (rc.right - rc.left < 320 || rc.bottom - rc.top < 240) return false;
     outRect = rc;
     return true;
@@ -21,8 +37,8 @@ bool IsDotaRunning() {
     return FindDotaRect(rc);
 }
 
-static bool GrabDesktopRect(int left, int top, int width, int height, RgbaImage& out) {
-    if (width < 32 || height < 32) return false;
+static bool GrabDesktopRect(int left, int top, int width, int height, RgbaImage& out, HWND window = nullptr) {
+    if (width < 32 || height < 32 || !ValidImageSize(width, height)) return false;
     HDC hScreen = GetDC(nullptr);
     if (!hScreen) return false;
     HDC hMem = CreateCompatibleDC(hScreen);
@@ -41,7 +57,7 @@ static bool GrabDesktopRect(int left, int top, int width, int height, RgbaImage&
     bool ok = false;
     if (hBmp && bits) {
         HGDIOBJ old = SelectObject(hMem, hBmp);
-        if (BitBlt(hMem, 0, 0, width, height, hScreen, left, top, SRCCOPY)) {
+        if (window ? PrintWindow(window, hMem, PW_CLIENTONLY | 2) : BitBlt(hMem, 0, 0, width, height, hScreen, left, top, SRCCOPY)) {
             GdiFlush();
             out.w = width;
             out.h = height;
@@ -118,18 +134,43 @@ bool CaptureDotaFrame(RgbaImage& outImg, bool smartCrop) {
     if (r - l < 320 || b - t < 240) return false;
 
     RgbaImage raw;
-    if (!GrabDesktopRect(l, t, r - l, b - t, raw)) return false;
+    HWND game = GameWindow();
+    RECT area{l, t, r, b};
+    auto unobscured = [&] {
+        if (!game || GetForegroundWindow() != game) return false;
+        for (HWND w = GetWindow(game, GW_HWNDPREV); w; w = GetWindow(w, GW_HWNDPREV)) {
+            RECT bounds{}, overlap{};
+            if (!IsWindowVisible(w) || IsIconic(w)) continue;
+            DWORD cloaked = 0;
+            DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+            if (!cloaked && GetWindowRect(w, &bounds) && IntersectRect(&overlap, &area, &bounds)) return false;
+        }
+        return true;
+    };
+    if (!unobscured() || !GrabDesktopRect(l, t, r - l, b - t, raw) || !unobscured()) return false;
     outImg = smartCrop ? CompactUltrawideDota(raw) : std::move(raw);
     return !outImg.empty();
 }
 
 bool CaptureScreen(const std::string& mode, bool smartCrop, CaptureFrame& out) {
     if (mode == "auto" || mode == "dota") {
-        if (CaptureDotaFrame(out.img, smartCrop)) {
-            out.source = "dota2_window";
-            return true;
-        }
+        HWND game = GameWindow();
+        RECT rc{};
+        if (!game || !GetClientRect(game, &rc)) return false;
+        RgbaImage image;
+        if (!GrabDesktopRect(0, 0, rc.right, rc.bottom, image, game)) return false;
+        bool visible = false;
+        for (size_t p = 0; p + 3 < image.bgra.size(); p += 4 * 127)
+            if (std::max({image.bgra[p], image.bgra[p + 1], image.bgra[p + 2]}) > 24) {
+                visible = true;
+                break;
+            }
+        if (!visible) return false;
+        out.source = "dota2_window";
+        out.img = smartCrop ? CompactUltrawideDota(image) : std::move(image);
+        return true;
     }
+    if (mode != "monitor" && mode != "primary_monitor") return false;
     int w = GetSystemMetrics(SM_CXSCREEN);
     int h = GetSystemMetrics(SM_CYSCREEN);
     RgbaImage raw;
@@ -141,17 +182,17 @@ bool CaptureScreen(const std::string& mode, bool smartCrop, CaptureFrame& out) {
 
 bool SaveScanJpeg(const RgbaImage& img, const std::string& scanId, std::vector<uint8_t>& outJpeg, int maxW, int quality) {
     if (img.empty()) return false;
-    RgbaImage scaled = img;
+    RgbaImage scaled;
     if (img.w > maxW) {
         int nh = std::max(1, (int)std::lround((double)img.h * maxW / img.w));
         scaled = ResizeBgra(img, maxW, nh);
     }
-    if (!EncodeJpegMemory(scaled, quality, outJpeg)) return false;
+    if (!EncodeJpegMemory(scaled.empty() ? img : scaled, quality, outJpeg)) return false;
     if (!scanId.empty()) {
         auto dir = ScansDir();
         std::error_code ec;
         std::filesystem::create_directories(dir, ec);
-        WriteFileBytes(dir / (scanId + ".jpg"), outJpeg.data(), outJpeg.size());
+        if (!WriteFileBytes(dir / (scanId + ".jpg"), outJpeg.data(), outJpeg.size())) return false;
         // Prune old scans > 25
         struct Entry { std::filesystem::file_time_type t; std::filesystem::path p; };
         std::vector<Entry> files;

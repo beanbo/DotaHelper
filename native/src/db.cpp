@@ -60,6 +60,17 @@ bool GameDatabase::Load() {
         rules = json::object();
     }
 
+    for (const char* key : {"heroes", "items", "souvenirs", "blessings", "tarots", "meta"}) {
+        if (!db.contains(key) || !db[key].is_object() || db[key].empty()) {
+            LogError(std::string("Invalid game database section: ") + key);
+            return false;
+        }
+    }
+    if (!db["blessings"].contains("nodes") || !db["blessings"]["nodes"].is_object() || db["blessings"]["nodes"].size() != 64 ||
+        !rules.is_object() || !rules.contains("hero_skill_plans")) {
+        LogError("Invalid blessings or meta rules");
+        return false;
+    }
     heroes_ = db.value("heroes", json::object());
     items_ = db.value("items", json::object());
     souvenirs_ = db.value("souvenirs", json::object());
@@ -207,7 +218,7 @@ GameDatabase::ExpandResult GameDatabase::ExpandNeeded(const std::string& itemId,
     const json* it = FindItem(itemId);
     if (!it) return res;
 
-    int totalCost = std::max({it->value("total_cost", 0), it->value("cost", 0), 1});
+    int totalCost = std::max(it->value("total_cost", it->value("cost", 0)), 1);
     res.total_cost = totalCost;
 
     if (invCounter[itemId] > 0) {
@@ -343,7 +354,8 @@ json GameDatabase::BuildTreeNode(const std::string& itemId, std::map<std::string
     }
     json children = json::array();
     int recCost = 0;
-    if (!owned && depth < 5 && it->contains("recipe") && (*it)["recipe"].is_object()) {
+    if (depth < 7 && it->contains("recipe") && (*it)["recipe"].is_object()) {
+        auto remainingInventory = owned ? std::map<std::string, int>{} : invCounter;
         const auto& rec = (*it)["recipe"];
         recCost = rec.value("recipe_cost", 0);
         if (rec.contains("variants") && rec["variants"].is_array() && !rec["variants"].empty()) {
@@ -351,14 +363,15 @@ json GameDatabase::BuildTreeNode(const std::string& itemId, std::map<std::string
             const json* bestVar = &rec["variants"][0];
             int bestRem = 1 << 30;
             for (const auto& v : rec["variants"]) {
-                auto trial = invCounter;
+                auto trial = remainingInventory;
                 int rem = recCost;
                 for (const auto& cid : v) rem += ExpandNeeded(cid.get<std::string>(), trial, depth + 1, lang).remaining_cost;
                 if (rem < bestRem) { bestRem = rem; bestVar = &v; }
             }
             for (const auto& cid : *bestVar) {
-                children.push_back(BuildTreeNode(cid.get<std::string>(), invCounter, depth + 1, lang));
+                children.push_back(BuildTreeNode(cid.get<std::string>(), remainingInventory, depth + 1, lang));
             }
+            if (!owned) invCounter.swap(remainingInventory);
         }
     }
     return {
@@ -418,6 +431,7 @@ json GameDatabase::GetItemTree(const std::string& itemId,
         {"description", PickLoc(*it, "description", lang, "")},
         {"description_ru", it->value("description_ru", "")},
         {"description_en", it->value("description_en", "")},
+        {"is_composite", it->contains("recipe") && (*it)["recipe"].is_object()},
         {"owned", tinfo.value("owned", false)},
         {"progress_pct", tinfo.value("progress_pct", 0)},
         {"remaining_cost", tinfo.value("remaining_cost", it->value("total_cost", 0))},
@@ -939,7 +953,7 @@ void MetaProgressStore::SaveLocked() const {
         {"selected_hero_id", selected_hero_id_},
         {"selected_build_type", selected_build_type_},
     };
-    WriteFileString(MetaProgressPath(), j.dump(2));
+    if (!WriteFileString(MetaProgressPath(), j.dump(2))) throw std::runtime_error("Could not save unlock progress");
 }
 
 std::vector<std::string> MetaProgressStore::GetUnlocked() const {
@@ -962,12 +976,18 @@ void MetaProgressStore::SetProfile(const std::string& heroId, const std::string&
     if (!cleanHero.empty() && !db.FindHero(cleanHero)) cleanHero.clear();
     std::string cleanBuild = NormalizeBuildType(buildType);
     std::lock_guard<std::mutex> lk(mu_);
-    selected_hero_id_ = cleanHero;
-    selected_build_type_ = cleanBuild;
-    SaveLocked();
+    selected_hero_id_.swap(cleanHero);
+    selected_build_type_.swap(cleanBuild);
+    try {
+        SaveLocked();
+    } catch (...) {
+        selected_hero_id_.swap(cleanHero);
+        selected_build_type_.swap(cleanBuild);
+        throw;
+    }
 }
 
-std::vector<std::string> MetaProgressStore::SetUnlocked(const std::vector<std::string>& nodeIds, const GameDatabase& db) {
+std::vector<std::string> MetaProgressStore::SetUnlocked(const std::vector<std::string>& nodeIds, const GameDatabase& db, const std::set<std::string>* expected) {
     const auto& b = db.Blessings();
     const json nodes = b.contains("nodes") && b["nodes"].is_object() ? b["nodes"] : json::object();
 
@@ -982,9 +1002,35 @@ std::vector<std::string> MetaProgressStore::SetUnlocked(const std::vector<std::s
         }
     }
     std::lock_guard<std::mutex> lk(mu_);
-    unlocked_ = std::move(norm);
-    SaveLocked();
+    if (expected && *expected != unlocked_) throw StateConflict("Unlock progress was changed on another device");
+    unlocked_.swap(norm);
+    try {
+        SaveLocked();
+    } catch (...) {
+        unlocked_.swap(norm);
+        throw;
+    }
     return {unlocked_.begin(), unlocked_.end()};
+}
+
+void MetaProgressStore::ChangeNode(const std::string& id, bool enabled, const GameDatabase& db) {
+    const auto& nodes = db.Blessings().at("nodes");
+    if (!nodes.contains(id)) throw std::invalid_argument("Unknown node");
+    const auto& node = nodes.at(id);
+    std::lock_guard lock(mu_);
+    auto old = unlocked_;
+    for (const auto& entry : nodes.items()) {
+        const auto& value = entry.value();
+        if (value.at("branch") != node.at("branch")) continue;
+        if (enabled && value.at("tier") <= node.at("tier")) unlocked_.insert(entry.key());
+        if (!enabled && value.at("tier") >= node.at("tier")) unlocked_.erase(entry.key());
+    }
+    try {
+        SaveLocked();
+    } catch (...) {
+        unlocked_.swap(old);
+        throw;
+    }
 }
 
 json MetaProgressStore::BuildMetaTreePayload(const GameDatabase& db, Lang lang, const std::string& liveHeroId) const {
@@ -1432,6 +1478,45 @@ json MetaProgressStore::BuildMetaTreePayload(const GameDatabase& db, Lang lang, 
 
 // --- RunStateStore ---
 
+namespace {
+bool ValidStateField(const std::string& key, const json& value, const json& defaults) {
+    if (!defaults.contains(key)) return false;
+    if (key == "gold" || key == "lives") return value.is_null() || (value.is_number_integer() && value >= 0 && value <= 1000000);
+    if (key == "difficulty") return value.is_number_integer() && value >= 1 && value <= 6;
+    if (key == "skill_advice" || key == "last_scan") return value.is_null() || value.is_object();
+    if (defaults[key].is_boolean()) return value.is_boolean();
+    if (defaults[key].is_string()) return value.is_string() && value.get_ref<const std::string&>().size() <= 8192;
+    if (defaults[key].is_object()) return value.is_object();
+    if (!value.is_array() || value.size() > 256) return false;
+    if ((key == "allies" && value.size() > 3) || ((key == "inventory" || key == "owned_souvenirs" || key == "target_build") && value.size() > 6) ||
+        (key == "skill_augment_boosts" && value.size() > 4) || (key == "skill_levels" && !value.empty() && value.size() != 4)) return false;
+    for (const auto& x : value) {
+        if (key == "skill_levels") {
+            if (!x.is_number_integer() || x < 0 || x > 32) return false;
+        } else if (key == "target_build") {
+            if (!x.is_object() || !x.contains("id") || !x["id"].is_string()) return false;
+        } else if (key == "scan_history") {
+            if (!x.is_object()) return false;
+        } else if (!x.is_string())
+            return false;
+    }
+    return true;
+}
+}
+
+bool RunStateStore::NewMatch(const json& previous, const std::string& hero, const std::vector<int>& skills, size_t itemCount) {
+    if (hero.empty()) return false;
+    const auto oldHero = previous.value("hero_id", "");
+    if (!oldHero.empty() && oldHero != hero) return true;
+    if (oldHero.empty() || skills.size() != 4 || itemCount > 1) return false;
+    int before = 0, now = 0;
+    for (const auto& x : previous.value("skill_levels", json::array()))
+        if (x.is_number_integer()) before += x.get<int>();
+    for (auto x : skills)
+        now += x;
+    return before >= 6 && now <= 3;
+}
+
 json RunStateStore::DefaultState() {
     return {
         {"hero_id", ""},
@@ -1448,6 +1533,8 @@ json RunStateStore::DefaultState() {
         {"inventory", json::array()},
         {"owned_souvenirs", json::array()},
         {"gold", nullptr},
+        {"gold_observed_at", ""},
+        {"gold_current", false},
         {"lives", nullptr},
         {"skill_levels", json::array()},
         {"skill_point_ready", false},
@@ -1477,7 +1564,7 @@ void RunStateStore::Load() {
         auto j = json::parse(raw);
         if (!j.is_object()) return;
         for (auto it = state_.begin(); it != state_.end(); ++it) {
-            if (j.contains(it.key())) it.value() = j[it.key()];
+            if (j.contains(it.key()) && ValidStateField(it.key(), j[it.key()], state_)) it.value() = j[it.key()];
         }
         static const std::unordered_set<std::string> kBanned = {
             "item_black_king_bar", "item_blink", "item_swift_blink", "item_overwhelming_blink", "item_arcane_blink"};
@@ -1493,9 +1580,10 @@ void RunStateStore::Load() {
     } catch (...) {}
 }
 
-void RunStateStore::SaveLocked() {
-    state_["updated_at"] = IsoUtcNow();
-    WriteFileString(RunStatePath(), state_.dump(2));
+void RunStateStore::CommitLocked(json next) {
+    next["updated_at"] = IsoUtcNow();
+    if (!WriteFileString(RunStatePath(), next.dump(2))) throw std::runtime_error("Could not save run state");
+    state_.swap(next);
 }
 
 json RunStateStore::Snapshot() const {
@@ -1503,25 +1591,26 @@ json RunStateStore::Snapshot() const {
     return state_;
 }
 
-json RunStateStore::Update(const json& patch) {
-    std::lock_guard<std::mutex> lk(mu_);
-    if (patch.is_object()) {
-        for (auto it = patch.begin(); it != patch.end(); ++it) {
-            const auto& k = it.key();
-            if (k == "last_scan" || k == "scan_history" || k == "updated_at") continue;
-            if (state_.contains(k) && !it.value().is_null()) state_[k] = it.value();
-        }
+json RunStateStore::Update(const json& patch, const std::function<void(json&)>& derive) {
+    std::lock_guard lock(mu_);
+    auto next = state_;
+    const auto defaults = DefaultState();
+    for (const auto& field : patch.items()) {
+        const auto& key = field.key();
+        if (key == "last_scan" || key == "scan_history" || key == "updated_at" || !ValidStateField(key, field.value(), defaults))
+            throw std::invalid_argument("Invalid run field: " + key);
+        next[key] = field.value();
     }
-    SaveLocked();
+    if (derive) derive(next);
+    CommitLocked(std::move(next));
     return state_;
 }
 
 json RunStateStore::ResetRun(bool keepHero) {
-    std::lock_guard<std::mutex> lk(mu_);
-    std::string hid = keepHero ? state_.value("hero_id", "") : "";
-    state_ = DefaultState();
-    state_["hero_id"] = hid;
-    SaveLocked();
+    std::lock_guard lock(mu_);
+    auto next = DefaultState();
+    if (keepHero) next["hero_id"] = state_["hero_id"];
+    CommitLocked(std::move(next));
     return state_;
 }
 
@@ -1532,53 +1621,15 @@ json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, b
     json detAllies = sr.value("detected_ally_ids", json::array());
     json detInv = sr.value("detected_inventory_ids", json::array());
     json detSkills = sr.value("detected_skill_levels", json::array());
-    int detGold = (sr.contains("detected_gold") && sr["detected_gold"].is_number_integer())
-                      ? sr["detected_gold"].get<int>() : -1;
-
-    int prevSkillSum = 0;
-    for (const auto& v : state_["skill_levels"]) if (v.is_number_integer()) prevSkillSum += v.get<int>();
-    int newSkillSum = -1;
-    if (detSkills.is_array() && detSkills.size() >= 4) {
-        newSkillSum = 0;
-        for (size_t i = 0; i < 4; i++) if (detSkills[i].is_number_integer()) newSkillSum += detSkills[i].get<int>();
+    auto next = state_;
+    if (autoSync && (forceNewMatch || NewMatch(next, detHero, detSkills.get<std::vector<int>>(), detInv.size()))) {
+        auto fresh = DefaultState();
+        fresh["difficulty"] = next["difficulty"];
+        fresh["scan_history"] = next["scan_history"];
+        next = std::move(fresh);
     }
 
-    std::string curHero = state_.value("hero_id", "");
-    bool heroChanged = !detHero.empty() && !curHero.empty() && detHero != curHero;
-    bool skillsReset = (newSkillSum >= 0 && newSkillSum <= 3 && prevSkillSum >= 6);
-    bool partyChanged = false;
-    if (detAllies.size() >= 2 && state_["allies"].size() >= 2) {
-        std::unordered_set<std::string> prevSet;
-        for (const auto& a : state_["allies"]) if (a.is_string()) prevSet.insert(a.get<std::string>());
-        bool overlap = false;
-        for (const auto& a : detAllies) if (a.is_string() && prevSet.count(a.get<std::string>())) overlap = true;
-        partyChanged = !overlap;
-    }
-    bool invReset = (state_["inventory"].size() >= 3 && detInv.size() <= 1 && newSkillSum <= 4);
-    bool souvReset = (state_["owned_souvenirs"].size() >= 2 && detInv.size() <= 1 && detGold >= 0 && detGold <= 550 &&
-                      (newSkillSum <= 4 || prevSkillSum >= 6));
-
-    if (autoSync && (forceNewMatch || heroChanged || skillsReset || partyChanged || invReset || souvReset)) {
-        state_["hero_id"] = !detHero.empty() ? detHero : curHero;
-        json al = json::array();
-        for (size_t i = 0; i < detAllies.size() && i < 3; i++) al.push_back(detAllies[i]);
-        state_["allies"] = al;
-        state_["inventory"] = json::array();
-        state_["owned_souvenirs"] = json::array();
-        state_["skill_levels"] = json::array();
-        state_["has_scepter"] = false;
-        state_["has_shard"] = false;
-        state_["skill_augment_boosts"] = json::array();
-        state_["target_build"] = json::array();
-        state_["banned_items"] = json::array();
-        state_["wishlist_items"] = json::array();
-        state_["wishlist_souvenirs"] = json::array();
-        state_["strategy_id"] = "";
-        state_["strategy_name"] = "";
-        state_["stage"] = "";
-    }
-
-    if (!preserveAi) state_["last_scan"] = sr;
+    if (!preserveAi) next["last_scan"] = sr;
 
     if (!isLiveTick) {
         json hist = json::array();
@@ -1590,76 +1641,82 @@ json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, b
             {"image_url", sr.contains("image_url") ? sr["image_url"] : json(nullptr)},
             {"top_pick", sr.contains("top_pick") ? sr["top_pick"] : json(nullptr)},
         });
-        for (size_t i = 0; i < state_["scan_history"].size() && i < 9; i++) hist.push_back(state_["scan_history"][i]);
-        state_["scan_history"] = hist;
+        for (size_t i = 0; i < next["scan_history"].size() && i < 9; i++)
+            hist.push_back(next["scan_history"][i]);
+        next["scan_history"] = hist;
     }
 
     if (autoSync) {
-        if (!detInv.empty()) state_["inventory"] = detInv;
+        if (!detInv.empty()) next["inventory"] = detInv;
         json detSouvs = sr.value("detected_souvenir_ids", json::array());
         if (!detSouvs.empty()) {
             std::vector<std::string> merged;
-            for (const auto& s : state_["owned_souvenirs"]) if (s.is_string()) merged.push_back(s.get<std::string>());
+            for (const auto& s : next["owned_souvenirs"])
+                if (s.is_string()) merged.push_back(s.get<std::string>());
             for (const auto& s : detSouvs) {
                 if (!s.is_string()) continue;
                 auto sid = s.get<std::string>();
                 if (std::find(merged.begin(), merged.end(), sid) == merged.end() && merged.size() < 6) merged.push_back(sid);
             }
-            state_["owned_souvenirs"] = merged;
+            next["owned_souvenirs"] = merged;
+        }
+        if (sr.contains("detected_gold")) {
+            next["gold_current"] = sr["detected_gold"].is_number_integer();
+            if (next["gold_current"] == true) next["gold_observed_at"] = IsoUtcNow();
         }
         if (sr.contains("detected_gold") && sr["detected_gold"].is_number_integer() && sr["detected_gold"].get<int>() >= 0)
-            state_["gold"] = sr["detected_gold"];
+            next["gold"] = sr["detected_gold"];
         if (sr.contains("detected_lives") && sr["detected_lives"].is_number_integer() && sr["detected_lives"].get<int>() >= 0)
-            state_["lives"] = sr["detected_lives"];
+            next["lives"] = sr["detected_lives"];
         if (!isLiveTick && sr.contains("stage_info") && sr["stage_info"].is_string() && !sr["stage_info"].get<std::string>().empty())
-            state_["stage"] = sr["stage_info"];
-        if (!detAllies.empty() && (detAllies.size() >= state_["allies"].size() || state_["allies"].empty())) {
+            next["stage"] = sr["stage_info"];
+        if (!detAllies.empty() && (detAllies.size() >= next["allies"].size() || next["allies"].empty())) {
             json al = json::array();
             for (size_t i = 0; i < detAllies.size() && i < 3; i++) al.push_back(detAllies[i]);
-            state_["allies"] = al;
+            next["allies"] = al;
         }
-        if (!detHero.empty() && state_.value("hero_id", "").empty()) state_["hero_id"] = detHero;
+        if (!detHero.empty() && next.value("hero_id", "").empty()) next["hero_id"] = detHero;
         if (detSkills.size() >= 4) {
             json sk = json::array();
             for (size_t i = 0; i < 4; i++) sk.push_back(detSkills[i]);
-            state_["skill_levels"] = sk;
+            next["skill_levels"] = sk;
         }
         if (sr.contains("skill_point_ready") && sr["skill_point_ready"].is_boolean())
-            state_["skill_point_ready"] = sr["skill_point_ready"];
+            next["skill_point_ready"] = sr["skill_point_ready"];
         if (!detHero.empty()) {
             if (sr.contains("detected_has_scepter") && sr["detected_has_scepter"].is_boolean())
-                state_["has_scepter"] = sr["detected_has_scepter"];
+                next["has_scepter"] = sr["detected_has_scepter"];
             if (sr.contains("detected_has_shard") && sr["detected_has_shard"].is_boolean())
-                state_["has_shard"] = sr["detected_has_shard"];
+                next["has_shard"] = sr["detected_has_shard"];
         }
     }
 
     if (sr.contains("draft_analysis") && sr["draft_analysis"].is_object() && !sr["draft_analysis"].empty())
-        state_["draft_analysis"] = sr["draft_analysis"];
+        next["draft_analysis"] = sr["draft_analysis"];
     if (sr.contains("skill_advice") && !sr["skill_advice"].is_null())
-        state_["skill_advice"] = sr["skill_advice"];
+        next["skill_advice"] = sr["skill_advice"];
 
     if (!preserveAi) {
         if (sr.contains("long_term_plan") && sr["long_term_plan"].is_string() && !sr["long_term_plan"].get<std::string>().empty())
-            state_["long_term_plan"] = sr["long_term_plan"];
+            next["long_term_plan"] = sr["long_term_plan"];
         if (sr.contains("recommended_antique_ids") && sr["recommended_antique_ids"].is_array() && !sr["recommended_antique_ids"].empty()) {
             json a = json::array();
             for (size_t i = 0; i < sr["recommended_antique_ids"].size() && i < 4; i++) a.push_back(sr["recommended_antique_ids"][i]);
-            state_["suggested_antiques"] = a;
+            next["suggested_antiques"] = a;
         }
         if (sr.contains("target_build") && sr["target_build"].is_array() && !sr["target_build"].empty()) {
             json tb = json::array();
             for (size_t i = 0; i < sr["target_build"].size() && i < 6; i++) tb.push_back(sr["target_build"][i]);
-            state_["target_build"] = tb;
+            next["target_build"] = tb;
         }
         if (sr.contains("target_souvenirs") && sr["target_souvenirs"].is_array() && !sr["target_souvenirs"].empty()) {
             json ts = json::array();
             for (size_t i = 0; i < sr["target_souvenirs"].size() && i < 4; i++) ts.push_back(sr["target_souvenirs"][i]);
-            state_["target_souvenirs"] = ts;
+            next["target_souvenirs"] = ts;
         }
     }
 
-    SaveLocked();
+    CommitLocked(std::move(next));
     return state_;
 }
 

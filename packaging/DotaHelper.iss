@@ -1,6 +1,9 @@
 ; Inno Setup 6 Multi-Language Installer (EN / RU / zh-CN / zh-TW) for DotaHelper v2.3 (Pure C++20 Native Edition)
+#ifndef BundleID
+  #error Run packaging/build.ps1 to prepare and validate game data before compiling the installer.
+#endif
 #define MyAppName "DotaHelper"
-#define MyAppVersion "2.3.4"
+#define MyAppVersion "2.3.5"
 #define MyAppPublisher "beanbo"
 #define MyAppURL "https://github.com/beanbo/DotaHelper"
 #define MyAppExeName "DotaHelper.exe"
@@ -9,6 +12,7 @@
 AppId={{E8A9C2F1-4B3D-4A7E-9F11-7D4C51B20821}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+VersionInfoVersion={#MyAppVersion}.0
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
@@ -88,12 +92,8 @@ Source: "..\web\icon-192.png"; DestDir: "{app}\web"; Flags: ignoreversion
 Source: "..\web\icon-512.png"; DestDir: "{app}\web"; Flags: ignoreversion
 ; App icon assets
 Source: "..\assets\dota_helper.png"; DestDir: "{app}\assets"; Flags: ignoreversion
-; Official Dark Carnival 4-Language DB, Meta Rules, Gold & Splashy OCR Atlases & Pre-extracted PNG Icons
-Source: "..\data\dark_carnival_db.json"; DestDir: "{app}\data"; Flags: ignoreversion
-Source: "..\data\meta_rules.json"; DestDir: "{app}\data"; Flags: ignoreversion
-Source: "..\data\gold_digits.bin"; DestDir: "{app}\data"; Flags: ignoreversion
-Source: "..\data\splashy_stats.bin"; DestDir: "{app}\data"; Flags: ignoreversion
-Source: "..\data\icons\*"; DestDir: "{app}\data\icons"; Flags: ignoreversion recursesubdirs createallsubdirs
+; A validated immutable snapshot; the source directory is never a partially refreshed cache.
+Source: "..\build\game-bundles\{#BundleID}\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"

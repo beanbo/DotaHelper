@@ -16,6 +16,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
     bool argHeadless = false;
     bool argBench = false;
     int argPort = 0;
+    bool installFirewallRule = false;
 
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -26,13 +27,15 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
             else if (a == L"--show") argShow = true;
             else if (a == L"--headless") argHeadless = true;
             else if (a == L"--bench") argBench = true;
-            else if (a == L"--port" && i + 1 < argc) {
+            else if ((a == L"--port" || a == L"--install-private-rule") && i + 1 < argc) {
+                installFirewallRule = a == L"--install-private-rule";
                 try { argPort = std::stoi(argv[++i]); } catch (...) {}
             }
         }
         LocalFree(argv);
     }
 
+    if (installFirewallRule) return dh::InstallPrivateFirewallRule(argPort) ? 0 : 1;
     dh::InitLogging();
     auto settings = dh::Settings::Load();
     bool startMin = !argShow && (argMinimized || (!argBench && settings.start_minimized));
@@ -51,16 +54,16 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
     }
 
     dh::AppCore core;
-    if (!argBench) {
-        core.Start(argPort);
-    }
 
     if (argHeadless) {
         // Headless server mode for automated smoke tests & CPU/RAM benchmarks
-        for (;;) Sleep(500);
+        if (argBench) return 1;
+        core.Start(argPort);
+        core.WaitForQuit();
+        bool started = core.IsListening();
         core.Stop();
         if (hMutex) CloseHandle(hMutex);
-        return 0;
+        return started ? 0 : 1;
     }
 
     dh::DesktopAppWindow win(core);
@@ -70,7 +73,9 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
         return 1;
     }
 
+    if (!argBench) core.Start(argPort);
     int rc = win.RunMessageLoop();
+    win.FinishWorkers();
     core.Stop();
     if (hMutex) CloseHandle(hMutex);
     return rc;

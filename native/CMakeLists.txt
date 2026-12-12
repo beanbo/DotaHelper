@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(DotaHelper VERSION 2.3.4 LANGUAGES C CXX RC)
+project(DotaHelper VERSION 2.3.5 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,8 +21,10 @@ add_executable(DotaHelper WIN32
     src/db.cpp
     src/capture.cpp
     src/vision.cpp
+    src/shop_price.cpp
     src/advisor.cpp
     src/http_server.cpp
+    src/hud_access.cpp
     src/ui_canvas.cpp
     src/app_ui.cpp
     res/dotahelper.rc
@@ -68,6 +70,8 @@ target_link_options(DotaHelper PRIVATE
     /DELAYLOAD:shell32.dll
     /DELAYLOAD:imm32.dll
     /DELAYLOAD:windowscodecs.dll
+    /DELAYLOAD:wintrust.dll
+    /DELAYLOAD:crypt32.dll
     /DELAYLOAD:winhttp.dll
     /DELAYLOAD:ws2_32.dll
     /DELAYLOAD:iphlpapi.dll
@@ -79,5 +83,16 @@ target_link_options(DotaHelper PRIVATE
 
 target_link_libraries(DotaHelper PRIVATE
     user32 gdi32 dwmapi dwrite ole32 oleaut32 shell32 imm32
-    windowscodecs advapi32 winhttp ws2_32 iphlpapi bcrypt psapi uxtheme delayimp
+    windowscodecs advapi32 winhttp ws2_32 iphlpapi bcrypt psapi uxtheme wintrust crypt32 delayimp
 )
+
+option(DH_BUILD_CHECKS "Build native regression checks" OFF)
+if(DH_BUILD_CHECKS)
+    add_executable(DotaHelperChecks tests/review_checks.cpp src/util.cpp src/db.cpp src/vision.cpp src/shop_price.cpp
+        src/capture.cpp src/advisor.cpp src/http_server.cpp src/hud_access.cpp src/ui_canvas.cpp
+        $<TARGET_OBJECTS:dh_cold>)
+    target_include_directories(DotaHelperChecks PRIVATE src third_party third_party/qrcodegen)
+    target_compile_definitions(DotaHelperChecks PRIVATE $<TARGET_PROPERTY:DotaHelper,COMPILE_DEFINITIONS>)
+    target_compile_options(DotaHelperChecks PRIVATE /utf-8 /EHsc /permissive-)
+    target_link_libraries(DotaHelperChecks PRIVATE $<TARGET_PROPERTY:DotaHelper,LINK_LIBRARIES>)
+endif()

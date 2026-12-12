@@ -1,0 +1,130 @@
+#include "shop_price.h"
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
+
+namespace dh {
+namespace {
+struct Pattern {
+    int digit, width, height;
+    uint64_t bits;
+};
+// Canonical 8 x 8 masks of the small red and gold numerals in shop labels.
+constexpr Pattern patterns[] = {
+    {9, 5, 7, 0x3838fcffffc3e33cULL},
+    {7, 5, 8, 0x1c183838e0e0ff3cULL},
+    {5, 5, 8, 0xf8e0f83c07043c38ULL},
+    {1, 3, 5, 0xf8f8f8fffffff8f8ULL},
+    {5, 4, 7, 0xf0f0ff0f0f033f3fULL},
+    {5, 4, 8, 0xffc0c0fc0f0fff3cULL},
+    {1, 3, 7, 0xf8f8f8f8f8f8fff8ULL},
+    {3, 4, 7, 0xfff03c3f3f30f03cULL},
+    {5, 4, 7, 0xf3c0f0ffff030fffULL},
+    {0, 6, 7, 0x7e67e7e7e766761eULL},
+    {4, 4, 6, 0xf0fcfcc3fcf0f0f0ULL},
+    {5, 3, 8, 0xffe000ff1f07ff1fULL},
+    {0, 5, 7, 0x03c3c3c3c3e7ff04ULL},
+    {1, 3, 8, 0xf8f8f8f8f8f8fff8ULL},
+    {0, 5, 8, 0x3cffe7c3c3e3ff3cULL},
+    {0, 6, 8, 0x7e7ee7e7e7e67e78ULL},
+    {0, 6, 8, 0x1e7f67e7e7677f1eULL},
+    {1, 3, 7, 0xe0e0e0e0e0e0ffffULL},
+    {4, 4, 6, 0xf0fcfcf033fcfcf0ULL},
+    {0, 6, 7, 0x160161e1e167771eULL},
+    {9, 6, 8, 0x1870f0fee6e7fe10ULL},
+    {5, 4, 9, 0x0ffff0f03f0f3f0cULL},
+    {0, 6, 7, 0x7e6767e7e7e7671eULL},
+    {6, 5, 7, 0x1c0707ffff3c1c38ULL},
+    {2, 4, 8, 0x03033c30f0f0ff0cULL},
+    {8, 5, 7, 0x3fe3e33c3c27e33cULL},
+    {5, 4, 8, 0xfcc0c0ff0f0fffffULL},
+    {9, 6, 8, 0x0810707867e77f1eULL},
+    {5, 4, 6, 0xc0fcfc3c0fffffffULL},
+};
+struct Span {
+    int first, last;
+};
+bool colored(const uint8_t* p, bool red) {
+    int b = p[0], g = p[1], r = p[2];
+    return r > 125 && r - b > 53 && (red ? (r - g > 45 && g < 155) : (g > 113 && g - b > 40 && r - g < 85));
+}
+const uint8_t* pixel(const RgbaImage& img, int x, int y) { return img.bgra.data() + 4 * ((size_t)y * img.w + x); }
+std::vector<Span> spans(const RgbaImage& img, int x0, int y0, int x1, int y1, bool red) {
+    std::vector<Span> result;
+    for (int x = x0; x < x1; ++x) {
+        bool set = false;
+        for (int y = y0; y < y1 && !set; ++y)
+            set = colored(pixel(img, x, y), red);
+        if (!set) continue;
+        if (!result.empty() && result.back().last + 1 == x)
+            result.back().last = x;
+        else
+            result.push_back({x, x});
+    }
+    return result;
+}
+int digitAt(const RgbaImage& img, Span column, int top, int bottom, bool red) {
+    int first = bottom, last = top - 1;
+    for (int y = top; y < bottom; ++y)
+        for (int x = column.first; x <= column.last; ++x)
+            if (colored(pixel(img, x, y), red)) {
+                first = std::min(first, y);
+                last = std::max(last, y);
+            }
+    int w = column.last - column.first + 1, h = last - first + 1;
+    if (h < 5 || h > 13 || w > 9) return -1;
+    uint64_t bits = 0;
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x)
+            if (colored(pixel(img, column.first + (2 * x + 1) * w / 16, first + (2 * y + 1) * h / 16), red)) bits |= uint64_t{1} << (8 * y + x);
+    std::array<double, 10> scores{};
+    for (const auto& pat : patterns) {
+        double dice = 2.0 * std::popcount(bits & pat.bits) / (std::popcount(bits) + std::popcount(pat.bits));
+        double score = dice - 0.1 * std::abs((double)w / h - (double)pat.width / pat.height);
+        scores[pat.digit] = std::max(scores[pat.digit], score);
+    }
+    auto best = std::max_element(scores.begin(), scores.end());
+    int digit = (int)(best - scores.begin());
+    double score = *best;
+    *best = 0;
+    return score >= 0.89 && score - *std::max_element(scores.begin(), scores.end()) >= 0.045 ? digit : -1;
+}
+}
+int ReadShopPrice(const RgbaImage& img, int x0, int y0, int width, int height) {
+    if (img.empty() || x0 < 0 || y0 < 0 || x0 + width > img.w || y0 + height > img.h) return -1;
+    const auto golden = spans(img, x0, y0, x0 + width, y0 + height, false);
+    for (auto coin = golden.rbegin(); coin != golden.rend(); ++coin) {
+        int cw = coin->last - coin->first + 1;
+        if (cw < 10 || cw > 20) continue;
+        int top = y0 + height, bottom = y0 - 1;
+        for (int x = coin->first; x <= coin->last; ++x)
+            for (int y = y0; y < y0 + height; ++y)
+                if (colored(pixel(img, x, y), false)) {
+                    top = std::min(top, y);
+                    bottom = std::max(bottom, y);
+                }
+        if (bottom - top < 3 || bottom - top > 13) continue;
+        top = std::max(y0, top - 2);
+        bottom = std::min(y0 + height, bottom + 3);
+        for (bool red : {false, true}) {
+            auto cols = spans(img, std::max(x0, coin->first - 47), top, coin->first, bottom, red);
+            int right = coin->first, amount = 0, factor = 1, mostSignificant = -1;
+            for (auto col = cols.rbegin(); col != cols.rend(); ++col) {
+                if (right - col->last > 8) break;
+                int digit = digitAt(img, *col, top, bottom, red);
+                if (digit < 0 || factor > 10000) {
+                    mostSignificant = -1;
+                    break;
+                }
+                amount += digit * factor;
+                factor *= 10;
+                right = col->first;
+                mostSignificant = digit;
+            }
+            if (factor >= 100 && mostSignificant > 0) return amount;
+        }
+    }
+    return -1;
+}
+}

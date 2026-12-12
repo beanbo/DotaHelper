@@ -642,46 +642,37 @@ def build_splashy_stats_atlas(dota_path: str = DEFAULT_DOTA_PATH, out_path: Path
     if not font_path.exists():
         return False
     target = out_path or (DATA_DIR / "splashy_stats.bin")
-    lines = [
-        # Bank 0: Russian [0..11]
-        # [0..2] Plunge Line 1 (str, agi, int)
-        "Получить +30 к силе,",
-        "Получить +30 к ловкости,",
-        "Получить +30 к интеллекту,",
-        # [3..5] Plunge Line 2 (str, agi, int)
-        "но потерять 30 силы",
-        "но потерять 30 ловкости",
-        "но потерять 30 интеллекта",
-        # [6..8] Splash Line 1 (str, agi, int)
-        "Получить +10 к силе,",
-        "Получить +10 к ловкости,",
-        "Получить +10 к интеллекту,",
-        # [9..11] Splash Line 2 (str, agi, int)
-        "но потерять 10 силы",
-        "но потерять 10 ловкости",
-        "но потерять 10 интеллекта",
-        # Bank 1: English [12..23]
-        # [12..14] Plunge Line 1 (str, agi, int)
-        "Gain 30 Strength",
-        "Gain 30 Agility",
-        "Gain 30 Intelligence",
-        # [15..17] Plunge Line 2 (str, agi, int)
-        "and lose 20 Strength",
-        "and lose 20 Agility",
-        "and lose 20 Intelligence",
-        # [18..20] Splash Line 1 (str, agi, int)
-        "Gain 10 Strength",
-        "Gain 10 Agility",
-        "Gain 10 Intelligence",
-        # [21..23] Splash Line 2 (str, agi, int)
-        "and lose 5 Strength",
-        "and lose 5 Agility",
-        "and lose 5 Intelligence",
-    ]
+    from .extract_db import _load_loc_tokens
+    fonts = Path(os.environ.get("WINDIR","C:/Windows")) / "Fonts"
+    languages = [("russian",font_path),("english",font_path),("schinese",fonts/"msyh.ttc"),("tchinese",fonts/"msjh.ttc")]
+    names = [f"resource/localization/dark_carnival_game_mode_{lang}.txt" for lang, _ in languages]
+    game = Path(dota_path) / "game"
+    packed = read_vpk_files(str(game/"dota/pak01_dir.vpk"), names)
+    lines = []
+    for (lang, face), name in zip(languages, names):
+        addon = game/"dota_addons/dark_carnival/resource"/f"addon_{lang}.txt"
+        tokens = _load_loc_tokens([packed.get(name,b""), addon.read_bytes() if addon.exists() else b""])
+        for event in ("plunge", "splash"):
+            gains, losses = [], []
+            stats = ("str","agi","int")
+            for idx, stat in enumerate(stats):
+                other = stats[(idx+1)%3]
+                def parts(first, second):
+                    key = f"npc_dota_dark_carnival_funhouse_event_npc_splashy_{event}_{first}_{second}_description"
+                    text = tokens[key]
+                    if lang=="english":
+                        gain, loss = text.split(" and ",1); return gain, "and "+loss
+                    if lang=="russian":
+                        gain, loss = text.split(", ",1); return gain+",",loss
+                    if lang=="schinese":
+                        return text.split("，",1)
+                    gain, loss=text.split("並失去",1); return gain.strip(),"並失去"+loss
+                gains.append(parts(stat,other)[0]); losses.append(parts(other,stat)[1])
+            lines.extend((text,face) for text in gains + losses)
     W, H = 156, 16
-    font = ImageFont.truetype(str(font_path), 23)
     buf = bytearray()
-    for text in lines:
+    for text, face in lines:
+        font = ImageFont.truetype(str(face), 23)
         im = Image.new("L", (W * 2, H * 2), 0)
         dr = ImageDraw.Draw(im)
         bb = dr.textbbox((0, 0), text, font=font)
@@ -705,10 +696,16 @@ def extract_all_icons(
     icons_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Extract hero, item, antique, and souvenir icons locally to icons_dir and update db JSON."""
+    if icons_dir is None and db_path == DB_PATH:
+        from .prepare_bundle import prepare
+        bundle = prepare(dota_path, export=True)
+        counts = {category: len(list((bundle / "icons" / category).glob("*.png")))
+                  for category in ("heroes", "items", "souvenirs", "abilities", "events")}
+        return {"counts": counts, "missing_count": 0, "missing_sample": [], "decode_errors": []}
     dota_root = Path(dota_path)
     vpk_path = dota_root / "game" / "dota" / "pak01_dir.vpk"
     if not vpk_path.exists() or not db_path.exists():
-        return {"extracted": 0, "missing": []}
+        raise FileNotFoundError(f"Required source missing: {vpk_path} or {db_path}")
 
     out_icons = icons_dir or (USER_DATA_DIR / "icons")
     db = json.loads(db_path.read_text(encoding="utf-8"))
@@ -748,6 +745,8 @@ def extract_all_icons(
     for iid in db.get("items", {}):
         hint = tex_hints.get(iid, "") or FALLBACK_TEX_HINTS.get(iid, "")
         vp = _resolve_icon_vpk_path(iid, "item", hint, vpk_idx, by_basename)
+        if not vp and iid.startswith("item_recipe_"):
+            vp = vpk_idx.get("panorama/images/items/recipe_png.vtex_c")
         if not vp and iid in FALLBACK_TEX_HINTS:
             vp = _resolve_icon_vpk_path(iid, "item", FALLBACK_TEX_HINTS[iid], vpk_idx, by_basename)
         if vp:
@@ -770,6 +769,7 @@ def extract_all_icons(
     for vp, targets in jobs_by_vpk.items():
         raw = raw_map.get(vp)
         if not raw:
+            missing.append(vp)
             continue
         try:
             im = decode_vtex_c(raw)
@@ -785,7 +785,7 @@ def extract_all_icons(
                 db[cat][eid]["cdn_image"] = web_url
             counts[cat] += 1
 
-    db_path.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
+    db_path.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
     ev_count = extract_event_icons(dota_path, icons_dir=out_icons)
     counts["events"] = ev_count
     return {
@@ -797,5 +797,5 @@ def extract_all_icons(
 
 
 if __name__ == "__main__":
-    res = extract_all_icons()
-    print(json.dumps(res, ensure_ascii=False, indent=2))
+    from .prepare_bundle import main
+    main()

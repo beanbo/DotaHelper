@@ -82,9 +82,13 @@ UiCanvas::~UiCanvas() {
 }
 
 bool UiCanvas::Init() {
-    if (fac_) return true;
+    if (interop_) return true;
     if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), (IUnknown**)&fac_))) return false;
-    if (FAILED(fac_->GetGdiInterop(&interop_))) return false;
+    if (FAILED(fac_->GetGdiInterop(&interop_))) {
+        fac_->Release();
+        fac_ = nullptr;
+        return false;
+    }
     fac_->CreateRenderingParams(&params_);
     return true;
 }
@@ -97,24 +101,29 @@ void UiCanvas::SetLang(Lang lang) {
 }
 
 void UiCanvas::Resize(int widthPx, int heightPx, float dpiScale) {
-    if (!fac_ && !Init()) return;
-    w_ = std::max(1, widthPx);
-    h_ = std::max(1, heightPx);
-    scale_ = std::max(0.5f, dpiScale);
+    if (widthPx <= 0 || heightPx <= 0 || widthPx > 16384 || heightPx > 16384 || (uint64_t)widthPx * heightPx > 32u * 1024 * 1024) return;
+    if (!interop_ && !Init()) return;
+    const int width = std::max(1, widthPx), height = std::max(1, heightPx);
     if (brt_) {
-        brt_->Resize((UINT32)w_, (UINT32)h_);
-    } else {
-        interop_->CreateBitmapRenderTarget(nullptr, (UINT32)w_, (UINT32)h_, &brt_);
-    }
-    if (!brt_) return;
-    brt_->SetPixelsPerDip(scale_);
-    memDc_ = brt_->GetMemoryDC();
-
+        if (FAILED(brt_->Resize((UINT32)width, (UINT32)height))) return;
+    } else if (FAILED(interop_->CreateBitmapRenderTarget(nullptr, (UINT32)width, (UINT32)height, &brt_)))
+        return;
+    HDC dc = brt_->GetMemoryDC();
     DIBSECTION ds{};
-    GetObjectW(GetCurrentObject(memDc_, OBJ_BITMAP), sizeof(ds), &ds);
+    if (!dc || GetObjectW(GetCurrentObject(dc, OBJ_BITMAP), sizeof(ds), &ds) != sizeof(ds) ||
+        !ds.dsBm.bmBits || ds.dsBm.bmWidth < width || std::abs(ds.dsBm.bmHeight) < height || ds.dsBm.bmBitsPixel != 32) {
+        bits_ = row0_ = nullptr;
+        memDc_ = nullptr;
+        w_ = h_ = 0;
+        return;
+    }
+    w_ = width;
+    h_ = height;
+    scale_ = std::max(0.5f, dpiScale);
+    brt_->SetPixelsPerDip(scale_);
+    memDc_ = dc;
     bits_ = (uint32_t*)ds.dsBm.bmBits;
     ptrdiff_t pitch = ds.dsBm.bmWidthBytes / 4;
-
     // Probe orientation directly via GDI (FastMD proven trick — never trust biHeight sign on BRT!)
     uint32_t save = bits_[0];
     bits_[0] = 0;

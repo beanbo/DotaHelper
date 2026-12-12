@@ -13,6 +13,8 @@ struct UpdateInfo {
     std::string release_url;
     std::string download_url;
     std::string asset_name;
+    std::string digest;
+    int64_t asset_bytes = 0;
     double asset_size_mb = 0.0;
     std::string notes;
     std::string error;
@@ -21,7 +23,12 @@ struct UpdateInfo {
 };
 
 UpdateInfo CheckForUpdates(const std::string& repo = kGithubRepo, const std::string& curVer = kAppVersion, Lang lang = Lang::En);
-bool DownloadAndLaunchInstaller(const std::string& downloadUrl, const std::string& assetName, std::string& outErr, Lang lang = Lang::En);
+std::string VerifiedPublisherKey(const std::filesystem::path& file);
+bool ReleaseContentMatches(const UpdateInfo& update, const std::vector<uint8_t>& bytes);
+bool DownloadAndLaunchInstaller(const UpdateInfo& update, std::string& outErr, Lang lang = Lang::En);
+
+json BuildVisionRequest(const Settings& settings, const std::string& systemPrompt, const std::string& userText, const std::string& imageBase64);
+json BuildAiContext(const json& runState, const std::string& note);
 
 // Optional 🧠 AI Vision request via native WinHTTP (supports optional HTTP proxy, zero OpenSSL!)
 bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, int imgH,

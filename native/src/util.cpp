@@ -1,6 +1,9 @@
 #include "common.h"
 
 #include <bcrypt.h>
+#include <wincrypt.h>
+#include <charconv>
+#include <stdexcept>
 #include <objbase.h>
 #include <shlobj.h>
 #include <wincodec.h>
@@ -19,8 +22,6 @@ namespace dh {
 namespace {
 std::mutex g_logMu;
 std::filesystem::path g_logPath;
-double g_freq = 0.0;
-int64_t g_startTick = 0;
 
 struct ComInitGuard {
     bool ok = false;
@@ -36,12 +37,13 @@ struct ComInitGuard {
 bool HashBcrypt(LPCWSTR algId, const uint8_t* data, size_t len, std::vector<uint8_t>& digest) {
     BCRYPT_ALG_HANDLE alg = nullptr;
     BCRYPT_HASH_HANDLE hash = nullptr;
+    std::vector<uint8_t> obj;
     bool ok = false;
     if (BCryptOpenAlgorithmProvider(&alg, algId, nullptr, 0) == 0) {
         DWORD objLen = 0, cb = 0, hashLen = 0;
         if (BCryptGetProperty(alg, BCRYPT_OBJECT_LENGTH, (PUCHAR)&objLen, sizeof(objLen), &cb, 0) == 0 &&
             BCryptGetProperty(alg, BCRYPT_HASH_LENGTH, (PUCHAR)&hashLen, sizeof(hashLen), &cb, 0) == 0) {
-            std::vector<uint8_t> obj(objLen);
+            obj.resize(objLen);
             digest.resize(hashLen);
             if (BCryptCreateHash(alg, &hash, obj.data(), objLen, nullptr, 0, 0) == 0 &&
                 BCryptHashData(hash, (PUCHAR)data, (ULONG)len, 0) == 0 &&
@@ -98,16 +100,9 @@ std::string TruncateUtf8(const std::string& s, size_t maxBytes) {
 }
 
 double MonotonicSec() {
-    if (g_freq == 0.0) {
-        LARGE_INTEGER f{}, t{};
-        QueryPerformanceFrequency(&f);
-        QueryPerformanceCounter(&t);
-        g_freq = (double)f.QuadPart;
-        g_startTick = t.QuadPart;
-    }
-    LARGE_INTEGER now{};
-    QueryPerformanceCounter(&now);
-    return (double)(now.QuadPart - g_startTick) / g_freq;
+    using Clock = std::chrono::steady_clock;
+    static const auto start = Clock::now();
+    return std::chrono::duration<double>(Clock::now() - start).count();
 }
 
 std::string IsoUtcNow() {
@@ -120,14 +115,14 @@ std::string IsoUtcNow() {
 }
 
 std::string RandomHex(size_t bytes) {
-    static thread_local std::mt19937_64 rng((uint64_t)GetTickCount64() ^ (uint64_t)GetCurrentThreadId() ^ 0x9e3779b97f4a7c15ull);
-    static const char* kHex = "0123456789abcdef";
+    std::vector<uint8_t> random(bytes);
+    if (BCryptGenRandom(nullptr, random.data(), (ULONG)bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0)
+        throw std::runtime_error("Windows random generator unavailable");
+    static constexpr char hex[] = "0123456789abcdef";
     std::string out;
-    out.reserve(bytes * 2);
-    for (size_t i = 0; i < bytes; i++) {
-        uint8_t v = (uint8_t)(rng() & 0xff);
-        out.push_back(kHex[v >> 4]);
-        out.push_back(kHex[v & 0xf]);
+    for (uint8_t v : random) {
+        out += hex[v >> 4];
+        out += hex[v & 15];
     }
     return out;
 }
@@ -237,36 +232,28 @@ std::filesystem::path UserDataDir() {
 std::filesystem::path WebDir() { return BundleDir() / "web"; }
 std::filesystem::path AssetsDir() { return BundleDir() / "assets"; }
 
-std::filesystem::path DbPath() {
-    auto u = UserDataDir() / "dark_carnival_db.json";
-    if (std::filesystem::exists(u)) return u;
-    return BundleDir() / "data" / "dark_carnival_db.json";
+namespace {
+std::filesystem::path GameDataDir() {
+    static const std::filesystem::path selected = [] {
+        auto packaged = BundleDir() / "data";
+        auto bundles = BundleDir() / "build/game-bundles";
+        std::string id;
+        if (ReadFileString(bundles / "current.txt", id)) {
+            id = Trim(id);
+            if (id.size() == 64 && id.find_first_not_of("0123456789abcdef") == std::string::npos &&
+                std::filesystem::is_regular_file(bundles / id / "manifest.json")) return bundles / id;
+        }
+        return packaged;
+    }();
+    return selected;
 }
-
-std::filesystem::path MetaRulesPath() {
-    auto u = UserDataDir() / "meta_rules.json";
-    if (std::filesystem::exists(u)) return u;
-    return BundleDir() / "data" / "meta_rules.json";
 }
-
-std::filesystem::path GoldDigitsPath() {
-    auto b = BundleDir() / "data" / "gold_digits.bin";
-    if (std::filesystem::exists(b)) return b;
-    return UserDataDir() / "gold_digits.bin";
-}
-
-std::filesystem::path SplashyStatsPath() {
-    auto b = BundleDir() / "data" / "splashy_stats.bin";
-    if (std::filesystem::exists(b)) return b;
-    return UserDataDir() / "splashy_stats.bin";
-}
-
-std::filesystem::path IconsDir() {
-    auto u = UserDataDir() / "icons";
-    std::error_code ec;
-    if (std::filesystem::exists(u, ec) && !std::filesystem::is_empty(u, ec)) return u;
-    return BundleDir() / "data" / "icons";
-}
+// Rules, database and vision banks ship as one versioned bundle.
+std::filesystem::path DbPath() { return GameDataDir() / "dark_carnival_db.json"; }
+std::filesystem::path MetaRulesPath() { return GameDataDir() / "meta_rules.json"; }
+std::filesystem::path GoldDigitsPath() { return GameDataDir() / "gold_digits.bin"; }
+std::filesystem::path SplashyStatsPath() { return GameDataDir() / "splashy_stats.bin"; }
+std::filesystem::path IconsDir() { return GameDataDir() / "icons"; }
 
 std::filesystem::path ScansDir() { return UserDataDir() / "scans"; }
 std::filesystem::path SettingsPath() { return UserDataDir() / "settings.json"; }
@@ -295,13 +282,14 @@ bool WriteFileBytes(const std::filesystem::path& p, const void* data, size_t siz
     std::error_code ec;
     if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path(), ec);
     auto tmp = p;
-    tmp += L".tmp";
-    {
-        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        if (!f) return false;
-        if (size > 0 && !f.write((const char*)data, (std::streamsize)size)) return false;
-    }
-    return MoveFileExW(tmp.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+    tmp += L"." + Utf8ToWide(RandomHex(16)) + L".tmp";
+    std::ofstream file(tmp, std::ios::binary | std::ios::trunc);
+    if (!file) return false;
+    file.write(static_cast<const char*>(data), (std::streamsize)size);
+    file.close();
+    if (file && MoveFileExW(tmp.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    std::filesystem::remove(tmp, ec);
+    return false;
 }
 
 bool WriteFileString(const std::filesystem::path& p, const std::string& s) {
@@ -375,6 +363,40 @@ Lang DetectSystemLang() {
     return Lang::En;
 }
 
+namespace {
+std::string ProtectKey(const std::string& value) {
+    if (value.empty()) return {};
+    DATA_BLOB input{(DWORD)value.size(), (BYTE*)value.data()}, output{};
+    if (!CryptProtectData(&input, L"DotaHelper", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &output))
+        throw std::runtime_error("Windows could not protect the API key");
+    static constexpr char hex[] = "0123456789abcdef";
+    std::string result;
+    for (DWORD i = 0; i < output.cbData; ++i) {
+        result += hex[output.pbData[i] >> 4];
+        result += hex[output.pbData[i] & 15];
+    }
+    LocalFree(output.pbData);
+    return result;
+}
+std::string UnprotectKey(const std::string& encoded) {
+    if (encoded.empty()) return {};
+    if (encoded.size() % 2 || encoded.size() > 32768) throw std::runtime_error("Invalid protected credential");
+    std::vector<BYTE> bytes;
+    for (size_t i = 0; i < encoded.size(); i += 2) {
+        unsigned n = 0;
+        auto r = std::from_chars(encoded.data() + i, encoded.data() + i + 2, n, 16);
+        if (r.ec != std::errc{} || r.ptr != encoded.data() + i + 2) throw std::runtime_error("Invalid protected credential");
+        bytes.push_back((BYTE)n);
+    }
+    DATA_BLOB input{(DWORD)bytes.size(), bytes.data()}, output{};
+    if (!CryptUnprotectData(&input, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &output))
+        throw std::runtime_error("Windows could not open the saved credential");
+    std::string result((char*)output.pbData, output.cbData);
+    SecureZeroMemory(output.pbData, output.cbData);
+    LocalFree(output.pbData);
+    return result;
+}
+}
 Settings Settings::Load() {
     Settings s;
     s.dota_path = DetectDotaPath();
@@ -398,14 +420,25 @@ Settings Settings::Load() {
             if (k == "OPENAI_API_KEY" && !v.empty()) s.openai_api_key = v;
             else if (k == "OPENAI_MODEL" && !v.empty()) s.openai_model = v;
             else if (k == "OPENAI_PROXY" && !v.empty()) s.openai_proxy = v;
+            else if (k == "OPENAI_REASONING_EFFORT" && !v.empty())
+                s.reasoning_effort = v;
+            else if (k == "HOST" && !v.empty())
+                s.host = v;
+            else if (k == "DOTA_PATH" && !v.empty())
+                s.dota_path = v;
             else if (k == "HOTKEY" && !v.empty()) s.hotkey = v;
             else if (k == "LANGUAGE" && !v.empty()) s.language = LangCode(ParseLang(v));
-            else if (k == "PORT" && !v.empty()) { try { s.port = std::stoi(v); } catch (...) {} }
+            else if (k == "PORT" && !v.empty()) {
+                int port = 0;
+                auto r = std::from_chars(v.data(), v.data() + v.size(), port);
+                if (r.ec == std::errc{} && r.ptr == v.data() + v.size() && port >= 1024 && port <= 65535) s.port = port;
+            }
         }
     };
     tryEnv(BundleDir() / ".env");
     tryEnv(UserDataDir() / ".env");
 
+    bool migrate = false;
     std::string raw;
     if (ReadFileString(SettingsPath(), raw)) {
         try {
@@ -419,7 +452,20 @@ Settings Settings::Load() {
             auto gb = [&](const char* k, bool& dst) {
                 if (j.contains(k) && j[k].is_boolean()) dst = j[k].get<bool>();
             };
-            gs("openai_api_key", s.openai_api_key, false);
+            if (j.contains("openai_key_protected") && j["openai_key_protected"].is_string()) {
+                auto blob = j.at("openai_key_protected").get<std::string>();
+                try {
+                    s.openai_api_key = UnprotectKey(blob);
+                } catch (const std::exception& e) {
+                    s.openai_api_key.clear();
+                    s.unreadable_key_blob = blob;
+                    LogError(e.what());
+                }
+            } else {
+                gs("openai_api_key", s.openai_api_key, false);
+                migrate = j.contains("openai_api_key");
+            }
+            gs("host", s.host, false);
             gs("openai_model", s.openai_model, false);
             gs("reasoning_effort", s.reasoning_effort, false);
             gs("scan_engine", s.scan_engine, false);
@@ -440,12 +486,20 @@ Settings Settings::Load() {
     }
     s.live_interval_sec = std::clamp(s.live_interval_sec, 0.5, 5.0);
     s.language = LangCode(ParseLang(s.language));
+    if (s.port < 1024 || s.port > 65535) s.port = 8210;
+    if (migrate) {
+        try {
+            s.Save();
+        } catch (const std::exception& e) {
+            LogError(e.what());
+        }
+    }
     return s;
 }
 
 void Settings::Save() const {
     json j = {
-        {"openai_api_key", openai_api_key},
+        {"openai_key_protected", unreadable_key_blob.empty() ? ProtectKey(openai_api_key) : unreadable_key_blob},
         {"openai_model", openai_model},
         {"reasoning_effort", reasoning_effort},
         {"scan_engine", scan_engine},
@@ -463,26 +517,18 @@ void Settings::Save() const {
         {"start_minimized", start_minimized},
         {"auto_check_updates", auto_check_updates},
     };
-    WriteFileString(SettingsPath(), j.dump(2));
+    if (!WriteFileString(SettingsPath(), j.dump(2))) throw std::runtime_error("Could not save Windows settings");
 }
 
 json Settings::PublicJson() const {
-    std::string k = Trim(openai_api_key);
-    std::string masked;
-    if (!k.empty()) {
-        masked = k.size() > 12 ? (k.substr(0, 5) + "..." + k.substr(k.size() - 4)) : "***";
-    }
     return {
-        {"openai_api_key_set", !k.empty()},
-        {"openai_api_key_masked", masked},
+        {"openai_api_key_set", !openai_api_key.empty()},
         {"openai_model", openai_model},
         {"reasoning_effort", reasoning_effort},
         {"scan_engine", scan_engine},
-        {"openai_proxy", openai_proxy},
         {"host", host},
         {"port", port},
         {"hotkey", hotkey},
-        {"dota_path", dota_path},
         {"language", LangCode(ParseLang(language))},
         {"capture_mode", capture_mode},
         {"smart_crop", smart_crop},
@@ -503,7 +549,7 @@ static bool DecodeWicFrame(IWICImagingFactory* fac, IWICBitmapDecoder* dec, Rgba
         const GUID fmt = premul ? GUID_WICPixelFormat32bppPBGRA : GUID_WICPixelFormat32bppBGRA;
         if (SUCCEEDED(conv->Initialize(frame, fmt, WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom))) {
             UINT w = 0, h = 0;
-            if (SUCCEEDED(conv->GetSize(&w, &h)) && w > 0 && h > 0 && w <= 16384 && h <= 16384) {
+            if (SUCCEEDED(conv->GetSize(&w, &h)) && ValidImageSize(w, h)) {
                 out.w = (int)w;
                 out.h = (int)h;
                 out.bgra.resize((size_t)w * h * 4);

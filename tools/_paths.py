@@ -45,4 +45,17 @@ def detect_dota_path() -> str:
     return default
 
 
-DEFAULT_DOTA_PATH = os.getenv("DOTA_PATH", "").strip() or detect_dota_path()
+def configured_dota_path() -> str:
+    configured = os.getenv("DOTA_PATH", "").strip()
+    if configured:
+        return configured
+    env_file = ROOT_DIR / ".env"
+    if env_file.is_file():
+        for line in env_file.read_text(encoding="utf-8-sig").splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == "DOTA_PATH" and value.strip():
+                return value.strip().strip('"').strip("'")
+    return detect_dota_path()
+
+
+DEFAULT_DOTA_PATH = configured_dota_path()

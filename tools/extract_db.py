@@ -498,7 +498,15 @@ def _summarize_stats(
     return stats
 
 
-def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_PATH) -> dict[str, Any]:
+def steam_build_id(dota_root: Path) -> str:
+    manifest = dota_root.parent.parent / "appmanifest_570.acf"
+    match = re.search(r'"buildid"\s*"(\d+)"', manifest.read_text(encoding="utf-8-sig"))
+    if not match:
+        raise ValueError("Steam build ID missing from appmanifest_570.acf")
+    return match.group(1)
+
+
+def write_database(dota_path: str, output_path: Path) -> dict[str, Any]:
     """Read local Dota 2 Dark Carnival files and write structured data/dark_carnival_db.json."""
     dota_root = Path(dota_path)
     vpk_path = dota_root / "game" / "dota" / "pak01_dir.vpk"
@@ -775,12 +783,14 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
 
     # Build item records (excluding raw item_recipe_* and internal tools)
     items_out: dict[str, dict[str, Any]] = {}
+    scrolls = {part for recipe in canonical_recipes.values() for variant in recipe["variants"]
+               for part in variant if part.startswith("item_recipe_")}
     for item_id, entry in merged_items_kv.items():
-        if str(entry.get("ItemRecipe", "0")) == "1":
+        if str(entry.get("ItemRecipe", "0")) == "1" and item_id not in scrolls:
             continue
         if item_id.startswith("item_dark_carnival_"):
             continue
-        if item_id.startswith("item_recipe_"):
+        if item_id.startswith("item_recipe_") and item_id not in scrolls:
             continue
 
         values = _extract_ability_values(entry)
@@ -847,8 +857,7 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
         it = items_out[iid]
         rec = it.get("recipe")
         if rec and rec.get("variants"):
-            primary_variant = rec["variants"][0]
-            total = rec["recipe_cost"] + sum(compute_cost(c, depth + 1) for c in primary_variant)
+            total = rec["recipe_cost"] + min(sum(compute_cost(c, depth + 1) for c in variant) for variant in rec["variants"])
             if total > 0:
                 cost_cache[iid] = total
                 return total
@@ -872,10 +881,24 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
     # Filter out totally irrelevant vanilla Dota items that aren't in any pool, not an antique, and not used in any pool recipe
     relevant_items: set[str] = set()
     queue = [iid for iid, it in items_out.items() if it["heroes_pool"] or it["is_antique"]]
+    # Also include all standard purchasable Dota 2 shop items (for Limited-Time Offers & base components),
+    # but NEVER re-add cut/unreleased item_dc_* prototypes that aren't in any hero's live m_Antiques/m_Items tree!
+    for iid, entry in merged_items_kv.items():
+        if iid not in items_out or iid.startswith(("item_dc_", "item_recipe_")):
+            continue
+        if str(entry.get("ItemPurchasable", "1")) == "0":
+            continue
+        if str(entry.get("ItemIsNeutralActiveDrop", "0")) == "1" or str(entry.get("ItemIsNeutralPassiveDrop", "0")) == "1":
+            continue
+        if items_out[iid]["total_cost"] >= 100 and not iid.startswith(("item_river_", "item_tango", "item_flask", "item_clarity", "item_ward_", "item_dust", "item_smoke_", "item_tpscroll", "item_courier", "item_flying_courier", "item_famango", "item_lotus_", "item_cheese", "item_aegis", "item_roshans_", "item_royalties")):
+            queue.append(iid)
+
     while queue:
         cur = queue.pop()
-        if cur in relevant_items or cur not in items_out:
+        if cur in relevant_items:
             continue
+        if cur not in items_out:
+            raise ValueError(f"Missing recipe component {cur}")
         relevant_items.add(cur)
         rec = items_out[cur].get("recipe")
         if rec:
@@ -883,18 +906,6 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
                 for comp in var:
                     if comp not in relevant_items:
                         queue.append(comp)
-    # Also include all standard purchasable Dota 2 shop items (for Limited-Time Offers & base components),
-    # but NEVER re-add cut/unreleased item_dc_* prototypes that aren't in any hero's live m_Antiques/m_Items tree!
-    for iid, entry in merged_items_kv.items():
-        if iid not in items_out or iid.startswith("item_dc_"):
-            continue
-        if str(entry.get("ItemPurchasable", "1")) == "0":
-            continue
-        if str(entry.get("ItemIsNeutralActiveDrop", "0")) == "1" or str(entry.get("ItemIsNeutralPassiveDrop", "0")) == "1":
-            continue
-        if items_out[iid]["total_cost"] >= 100 and not iid.startswith(("item_river_", "item_tango", "item_flask", "item_clarity", "item_ward_", "item_dust", "item_smoke_", "item_tpscroll", "item_courier", "item_flying_courier", "item_famango", "item_lotus_", "item_cheese", "item_aegis", "item_roshans_", "item_royalties")):
-            relevant_items.add(iid)
-
     filtered_items = {iid: items_out[iid] for iid in sorted(relevant_items) if iid in items_out}
     for it in filtered_items.values():
         it["builds_into"] = [x for x in it["builds_into"] if x in filtered_items]
@@ -1177,10 +1188,10 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
                         }
                     )
         except Exception as exc:
-            print(f"[warn] Failed to extract blessings.vdata_c: {exc}")
+            raise ValueError("Invalid blessings.vdata_c") from exc
 
     # Apply cached Russian translations for entries Valve hasn't localized to Russian yet
-    tr_cache_path = output_path.parent / "ru_translations.json"
+    tr_cache_path = DB_PATH.parent / "ru_translations.json"
     if tr_cache_path.exists():
         try:
             tr_cache = json.loads(tr_cache_path.read_text(encoding="utf-8"))
@@ -1194,11 +1205,19 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
         except Exception:
             pass
 
+    splashy = {}
+    for event in ("plunge", "splash"):
+        key = f"npc_dota_dark_carnival_funhouse_event_npc_splashy_{event}_str_agi_description"
+        match = re.search(r"Gain (\d+) Strength and lose (\d+) Agility", en_tokens[key], re.I)
+        if not match:
+            raise ValueError(f"Unknown Splashy rule: {key}")
+        splashy[event] = {"gain": int(match[1]), "loss": int(match[2])}
     db = {
         "meta": {
             "schema_version": 1,
             "extracted_at": datetime.now(timezone.utc).isoformat(),
-            "dota_path": str(dota_root),
+            "steam_build_id": steam_build_id(dota_root),
+            "splashy": splashy,
             "counts": {
                 "heroes": len(heroes_out),
                 "items": len(filtered_items),
@@ -1216,19 +1235,22 @@ def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_
     }
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
+    output_path.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
 
-    # Extract local Valve PNG icons and rewrite cdn_image -> /icons/...
-    try:
-        from .extract_icons import extract_all_icons
-
-        extract_all_icons(dota_path=str(dota_root), db_path=output_path)
-        db = json.loads(output_path.read_text(encoding="utf-8"))
-    except Exception:
-        pass
     return db
 
 
+def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_PATH) -> dict[str, Any]:
+    """Publish a validated bundle and return its database to library callers."""
+    from .prepare_bundle import prepare, replace_bytes
+    bundle = prepare(dota_path, export=output_path == DB_PATH)
+    content = (bundle / "dark_carnival_db.json").read_bytes()
+    if output_path != DB_PATH:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        replace_bytes(output_path, content)
+    return json.loads(content)
+
+
 if __name__ == "__main__":
-    db = extract_database()
-    print("Extracted Dark Carnival DB:", json.dumps(db["meta"]["counts"], indent=2))
+    from .prepare_bundle import main
+    main()

@@ -5,6 +5,8 @@
 #include "ui_canvas.h"
 
 #include <functional>
+#include <future>
+#include <mutex>
 #include <unordered_map>
 
 namespace dh {
@@ -22,6 +24,8 @@ public:
 
     bool Create(HINSTANCE hInst, bool startMinimized, bool benchMode);
     int RunMessageLoop();
+    void FinishWorkers();
+
     HWND Handle() const { return hwnd_; }
 
     void ShowAndRaise();
@@ -38,6 +42,13 @@ private:
         std::function<void()> onClick;
     };
 
+    void RunWorker(std::function<void()> job);
+    void QueueUi(std::function<void()> action);
+    void DrainUi();
+    std::vector<std::future<void>> workers_;
+    std::mutex actionsMu_;
+    std::vector<std::function<void()>> actions_;
+    std::string registeredHotkey_, lastVisionError_;
     AppCore& core_;
     HINSTANCE hInst_ = nullptr;
     HWND hwnd_ = nullptr;

@@ -7,6 +7,7 @@
 namespace dh {
 
 struct SkillContext {
+    int difficulty = 1;
     std::vector<std::string> owned_souvenirs;
     std::vector<std::string> inventory;
     std::vector<std::string> target_build_ids;

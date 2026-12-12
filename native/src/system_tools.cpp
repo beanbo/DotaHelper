@@ -4,12 +4,14 @@
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 #include <netfw.h>
+#include <wrl/client.h>
 #include <oleauto.h>
 #include <psapi.h>
 #include <shellapi.h>
 
 #include <algorithm>
 #include <sstream>
+#include <mutex>
 
 #include "qrcodegen.hpp"
 
@@ -101,82 +103,150 @@ std::vector<LanAddress> DetectLanAddresses(int port, Lang lang) {
     return out;
 }
 
+namespace {
+std::wstring CurrentExe() {
+    wchar_t file[32768]{};
+    DWORD len = GetModuleFileNameW(nullptr, file, (DWORD)std::size(file));
+    return len && len < std::size(file) ? std::wstring(file, len) : std::wstring{};
+}
+struct BString {
+    BSTR value = nullptr;
+    BString() = default;
+    explicit BString(const std::wstring& text) : value(SysAllocString(text.c_str())) {}
+    ~BString() { SysFreeString(value); }
+    BString(const BString&) = delete;
+};
+}
+bool InstallPrivateFirewallRule(int port) {
+    if (port < 1024 || port > 65535) return false;
+    ComGuard com;
+    Microsoft::WRL::ComPtr<INetFwPolicy2> policy;
+    Microsoft::WRL::ComPtr<INetFwRules> rules;
+    Microsoft::WRL::ComPtr<INetFwRule> rule;
+    auto exe = CurrentExe();
+    if (exe.empty() || FAILED(CoCreateInstance(__uuidof(NetFwPolicy2), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&policy))) ||
+        FAILED(policy->get_Rules(&rules)) || FAILED(CoCreateInstance(__uuidof(NetFwRule), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&rule)))) return false;
+    return ConfigurePrivateFirewallRule(rule.Get(), port, exe) && SUCCEEDED(rules->Add(rule.Get()));
+}
+
+bool ConfigurePrivateFirewallRule(INetFwRule* rule, int port, const std::wstring& exe) {
+    BString name(Utf8ToWide(RuleName(port))), app(exe), ports(std::to_wstring(port)), subnet(L"LocalSubnet");
+    return SUCCEEDED(rule->put_Name(name.value)) && SUCCEEDED(rule->put_ApplicationName(app.value)) &&
+           SUCCEEDED(rule->put_Protocol(NET_FW_IP_PROTOCOL_TCP)) && SUCCEEDED(rule->put_LocalPorts(ports.value)) &&
+           SUCCEEDED(rule->put_RemoteAddresses(subnet.value)) && SUCCEEDED(rule->put_Profiles(NET_FW_PROFILE2_PRIVATE)) &&
+           SUCCEEDED(rule->put_Direction(NET_FW_RULE_DIR_IN)) && SUCCEEDED(rule->put_Action(NET_FW_ACTION_ALLOW)) &&
+           SUCCEEDED(rule->put_Enabled(VARIANT_TRUE));
+}
+PhoneRuleMatch ClassifyPhoneRule(INetFwRule* rule, int port, const std::wstring& exe) {
+    if (!rule) return PhoneRuleMatch::None;
+    VARIANT_BOOL en = VARIANT_FALSE;
+    NET_FW_RULE_DIRECTION dir = NET_FW_RULE_DIR_OUT;
+    NET_FW_ACTION act = NET_FW_ACTION_BLOCK;
+    long protocol = 0, profiles = 0;
+    BString ports, app, remote, local, remotePorts, service, types;
+    if (FAILED(rule->get_Enabled(&en)) || en != VARIANT_TRUE ||
+        FAILED(rule->get_Direction(&dir)) || dir != NET_FW_RULE_DIR_IN ||
+        FAILED(rule->get_Action(&act)) || act != NET_FW_ACTION_ALLOW ||
+        FAILED(rule->get_Protocol(&protocol)) || protocol != NET_FW_IP_PROTOCOL_TCP ||
+        FAILED(rule->get_LocalPorts(&ports.value)) || !ports.value || std::to_wstring(port) != ports.value ||
+        FAILED(rule->get_Profiles(&profiles)) || !(profiles & NET_FW_PROFILE2_PRIVATE))
+        return PhoneRuleMatch::None;
+    if (FAILED(rule->get_ApplicationName(&app.value)) || FAILED(rule->get_RemoteAddresses(&remote.value)) || !remote.value ||
+        FAILED(rule->get_LocalAddresses(&local.value)) || !local.value || wcscmp(local.value, L"*") != 0 ||
+        FAILED(rule->get_RemotePorts(&remotePorts.value)) || !remotePorts.value || wcscmp(remotePorts.value, L"*") != 0 ||
+        FAILED(rule->get_ServiceName(&service.value)) || SysStringLen(service.value) != 0 ||
+        FAILED(rule->get_InterfaceTypes(&types.value)) || !types.value || _wcsicmp(types.value, L"All") != 0)
+        return PhoneRuleMatch::None;
+    VARIANT interfaces{};
+    const HRESULT hr = rule->get_Interfaces(&interfaces);
+    const bool allInterfaces = interfaces.vt == VT_EMPTY || interfaces.vt == VT_NULL ||
+        ((interfaces.vt & (VT_ARRAY | VT_BYREF)) == VT_ARRAY && (!interfaces.parray || interfaces.parray->rgsabound[0].cElements == 0));
+    VariantClear(&interfaces);
+    if (FAILED(hr) || !allInterfaces) return PhoneRuleMatch::None;
+
+    if (profiles == NET_FW_PROFILE2_PRIVATE && app.value && _wcsicmp(app.value, exe.c_str()) == 0 &&
+        _wcsicmp(remote.value, L"LocalSubnet") == 0)
+        return PhoneRuleMatch::Scoped;
+    // Older DotaHelper releases created this port-only rule with netsh.
+    if (profiles == (NET_FW_PROFILE2_PRIVATE | NET_FW_PROFILE2_DOMAIN) && !SysStringLen(app.value) &&
+        wcscmp(remote.value, L"*") == 0)
+        return PhoneRuleMatch::Legacy;
+    return PhoneRuleMatch::None;
+}
+
+bool MatchesPrivateFirewallRule(INetFwRule* rule, int port, const std::wstring& exe) {
+    return ClassifyPhoneRule(rule, port, exe) == PhoneRuleMatch::Scoped;
+}
+
 PortStatus GetPortStatus(int port, Lang lang) {
     PortStatus ps;
     ps.port = port;
     ps.rule_name = RuleName(port);
-    std::wstring ruleW = Utf8ToWide(ps.rule_name);
-    std::string pStr = std::to_string(port);
+    const auto portText = std::to_string(port);
+    ps.status_text = std::string(Tr(lang, "Порт ", "Port ", "端口 ", "連接埠 ")) + portText +
+                     Tr(lang, ": доступ не подтверждён", ": access unconfirmed", "：尚未确认访问", "：尚未確認存取");
+    ps.detail_text = Tr(lang,
+                        "Проверь подключение с телефона или создай правило для частной сети.",
+                        "Check from your phone or create a rule for the private network.",
+                        "请从手机测试连接，或创建专用网络规则。", "請從手機測試連線，或建立私人網路規則。");
 
     ComGuard com;
-    INetFwPolicy2* policy = nullptr;
-    if (SUCCEEDED(CoCreateInstance(__uuidof(NetFwPolicy2), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&policy))) && policy) {
-        VARIANT_BOOL privEnabled = VARIANT_TRUE;
-        policy->get_FirewallEnabled(NET_FW_PROFILE2_PRIVATE, &privEnabled);
-        if (privEnabled == VARIANT_FALSE) {
-            ps.open = true;
-            ps.status_text = std::string(Tr(lang, "Порт ", "Port ", "端口 ", "連接埠 ")) + pStr +
-                             Tr(lang, " доступен", " is reachable", " 可用", " 可連線");
-            ps.detail_text = Tr(lang,
-                                "Брандмауэр Windows для частной сети отключён — телефон может подключаться.",
-                                "Windows Firewall for Private networks is off — your phone can connect.",
-                                "Windows 专用网络防火墙已关闭——手机可以直接连接。",
-                                "Windows 私人網路防火牆已關閉——手機可直接連線。");
-            policy->Release();
+    Microsoft::WRL::ComPtr<INetFwPolicy2> policy;
+    if (FAILED(CoCreateInstance(__uuidof(NetFwPolicy2), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&policy)))) return ps;
+    long profiles = 0;
+    if (FAILED(policy->get_CurrentProfileTypes(&profiles))) return ps;
+    ps.private_profile = (profiles & NET_FW_PROFILE2_PRIVATE) != 0;
+    if (!ps.private_profile) {
+        ps.needs_check = false;
+        ps.status_text = Tr(lang, "Частная сеть не активна", "No active private network", "专用网络未启用", "私人網路未啟用");
+        ps.detail_text = Tr(lang, "Правило для телефона действует в частной сети Windows.", "The phone rule applies to private Windows networks.",
+                            "手机规则适用于 Windows 专用网络。", "手機規則適用於 Windows 私人網路。");
+        return ps;
+    }
+    VARIANT_BOOL enabled = VARIANT_TRUE, blockAll = VARIANT_FALSE;
+    if (FAILED(policy->get_FirewallEnabled(NET_FW_PROFILE2_PRIVATE, &enabled))) return ps;
+    if (enabled == VARIANT_FALSE) {
+        ps.detail_text = Tr(lang, "Брандмауэр частной сети выключен.", "The private network firewall is off.",
+                            "专用网络防火墙已关闭。", "私人網路防火牆已關閉。");
+    } else {
+        if (FAILED(policy->get_BlockAllInboundTraffic(NET_FW_PROFILE2_PRIVATE, &blockAll))) return ps;
+        if (blockAll == VARIANT_TRUE) {
+            ps.needs_check = false;
+            ps.status_text = Tr(lang, "Windows блокирует входящие подключения", "Windows blocks inbound connections",
+                                "Windows 阻止入站连接", "Windows 封鎖輸入連線");
+            ps.detail_text = Tr(lang, "Частный профиль блокирует все входящие подключения, включая исключения.",
+                                "The private profile blocks all inbound connections, including exceptions.",
+                                "专用配置文件阻止所有入站连接，包括例外规则。", "私人設定檔封鎖所有輸入連線，包括例外規則。");
             return ps;
         }
-
-        INetFwRules* rules = nullptr;
-        if (SUCCEEDED(policy->get_Rules(&rules)) && rules) {
-            BSTR bName = SysAllocString(ruleW.c_str());
-            INetFwRule* rule = nullptr;
-            if (SUCCEEDED(rules->Item(bName, &rule)) && rule) {
-                VARIANT_BOOL en = VARIANT_FALSE;
-                NET_FW_RULE_DIRECTION dir = NET_FW_RULE_DIR_OUT;
-                NET_FW_ACTION act = NET_FW_ACTION_BLOCK;
-                rule->get_Enabled(&en);
-                rule->get_Direction(&dir);
-                rule->get_Action(&act);
-                if (en == VARIANT_TRUE && dir == NET_FW_RULE_DIR_IN && act == NET_FW_ACTION_ALLOW) {
-                    ps.open = true;
-                    ps.status_text = std::string(Tr(lang, "Порт ", "Port ", "端口 ", "連接埠 ")) + pStr +
-                                     Tr(lang, " открыт для телефона", " is open for phone", " 已对手机开放", " 已對手機開放");
-                    ps.detail_text = std::string(Tr(lang, "Правило «", "Rule \"", "规则「", "規則「")) + ps.rule_name +
-                                     Tr(lang, "» активно в Брандмауэре Windows.", "\" is active in Windows Firewall.", "」已在 Windows 防火墙中生效。", "」已在 Windows 防火牆中啟用。");
-                }
-                rule->Release();
-            }
-            SysFreeString(bName);
-            rules->Release();
-        }
-        policy->Release();
+        Microsoft::WRL::ComPtr<INetFwRules> rules;
+        Microsoft::WRL::ComPtr<INetFwRule> rule;
+        BString name(Utf8ToWide(ps.rule_name));
+        if (FAILED(policy->get_Rules(&rules)) || FAILED(rules->Item(name.value, &rule))) return ps;
+        ps.rule_match = ClassifyPhoneRule(rule.Get(), port, CurrentExe());
+        if (ps.rule_match == PhoneRuleMatch::None) return ps;
+        ps.detail_text = ps.rule_match == PhoneRuleMatch::Legacy
+            ? Tr(lang, "Действует правило предыдущей версии DotaHelper для частной и доменной сетей.",
+                 "The previous DotaHelper rule allows this port on private and domain networks.",
+                 "旧版 DotaHelper 规则允许专用和域网络访问此端口。", "舊版 DotaHelper 規則允許私人及網域網路存取此連接埠。")
+            : Tr(lang, "Правило DotaHelper разрешает подключения из домашней подсети.", "The DotaHelper rule allows connections from the local subnet.",
+                 "DotaHelper 规则允许本地子网连接。", "DotaHelper 規則允許本機子網路連線。");
     }
-
-    if (!ps.open) {
-        ps.status_text = std::string(Tr(lang, "Порт ", "Port ", "端口 ", "連接埠 ")) + pStr +
-                         Tr(lang, " закрыт Брандмауэром", " is blocked by Firewall", " 被防火墙拦截", " 遭防火牆封鎖");
-        ps.detail_text = Tr(lang,
-                            "Нажми «Открыть порт для телефона» — откроем доступ только в домашней сети.",
-                            "Click \"Open port for phone\" — allows access on your home network only.",
-                            "点击「为手机开放端口」——仅在家庭局域网内放行连接。",
-                            "點擊「為手機開放連接埠」——僅於家用區域網路內放行連線。");
-    }
+    ps.open = ps.firewall_allows = true;
+    ps.needs_check = false;
+    ps.status_text = std::string(Tr(lang, "Порт ", "Port ", "端口 ", "連接埠 ")) + portText +
+                     Tr(lang, " разрешён в частной сети", " allowed on private networks", " 已允许专用网络访问", " 已允許私人網路存取");
     return ps;
 }
 
 PortStatus OpenFirewallPortUac(int port, Lang lang) {
-    std::string rn = RuleName(port);
-    // Fast native netsh command (instant compared to PowerShell!)
-    std::wstring cmd =
-        L"/c netsh advfirewall firewall delete rule name=\"" + Utf8ToWide(rn) + L"\" >nul 2>&1 & "
-        L"netsh advfirewall firewall add rule name=\"" + Utf8ToWide(rn) +
-        L"\" dir=in action=allow protocol=TCP localport=" + std::to_wstring(port) + L" profile=private,domain";
-
+    std::wstring exe = CurrentExe();
+    std::wstring cmd = L"--install-private-rule " + std::to_wstring(port);
     SHELLEXECUTEINFOW sei{};
     sei.cbSize = sizeof(sei);
     sei.fMask = SEE_MASK_NOCLOSEPROCESS;
     sei.lpVerb = L"runas";
-    sei.lpFile = L"cmd.exe";
+    sei.lpFile = exe.c_str();
     sei.lpParameters = cmd.c_str();
     sei.nShow = SW_HIDE;
 
@@ -189,11 +259,17 @@ PortStatus OpenFirewallPortUac(int port, Lang lang) {
                       "管理員權限要求已取消。");
         return st;
     }
+    DWORD exitCode = 1;
     if (sei.hProcess) {
-        WaitForSingleObject(sei.hProcess, 15000);
+        if (WaitForSingleObject(sei.hProcess, 15000) == WAIT_OBJECT_0)
+            GetExitCodeProcess(sei.hProcess, &exitCode);
         CloseHandle(sei.hProcess);
     }
-    return GetPortStatus(port, lang);
+    auto st = GetPortStatus(port, lang);
+    if (exitCode != 0)
+        st.error = Tr(lang, "Не удалось применить правило Windows.", "Windows could not apply the rule.",
+                      "无法应用 Windows 规则。", "無法套用 Windows 規則。");
+    return st;
 }
 
 bool GetAutostart() {
@@ -222,6 +298,8 @@ bool SetAutostart(bool enabled) {
 }
 
 ResourceStats GetResourceStats() {
+    static std::mutex samples;
+    std::lock_guard lock(samples);
     static uint64_t prevWall = 0;
     static uint64_t prevProc = 0;
     static double lastCpu = 0.0;
@@ -308,22 +386,30 @@ bool ParseHotkey(const std::string& spec, UINT& outMods, UINT& outVk) {
         size_t plus = s.find('+', pos);
         std::string tok = ToLowerAscii(Trim(s.substr(pos, plus == std::string::npos ? std::string::npos : plus - pos)));
         pos = (plus == std::string::npos) ? (s.size() + 1) : (plus + 1);
-        if (tok.empty()) continue;
+        if (tok.empty()) return false;
         if (tok == "ctrl" || tok == "control") outMods |= MOD_CONTROL;
         else if (tok == "alt") outMods |= MOD_ALT;
         else if (tok == "shift") outMods |= MOD_SHIFT;
         else if (tok == "win") outMods |= MOD_WIN;
+        else if (outVk)
+            return false;
         else if (tok.size() >= 2 && tok[0] == 'f') {
             try {
-                int fn = std::stoi(tok.substr(1));
+                size_t used = 0;
+                int fn = std::stoi(tok.substr(1), &used);
+                if (used != tok.size() - 1 || fn < 1 || fn > 24) return false;
                 if (fn >= 1 && fn <= 24) outVk = (UINT)(VK_F1 + fn - 1);
-            } catch (...) {}
+            } catch (...) {
+                return false;
+            }
         } else if (tok.size() == 1 && ((tok[0] >= 'a' && tok[0] <= 'z') || (tok[0] >= '0' && tok[0] <= '9'))) {
             outVk = (UINT)toupper((unsigned char)tok[0]);
         } else if (tok == "insert") outVk = VK_INSERT;
         else if (tok == "home") outVk = VK_HOME;
         else if (tok == "end") outVk = VK_END;
         else if (tok == "pause") outVk = VK_PAUSE;
+        else
+            return false;
     }
     return outVk != 0;
 }

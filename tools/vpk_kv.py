@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import struct
+import zlib
 from typing import Any, Iterable
 
 
@@ -15,11 +16,14 @@ def read_vpk_files(vpk_dir_path: str, targets: Iterable[str]) -> dict[str, bytes
         return results
 
     with open(vpk_dir_path, "rb") as f:
-        sig, ver, _tree_size = struct.unpack("<III", f.read(12))
+        sig, ver, tree_size = struct.unpack("<III", f.read(12))
         if sig != 0x55AA1234:
             raise ValueError(f"Invalid VPK signature: {sig:#x}")
+        if ver not in (1, 2):
+            raise ValueError(f"Unsupported VPK version {ver}")
         if ver == 2:
             f.read(16)
+        inline_base = f.tell() + tree_size
 
         def read_cstr() -> str:
             buf = bytearray()
@@ -50,11 +54,17 @@ def read_vpk_files(vpk_dir_path: str, targets: Iterable[str]) -> dict[str, bytes
                         data = preload
                         if entry_len > 0:
                             if archive_idx == 0x7FFF:
-                                raise ValueError(f"Inline VPK archive not supported for {full}")
-                            arch_path = vpk_dir_path.replace("_dir.vpk", f"_{archive_idx:03d}.vpk")
-                            with open(arch_path, "rb") as af:
-                                af.seek(entry_off)
-                                data += af.read(entry_len)
+                                resume = f.tell()
+                                f.seek(inline_base + entry_off)
+                                data += f.read(entry_len)
+                                f.seek(resume)
+                            else:
+                                arch_path = vpk_dir_path.removesuffix("_dir.vpk") + f"_{archive_idx:03d}.vpk"
+                                with open(arch_path, "rb") as af:
+                                    af.seek(entry_off)
+                                    data += af.read(entry_len)
+                        if len(data) != preload_bytes + entry_len or zlib.crc32(data) != _crc:
+                            raise ValueError(f"Damaged VPK entry: {full}")
                         results[full] = data
                         if len(results) == len(target_set):
                             return results

@@ -42,6 +42,7 @@ constexpr UINT kCmdShow     = 2001;
 constexpr UINT kCmdOpenHud  = 2002;
 constexpr UINT kCmdPause    = 2003;
 constexpr UINT kCmdQuit     = 2004;
+constexpr UINT kCmdClearKey = 2006;
 
 uint32_t ParseHexColor(const std::string& hex, uint32_t fallback) {
     if (hex.size() == 7 && hex[0] == '#') {
@@ -145,6 +146,7 @@ DesktopAppWindow::DesktopAppWindow(AppCore& core) : core_(core) {
 }
 
 DesktopAppWindow::~DesktopAppWindow() {
+    FinishWorkers();
     RemoveTray();
     if (hwnd_) UnregisterHotKey(hwnd_, kHotkeyId);
     if (edFont_) DeleteObject(edFont_);
@@ -233,14 +235,13 @@ bool DesktopAppWindow::Create(HINSTANCE hInst, bool startMinimized, bool benchMo
     core_.on_quit_app = [this]() { if (hwnd_) PostMessageW(hwnd_, WM_APP_QUIT, 0, 0); };
 
     // Load brand PNG asynchronously (or right after first frame) so first frame never blocks on WIC!
-    std::thread([this]() {
+    RunWorker([this]() {
         RgbaImage ic;
         if (DecodeImageFile(AssetsDir() / "dota_helper.png", ic, true) ||
             DecodeImageFile(WebDir() / "icon-192.png", ic, true)) {
-            brandIcon_ = ResizeBgra(ic, 64, 64);
-            if (hwnd_) PostMessageW(hwnd_, WM_APP_REFRESH, 0, 0);
+            QueueUi([this, image = ResizeBgra(ic, 64, 64)]() mutable { brandIcon_ = std::move(image); });
         }
-    }).detach();
+    });
 
     SetupTray();
     CreateSettingsEdits();
@@ -249,6 +250,37 @@ bool DesktopAppWindow::Create(HINSTANCE hInst, bool startMinimized, bool benchMo
     return true;
 }
 
+void DesktopAppWindow::FinishWorkers() {
+    for (auto& f : workers_)
+        f.wait();
+    workers_.clear();
+}
+void DesktopAppWindow::RunWorker(std::function<void()> job) {
+    std::erase_if(workers_, [](auto& f) { return f.wait_for(std::chrono::seconds(0)) == std::future_status::ready; });
+    workers_.push_back(std::async(std::launch::async, [this, job = std::move(job)] {
+        try {
+            job();
+        } catch (const std::exception& e) {
+            QueueUi([this, error = std::string(e.what())] { portBusy_=updateBusy_=false; ShowToast(error); });
+        }
+    }));
+}
+void DesktopAppWindow::QueueUi(std::function<void()> action) {
+    {
+        std::lock_guard lock(actionsMu_);
+        actions_.push_back(std::move(action));
+    }
+    PostMessageW(hwnd_, WM_APP_REFRESH, 0, 0);
+}
+void DesktopAppWindow::DrainUi() {
+    std::vector<std::function<void()>> work;
+    {
+        std::lock_guard lock(actionsMu_);
+        work.swap(actions_);
+    }
+    for (const auto& action : work)
+        action();
+}
 void DesktopAppWindow::ShowAndRaise() {
     if (!hwnd_) return;
     ShowWindow(hwnd_, SW_SHOW);
@@ -259,16 +291,20 @@ void DesktopAppWindow::ShowAndRaise() {
 
 void DesktopAppWindow::QuitCleanly() {
     quitting_ = true;
+    FinishWorkers();
+    core_.Stop();
     if (hwnd_) DestroyWindow(hwnd_);
 }
 
 void DesktopAppWindow::RegisterGlobalHotkey() {
     if (!hwnd_) return;
+    auto spec = core_.GetSettings().hotkey;
+    if (registeredHotkey_ == spec) return;
     UnregisterHotKey(hwnd_, kHotkeyId);
+    registeredHotkey_ = spec;
     UINT mods = 0, vk = 0;
-    if (ParseHotkey(core_.GetSettings().hotkey, mods, vk)) {
-        RegisterHotKey(hwnd_, kHotkeyId, mods | MOD_NOREPEAT, vk);
-    }
+    bool ok = ParseHotkey(spec, mods, vk) && RegisterHotKey(hwnd_, kHotkeyId, mods | MOD_NOREPEAT, vk);
+    core_.SetHotkeyStatus(spec, ok);
 }
 
 void DesktopAppWindow::ShowToast(const std::string& msg, double durSec) {
@@ -339,6 +375,7 @@ void DesktopAppWindow::ShowTrayMenu() {
                                : Tr(lang, "Пауза автоскана", "Pause Auto-Scan", "暂停实时扫描", "暫停即時掃描"))
                     .c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, kCmdClearKey, Utf8ToWide(Tr(lang, "Удалить ключ OpenAI", "Remove OpenAI key", "删除 OpenAI 密钥", "刪除 OpenAI 金鑰")).c_str());
     AppendMenuW(m, MF_STRING, kCmdQuit, Utf8ToWide(Tr(lang, "Выход", "Exit", "退出", "結束")).c_str());
     SetMenuDefaultItem(m, kCmdShow, FALSE);
 
@@ -351,6 +388,8 @@ void DesktopAppWindow::ShowTrayMenu() {
     if (cmd == kCmdShow) ShowAndRaise();
     else if (cmd == kCmdOpenHud) OpenUrlBrowser("http://127.0.0.1:" + std::to_string(core_.GetSettings().port) + "/");
     else if (cmd == kCmdPause) core_.ToggleLivePause();
+    else if (cmd == kCmdClearKey)
+        core_.UpdateSettings({{"openai_api_key", "__CLEAR__"}});
     else if (cmd == kCmdQuit) QuitCleanly();
 }
 
@@ -435,23 +474,7 @@ void DesktopAppWindow::ToggleCogNode(const std::string& nodeId) {
     std::set<std::string> unl;
     for (const auto& x : cachedMetaTree_.value("unlocked_nodes", json::array())) unl.insert(x.get<std::string>());
 
-    std::string branchId = cachedMetaTree_["nodes"][nodeId].value("branch", "");
-    std::vector<std::string> bNodes;
-    for (const auto& br : cachedMetaTree_.value("branches", json::array())) {
-        if (br.value("id", "") == branchId) {
-            for (const auto& nid : br.value("node_ids", json::array())) bNodes.push_back(nid.get<std::string>());
-            break;
-        }
-    }
-    auto it = std::find(bNodes.begin(), bNodes.end(), nodeId);
-    if (it == bNodes.end()) return;
-    size_t idx = (size_t)(it - bNodes.begin());
-    if (unl.count(nodeId)) {
-        for (size_t i = idx; i < bNodes.size(); i++) unl.erase(bNodes[i]);
-    } else {
-        for (size_t i = 0; i <= idx; i++) unl.insert(bNodes[i]);
-    }
-    cachedMetaTree_ = core_.SetMetaUnlocked({unl.begin(), unl.end()});
+    cachedMetaTree_ = core_.ChangeMetaNode(nodeId, !unl.contains(nodeId));
     lastMetaRefresh_ = MonotonicSec();
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
@@ -785,11 +808,11 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     canvas_.DrawTextUtf8(Tr(lang, "🔄 Обновить сеть", "🔄 Refresh LAN", "🔄 刷新网络", "🔄 重新整理網路"),
                          b2X, bY + 5.0f, bW, 18.0f, 11.5f, kText, true, UiCanvas::Align::Center);
     AddHit(b2X, bY, b2X + bW, bY + 26.0f, "btn_net", [this]() {
-        std::thread([this]() {
+        RunWorker([this]() {
             core_.GetLanAddressesCached(true);
             core_.GetPortStatusCached(true);
             core_.NotifyUi();
-        }).detach();
+        });
         cachedQrUrl_.clear();
         Lang l = core_.GetLang();
         ShowToast(Tr(l, "Обновляем сеть и QR...", "Refreshing network & QR...", "正在刷新网络与二维码...", "正在重新整理網路與 QR Code..."));
@@ -803,8 +826,8 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
                              std::to_string(set.port) + Tr(lang, ")", ")", "）", "）"),
                          rx + 16.0f, y + 14.0f, colW - 32.0f, 22.0f, 14.5f, kText, true);
 
-    uint32_t pBg = ps.open ? kGreenDark : kRedDark;
-    uint32_t pCol = ps.open ? kGreen : kRed;
+    uint32_t pBg = ps.open ? kGreenDark : (ps.needs_check ? kGoldDark : kRedDark);
+    uint32_t pCol = ps.open ? kGreen : (ps.needs_check ? kGold : kRed);
     canvas_.FillRoundRect(rx + 16.0f, y + 46.0f, rx + colW - 16.0f, y + 132.0f, 10.0f, pBg);
     canvas_.StrokeRoundRect(rx + 16.0f, y + 46.0f, rx + colW - 16.0f, y + 132.0f, 10.0f, 1.2f, pCol);
     canvas_.FillCircle(rx + 32.0f, y + 66.0f, 5.0f, pCol);
@@ -820,28 +843,33 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     canvas_.FillRoundRect(rx + 16.0f, opY, rx + colW - 16.0f, opY + 38.0f, 9.0f, opBg);
     if (ps.open || portBusy_) canvas_.StrokeRoundRect(rx + 16.0f, opY, rx + colW - 16.0f, opY + 38.0f, 9.0f, 1.0f, kBorder);
     std::string pStr = std::to_string(set.port);
-    std::string opLbl = portBusy_
-                            ? std::string(Tr(lang, "⏳ Подтверди окно Windows (UAC)...", "⏳ Confirm Windows prompt (UAC)...", "⏳ 请确认 Windows 权限弹窗 (UAC)...", "⏳ 請確認 Windows 權限視窗 (UAC)..."))
-                            : (ps.open
-                                   ? (std::string(Tr(lang, "✅ Порт ", "✅ Port ", "✅ 端口 ", "✅ 連接埠 ")) + pStr +
-                                      Tr(lang, " открыт (пересоздать)", " open (recreate rule)", " 已开放（重新创建）", " 已開放（重新建立）"))
-                                   : (std::string(Tr(lang, "🛡️ Открыть порт ", "🛡️ Open Port ", "🛡️ 为手机开放端口 ", "🛡️ 為手機開放連接埠 ")) + pStr +
-                                      Tr(lang, " для телефона", " for Phone", "", "")));
+    std::string opLbl;
+    if (portBusy_)
+        opLbl = Tr(lang, "⏳ Подтверди окно Windows (UAC)...", "⏳ Confirm Windows prompt (UAC)...", "⏳ 请确认 Windows 权限弹窗 (UAC)...", "⏳ 請確認 Windows 權限視窗 (UAC)...");
+    else if (ps.open && ps.rule_match == PhoneRuleMatch::Legacy)
+        opLbl = Tr(lang, "Настроить правило для DotaHelper", "Configure DotaHelper rule", "配置 DotaHelper 规则", "設定 DotaHelper 規則");
+    else if (ps.open)
+        opLbl = std::string(Tr(lang, "✅ Порт ", "✅ Port ", "✅ 端口 ", "✅ 連接埠 ")) + pStr +
+                Tr(lang, " открыт (пересоздать)", " open (recreate rule)", " 已开放（重新创建）", " 已開放（重新建立）");
+    else
+        opLbl = std::string(Tr(lang, "🛡️ Открыть порт ", "🛡️ Open Port ", "🛡️ 为手机开放端口 ", "🛡️ 為手機開放連接埠 ")) + pStr +
+                Tr(lang, " для телефона", " for Phone", "", "");
     canvas_.DrawTextUtf8(opLbl, rx + 16.0f, opY + 10.0f, colW - 32.0f, 20.0f, 12.5f, opTxt, true, UiCanvas::Align::Center);
     if (!portBusy_) {
         AddHit(rx + 16.0f, opY, rx + colW - 16.0f, opY + 38.0f, "btn_port", [this]() {
             portBusy_ = true;
             InvalidateRect(hwnd_, nullptr, FALSE);
-            std::thread([this]() {
+            RunWorker([this]() {
                 auto res = core_.OpenPortUac();
-                portBusy_ = false;
-                Lang l = core_.GetLang();
-                toastMsg_ = res.open
-                                ? Tr(l, "✅ Порт открыт! Можно сканировать QR.", "✅ Port opened! Scan the QR code now.", "✅ 端口已开放！现在可以扫码连接。", "✅ 連接埠已開放！現在可掃描 QR Code。")
-                                : (res.error.empty() ? Tr(l, "Порт не открыт.", "Port could not be opened.", "端口未能开放。", "連接埠未能開放。") : res.error);
-                toastUntilSec_ = MonotonicSec() + 3.2;
-                PostMessageW(hwnd_, WM_APP_REFRESH, 0, 0);
-            }).detach();
+                QueueUi([this, res = std::move(res)] {
+                    portBusy_ = false;
+                    Lang l = core_.GetLang();
+                    toastMsg_ = !res.error.empty() ? res.error : res.open
+                                    ? Tr(l, "✅ Порт открыт! Можно сканировать QR.", "✅ Port opened! Scan the QR code now.", "✅ 端口已开放！现在可以扫码连接。", "✅ 連接埠已開放！現在可掃描 QR Code。")
+                                    : Tr(l, "Проверь доступ с телефона.", "Check access from your phone.", "请从手机测试连接。", "請從手機測試連線。");
+                    toastUntilSec_ = MonotonicSec() + 3.2;
+                });
+            });
         });
     }
 
@@ -851,19 +879,19 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     canvas_.DrawTextUtf8(Tr(lang, "🔍 Проверить состояние порта", "🔍 Check Port Status", "🔍 检测端口状态", "🔍 檢查連接埠狀態"),
                          rx + 16.0f, chkY + 7.0f, colW - 32.0f, 18.0f, 12.0f, kText2, true, UiCanvas::Align::Center);
     AddHit(rx + 16.0f, chkY, rx + colW - 16.0f, chkY + 30.0f, "btn_chkport", [this]() {
-        std::thread([this]() {
+        RunWorker([this]() {
             core_.GetPortStatusCached(true);
             core_.NotifyUi();
-        }).detach();
+        });
         Lang l = core_.GetLang();
         ShowToast(Tr(l, "Состояние порта проверено", "Port status checked", "端口状态已刷新", "連接埠狀態已重新整理"));
     });
 
     canvas_.DrawTextUtf8(Tr(lang,
-                            "Только домашняя сеть (Private/Domain) · Никаких VPN/Tailscale",
-                            "Home network only (Private/Domain) · No VPN / Tailscale",
-                            "仅限家庭局域网 (Private/Domain) · 无需 VPN / Tailscale",
-                            "僅限家用區域網路 (Private/Domain) · 無需 VPN / Tailscale"),
+                            "Только домашняя сеть (Private) · Никаких VPN/Tailscale",
+                            "Home network only (Private) · No VPN / Tailscale",
+                            "仅限家庭局域网 (Private) · 无需 VPN / Tailscale",
+                            "僅限家用區域網路 (Private) · 無需 VPN / Tailscale"),
                          rx + 16.0f, y + 234.0f, colW - 32.0f, 18.0f, 10.5f, kMuted, false, UiCanvas::Align::Center);
 
     y += row1H + 14.0f;
@@ -1445,11 +1473,10 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
         if (updateBusy_) return;
         updateBusy_ = true;
         InvalidateRect(hwnd_, nullptr, FALSE);
-        std::thread([this]() {
+        RunWorker([this]() {
             core_.CheckUpdatesNow();
-            updateBusy_ = false;
-            PostMessageW(hwnd_, WM_APP_REFRESH, 0, 0);
-        }).detach();
+            QueueUi([this] { updateBusy_ = false; });
+        });
     });
     bx += btnCheckW + 10.0f;
 
@@ -1466,17 +1493,18 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
                           Tr(l, " — приложение обновится и перезапустится...", " — app will update and relaunch...", " ——更新后将自动重启...", " ——更新後將自動重新啟動..."),
                       8.0);
             InvalidateRect(hwnd_, nullptr, FALSE);
-            std::thread([this, upd]() {
+            RunWorker([this, upd]() {
                 std::string err;
-                bool ok = core_.InstallUpdateNow(upd.download_url, upd.asset_name, err);
-                updateBusy_ = false;
-                if (!ok) {
-                    Lang l2 = core_.GetLang();
-                    toastMsg_ = std::string(Tr(l2, "Ошибка обновления: ", "Update error: ", "更新失败：", "更新失敗：")) + err;
-                    toastUntilSec_ = MonotonicSec() + 5.0;
-                }
-                PostMessageW(hwnd_, WM_APP_REFRESH, 0, 0);
-            }).detach();
+                bool ok = core_.InstallUpdateNow(err);
+                QueueUi([this, ok, err] {
+                    updateBusy_ = false;
+                    if (!ok) {
+                        Lang l2 = core_.GetLang();
+                        toastMsg_ = std::string(Tr(l2, "Ошибка обновления: ", "Update error: ", "更新失败：", "更新失敗：")) + err;
+                        toastUntilSec_ = MonotonicSec() + 5.0;
+                    }
+                });
+            });
         });
         bx += btnInstW + 10.0f;
     }
@@ -1487,7 +1515,7 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     canvas_.DrawTextUtf8(Tr(lang, "🌐 Открыть GitHub", "🌐 Open GitHub", "🌐 打开 GitHub", "🌐 開啟 GitHub"),
                          bx, by + 7.5f, btnGhW, 18.0f, 12.0f, kText2, true, UiCanvas::Align::Center);
     AddHit(bx, by, bx + btnGhW, by + 32.0f, "upd_gh", []() {
-        OpenUrlBrowser(std::string("https://github.com/") + kGithubRepo);
+        OpenUrlBrowser(std::string("https://github.com/") + kGithubRepo + "/releases/latest");
     });
 
     if (!cleanNotes.empty()) {
@@ -1609,6 +1637,7 @@ LRESULT CALLBACK DesktopAppWindow::WndProcStatic(HWND hwnd, UINT msg, WPARAM wp,
         return self ? self->WndProc(msg, wp, lp) : DefWindowProcW(hwnd, msg, wp, lp);
     } catch (const std::exception& e) {
         LogError(std::string("WndProc exception: ") + e.what());
+        if (msg == WM_LBUTTONUP || msg == WM_COMMAND || msg == WM_APP_TRAY) self->ShowToast(e.what(), 6);
         return DefWindowProcW(hwnd, msg, wp, lp);
     } catch (...) {
         return DefWindowProcW(hwnd, msg, wp, lp);
@@ -1717,11 +1746,16 @@ LRESULT DesktopAppWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
             if (wp == kHotkeyId) core_.TriggerHotkeyScan();
             return 0;
 
-        case WM_APP_REFRESH:
+        case WM_APP_REFRESH: {
+            DrainUi();
+            RegisterGlobalHotkey();
+            auto visionError = core_.VisionError();
+            if (!visionError.empty() && visionError != lastVisionError_) ShowToast("Vision: " + visionError, 10);
+            lastVisionError_ = visionError;
             lastMetaRefresh_ = 0.0;
             if (IsWindowVisible(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
             return 0;
-
+        }
         case WM_APP_SHOW:
             ShowAndRaise();
             return 0;

@@ -1,16 +1,23 @@
 #include "http_server.h"
 #include "advisor.h"
 #include "capture.h"
+#include "hud_access.h"
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
 #include <algorithm>
 #include <sstream>
+#include <charconv>
+#include <string_view>
 
 namespace dh {
 
 namespace {
+struct ScanFlag {
+    std::atomic<bool>& flag;
+    ~ScanFlag() { flag.store(false); }
+};
 
 std::string ContentTypeForExt(const std::string& ext) {
     std::string e = ToLowerAscii(ext);
@@ -38,12 +45,18 @@ bool SendAll(SOCKET s, const void* buf, size_t len) {
 }
 
 void SendHttpResponse(SOCKET s, int code, const char* statusText, const std::string& contentType,
-                      const void* body, size_t len, const std::string& extraHdrs = "") {
+                      const void* body, size_t len, const std::string& extraHdrs = "",
+                      std::string_view hudAuthority = {}) {
     std::ostringstream hdr;
     hdr << "HTTP/1.1 " << code << " " << statusText << "\r\n"
         << "Content-Type: " << contentType << "\r\n"
         << "Content-Length: " << len << "\r\n"
-        << "Access-Control-Allow-Origin: *\r\n"
+        << "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'";
+    // Older WebKit does not match an HTTP document's 'self' to its ws:// endpoint.
+    // Only the HUD document supplies the socket-validated Host, including its port.
+    if (!hudAuthority.empty()) hdr << " ws://" << hudAuthority << "/ws";
+    hdr << "; frame-ancestors 'none'; object-src 'none'\r\n"
+        << "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nCache-Control: no-store\r\n"
         << "Connection: close\r\n"
         << extraHdrs
         << "\r\n";
@@ -147,16 +160,32 @@ Settings AppCore::GetSettings() const {
     return settings_;
 }
 
+json AppCore::HotkeyStatus() const {
+    std::lock_guard lock(settingsMu_);
+    bool active = hotkeyActive_ && registeredHotkey_ == settings_.hotkey;
+    return {{"hotkey", settings_.hotkey}, {"active", active}, {"error", active ? "" : "Hotkey unavailable or not registered"}};
+}
+void AppCore::SetHotkeyStatus(const std::string& spec, bool active) {
+    {
+        std::lock_guard lock(settingsMu_);
+        registeredHotkey_ = spec;
+        hotkeyActive_ = active;
+    }
+    BroadcastWs("settings_updated", {{"settings", GetSettings().PublicJson()}, {"hotkey", HotkeyStatus()}});
+}
 void AppCore::UpdateSettings(const json& patch) {
     Settings s;
     bool langChanged = false;
     {
         std::lock_guard<std::mutex> lk(settingsMu_);
-        std::string prevLang = settings_.language;
+        Settings next = settings_;
+        std::string prevLang = next.language;
         if (patch.contains("openai_api_key") && patch["openai_api_key"].is_string()) {
             std::string k = patch["openai_api_key"].get<std::string>();
-            if (k == "__CLEAR__") settings_.openai_api_key.clear();
-            else if (!Trim(k).empty()) settings_.openai_api_key = Trim(k);
+            if (k == "__CLEAR__" || !Trim(k).empty()) {
+                next.unreadable_key_blob.clear();
+                next.openai_api_key = k == "__CLEAR__" ? "" : Trim(k);
+            }
         }
         auto ss = [&](const char* key, std::string& dst) {
             if (patch.contains(key) && patch[key].is_string()) dst = patch[key].get<std::string>();
@@ -164,32 +193,33 @@ void AppCore::UpdateSettings(const json& patch) {
         auto sb = [&](const char* key, bool& dst) {
             if (patch.contains(key) && patch[key].is_boolean()) dst = patch[key].get<bool>();
         };
-        ss("openai_model", settings_.openai_model);
-        ss("reasoning_effort", settings_.reasoning_effort);
-        ss("scan_engine", settings_.scan_engine);
-        ss("openai_proxy", settings_.openai_proxy);
-        ss("hotkey", settings_.hotkey);
-        ss("dota_path", settings_.dota_path);
-        ss("capture_mode", settings_.capture_mode);
+        ss("openai_model", next.openai_model);
+        ss("reasoning_effort", next.reasoning_effort);
+        ss("scan_engine", next.scan_engine);
+        ss("openai_proxy", next.openai_proxy);
+        ss("hotkey", next.hotkey);
+        ss("dota_path", next.dota_path);
+        ss("capture_mode", next.capture_mode);
         if (patch.contains("language") && patch["language"].is_string()) {
-            settings_.language = LangCode(ParseLang(patch["language"].get<std::string>()));
+            next.language = LangCode(ParseLang(patch["language"].get<std::string>()));
         }
-        sb("smart_crop", settings_.smart_crop);
-        sb("auto_sync_inventory", settings_.auto_sync_inventory);
-        sb("live_watch", settings_.live_watch);
-        sb("start_minimized", settings_.start_minimized);
-        sb("auto_check_updates", settings_.auto_check_updates);
+        sb("smart_crop", next.smart_crop);
+        sb("auto_sync_inventory", next.auto_sync_inventory);
+        sb("live_watch", next.live_watch);
+        sb("start_minimized", next.start_minimized);
+        sb("auto_check_updates", next.auto_check_updates);
         if (patch.contains("live_interval_sec") && patch["live_interval_sec"].is_number())
-            settings_.live_interval_sec = std::clamp(patch["live_interval_sec"].get<double>(), 0.5, 5.0);
-        settings_.language = LangCode(ParseLang(settings_.language));
-        langChanged = (settings_.language != prevLang);
+            next.live_interval_sec = std::clamp(patch["live_interval_sec"].get<double>(), 0.5, 5.0);
+        next.language = LangCode(ParseLang(next.language));
+        langChanged = (next.language != prevLang);
         if (has_port_override_) {
-            Settings toSave = settings_;
+            Settings toSave = next;
             toSave.port = persisted_port_;
             toSave.Save();
         } else {
-            settings_.Save();
+            next.Save();
         }
+        settings_ = std::move(next);
         s = settings_;
     }
     if (langChanged) {
@@ -202,7 +232,7 @@ void AppCore::UpdateSettings(const json& patch) {
         GetLanAddressesCached(true);
         GetPortStatusCached(true);
     }
-    BroadcastWs("settings_updated", {{"settings", s.PublicJson()}, {"hotkey", {{"hotkey", s.hotkey}, {"active", true}}}});
+    BroadcastWs("settings_updated", {{"settings", s.PublicJson()}, {"hotkey", HotkeyStatus()}});
     if (langChanged && db_ready_.load()) {
         BroadcastWs("meta_updated", GetMetaTreeJson());
         BroadcastWs("state_updated", StateEnvelope());
@@ -235,6 +265,26 @@ int AppCore::WsClientCount() const {
     return (int)ws_clients_.size();
 }
 
+namespace {
+json PortStatusJson(const PortStatus& ps) {
+    return {{"port", ps.port}, {"open", ps.open}, {"listening", ps.listening}, {"firewall_allows", ps.firewall_allows},
+            {"private_profile", ps.private_profile}, {"bind_error", ps.bind_error}, {"rule_name", ps.rule_name},
+            {"rule_kind", ps.rule_match == PhoneRuleMatch::Scoped ? "scoped" : (ps.rule_match == PhoneRuleMatch::Legacy ? "legacy" : "unconfirmed")},
+            {"needs_check", ps.needs_check}, {"status", ps.status_text}, {"detail", ps.detail_text},
+            {"status_ru", ps.status_text}, {"detail_ru", ps.detail_text}, {"error", ps.error.empty() ? json(nullptr) : json(ps.error)}};
+}
+
+void ApplyListenerStatus(PortStatus& status, const Settings& settings, bool listening, int error) {
+    status.listening = listening;
+    status.bind_error = error;
+    if (!listening || settings.host.starts_with("127.")) {
+        status.open = false;
+        status.needs_check = false;
+        status.status_text = Tr(settings.LangEnum(), "Телефон не может подключиться", "Phone listener unavailable", "手机无法连接", "手機無法連線");
+        status.detail_text = listening ? "Loopback binding" : "Windows listener error " + std::to_string(error);
+    }
+}
+}
 PortStatus AppCore::GetPortStatusCached(bool forceRefresh) {
     double now = MonotonicSec();
     auto set = GetSettings();
@@ -243,6 +293,7 @@ PortStatus AppCore::GetPortStatusCached(bool forceRefresh) {
         if (!forceRefresh && (now - port_cache_ts_) < 60.0) return port_cache_;
     }
     auto ps = GetPortStatus(set.port, set.LangEnum());
+    ApplyListenerStatus(ps, set, listening_, listenError_);
     {
         std::lock_guard<std::mutex> lk(cacheMu_);
         port_cache_ = ps;
@@ -254,6 +305,7 @@ PortStatus AppCore::GetPortStatusCached(bool forceRefresh) {
 PortStatus AppCore::OpenPortUac() {
     auto set = GetSettings();
     auto ps = OpenFirewallPortUac(set.port, set.LangEnum());
+    ApplyListenerStatus(ps, set, listening_, listenError_);
     {
         std::lock_guard<std::mutex> lk(cacheMu_);
         port_cache_ = ps;
@@ -294,14 +346,9 @@ UpdateInfo AppCore::CheckUpdatesNow() {
     return info;
 }
 
-bool AppCore::InstallUpdateNow(const std::string& downloadUrl, const std::string& assetName, std::string& err) {
-    if (!DownloadAndLaunchInstaller(downloadUrl, assetName, err, GetLang())) return false;
-    if (on_quit_app) {
-        std::thread([cb = on_quit_app]() {
-            Sleep(250);
-            cb();
-        }).detach();
-    }
+bool AppCore::InstallUpdateNow(std::string& err) {
+    if (!DownloadAndLaunchInstaller(GetUpdateInfo(), err, GetLang())) return false;
+    RequestQuit();
     return true;
 }
 
@@ -313,13 +360,22 @@ json AppCore::GetMetaTreeJson() const {
     return meta_store_.BuildMetaTreePayload(db_, GetLang(), liveHero);
 }
 
-json AppCore::SetMetaUnlocked(const std::vector<std::string>& ids) {
+json AppCore::SetMetaUnlocked(const std::vector<std::string>& ids, const std::set<std::string>* expected) {
     if (!db_ready_.load()) return GetMetaTreeJson();
-    meta_store_.SetUnlocked(ids, db_);
+    meta_store_.SetUnlocked(ids, db_, expected);
     std::string liveHero = run_store_.Snapshot().value("hero_id", "");
     auto payload = meta_store_.BuildMetaTreePayload(db_, GetLang(), liveHero);
     BroadcastWs("meta_updated", payload);
     if (!liveHero.empty()) BroadcastWs("state_updated", StateEnvelope());
+    NotifyUi();
+    return payload;
+}
+
+json AppCore::ChangeMetaNode(const std::string& id, bool enabled) {
+    meta_store_.ChangeNode(id, enabled, db_);
+    auto payload = GetMetaTreeJson();
+    BroadcastWs("meta_updated", payload);
+    BroadcastWs("state_updated", StateEnvelope());
     NotifyUi();
     return payload;
 }
@@ -351,41 +407,48 @@ void AppCore::Start(int portOverride) {
 }
 
 void AppCore::InitWorker() {
-    // 1. Start Winsock2 HTTP server first so /api/health & LAN QR respond within milliseconds!
+    try {
+        if (db_.Load()) db_ready_.store(true, std::memory_order_release);
+    } catch (const std::exception& e) {
+        LogError(e.what());
+    }
     WSADATA wsa{};
-    if (WSAStartup(MAKEWORD(2, 2), &wsa) == 0) {
+    winsockReady_ = WSAStartup(MAKEWORD(2, 2), &wsa) == 0;
+    if (winsockReady_) {
         SOCKET ls = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
         if (ls != INVALID_SOCKET) {
-            int yes = 1;
-            setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, (const char*)&yes, sizeof(yes));
+            BOOL exclusive = TRUE;
+            setsockopt(ls, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char*)&exclusive, sizeof(exclusive));
+            auto settings = GetSettings();
             sockaddr_in addr{};
             addr.sin_family = AF_INET;
-            addr.sin_addr.s_addr = INADDR_ANY;
-            addr.sin_port = htons((u_short)GetSettings().port);
-            if (bind(ls, (sockaddr*)&addr, sizeof(addr)) == 0 && listen(ls, SOMAXCONN) == 0) {
+            addr.sin_port = htons((u_short)settings.port);
+            if (inet_pton(AF_INET, settings.host.c_str(), &addr.sin_addr) == 1 &&
+                bind(ls, (sockaddr*)&addr, sizeof(addr)) == 0 && listen(ls, SOMAXCONN) == 0) {
                 listen_sock_ = (uintptr_t)ls;
-                accept_thread_ = std::thread(&AppCore::AcceptLoop, this);
-                LogInfo("Winsock2 HTTP/WS server listening on port " + std::to_string(GetSettings().port));
+                listening_.store(true);
+                accept_thread_ = std::thread(&AppCore::AcceptLoop, this, listen_sock_);
             } else {
+                listenError_.store(inet_pton(AF_INET, settings.host.c_str(), &addr.sin_addr) == 1 ? WSAGetLastError() : WSAEINVAL);
                 closesocket(ls);
-                LogError("Failed to bind port " + std::to_string(GetSettings().port));
+                LogError("Failed to bind listener: " + std::to_string(listenError_.load()));
             }
         }
     }
 
+    if (!listening_ && !on_quit_app) {
+        RequestQuit();
+        return;
+    }
     // 2. Load LAN addresses & Firewall status (pure Win32 COM/iphlpapi -> ~2ms!)
     GetLanAddressesCached(true);
     GetPortStatusCached(true);
     NotifyUi();
 
-    // 3. Load JSON game DB (~15ms) -> notify UI immediately so Strange Exchange 64-cog tree is clickable right away!
-    if (db_.Load()) {
-        db_ready_.store(true, std::memory_order_release);
-        NotifyUi();
-    }
-
     // 4. Load CV icon template banks (~180ms via WIC, filtered strictly to active DB items) -> then start live Dota 2 watcher!
     vision_.Reload(&db_);
+    BroadcastWs("state_updated", StateEnvelope());
+    NotifyUi();
     live_thread_ = std::thread(&AppCore::LiveWatchLoop, this);
 
     // 5. Optional background GitHub update check after a calm 3s delay
@@ -395,51 +458,101 @@ void AppCore::InitWorker() {
     }
 }
 
-void AppCore::Stop() {
-    if (!running_.exchange(false)) return;
-    if (listen_sock_ != (uintptr_t)INVALID_SOCKET) {
-        closesocket((SOCKET)listen_sock_);
-        listen_sock_ = (uintptr_t)INVALID_SOCKET;
-    }
+void AppCore::RequestQuit() {
     {
-        std::lock_guard<std::mutex> lk(wsMu_);
-        for (uintptr_t s : ws_clients_) closesocket((SOCKET)s);
-        ws_clients_.clear();
+        std::lock_guard lock(quitMu_);
+        quitRequested_ = true;
     }
-    if (init_thread_.joinable()) init_thread_.join();
-    if (accept_thread_.joinable()) accept_thread_.join();
-    if (live_thread_.joinable()) live_thread_.join();
-    WSACleanup();
+    quitChanged_.notify_all();
+    if (on_quit_app) on_quit_app();
 }
 
-void AppCore::AcceptLoop() {
-    while (running_.load()) {
-        SOCKET ls = (SOCKET)listen_sock_;
-        if (ls == INVALID_SOCKET) break;
-        sockaddr_in cli{};
-        int clen = sizeof(cli);
-        SOCKET cs = accept(ls, (sockaddr*)&cli, &clen);
-        if (cs == INVALID_SOCKET) {
-            if (!running_.load()) break;
+void AppCore::WaitForQuit() {
+    std::unique_lock lock(quitMu_);
+    quitChanged_.wait(lock, [this] { return quitRequested_; });
+}
+
+void AppCore::Stop() {
+    if (!running_.exchange(false)) return;
+    if (init_thread_.joinable()) init_thread_.join();
+    if (accept_thread_.joinable()) accept_thread_.join();
+    if (listening_.exchange(false)) closesocket((SOCKET)listen_sock_);
+    {
+        std::lock_guard lock(clientsMu_);
+        for (auto& job : clients_)
+            if (!job.done) shutdown((SOCKET)job.socket, SD_BOTH);
+    }
+    for (auto& job : clients_)
+        if (job.thread.joinable()) job.thread.join();
+    clients_.clear();
+    if (live_thread_.joinable()) live_thread_.join();
+    if (hotkeyWorker_.joinable()) hotkeyWorker_.join();
+    if (winsockReady_) WSACleanup();
+}
+
+void AppCore::AcceptLoop(uintptr_t listener) {
+    while (running_) {
+        fd_set readable;
+        FD_ZERO(&readable);
+        FD_SET((SOCKET)listener, &readable);
+        timeval timeout{0, 100000};
+        if (select(0, &readable, nullptr, nullptr, &timeout) <= 0) continue;
+        SOCKET client = accept((SOCKET)listener, nullptr, nullptr);
+        if (client == INVALID_SOCKET) {
+            if (!running_) break;
             Sleep(10);
             continue;
         }
-        DWORD tv = 15000;
-        setsockopt(cs, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof(tv));
-        setsockopt(cs, SOL_SOCKET, SO_SNDTIMEO, (const char*)&tv, sizeof(tv));
-        std::thread(&AppCore::HandleClientSocket, this, (uintptr_t)cs).detach();
+        std::lock_guard lock(clientsMu_);
+        clients_.remove_if([](ClientJob& job) {
+            if (!job.done) return false;
+            job.thread.join();
+            return true;
+        });
+        if (!running_ || clients_.size() >= 16) {
+            closesocket(client);
+            continue;
+        }
+        DWORD ioTimeout = 10000;
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, (const char*)&ioTimeout, sizeof(ioTimeout));
+        setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, (const char*)&ioTimeout, sizeof(ioTimeout));
+        auto& job = clients_.emplace_back();
+        job.socket = client;
+        try {
+            job.thread = std::thread([this, &job] {
+                try {
+                    HandleClientSocket(job.socket);
+                } catch (const std::exception& e) {
+                    LogError(e.what());
+                }
+                std::lock_guard lock(clientsMu_);
+                closesocket((SOCKET)job.socket);
+                job.done = true;
+            });
+        } catch (...) {
+            closesocket(client);
+            clients_.pop_back();
+        }
     }
+}
+
+void AppCore::WsPeer::Enqueue(std::string event, const std::string& payload, uint8_t opcode) {
+    std::lock_guard lock(mutex);
+    if (stopped) return;
+    if (event == "live_update" && !queue.empty() && queue.back().event == event) queue.pop_back();
+    if (queue.size() >= 12) {
+        stopped = true;
+        shutdown((SOCKET)socket, SD_BOTH);
+    } else
+        queue.push_back({std::move(event), payload, opcode});
+    changed.notify_one();
 }
 
 void AppCore::BroadcastWs(const std::string& event, const json& data) {
     std::string msg = json({{"event", event}, {"data", data}}).dump(-1, ' ', false, json::error_handler_t::replace);
-    std::lock_guard<std::mutex> lk(wsMu_);
-    std::vector<uintptr_t> alive;
-    for (uintptr_t raw : ws_clients_) {
-        if (SendWsFrame((SOCKET)raw, msg, 0x1)) alive.push_back(raw);
-        else closesocket((SOCKET)raw);
-    }
-    ws_clients_ = std::move(alive);
+    std::lock_guard lock(wsMu_);
+    for (auto& peer : ws_clients_)
+        peer->Enqueue(event, msg);
 }
 
 json AppCore::StateEnvelope() const {
@@ -522,6 +635,7 @@ json AppCore::StateEnvelope() const {
     json draftInfo = AnalyzeDraft(db_, heroId, allies, lang);
     SkillContext skCtx;
     skCtx.owned_souvenirs = ownedSouvs;
+    skCtx.difficulty = st.value("difficulty", 1);
     skCtx.inventory = inv;
     skCtx.target_build_ids = tbIds;
     skCtx.wishlist_items = wl;
@@ -550,20 +664,20 @@ json AppCore::StateEnvelope() const {
         {"owned_souvenirs_detailed", souvDet},
         {"draft_analysis", draftInfo},
         {"skill_advice", skillInfo},
-        {"live", {{"status", dstat}, {"enabled", set.live_watch}, {"paused", live_paused_.load()},
-                  {"interval_sec", set.live_interval_sec}, {"has_frame", hasFrame},
-                  {"has_unspent_points", exUnspent}}},
+        {"live", {{"status", dstat}, {"enabled", set.live_watch}, {"paused", live_paused_.load()}, {"resource_error", vision_.ResourceError()}, {"interval_sec", set.live_interval_sec}, {"has_frame", hasFrame}, {"has_unspent_points", exUnspent}}},
         {"scanning", scanning_.load()},
     };
 }
 
 std::string AppCore::ModalSignature(const LocalDetection& det) const {
     std::ostringstream ss;
-    ss << det.screen_type << "|" << det.shop_lto_id << "|";
+    ss << det.screen_type << "|" << det.shop_can_buy_life << ":" << det.shop_life_price << "|";
+    for (const auto& offer : det.limited_offers)
+        ss << offer.kind << ":" << offer.id << ":" << offer.price << "|";
     for (const auto& c : det.shop_columns) {
         ss << c.target_id << (c.is_pinned ? "P(" : "(");
         for (const auto& cp : c.components)
-            ss << cp.item_id << cp.owned_dimmed << cp.has_discount << cp.has_curse << cp.augment_tier << ",";
+            ss << cp.item_id << cp.owned_dimmed << cp.has_discount << cp.price_markup << cp.has_augment << cp.observed_price << cp.has_curse << cp.augment_tier << ",";
         ss << ")";
     }
     for (const auto& s : det.souvenir_cards) ss << s.kind << ":" << s.souvenir_id << ":" << s.has_curse << ";";
@@ -614,6 +728,8 @@ void AppCore::RunLiveTick() {
                 dota_status_ = "waiting_dota";
                 exchange_has_unspent_ = false;
                 pending_exchange_shrink_.clear();
+                pending_exchange_shrink_ticks_ = 0;
+                prev_live_souvs_.clear();
                 last_live_sig_.clear();
                 last_modal_sig_.clear();
                 ai_pinned_sig_.clear();
@@ -631,13 +747,16 @@ void AppCore::RunLiveTick() {
         return;
     }
 
+    ProcessLiveFrame(std::move(frame), set);
+}
+
+void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
     auto det = vision_.Analyze(frame, db_, true);
-    if (det.skipped_unchanged) return;  // Zero-CPU frame skip!
+    // Repeated observations still advance temporal confirmation.
 
     // Debounce owned souvenirs during active combat
     std::set<std::string> rawSouvs(det.owned_souvenir_ids.begin(), det.owned_souvenir_ids.end());
     std::string prevModalType;
-    std::string prevStatus;
     bool preserveAi = false;
     int tickNo = 0;
     std::string newStatus = !det.hero_id.empty()
@@ -690,7 +809,6 @@ void AppCore::RunLiveTick() {
 
     {
         std::lock_guard<std::mutex> lk(liveMu_);
-        prevStatus = dota_status_;
         last_live_img_ = std::move(frame);
         exchange_has_unspent_ = det.strange_exchange_detected ? det.strange_exchange_has_unspent : false;
         if (!det.strange_exchange_detected) {
@@ -723,16 +841,8 @@ void AppCore::RunLiveTick() {
     // Preserve active match run_state while user peeks at Strange Exchange ("ВЕРНУТЬСЯ В ИГРУ")!
     // Auto-reset stale previous-match souvenirs/build when entering a fresh match from menu/exchange!
     if (!det.strange_exchange_detected) {
-        int skSum = 0;
-        for (int lv : det.skill_levels) skSum += lv;
         auto st = run_store_.Snapshot();
-        bool enteringFreshMatch = (prevStatus == "in_menu" || prevStatus == "in_exchange" || prevStatus == "waiting_dota") &&
-                                  newStatus == "in_game" &&
-                                  (det.inventory_ids.size() <= 1 || skSum <= 3) &&
-                                  (st["inventory"].size() >= 3 || st["owned_souvenirs"].size() >= 2);
-        if (enteringFreshMatch) {
-            st = run_store_.ResetRun(false);
-        }
+        bool enteringFreshMatch = RunStateStore::NewMatch(st, det.hero_id, det.skill_levels, det.inventory_ids.size());
         auto res = BuildLocalAdvice(det, db_, st, "live" + std::to_string(tickNo), "dota2_live", 1280, 788, false, set.LangEnum(),
                                     meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
         run_store_.RecordScan(res, set.auto_sync_inventory, true, preserveAi, enteringFreshMatch);
@@ -749,6 +859,20 @@ void AppCore::RunLiveTick() {
     NotifyUi();
 }
 
+namespace {
+json AiState(const LocalDetection& det, json state, const MetaProgressStore& meta) {
+    if (RunStateStore::NewMatch(state, det.hero_id, det.skill_levels, det.inventory_ids.size())) {
+        auto fresh = RunStateStore::DefaultState();
+        fresh["difficulty"] = state.value("difficulty", 1);
+        state = std::move(fresh);
+    }
+    state["observed"] = {{"screen", det.screen_type}, {"hero", det.hero_id}, {"allies", det.ally_ids}, {"inventory", det.inventory_ids}, {"souvenirs", det.owned_souvenir_ids}, {"skills", det.skill_levels}, {"gold", det.gold >= 0 ? json(det.gold) : json(nullptr)}, {"lives", det.lives >= 0 ? json(det.lives) : json(nullptr)}, {"scepter", det.has_scepter}, {"shard", det.has_shard}};
+    state["meta_unlocked"] = meta.GetUnlocked();
+    state["meta_build_type"] = meta.GetSelectedBuildType();
+    return state;
+}
+}
+
 json AppCore::RunManualScan(const std::string& trigger, const std::string& userNote,
                             const std::vector<uint8_t>* uploadedBytes, const std::string& engineOverride, std::string& outErr) {
     auto set = GetSettings();
@@ -757,7 +881,12 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
     std::unique_lock<std::mutex> lk(scanMu_, std::try_to_lock);
     if (!lk.owns_lock()) { outErr = Tr(lang, "Скан уже выполняется, подожди пару секунд.", "A scan is already running, please wait.", "正在扫描中，请稍候。", "正在掃描中，請稍候。"); return nullptr; }
 
+    if (!vision_.Ready()) {
+        outErr = "Vision resources unavailable: " + vision_.ResourceError();
+        return nullptr;
+    }
     scanning_.store(true);
+    ScanFlag resetScanning{scanning_};
     std::string scanId = RandomHex(6);
     std::string eff = ToLowerAscii(Trim(engineOverride.empty() ? set.scan_engine : engineOverride));
     if (eff != "local" && eff != "ai" && eff != "hybrid") eff = "hybrid";
@@ -776,7 +905,7 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
             if (set.smart_crop) cap.img = CompactUltrawideDota(cap.img);
             cap.source = "uploaded_image";
         } else {
-            if (!CaptureScreen(set.capture_mode, set.smart_crop, cap)) {
+            if (!capture_(set.capture_mode, set.smart_crop, cap)) {
                 outErr = Tr(lang, "Не удалось снять скриншот экрана Windows.", "Failed to capture Windows screen.", "无法截取 Windows 屏幕画面。", "無法擷取 Windows 螢幕畫面。");
                 scanning_.store(false);
                 BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
@@ -786,6 +915,7 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
 
         std::vector<uint8_t> jpegBytes;
         bool saved = SaveScanJpeg(cap.img, scanId, jpegBytes);
+        if (!saved) throw std::runtime_error("Could not save screenshot");
         auto det = vision_.Analyze(cap.img, db_, false);
         json metaPayload = nullptr;
         if (det.strange_exchange_detected) {
@@ -797,7 +927,7 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
         json res;
         bool escalate = (eff == "ai") || (eff == "hybrid" && !Trim(set.openai_api_key).empty() && (det.needs_ai_fallback || !Trim(userNote).empty()));
         if (escalate) {
-            if (!AnalyzeScreenshotWithAi(jpegBytes, cap.img.w, cap.img.h, db_, st, set, scanId, userNote, res, outErr)) {
+            if (!analyzeAi_(jpegBytes, cap.img.w, cap.img.h, db_, AiState(det, st, meta_store_), set, scanId, userNote, res, outErr)) {
                 if (eff == "ai") {
                     scanning_.store(false);
                     BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
@@ -811,9 +941,11 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
                                    meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
         }
 
+        res["capture_source"] = cap.source;
         if (!det.strange_exchange_detected) {
             run_store_.RecordScan(res, set.auto_sync_inventory, false, false);
         }
+        scanning_.store(false);
         outEnv = StateEnvelope();
         outEnv["scan"] = res;
         if (!metaPayload.is_null()) outEnv["meta_tree"] = metaPayload;
@@ -835,73 +967,77 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
     if (!lk.owns_lock()) { outErr = Tr(lang, "ИИ уже думает, подожди пару секунд.", "AI is already analyzing, please wait.", "AI 正在分析中，请稍候。", "AI 正在分析中，請稍候。"); return nullptr; }
 
     scanning_.store(true);
+    ScanFlag resetScanning{scanning_};
     std::string scanId = RandomHex(6);
     BroadcastWs("scan_started", {{"scan_id", scanId}, {"trigger", "ask_ai"}, {"engine", "ai"}});
 
-    RgbaImage img;
-    if (!CaptureDotaFrame(img, set.smart_crop)) {
-        std::lock_guard<std::mutex> ll(liveMu_);
-        img = last_live_img_;
-    }
-    if (img.empty()) {
-        CaptureFrame cf;
-        if (CaptureScreen(set.capture_mode, set.smart_crop, cf)) img = std::move(cf.img);
-    }
-    if (img.empty()) {
-        outErr = Tr(lang, "Не удалось получить кадр Dota 2 для ИИ.", "Could not capture a Dota 2 frame for AI.", "无法获取供 AI 分析的 Dota 2 画面。", "無法取得供 AI 分析的 Dota 2 畫面。");
+    try {
+        CaptureFrame capture;
+        if (!capture_(set.capture_mode, set.smart_crop, capture)) {
+            outErr = Tr(lang, "Не удалось получить кадр Dota 2 для ИИ.", "Could not capture a Dota 2 frame for AI.", "无法获取供 AI 分析的 Dota 2 画面。", "無法取得供 AI 分析的 Dota 2 畫面。");
+            scanning_.store(false);
+            BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
+            return nullptr;
+        }
+
+        std::vector<uint8_t> jpegBytes;
+        auto& img = capture.img;
+        SaveScanJpeg(img, "", jpegBytes);
+        auto det = vision_.Analyze(img, db_, false);
+        if (det.strange_exchange_detected) {
+            SetMetaUnlocked(det.detected_unlocked_nodes);
+        }
+        auto st = run_store_.Snapshot();
+        auto preview = BuildLocalAdvice(det, db_, st, scanId, capture.source, img.w, img.h, false, lang,
+                                        meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
+        std::string ctxNote = userNote;
+        if (!ctxNote.empty()) ctxNote += "\n";
+        ctxNote += std::string(Tr(lang, "Текущий локальный алгоритм советует: ", "Current local heuristic recommends: ", "当前本地引擎建议：", "目前本地引擎建議：")) + preview.value("headline", "");
+
+        json res;
+        if (!analyzeAi_(jpegBytes, img.w, img.h, db_, AiState(det, st, meta_store_), set, scanId, ctxNote, res, outErr)) {
+            scanning_.store(false);
+            BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
+            return nullptr;
+        }
+
+        for (const auto& field : preview.items()) {
+            if (field.key().starts_with("detected_") || field.key() == "skill_point_ready" ||
+                field.key() == "target_build" || field.key() == "draft_analysis" || field.key() == "skill_advice") res[field.key()] = field.value();
+        }
+        res["capture_source"] = capture.source;
+        run_store_.RecordScan(res, set.auto_sync_inventory, false, false);
+        {
+            std::lock_guard lock(liveMu_);
+            ai_pinned_sig_ = ModalSignature(det);
+        }
         scanning_.store(false);
+        auto env = StateEnvelope();
+        env["scan"] = res;
+        BroadcastWs("scan_result", env);
+        NotifyUi();
+        return env;
+    } catch (const std::exception& e) {
+        scanning_.store(false);
+        outErr = e.what();
         BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
         return nullptr;
     }
-
-    std::vector<uint8_t> jpegBytes;
-    SaveScanJpeg(img, "", jpegBytes);
-    auto det = vision_.Analyze(img, db_, false);
-    if (det.strange_exchange_detected) {
-        SetMetaUnlocked(det.detected_unlocked_nodes);
-    }
-    auto st = run_store_.Snapshot();
-    auto preview = BuildLocalAdvice(det, db_, st, scanId, "dota2_live", img.w, img.h, false, lang,
-                                    meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
-    std::string ctxNote = userNote;
-    if (!ctxNote.empty()) ctxNote += "\n";
-    ctxNote += std::string(Tr(lang, "Текущий локальный алгоритм советует: ", "Current local heuristic recommends: ", "当前本地引擎建议：", "目前本地引擎建議：")) + preview.value("headline", "");
-
-    {
-        std::lock_guard<std::mutex> ll(liveMu_);
-        ai_pinned_sig_ = ModalSignature(det);
-    }
-
-    json res;
-    if (!AnalyzeScreenshotWithAi(jpegBytes, img.w, img.h, db_, st, set, scanId, ctxNote, res, outErr)) {
-        scanning_.store(false);
-        BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
-        return nullptr;
-    }
-
-    // Attach draft + skill + target build from local preview so phone HUD stays complete!
-    res["draft_analysis"] = preview["draft_analysis"];
-    res["skill_advice"] = preview["skill_advice"];
-    res["target_build"] = preview["target_build"];
-    res["detected_hero_id"] = preview["detected_hero_id"];
-    res["detected_inventory_ids"] = preview["detected_inventory_ids"];
-    res["detected_gold"] = preview["detected_gold"];
-    res["detected_lives"] = preview["detected_lives"];
-
-    run_store_.RecordScan(res, set.auto_sync_inventory, false, false);
-    auto env = StateEnvelope();
-    env["scan"] = res;
-    scanning_.store(false);
-    BroadcastWs("scan_result", env);
-    NotifyUi();
-    return env;
 }
 
 void AppCore::TriggerHotkeyScan() {
-    std::thread([this]() {
-        std::string err;
-        RunManualScan("hotkey", "", nullptr, "", err);
-    }).detach();
+    std::lock_guard lock(hotkeyWorkerMu_);
+    if (!running_ || hotkeyBusy_.exchange(true)) return;
+    if (hotkeyWorker_.joinable()) hotkeyWorker_.join();
+    hotkeyWorker_ = std::thread([this] {
+        try {
+            std::string error;
+            RunManualScan("hotkey", "", nullptr, "", error);
+        } catch (const std::exception& e) {
+            LogError(e.what());
+        }
+        hotkeyBusy_ = false;
+    });
 }
 
 // --- Winsock2 HTTP/1.1 & WebSocket Client Handler ---
@@ -911,20 +1047,28 @@ void AppCore::HandleClientSocket(uintptr_t rawSock) {
     std::string req;
     char buf[8192];
     size_t hdrEnd = std::string::npos;
-    while (req.size() < 262144) {
+    while (req.size() < 16384) {
         int n = recv(s, buf, sizeof(buf), 0);
-        if (n <= 0) { closesocket(s); return; }
+        if (n <= 0) {
+            return;
+        }
         req.append(buf, (size_t)n);
         hdrEnd = req.find("\r\n\r\n");
         if (hdrEnd != std::string::npos) break;
     }
-    if (hdrEnd == std::string::npos) { closesocket(s); return; }
+    if (hdrEnd == std::string::npos) {
+        return;
+    }
 
     size_t firstLineEnd = req.find("\r\n");
     std::string reqLine = req.substr(0, firstLineEnd);
     std::istringstream rl(reqLine);
     std::string method, target, ver;
     rl >> method >> target >> ver;
+    if (target.empty() || target.front() != '/' || ver != "HTTP/1.1") {
+        SendErrorJson(s, 400, "Invalid request line");
+        return;
+    }
 
     std::map<std::string, std::string> headers;
     size_t pos = firstLineEnd + 2;
@@ -935,25 +1079,59 @@ void AppCore::HandleClientSocket(uintptr_t rawSock) {
         if (col != std::string::npos && col < le) {
             std::string k = ToLowerAscii(Trim(req.substr(pos, col - pos)));
             std::string v = Trim(req.substr(col + 1, le - col - 1));
+            if (headers.contains(k)) {
+                SendErrorJson(s, 400, "Duplicate HTTP header");
+                return;
+            }
             headers[k] = v;
         }
         pos = le + 2;
     }
 
-    // Check WebSocket upgrade
-    if (headers.count("upgrade") && ToLowerAscii(headers["upgrade"]) == "websocket" && headers.count("sec-websocket-key")) {
+    sockaddr_in peer{}, bound{};
+    int len = sizeof(peer);
+    if (getpeername(s, (sockaddr*)&peer, &len) || getsockname(s, (sockaddr*)&bound, &len)) return;
+    bool local = (ntohl(peer.sin_addr.s_addr) >> 24) == 127;
+    char ip[INET_ADDRSTRLEN]{};
+    inet_ntop(AF_INET, &bound.sin_addr, ip, sizeof(ip));
+    std::string port = ":" + std::to_string(ntohs(bound.sin_port));
+    std::string host = ToLowerAscii(headers["host"]);
+    bool validHost = host == std::string(ip) + port || (local && host == "localhost" + port);
+    if (!validHost || (headers.contains("origin") && headers["origin"] != "http://" + host)) {
+        SendErrorJson(s, 403, "Untrusted origin");
+        return;
+    }
+    std::string route = target.substr(0, target.find('?'));
+    if (!local && (route.starts_with("/api/desktop/") || route.starts_with("/api/update/"))) {
+        SendErrorJson(s, 403, "Desktop control is local");
+        return;
+    }
+    if (headers.contains("upgrade")) {
+        if (method != "GET" || route != "/ws" || ToLowerAscii(headers["upgrade"]) != "websocket" ||
+            headers["sec-websocket-version"] != "13" || headers["sec-websocket-key"].size() != 24) {
+            SendErrorJson(s, 400, "Invalid WebSocket handshake");
+            return;
+        }
         HandleWebSocket(rawSock, headers["sec-websocket-key"]);
         return;
     }
-
     size_t contentLen = 0;
-    if (headers.count("content-length")) {
-        try { contentLen = (size_t)std::stoull(headers["content-length"]); } catch (...) {}
+    if (headers.contains("transfer-encoding")) {
+        SendErrorJson(s, 400, "Unsupported transfer encoding");
+        return;
+    }
+    if (headers.contains("content-length")) {
+        const auto& value = headers["content-length"];
+        auto result = std::from_chars(value.data(), value.data() + value.size(), contentLen);
+        if (result.ec != std::errc{} || result.ptr != value.data() + value.size()) {
+            SendErrorJson(s, 400, "Invalid length");
+            return;
+        }
     }
     std::string body = req.substr(hdrEnd + 4);
-    if (contentLen > 20u << 20) {
+    if (contentLen > (route == "/api/scan/upload" ? 12u << 20 : 64u << 10)) {
         SendErrorJson(s, 413, "Payload too large");
-        closesocket(s);
+
         return;
     }
     while (body.size() < contentLen) {
@@ -962,15 +1140,35 @@ void AppCore::HandleClientSocket(uintptr_t rawSock) {
         body.append(buf, (size_t)n);
     }
 
+    if (body.size() != contentLen) {
+        SendErrorJson(s, 400, "Incomplete body");
+        return;
+    }
+    if (method == "POST" && route != "/api/scan/upload") {
+        auto parsed = json::parse(body, nullptr, false);
+        if (!parsed.is_object() || !ToLowerAscii(headers["content-type"]).starts_with("application/json")) {
+            SendErrorJson(s, 400, "Expected JSON object");
+            return;
+        }
+    }
+    if (route.starts_with("/api/") && route != "/api/health" && route != "/api/desktop/quit" && route != "/api/desktop/status" && !db_ready_) {
+        SendErrorJson(s, 503, "Game database unavailable");
+        return;
+    }
     try {
-        HandleHttp(rawSock, method, target, headers, body);
+        HandleHttp(rawSock, method, target, headers, body, host);
+    } catch (const StateConflict& e) {
+        SendErrorJson(s, 409, e.what());
+    } catch (const std::invalid_argument& e) {
+        SendErrorJson(s, 400, e.what());
+    } catch (const json::exception&) {
+        SendErrorJson(s, 400, "Invalid field type or missing field");
     } catch (const std::exception& e) {
         LogError(std::string("HTTP handler exception: ") + e.what());
         SendErrorJson(s, 500, e.what());
     } catch (...) {
         SendErrorJson(s, 500, "Internal error");
     }
-    closesocket(s);
 }
 
 void AppCore::HandleWebSocket(uintptr_t rawSock, const std::string& wsKey) {
@@ -984,20 +1182,48 @@ void AppCore::HandleWebSocket(uintptr_t rawSock, const std::string& wsKey) {
         "Upgrade: websocket\r\n"
         "Connection: Upgrade\r\n"
         "Sec-WebSocket-Accept: " + acceptKey + "\r\n\r\n";
-    if (!SendAll(s, resp.data(), resp.size())) { closesocket(s); return; }
+    if (!SendAll(s, resp.data(), resp.size())) {
+        return;
+    }
 
     DWORD tv = 60000;
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof(tv));
 
+    auto peer = std::make_shared<WsPeer>();
+    peer->socket = rawSock;
     {
-        std::lock_guard<std::mutex> lk(wsMu_);
-        ws_clients_.push_back(rawSock);
+        std::lock_guard lock(wsMu_);
+        ws_clients_.push_back(peer);
     }
+    struct Unregister {
+        AppCore& core;
+        std::shared_ptr<WsPeer> peer;
+        ~Unregister() {
+            {
+                std::lock_guard lock(core.wsMu_);
+                std::erase(core.ws_clients_, peer);
+            }
+            core.NotifyUi();
+        }
+    } unregister{*this, peer};
+    peer->Enqueue("connected", json({{"event", "connected"}, {"data", StateEnvelope()}}).dump());
+    std::jthread writer([peer](std::stop_token stop) {
+        std::unique_lock lock(peer->mutex);
+        while (!stop.stop_requested() && !peer->stopped) {
+            peer->changed.wait(lock, stop, [&] { return peer->stopped || !peer->queue.empty(); });
+            if (peer->stopped || stop.stop_requested()) break;
+            if (peer->queue.empty()) continue;
+            auto msg = std::move(peer->queue.front());
+            peer->queue.pop_front();
+            lock.unlock();
+            if (!SendWsFrame((SOCKET)peer->socket, msg.payload, msg.opcode)) {
+                shutdown((SOCKET)peer->socket, SD_BOTH);
+                return;
+            }
+            lock.lock();
+        }
+    });
     NotifyUi();
-
-    // Send initial connected envelope immediately
-    std::string hello = json({{"event", "connected"}, {"data", StateEnvelope()}}).dump();
-    SendWsFrame(s, hello, 0x1);
 
     // Read incoming client frames (mostly ping JSON or WS ping/close)
     uint8_t hdr[2];
@@ -1017,7 +1243,7 @@ void AppCore::HandleWebSocket(uintptr_t rawSock, const std::string& wsKey) {
             plen = 0;
             for (int i = 0; i < 8; i++) plen = (plen << 8) | ext[i];
         }
-        if (plen > 65536) break;
+        if (!masked || (hdr[0] & 0x70) || plen > 65536 || ((op & 8) && plen > 125)) break;
         uint8_t maskKey[4]{};
         if (masked && recv(s, (char*)maskKey, 4, MSG_WAITALL) != 4) break;
         std::string payload((size_t)plen, '\0');
@@ -1025,22 +1251,22 @@ void AppCore::HandleWebSocket(uintptr_t rawSock, const std::string& wsKey) {
         if (masked) for (size_t i = 0; i < payload.size(); i++) payload[i] ^= (char)maskKey[i & 3];
 
         if (op == 0x8) break;  // Close
-        if (op == 0x9) { SendWsFrame(s, payload, 0xA); continue; }  // Pong
+        if (op == 0x9) {
+            peer->Enqueue("pong", payload, 0xA);
+            continue;
+        } // Pong
         if (op == 0x1 && payload.find("\"ping\"") != std::string::npos) {
-            SendWsFrame(s, "{\"event\":\"pong\",\"data\":{}}", 0x1);
+            peer->Enqueue("pong", "{\"event\":\"pong\",\"data\":{}}");
         }
     }
 
-    {
-        std::lock_guard<std::mutex> lk(wsMu_);
-        ws_clients_.erase(std::remove(ws_clients_.begin(), ws_clients_.end(), rawSock), ws_clients_.end());
-    }
-    closesocket(s);
-    NotifyUi();
+    writer.request_stop();
+    peer->changed.notify_one();
 }
 
 void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std::string& rawTarget,
-                         const std::map<std::string, std::string>& headers, const std::string& body) {
+                         const std::map<std::string, std::string>& headers, const std::string& body,
+                         const std::string& validatedAuthority) {
     SOCKET s = (SOCKET)rawSock;
     std::string path = rawTarget;
     std::string qs;
@@ -1057,25 +1283,23 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
         return;
     }
 
-    auto parseBodyJson = [&]() -> json {
-        if (Trim(body).empty()) return json::object();
-        try { return json::parse(body); } catch (...) { return json::object(); }
-    };
+    auto parseBodyJson = [&]() { return json::parse(body); };
 
     // --- API Routes ---
     if (method == "GET" && path == "/api/health") {
         auto set = GetSettings();
         SendJson(s, 200, {
-            {"ok", true},
-            {"version", kAppVersion},
-            {"engine", "native-cpp"},
-            {"db_ready", db_ready_.load()},
-            {"vision_ready", vision_.Ready()},
-            {"db_counts", db_ready_.load() ? db_.Meta().value("counts", json::object()) : json::object()},
-            {"hotkey", {{"hotkey", set.hotkey}, {"active", true}}},
-            {"ws_clients", WsClientCount()},
-            {"openai_ready", !Trim(set.openai_api_key).empty()},
-        });
+                             {"ok", true},
+                             {"version", kAppVersion},
+                             {"engine", "native-cpp"},
+                             {"db_ready", db_ready_.load()},
+                             {"vision_ready", vision_.Ready()},
+                             {"vision_error", vision_.ResourceError()},
+                             {"db_counts", db_ready_.load() ? db_.Meta().value("counts", json::object()) : json::object()},
+                             {"hotkey", HotkeyStatus()},
+                             {"ws_clients", WsClientCount()},
+                             {"openai_ready", !Trim(set.openai_api_key).empty()},
+                         });
         return;
     }
 
@@ -1113,7 +1337,7 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
         resp["meta"] = db_ready_.load() ? db_.Meta() : json::object();
         resp["heroes"] = heroesList;
         resp["settings"] = set.PublicJson();
-        resp["hotkey"] = {{"hotkey", set.hotkey}, {"active", true}};
+        resp["hotkey"] = HotkeyStatus();
         resp["addresses"] = addrs;
         SendJson(s, 200, resp);
         return;
@@ -1151,27 +1375,52 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
         return;
     }
 
-    if (method == "POST" && path == "/api/state") {
-        auto patch = parseBodyJson();
-        run_store_.Update(patch);
-        if (db_ready_.load() && !patch.contains("target_build") &&
-            (patch.contains("hero_id") || patch.contains("owned_souvenirs") ||
-             patch.contains("allies") || patch.contains("banned_items"))) {
-            auto st = run_store_.Snapshot();
-            if (!st.value("hero_id", "").empty()) {
-                st["target_build"] = json::array();
-                LocalDetection emptyDet;
-                emptyDet.screen_type = "unknown";
-                auto adv = BuildLocalAdvice(emptyDet, db_, st, "", "manual", 0, 0, false, GetLang(),
-                                            meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
-                if (adv.contains("target_build") && adv["target_build"].is_array() && !adv["target_build"].empty()) {
-                    run_store_.Update({{"target_build", adv["target_build"]}});
-                }
-            }
+    if (method == "POST" && (path == "/api/state" || path == "/api/state/apply-strategy" || path == "/api/state/member")) {
+        auto bodyJson = parseBodyJson();
+        bool member = path == "/api/state/member";
+        auto patch = member ? json::object() : bodyJson;
+        static const std::set<std::string> editable = {"hero_id", "allies", "difficulty", "strategy_id", "strategy_name", "strategy_summary", "strategy_notes", "strategy_priorities", "wishlist_items", "wishlist_souvenirs", "banned_items", "inventory", "owned_souvenirs", "skill_augment_boosts"};
+        auto validId = [&](const std::string& key, const std::string& id) {
+            if (key == "allies" || key == "hero_id") return db_.FindHero(id) != nullptr;
+            if (key == "skill_augment_boosts") return id == "Q" || id == "W" || id == "E" || id == "R";
+            if (key == "owned_souvenirs" || key == "wishlist_souvenirs") return db_.FindSouvenir(id) != nullptr;
+            return db_.FindItem(id) != nullptr;
+        };
+        for (const auto& x : patch.items()) {
+            if (!editable.contains(x.key())) throw std::invalid_argument("Unknown or read-only field");
+            if (x.key() == "hero_id" && (!x.value().is_string() || (!x.value().get<std::string>().empty() && !validId(x.key(), x.value()))))
+                throw std::invalid_argument("Invalid hero");
+            if (x.value().is_array() && x.key() != "strategy_priorities")
+                for (const auto& id : x.value())
+                    if (!id.is_string() || !validId(x.key(), id)) throw std::invalid_argument("Invalid catalogue ID");
         }
+        run_store_.Update(patch, [&](json& next) {
+            if (member) {
+                std::string field = bodyJson.at("field").get<std::string>(), id = bodyJson.at("id").get<std::string>();
+                bool enabled = bodyJson.at("enabled").get<bool>();
+                static const std::set<std::string> sets = {"allies", "wishlist_items", "wishlist_souvenirs", "banned_items", "skill_augment_boosts"};
+                if (!sets.contains(field) || !validId(field, id)) throw std::invalid_argument("Invalid membership");
+                auto& list = next.at(field);
+                auto it = std::find(list.begin(), list.end(), id);
+                if (enabled && it == list.end()) {
+                    if (field == "allies" && list.size() >= 3) list.erase(list.begin());
+                    list.push_back(id);
+                    if (field == "banned_items") {
+                        auto& wish = next["wishlist_items"];
+                        wish.erase(std::remove(wish.begin(), wish.end(), json(id)), wish.end());
+                    }
+                } else if (!enabled && it != list.end())
+                    list.erase(it);
+            }
+            next["target_build"] = json::array();
+            if (!next.value("hero_id", "").empty()) {
+                auto advice = BuildLocalAdvice(LocalDetection{}, db_, next, "", "manual", 0, 0, false, GetLang(), meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
+                next["target_build"] = advice.at("target_build");
+            }
+        });
         auto env = StateEnvelope();
         BroadcastWs("state_updated", env);
-        if (patch.contains("hero_id") && db_ready_.load() && meta_store_.GetSelectedHero().empty()) {
+        if (patch.contains("hero_id")) {
             BroadcastWs("meta_updated", GetMetaTreeJson());
             NotifyUi();
         }
@@ -1179,17 +1428,9 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
         return;
     }
 
-    if (method == "POST" && path == "/api/state/apply-strategy") {
-        run_store_.Update(parseBodyJson());
-        auto env = StateEnvelope();
-        BroadcastWs("state_updated", env);
-        SendJson(s, 200, env);
-        return;
-    }
-
     if (method == "POST" && path == "/api/state/reset") {
         auto j = parseBodyJson();
-        run_store_.ResetRun(j.value("keep_hero", false));
+        run_store_.ResetRun(j.at("keep_hero").get<bool>());
         auto env = StateEnvelope();
         BroadcastWs("state_updated", env);
         SendJson(s, 200, env);
@@ -1198,6 +1439,7 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
 
     if (method == "POST" && path == "/api/live/toggle") {
         auto j = parseBodyJson();
+        if (j.contains("paused") && !j["paused"].is_boolean()) throw std::invalid_argument("Invalid pause flag");
         if (j.contains("paused") && j["paused"].is_boolean()) live_paused_.store(j["paused"].get<bool>());
         else live_paused_.store(!live_paused_.load());
         auto env = StateEnvelope();
@@ -1247,14 +1489,34 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
         json addrs = json::array();
         for (const auto& a : GetLanAddressesCached(false))
             addrs.push_back({{"label", a.label}, {"ip", a.ip}, {"url", a.url}, {"kind", a.kind}});
-        SendJson(s, 200, {{"settings", set.PublicJson()}, {"hotkey", {{"hotkey", set.hotkey}, {"active", true}}}, {"addresses", addrs}});
+        SendJson(s, 200, {{"settings", set.PublicJson()}, {"hotkey", HotkeyStatus()}, {"addresses", addrs}});
         return;
     }
 
     if (method == "POST" && path == "/api/settings") {
-        UpdateSettings(parseBodyJson());
+        auto patch = parseBodyJson();
+        static const std::set<std::string> mobile = {"language", "live_watch", "live_interval_sec", "hotkey", "openai_model"};
+        for (auto it = patch.begin(); it != patch.end(); ++it)
+            if (!mobile.contains(it.key())) {
+                SendErrorJson(s, 403, "Setting is desktop-only");
+                return;
+            }
+        for (const auto& field : patch.items()) {
+            const auto& key = field.key();
+            if (key == "live_interval_sec") {
+                if (!field.value().is_number() || field.value() < 0.5 || field.value() > 5.0) throw std::invalid_argument("Invalid scan interval");
+            } else if (key == "live_watch") {
+                if (!field.value().is_boolean()) throw std::invalid_argument("Invalid live setting");
+            } else if (!field.value().is_string() || field.value().get_ref<const std::string&>().size() > 128)
+                throw std::invalid_argument("Invalid setting");
+        }
+        if (patch.contains("hotkey")) {
+            UINT mod = 0, vk = 0;
+            if (!ParseHotkey(patch["hotkey"], mod, vk)) throw std::invalid_argument("Invalid hotkey");
+        }
+        UpdateSettings(patch);
         auto set = GetSettings();
-        SendJson(s, 200, {{"settings", set.PublicJson()}, {"hotkey", {{"hotkey", set.hotkey}, {"active", true}}}});
+        SendJson(s, 200, {{"settings", set.PublicJson()}, {"hotkey", HotkeyStatus()}});
         return;
     }
 
@@ -1265,21 +1527,33 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
 
     if (method == "POST" && path == "/api/meta/progress") {
         auto j = parseBodyJson();
+        if (j.contains("node_id")) {
+            SendJson(s, 200, ChangeMetaNode(j.at("node_id").get<std::string>(), j.at("enabled").get<bool>()));
+            return;
+        }
+        if (j.value("reset", false)) {
+            SendJson(s, 200, SetMetaUnlocked({}));
+            return;
+        }
+        if (!j.contains("expected_unlocked") || !j["expected_unlocked"].is_array()) throw StateConflict("Refresh the tree or update individual nodes");
+        const auto expected = j["expected_unlocked"].get<std::set<std::string>>();
+        if (!j.contains("unlocked_nodes") || !j["unlocked_nodes"].is_array()) throw std::invalid_argument("Missing unlocked_nodes");
         std::vector<std::string> ids;
         if (j.contains("unlocked_nodes") && j["unlocked_nodes"].is_array())
-            for (const auto& x : j["unlocked_nodes"]) if (x.is_string()) ids.push_back(x.get<std::string>());
-        SendJson(s, 200, SetMetaUnlocked(ids));
+            for (const auto& x : j["unlocked_nodes"]) {
+                if (!x.is_string() || !db_.Blessings()["nodes"].contains(x.get<std::string>())) throw std::invalid_argument("Invalid node");
+                ids.push_back(x.get<std::string>());
+            }
+        SendJson(s, 200, SetMetaUnlocked(ids, &expected));
         return;
     }
 
     if (method == "POST" && path == "/api/meta/profile") {
         auto j = parseBodyJson();
-        std::string hid = j.contains("hero_id") && j["hero_id"].is_string()
-                              ? j["hero_id"].get<std::string>()
-                              : meta_store_.GetSelectedHero();
-        std::string btype = j.contains("build_type") && j["build_type"].is_string()
-                                ? j["build_type"].get<std::string>()
-                                : meta_store_.GetSelectedBuildType();
+        std::string hid = j.value("hero_id", meta_store_.GetSelectedHero());
+        std::string btype = j.value("build_type", meta_store_.GetSelectedBuildType());
+        static const std::set<std::string> validBuilds = {"auto", "hybrid", "magic", "physical", "tank", "support"};
+        if ((!hid.empty() && !db_.FindHero(hid)) || !validBuilds.contains(btype)) throw std::invalid_argument("Invalid hero or build profile");
         SendJson(s, 200, SetMetaProfile(hid, btype));
         return;
     }
@@ -1294,34 +1568,31 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
             addrs.push_back({{"label", a.label}, {"ip", a.ip}, {"url", a.url}, {"kind", a.kind}});
         auto ui = GetUpdateInfo();
         SendJson(s, 200, {
-            {"version", kAppVersion},
-            {"repo", kGithubRepo},
-            {"live", {{"status", GetDotaStatus()}, {"enabled", set.live_watch}, {"paused", live_paused_.load()}, {"interval_sec", set.live_interval_sec}}},
-            {"hero_name", GetHeroName()},
-            {"ws_clients", WsClientCount()},
-            {"port_status", {{"port", ps.port}, {"open", ps.open}, {"rule_name", ps.rule_name}, {"status", ps.status_text}, {"detail", ps.detail_text}, {"status_ru", ps.status_text}, {"detail_ru", ps.detail_text}}},
-            {"addresses", addrs},
-            {"autostart", GetAutostart()},
-            {"resources", {{"cpu_pct", res.cpu_pct}, {"ram_mb", res.ram_mb}, {"uptime_sec", res.uptime_sec}}},
-            {"settings", set.PublicJson()},
-            {"db_meta", db_ready_.load() ? db_.Meta() : json::object()},
-            {"update_info", ui.checked ? ui.ToJson() : json(nullptr)},
-        });
+                             {"version", kAppVersion},
+                             {"repo", kGithubRepo},
+                             {"live", {{"status", GetDotaStatus()}, {"enabled", set.live_watch}, {"paused", live_paused_.load()}, {"interval_sec", set.live_interval_sec}}},
+                             {"hero_name", GetHeroName()},
+                             {"ws_clients", WsClientCount()},
+                             {"port_status", PortStatusJson(ps)},
+                             {"addresses", addrs},
+                             {"autostart", GetAutostart()},
+                             {"resources", {{"cpu_pct", res.cpu_pct}, {"ram_mb", res.ram_mb}, {"uptime_sec", res.uptime_sec}}},
+                             {"settings", set.PublicJson()},
+                             {"db_meta", db_ready_.load() ? db_.Meta() : json::object()},
+                             {"update_info", ui.checked ? ui.ToJson() : json(nullptr)},
+                         });
         return;
     }
 
     if (method == "POST" && path == "/api/desktop/port/open") {
         auto ps = OpenPortUac();
-        SendJson(s, 200, {{"port", ps.port}, {"open", ps.open}, {"rule_name", ps.rule_name},
-                          {"status", ps.status_text}, {"detail", ps.detail_text},
-                          {"status_ru", ps.status_text}, {"detail_ru", ps.detail_text},
-                          {"error", ps.error.empty() ? json(nullptr) : json(ps.error)}});
+        SendJson(s, 200, PortStatusJson(ps));
         return;
     }
 
     if (method == "POST" && path == "/api/desktop/autostart") {
         auto j = parseBodyJson();
-        bool en = SetAutostart(j.value("enabled", false));
+        bool en = SetAutostart(j.at("enabled").get<bool>());
         NotifyUi();
         SendJson(s, 200, {{"enabled", en}});
         return;
@@ -1334,23 +1605,13 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
     }
 
     if (method == "POST" && path == "/api/desktop/quit") {
-        if (on_quit_app) on_quit_app();
+        RequestQuit();
         SendJson(s, 200, {{"ok", true}});
         return;
     }
 
     if (method == "GET" && path == "/api/update/check") {
         SendJson(s, 200, CheckUpdatesNow().ToJson());
-        return;
-    }
-
-    if (method == "POST" && path == "/api/update/install") {
-        auto j = parseBodyJson();
-        std::string err;
-        if (!InstallUpdateNow(j.value("download_url", ""), j.value("asset_name", "DotaHelperSetup.exe"), err))
-            SendErrorJson(s, 400, err);
-        else
-            SendJson(s, 200, {{"ok", true}});
         return;
     }
 
@@ -1361,47 +1622,26 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
         return;
     }
 
-    // --- Static Files: /icons/*, /scans/*, and Phone PWA web/* ---
-    if (method == "GET" && path.rfind("/icons/", 0) == 0) {
-        std::string rel = UrlDecode(path.substr(7));
-        if (rel.find("..") != std::string::npos) { SendErrorJson(s, 400, "Bad path"); return; }
-        std::vector<uint8_t> bytes;
-        auto p = IconsDir() / Utf8ToWide(rel);
-        if (!ReadFileBytes(p, bytes)) p = BundleDir() / "data" / "icons" / Utf8ToWide(rel);
-        if (!bytes.empty() || ReadFileBytes(p, bytes)) {
-            SendHttpResponse(s, 200, "OK", "image/png", bytes.data(), bytes.size(), "Cache-Control: public, max-age=86400\r\n");
-            return;
-        }
-        SendErrorJson(s, 404, "Icon not found");
-        return;
-    }
-
-    if (method == "GET" && path.rfind("/scans/", 0) == 0) {
-        std::string fn = UrlDecode(path.substr(7));
-        if (fn.find("..") != std::string::npos || fn.find('/') != std::string::npos || fn.find('\\') != std::string::npos) {
-            SendErrorJson(s, 400, "Bad path");
-            return;
-        }
-        std::vector<uint8_t> bytes;
-        if (ReadFileBytes(ScansDir() / Utf8ToWide(fn), bytes)) {
-            SendHttpResponse(s, 200, "OK", "image/jpeg", bytes.data(), bytes.size());
-            return;
-        }
-        SendErrorJson(s, 404, "Not found");
-        return;
-    }
-
     if (method == "GET") {
-        std::string rel = (path == "/" || path.empty()) ? "index.html" : UrlDecode(path.substr(1));
-        if (rel.find("..") != std::string::npos) { SendErrorJson(s, 400, "Bad path"); return; }
-        auto fp = WebDir() / Utf8ToWide(rel);
+        std::string rel = path == "/" ? "index.html" : UrlDecode(path.substr(1));
+        std::filesystem::path root;
+        if (PublicWebFile(rel))
+            root = WebDir();
+        else if (rel.starts_with("icons/") && rel.ends_with(".png")) {
+            rel.erase(0, 6);
+            root = IconsDir();
+        } else if (rel.starts_with("scans/") && rel.ends_with(".jpg")) {
+            rel.erase(0, 6);
+            root = ScansDir();
+        }
         std::vector<uint8_t> bytes;
-        if (ReadFileBytes(fp, bytes)) {
-            SendHttpResponse(s, 200, "OK", ContentTypeForExt(WideToUtf8(fp.extension().wstring())), bytes.data(), bytes.size());
+        if (!root.empty() && ReadPublishedFile(root, rel, bytes)) {
+            const auto authority = rel == "index.html" ? std::string_view(validatedAuthority) : std::string_view{};
+            SendHttpResponse(s, 200, "OK", ContentTypeForExt(std::filesystem::path(rel).extension().string()),
+                             bytes.data(), bytes.size(), "", authority);
             return;
         }
     }
-
     SendErrorJson(s, 404, "Not found");
 }
 

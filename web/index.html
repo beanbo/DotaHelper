@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0e14" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>DotaHelper · Midway of Madness</title>
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="stylesheet" href="/styles.css?v=2.3.4" />
+  <link rel="stylesheet" href="/styles.css?v=2.3.5" />
 </head>
 <body>
   <div class="app-shell">
@@ -23,8 +23,8 @@
       <div class="top-bar-right">
         <span class="stat-pill stat-lives hidden" id="headerLives">♥ 3</span>
         <span class="stat-pill stat-gold hidden" id="headerGold">0g</span>
-        <button type="button" class="icon-btn" id="btnWakeLock" data-i18n-title="tip_wakelock" title="Keep screen awake">☀️</button>
-        <button type="button" class="icon-btn" id="btnOpenSettings" data-i18n-title="tip_settings" title="Settings & QR">⚙️</button>
+        <button type="button" class="icon-btn" id="btnWakeLock" data-i18n-title="tip_wakelock" title="Keep screen awake"><span class="hud-icon" aria-hidden="true">☀️</span></button>
+        <button type="button" class="icon-btn" id="btnOpenSettings" data-i18n-title="tip_settings" title="Settings & QR"><span class="hud-icon" aria-hidden="true">⚙️</span></button>
       </div>
     </header>
 
@@ -37,7 +37,6 @@
       </div>
     </div>
 
-    <!-- Toast -->
     <div id="toast" class="toast hidden"></div>
 
     <!-- Main Scrollable Viewport -->
@@ -119,13 +118,13 @@
         </button>
       </nav>
       <button type="button" id="btnAskAi" class="btn-ai-fab" data-i18n-title="tip_ask_ai" title="Send current screen & full run context to AI for advice">
-        🧠
+        <span class="hud-icon" aria-hidden="true">🧠</span>
       </button>
     </footer>
   </div>
 
   <!-- Visual Recipe Tree Bottom Sheet -->
-  <div id="itemSheet" class="sheet-backdrop hidden" onclick="if(event.target===this) closeItemSheet()">
+  <div id="itemSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
     <div class="sheet-card">
       <div class="sheet-handle"></div>
       <div id="itemSheetBody"></div>
@@ -133,12 +132,12 @@
   </div>
 
   <!-- Settings & QR Drawer Bottom Sheet -->
-  <div id="settingsSheet" class="sheet-backdrop hidden" onclick="if(event.target===this) closeSettingsSheet()">
+  <div id="settingsSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
     <div class="sheet-card">
       <div class="sheet-handle"></div>
       <div class="row-between" style="margin-bottom:12px">
         <h3 class="sheet-title" style="margin:0" data-i18n="settings_title">Settings</h3>
-        <button type="button" class="icon-btn" onclick="closeSettingsSheet()">✕</button>
+        <button type="button" class="icon-btn" data-action="closeSettingsSheet">✕</button>
       </div>
 
       <form id="settingsForm" class="settings-form">
@@ -186,13 +185,8 @@
         </div>
 
         <div class="field-group">
-          <label class="label-bright"><span data-i18n="set_api_key">OpenAI API Key</span> (<span id="keyStatusLabel">not set</span>)</label>
-          <input type="password" id="setApiKey" class="text-input" data-i18n-placeholder="api_key_ph" placeholder="sk-... (empty = keep current)" autocomplete="off" />
-        </div>
-
-        <div class="field-group">
-          <label class="label-bright" data-i18n="set_proxy">OpenAI Proxy (optional)</label>
-          <input type="text" id="setProxy" class="text-input" data-i18n-placeholder="proxy_ph" placeholder="Empty = direct" />
+          <span id="keyStatusLabel"></span>
+          <p id="wakeAvailability" class="helper-tiny"></p>
         </div>
 
         <button type="submit" class="btn btn-gold btn-full" data-i18n="btn_save">Save</button>
@@ -207,7 +201,6 @@
         <summary data-i18n="db_upload_summary">Database & manual screenshot test</summary>
         <div id="dbMetaInfo" class="helper-tiny" style="margin:6px 0 8px"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn btn-ghost btn-sm" id="btnRebuildDb" data-i18n="btn_rebuild_db">Rebuild Dota 2 DB</button>
           <label class="btn btn-ghost btn-sm" style="cursor:pointer">
             <span data-i18n="btn_upload_screen">📁 Upload screenshot</span>
             <input type="file" id="uploadScanInput" accept="image/*" hidden />
@@ -217,6 +210,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=2.3.4"></script>
+  <script src="/app.js?v=2.3.5"></script>
 </body>
 </html>

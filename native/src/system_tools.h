@@ -2,6 +2,8 @@
 
 #include "common.h"
 
+struct INetFwRule;
+
 namespace dh {
 
 struct LanAddress {
@@ -11,9 +13,15 @@ struct LanAddress {
     std::string kind;  // "lan" | "local"
 };
 
+enum class PhoneRuleMatch { None, Scoped, Legacy };
+
 struct PortStatus {
     int port = 8210;
     bool open = false;
+    bool private_profile = false, firewall_allows = false, listening = false;
+    bool needs_check = true;
+    PhoneRuleMatch rule_match = PhoneRuleMatch::None;
+    int bind_error = 0;
     std::string rule_name;
     std::string status_text;
     std::string detail_text;
@@ -34,6 +42,10 @@ struct QrMatrix {
 
 std::vector<LanAddress> DetectLanAddresses(int port, Lang lang = Lang::En);
 PortStatus GetPortStatus(int port, Lang lang = Lang::En);
+bool ConfigurePrivateFirewallRule(INetFwRule* rule, int port, const std::wstring& exe);
+PhoneRuleMatch ClassifyPhoneRule(INetFwRule* rule, int port, const std::wstring& exe);
+bool MatchesPrivateFirewallRule(INetFwRule* rule, int port, const std::wstring& exe);
+bool InstallPrivateFirewallRule(int port);
 PortStatus OpenFirewallPortUac(int port, Lang lang = Lang::En);
 bool GetAutostart();
 bool SetAutostart(bool enabled);

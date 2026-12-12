@@ -29,6 +29,7 @@ struct RgbaImage {
 
 struct Settings {
     std::string openai_api_key;
+    std::string unreadable_key_blob; // Preserve a credential from another Windows profile until explicitly replaced.
     std::string openai_model = "gpt-6.2-sol";
     std::string reasoning_effort = "low";
     std::string scan_engine = "hybrid";
@@ -88,6 +89,10 @@ bool ReadFileBytes(const std::filesystem::path& p, std::vector<uint8_t>& out);
 bool ReadFileString(const std::filesystem::path& p, std::string& out);
 bool WriteFileBytes(const std::filesystem::path& p, const void* data, size_t size);
 bool WriteFileString(const std::filesystem::path& p, const std::string& s);
+
+inline bool ValidImageSize(uint32_t w, uint32_t h) {
+    return w > 0 && h > 0 && w <= 8192 && h <= 8192 && (uint64_t)w * h <= 12u * 1024 * 1024;
+}
 
 // WIC PNG/JPEG decode & JPEG encode (zero external image library!)
 bool DecodeImageFile(const std::filesystem::path& path, RgbaImage& out, bool premultiplyAlpha = false);

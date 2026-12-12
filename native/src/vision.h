@@ -9,7 +9,15 @@
 
 namespace dh {
 
+struct LimitedOffer {
+    std::string id, kind;
+    float score = 0;
+    int price = -1;
+    int y = 0;
+};
+
 struct DetectedShopComponent {
+    int observed_price = -1;
     std::string item_id;
     float score = 0.0f;
     int y = 0;
@@ -43,6 +51,7 @@ struct DetectedEventCard {
     float score = 0.0f;
     std::string stat_gain;   // Splashy: "str" | "agi" | "int"
     std::string stat_loss;   // Splashy: "str" | "agi" | "int"
+    int stat_loss_amount = 0;
     int stat_amount = 0;     // Splashy: 30 (plunge) or 10 (splash)
     std::string item_id;     // When NPC card displays an actual Dota item icon (e.g. Augment Smith collect)
 };
@@ -63,10 +72,9 @@ struct LocalDetection {
     bool has_scepter = false;
     bool has_shard = false;
     std::vector<DetectedShopColumn> shop_columns;
-    std::string shop_lto_id;
-    std::string shop_lto_kind;  // item | souvenir
-    float shop_lto_score = 0.0f;
+    std::vector<LimitedOffer> limited_offers;
     bool shop_can_buy_life = false;
+    int shop_life_price = -1;
     std::vector<DetectedSouvenirCard> souvenir_cards;
     std::vector<DetectedEventCard> event_cards;
     bool strange_exchange_detected = false;
@@ -85,6 +93,10 @@ struct TemplateBank {
 class LocalBitmapVision {
 public:
     void Reload(const GameDatabase* db = nullptr);
+    std::string ResourceError() const {
+        std::lock_guard lock(bankMu_);
+        return resourceError_;
+    }
     bool Ready() const { return ready_.load(std::memory_order_acquire); }
 
     // Analyze normalized 1280x788 BGRA image (or auto-compact & resize any captured BGRA frame).
@@ -114,6 +126,8 @@ private:
     std::vector<float> gold_atlas_;     // 10 * 192 normalized floats
     std::vector<float> splashy_atlas_;  // 12 * 156 * 16 normalized floats (reaver-regular.otf RU)
 
+    std::string resourceError_;
+    LocalDetection lastDetection_;
     uint64_t last_frame_hash_ = 0;
     bool has_last_hash_ = false;
 };

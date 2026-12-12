@@ -3,6 +3,7 @@
 #include "common.h"
 
 #include <map>
+#include <functional>
 #include <mutex>
 #include <set>
 #include <unordered_map>
@@ -88,11 +89,16 @@ private:
     void BuildIndexes();
 };
 
+struct StateConflict : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
 class MetaProgressStore {
 public:
     void Load();
     std::vector<std::string> GetUnlocked() const;
-    std::vector<std::string> SetUnlocked(const std::vector<std::string>& nodeIds, const GameDatabase& db);
+    std::vector<std::string> SetUnlocked(const std::vector<std::string>& nodeIds, const GameDatabase& db, const std::set<std::string>* expected = nullptr);
+    void ChangeNode(const std::string& id, bool enabled, const GameDatabase& db);
     void SetProfile(const std::string& heroId, const std::string& buildType, const GameDatabase& db);
     std::string GetSelectedHero() const;
     std::string GetSelectedBuildType() const;
@@ -108,17 +114,18 @@ private:
 
 class RunStateStore {
 public:
-    void Load();
-    json Snapshot() const;
-    json Update(const json& patch);
-    json ResetRun(bool keepHero);
-    json RecordScan(const json& scanResult, bool autoSyncInventory, bool isLiveTick, bool preserveAiAdvice, bool forceNewMatch = false);
+  static json DefaultState();
+  static bool NewMatch(const json& previous, const std::string& hero, const std::vector<int>& skills, size_t itemCount);
+  void Load();
+  json Snapshot() const;
+  json Update(const json& patch, const std::function<void(json&)>& derive = {});
+  json ResetRun(bool keepHero);
+  json RecordScan(const json& scanResult, bool autoSyncInventory, bool isLiveTick, bool preserveAiAdvice, bool forceNewMatch = false);
 
 private:
     mutable std::mutex mu_;
     json state_ = DefaultState();
-    static json DefaultState();
-    void SaveLocked();
+    void CommitLocked(json next);
 };
 
 }  // namespace dh

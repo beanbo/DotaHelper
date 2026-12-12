@@ -1,4 +1,5 @@
 #include "vision.h"
+#include "shop_price.h"
 #include "capture.h"
 
 #include <immintrin.h>
@@ -226,27 +227,20 @@ void MatchPatch(const RgbaImage& img, int x, int y, const TemplateBank& bank,
     MatchPatchXY(img, x, y, bank, searchPad, searchPad, step, bestId, bestScore, bestX, bestY);
 }
 
-uint64_t ComputeFrameHash(const RgbaImage& img) {
-    // Fast FNV-1a over quantized (>> 3) HUD + shop + modal grid (~0.05 ms!)
-    uint64_t h = 1469598103934665603ull;
-    auto sampleRect = [&](int x0, int y0, int x1, int y1, int st) {
-        x0 = std::clamp(x0, 0, img.w - 1); x1 = std::clamp(x1, 0, img.w);
-        y0 = std::clamp(y0, 0, img.h - 1); y1 = std::clamp(y1, 0, img.h);
-        for (int y = y0; y < y1; y += st) {
-            const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
-            for (int x = x0; x < x1; x += st) {
-                uint32_t v = ((row[x * 4 + 0] >> 3) << 10) | ((row[x * 4 + 1] >> 3) << 5) | (row[x * 4 + 2] >> 3);
-                h ^= v;
-                h *= 1099511628211ull;
-            }
-        }
-    };
-    sampleRect(110, 4, 360, 62, 6);     // Hero + allies + lives
-    sampleRect(455, 665, 860, 775, 6);  // Skills + inventory
-    sampleRect(940, 735, 1275, 782, 5); // Souvenirs + gold
-    sampleRect(60, 130, 960, 610, 16);  // Shop / souvenir / event modal area
-    sampleRect(360, 175, 845, 585, 12); // Strange Exchange 8x8 grid
-    return h;
+uint64_t ComputeFrameHash(const RgbaImage& image) {
+    // All pixels are inputs to at least one of the layout, OCR and colour detectors.
+    // Hash the original buffer before allocating or resampling the canonical frame.
+    constexpr uint64_t prime = 1099511628211ULL;
+    uint64_t hash = (uint64_t(image.w) << 32) ^ uint32_t(image.h) ^ uint64_t(image.compacted_ultrawide);
+    size_t i = 0;
+    for (; i + 8 <= image.bgra.size(); i += 8) {
+        uint64_t word;
+        memcpy(&word, image.bgra.data() + i, sizeof(word));
+        hash = (hash ^ word) * prime;
+    }
+    for (; i < image.bgra.size(); ++i)
+        hash = (hash ^ image.bgra[i]) * prime;
+    return hash;
 }
 
 void ReadSkillPips(const RgbaImage& img, std::vector<int>& levels, bool& ready) {
@@ -789,6 +783,7 @@ bool ReadSplashyStats(const RgbaImage& img, int cx, bool isPlunge, const std::ve
 void LocalBitmapVision::Reload(const GameDatabase* db) {
     double t0 = MonotonicSec();
     auto dir = IconsDir();
+    std::string missing;
     static const std::unordered_set<std::string> kIgnoreInv = {"item_stonework_pendant", "item_dc_unknown_antique"};
     static const std::unordered_set<std::string> kEmpty;
 
@@ -935,7 +930,44 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
         item_44_norm_ = std::move(norm44);
         gold_atlas_ = std::move(goldAtlas);
         splashy_atlas_ = std::move(splashyAtlas);
-        ready_.store(true, std::memory_order_release);
+        has_last_hash_ = false;
+        auto checkBank = [&](const json& objects, const TemplateBank& bank, const std::string& group) {
+            std::set<std::string> loaded(bank.ids.begin(), bank.ids.end());
+            for (const auto& entry : objects.items()) {
+                if (group == "items" && kIgnoreInv.count(entry.key())) continue;
+                if (!loaded.contains(entry.key()) && missing.empty()) missing = group + "/" + entry.key() + ".png";
+            }
+        };
+        if (db && db->loaded) {
+            checkBank(db->Items(), item_44_, "items");
+            checkBank(db->Heroes(), hero_68_, "heroes");
+            checkBank(db->Souvenirs(), souv_40_, "souvenirs");
+        } else
+            missing = "dark_carnival_db.json";
+        if (missing.empty() && (event_full_.ids.empty() || event_leave_40_.ids.empty())) missing = "icons/events";
+        if (missing.empty() && gold_atlas_.size() != 10 * 192) missing = "gold_digits.bin";
+        if (missing.empty() && splashy_atlas_.size() != 48 * 156 * 16) missing = "splashy_stats.bin";
+        std::string manifestText;
+        if (missing.empty() && ReadFileString(dir.parent_path() / "manifest.json", manifestText)) {
+            auto manifest = json::parse(manifestText, nullptr, false);
+            if (!manifest.is_object() || !manifest.contains("files") || !manifest["files"].is_object())
+                missing = "manifest.json";
+            else {
+                std::set<std::string> events(event_full_.ids.begin(), event_full_.ids.end());
+                events.insert(event_leave_40_.ids.begin(), event_leave_40_.ids.end());
+                events.insert(event_item_56_.ids.begin(), event_item_56_.ids.end());
+                for (const auto& file : manifest["files"].items()) {
+                    if (file.key().starts_with("icons/events/") && !events.contains(std::filesystem::path(file.key()).stem().string())) {
+                        missing = file.key();
+                        break;
+                    }
+                }
+            }
+        }
+        resourceError_ = missing;
+        bool complete = missing.empty();
+        ready_.store(complete, std::memory_order_release);
+        if (!complete) LogError("Missing or unreadable vision resource: " + missing);
     }
 
     double ms = (MonotonicSec() - t0) * 1000.0;
@@ -945,6 +977,7 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
 }
 
 void LocalBitmapVision::ResetFrameCache() {
+    std::lock_guard lock(bankMu_);
     has_last_hash_ = false;
     last_frame_hash_ = 0;
 }
@@ -956,20 +989,19 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
     LocalDetection det;
     if (!Ready() || rawImg.empty()) return det;
 
-    RgbaImage img = CanonicalizeTo1280x788(rawImg);
 
     // Frame-diff short-circuit: skip identical frames in <0.1 ms!
-    uint64_t fhash = ComputeFrameHash(img);
+    std::lock_guard lock(bankMu_);
+    uint64_t fhash = allowFrameSkip ? ComputeFrameHash(rawImg) : 0;
     if (allowFrameSkip && has_last_hash_ && fhash == last_frame_hash_) {
+        det = lastDetection_;
         det.skipped_unchanged = true;
         det.elapsed_ms = (MonotonicSec() - t0) * 1000.0;
         return det;
     }
-    last_frame_hash_ = fhash;
-    has_last_hash_ = true;
+    auto remember = [&] { if (allowFrameSkip) { last_frame_hash_ = fhash; has_last_hash_ = true; lastDetection_ = det; } };
 
-    std::lock_guard<std::mutex> lk(bankMu_);
-
+    RgbaImage img = CanonicalizeTo1280x788(rawImg);
     // 1. Hero (top-left slot 0) + Allies (slots 1..3)
     int bx = 0, by = 0;
     MatchPatch(img, 119, 6, hero_68_, 6, 2, det.hero_id, det.hero_score, bx, by);
@@ -980,6 +1012,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
         det.screen_type = "strange_exchange";
         det.needs_ai_fallback = false;
         det.elapsed_ms = (MonotonicSec() - t0) * 1000.0;
+        remember();
         return det;
     }
 
@@ -1017,7 +1050,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
     {
         struct Hit { float sc; int px; std::string sid; };
         std::vector<Hit> hits;
-        for (int x = 946; x < 1076; x += 4) {
+        for (int x = 946; x <= 1124; x += 4) {
             float mn = 0, sd = 0; uint8_t mx = 0;
             PatchStats(img, x, 738, x + 30, 768, mn, sd, mx);
             if (sd < 32.0f || mn < 28.0f) continue;
@@ -1105,10 +1138,11 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             std::vector<std::string> candIds;
             if (const auto* to = db.FindItem(tid); to && to->contains("recipe") && (*to)["recipe"].is_object() &&
                 (*to)["recipe"].contains("variants") && !(*to)["recipe"]["variants"].empty()) {
-                for (const auto& cv : (*to)["recipe"]["variants"][0]) {
-                    std::string cid = cv.get<std::string>();
-                    if (std::find(candIds.begin(), candIds.end(), cid) == candIds.end()) candIds.push_back(cid);
-                }
+                for (const auto& variant : (*to)["recipe"]["variants"])
+                    for (const auto& cv : variant) {
+                        std::string cid = cv.get<std::string>();
+                        if (std::find(candIds.begin(), candIds.end(), cid) == candIds.end()) candIds.push_back(cid);
+                    }
             }
 
             struct CompHit { int y; std::string cid; float sc; int x; };
@@ -1120,8 +1154,6 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 auto tit = item_44_norm_.find(cid);
                 if (tit == item_44_norm_.end()) continue;
                 const float* tpl = tit->second.data();
-                float bestSc = -1.0f;
-                int bestX = rx0, bestY = 198;
                 // Coarse 2px scan -> 1px refine!
                 auto evalPos = [&](int xx, int yy) -> float {
                     if (xx < 0 || yy < 0 || xx + 44 > img.w || yy + 32 > img.h) return -1.0f;
@@ -1138,22 +1170,36 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                     return DotProd(tpl, patchVec.data(), dim44);
                 };
                 for (int yy = 198; yy <= 605 - 32; yy += 3) {
+                    float bestSc = -1.f;
+                    int bestX = rx0;
                     for (int xx = rx0; xx <= rx1 - 44; xx += 2) {
                         float sc = evalPos(xx, yy);
-                        if (sc > bestSc) { bestSc = sc; bestX = xx; bestY = yy; }
-                    }
-                }
-                if (bestSc >= 0.62f) {
-                    int fx = bestX, fy = bestY;
-                    for (int dy = -2; dy <= 2; dy++)
-                        for (int dx = -2; dx <= 2; dx++) {
-                            float sc = evalPos(fx + dx, fy + dy);
-                            if (sc > bestSc) { bestSc = sc; bestX = fx + dx; bestY = fy + dy; }
+                        if (sc > bestSc) {
+                            bestSc = sc;
+                            bestX = xx;
                         }
+                    }
+                    if (bestSc < 0.62f) continue;
+                    int hitX = bestX, hitY = yy;
+                    for (int dy = -2; dy <= 2; ++dy)
+                        for (int dx = -2; dx <= 2; ++dx) {
+                            float sc = evalPos(bestX + dx, yy + dy);
+                            if (sc > bestSc) {
+                                bestSc = sc;
+                                hitX = bestX + dx;
+                                hitY = yy + dy;
+                            }
+                        }
+                    if (bestSc >= 0.70f) rawHits.push_back({hitY, cid, bestSc, hitX});
                 }
-                if (bestSc >= 0.70f) rawHits.push_back({bestY, cid, bestSc, bestX});
             }
-            std::sort(rawHits.begin(), rawHits.end(), [](const CompHit& a, const CompHit& b) { return a.y < b.y; });
+            std::sort(rawHits.begin(), rawHits.end(), [](const auto& a, const auto& b) { return a.sc > b.sc; });
+            std::vector<CompHit> peaks;
+            for (const auto& hit : rawHits) {
+                if (std::none_of(peaks.begin(), peaks.end(), [&](const auto& p) { return std::abs(p.y - hit.y) < 27; })) peaks.push_back(hit);
+            }
+            rawHits.swap(peaks);
+            std::sort(rawHits.begin(), rawHits.end(), [](const auto& a, const auto& b) { return a.y < b.y; });
 
             for (size_t idx = 0; idx < rawHits.size(); idx++) {
                 int absY = rawHits[idx].y, absX = rawHits[idx].x;
@@ -1186,6 +1232,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 DetectedShopComponent compDet;
                 compDet.item_id = rawHits[idx].cid;
                 compDet.score = rawHits[idx].sc;
+                compDet.observed_price = ReadShopPrice(img, absX + 45, absY + 12, 111, 25);
                 compDet.y = absY;
                 compDet.owned_dimmed = (goldPx < 10 && bright < 38.0f);
                 compDet.has_discount = (discPx > 30);
@@ -1226,45 +1273,85 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 }
             }
             // LTO item or souvenir (single-pass sweep without redundant overlapping dy!)
-            float ltoMn = 0, ltoSd = 0; uint8_t ltoMx = 0;
-            PatchStats(img, 822, 244, 882, 344, ltoMn, ltoSd, ltoMx);
-            if (ltoSd >= 18.0f && ltoMx >= 80) {
-                std::string bestLto; float bestSc = 0.0f; int lx = 830, ly = 275;
-                for (int y = 242; y <= 316; y += 3) {
-                    std::string iid; float sc = 0.0f; int px = 0, py = 0;
-                    MatchPatchXY(img, 830, y, item_44_, 4, 0, 2, iid, sc, px, py);
-                    if (sc > bestSc) { bestSc = sc; bestLto = iid; lx = px; ly = py; }
+            for (int top = 237; top <= 460; top += 50) {
+                LimitedOffer offer;
+                float ltoMn = 0, ltoSd = 0;
+                uint8_t ltoMx = 0;
+                PatchStats(img, 822, top, 882, top + 100, ltoMn, ltoSd, ltoMx);
+                if (ltoSd >= 18.0f && ltoMx >= 80) {
+                    std::string bestLto;
+                    float bestSc = 0.0f;
+                    int lx = 830, ly = top + 31;
+                    for (int y = top - 2; y <= top + 72; y += 3) {
+                        std::string iid;
+                        float sc = 0.0f;
+                        int px = 0, py = 0;
+                        MatchPatchXY(img, 830, y, item_44_, 4, 0, 2, iid, sc, px, py);
+                        if (sc > bestSc) {
+                            bestSc = sc;
+                            bestLto = iid;
+                            lx = px;
+                            ly = py;
+                        }
+                    }
+                    if (!bestLto.empty() && bestSc >= 0.72f) {
+                        MatchPatch(img, lx, ly, item_44_, 2, 1, offer.id, offer.score, bx, by);
+                        offer.kind = "item";
+                        offer.y = by;
+                    } else {
+                        std::string bestS;
+                        float bestSsc = 0.0f;
+                        int sx = 832, sy = top + 16;
+                        for (int y = top - 2; y <= top + 72; y += 3) {
+                            std::string sid;
+                            float sc = 0.0f;
+                            int px = 0, py = 0;
+                            MatchPatchXY(img, 832, y, souv_30_, 6, 0, 2, sid, sc, px, py);
+                            if (sc > bestSsc) {
+                                bestSsc = sc;
+                                bestS = sid;
+                                sx = px;
+                                sy = py;
+                            }
+                        }
+                        if (!bestS.empty() && bestSsc >= 0.72f) {
+                            MatchPatch(img, sx, sy, souv_30_, 2, 1, offer.id, offer.score, bx, by);
+                            offer.kind = "souvenir";
+                            offer.y = by;
+                        } else if (!rand_aug_38_.ids.empty()) {
+                            std::string bestA;
+                            float bestAsc = 0.0f;
+                            for (int y = top - 2; y <= top + 72; y += 4) {
+                                std::string aid;
+                                float sc = 0.0f;
+                                int px = 0, py = 0;
+                                MatchPatchXY(img, 830, y, rand_aug_38_, 6, 0, 2, aid, sc, px, py);
+                                if (sc > bestAsc) {
+                                    bestAsc = sc;
+                                    bestA = aid;
+                                    offer.y = py;
+                                }
+                            }
+                            if (!bestA.empty() && bestAsc >= 0.72f) {
+                                offer.id = bestA;
+                                offer.score = bestAsc;
+                                offer.kind = "augment";
+                            }
+                        }
+                    }
                 }
-                if (!bestLto.empty() && bestSc >= 0.72f) {
-                    MatchPatch(img, lx, ly, item_44_, 2, 1, det.shop_lto_id, det.shop_lto_score, bx, by);
-                    det.shop_lto_kind = "item";
-                } else {
-                    std::string bestS; float bestSsc = 0.0f; int sx = 832, sy = 260;
-                    for (int y = 242; y <= 316; y += 3) {
-                        std::string sid; float sc = 0.0f; int px = 0, py = 0;
-                        MatchPatchXY(img, 832, y, souv_30_, 6, 0, 2, sid, sc, px, py);
-                        if (sc > bestSsc) { bestSsc = sc; bestS = sid; sx = px; sy = py; }
-                    }
-                    if (!bestS.empty() && bestSsc >= 0.72f) {
-                        MatchPatch(img, sx, sy, souv_30_, 2, 1, det.shop_lto_id, det.shop_lto_score, bx, by);
-                        det.shop_lto_kind = "souvenir";
-                    } else if (!rand_aug_38_.ids.empty()) {
-                        std::string bestA; float bestAsc = 0.0f;
-                        for (int y = 242; y <= 316; y += 4) {
-                            std::string aid; float sc = 0.0f; int px = 0, py = 0;
-                            MatchPatchXY(img, 830, y, rand_aug_38_, 6, 0, 2, aid, sc, px, py);
-                            if (sc > bestAsc) { bestAsc = sc; bestA = aid; }
-                        }
-                        if (!bestA.empty() && bestAsc >= 0.72f) {
-                            det.shop_lto_id = bestA;
-                            det.shop_lto_score = bestAsc;
-                            det.shop_lto_kind = "augment";
-                        }
-                    }
+                if (!offer.id.empty()) {
+                    offer.price = ReadShopPrice(img, 865, offer.y + 33, 102, 27);
+                    auto same = std::find_if(det.limited_offers.begin(), det.limited_offers.end(), [&](const auto& other) { return std::abs(other.y - offer.y) < 34; });
+                    if (same == det.limited_offers.end())
+                        det.limited_offers.push_back(std::move(offer));
+                    else if (offer.score > same->score)
+                        *same = std::move(offer);
                 }
             }
             int slv = -1;
             DetectShopLives(img, slv, det.shop_can_buy_life);
+            det.shop_life_price = ReadShopPrice(img, 870, 596, 90, 22);
             if (slv >= 0) det.lives = slv;
         }
     } else if (greenCard >= 0.50f) {
@@ -1452,7 +1539,9 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 ec.item_id = matchedItemId;
                 if (ec.icon_id == "evt_plunge" || ec.icon_id == "evt_splash") {
                     bool isPlunge = (ec.icon_id == "evt_plunge");
-                    ec.stat_amount = isPlunge ? 30 : 10;
+                    const auto amounts = db.Meta().value("splashy", json::object()).value(isPlunge ? "plunge" : "splash", json::object());
+                    ec.stat_amount = amounts.value("gain", isPlunge ? 30 : 10);
+                    ec.stat_loss_amount = amounts.value("loss", isPlunge ? 20 : 5);
                     ReadSplashyStats(img, cx, isPlunge, splashy_atlas_, ec.stat_gain, ec.stat_loss);
                 }
                 if (ec.icon_id != "unknown") recEv++;
@@ -1468,6 +1557,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
     }
 
     det.elapsed_ms = (MonotonicSec() - t0) * 1000.0;
+    remember();
     return det;
 }
 

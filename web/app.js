@@ -761,6 +761,15 @@ const state = {
   metaTree: null,
 };
 
+Object.assign(I18N.en, {wake_lan: "Keeping the screen awake requires a secure connection in this browser."});
+Object.assign(I18N.ru, {wake_lan: "Для удержания экрана этому браузеру нужно защищённое соединение."});
+Object.assign(I18N["zh-CN"], {wake_lan: "此浏览器需要安全连接才能保持屏幕常亮。"});
+Object.assign(I18N["zh-TW"], {wake_lan: "此瀏覽器需要安全連線才能保持螢幕常亮。"});
+
+Object.assign(I18N.en,{vision_missing:"Missing vision resource:"});
+Object.assign(I18N.ru,{vision_missing:"Не найден ресурс распознавания:"});
+Object.assign(I18N["zh-CN"],{vision_missing:"缺少识别资源："});
+Object.assign(I18N["zh-TW"],{vision_missing:"缺少辨識資源："});
 function normLang(code) {
   const s = String(code || "").trim().toLowerCase().replace(/_/g, "-");
   if (s === "ru" || s.startsWith("ru-")) return "ru";
@@ -818,6 +827,10 @@ function locSummary(obj) {
 function applyStaticI18n() {
   const lang = curLang();
   document.documentElement.lang = lang;
+  const wake = document.getElementById("btnWakeLock");
+  const wakeAvailable = window.isSecureContext && "wakeLock" in navigator;
+  wake.disabled = !wakeAvailable;
+  document.getElementById("wakeAvailability").textContent = wakeAvailable ? "" : t("wake_lan");
   document.title = t("doc_title");
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.getAttribute("data-i18n");
@@ -829,7 +842,10 @@ function applyStaticI18n() {
   });
   document.querySelectorAll("[data-i18n-title]").forEach((el) => {
     const key = el.getAttribute("data-i18n-title");
-    if (key) el.setAttribute("title", t(key));
+    if (!key) return;
+    const label = el === wake && !wakeAvailable ? t("wake_lan") : t(key);
+    el.setAttribute("title", label);
+    if (el.querySelector(".hud-icon")) el.setAttribute("aria-label", label);
   });
 }
 
@@ -903,41 +919,35 @@ function switchTab(tab) {
   if (tab === "cogs" && !state.metaTree) loadMetaTreeMobile();
 }
 
+const dialogFocus=new Map();
+function openDialog(id) {
+  const panel=document.getElementById(id);
+  if (!panel.classList.contains("hidden")) return;
+  dialogFocus.set(id,document.activeElement);
+  panel.classList.remove("hidden");
+  panel.tabIndex=-1;
+  (panel.querySelector("button") || panel).focus();
+}
+function closeDialog(id) {
+  const panel=document.getElementById(id);
+  if(panel.classList.contains("hidden")) return;
+  panel.classList.add("hidden");
+  const previous=dialogFocus.get(id);
+  if(previous?.isConnected) previous.focus();
+  dialogFocus.delete(id);
+}
 function openSettingsSheet() {
   renderSettings();
   renderQrBoxes();
-  document.getElementById("settingsSheet").classList.remove("hidden");
+  openDialog("settingsSheet");
 }
 
 function closeSettingsSheet() {
-  document.getElementById("settingsSheet").classList.add("hidden");
+  closeDialog("settingsSheet");
 }
 
 /* ---------- Language Reload Helper ---------- */
-async function onLanguageChanged() {
-  state.lastLang = curLang();
-  applyStaticI18n();
-  try {
-    const data = await api("/api/bootstrap");
-    state.meta = data.meta;
-    state.heroes = data.heroes || [];
-    state.settings = data.settings;
-    state.hotkey = data.hotkey;
-    state.addresses = data.addresses || [];
-    applyEnvelope(data);
-    renderDifficulty();
-    renderHeroGrid();
-    renderAlliesGrid();
-    renderSettings();
-    renderQrBoxes();
-    if (state.run?.hero_id) {
-      await loadHeroDetail(state.run.hero_id);
-    }
-    await loadMetaTreeMobile();
-  } catch (err) {
-    console.error("Language reload error:", err);
-  }
-}
+async function onLanguageChanged() { await bootstrap(); }
 
 /* ---------- WebSocket Realtime Hub ---------- */
 let wsReconnectTimer = null;
@@ -972,7 +982,9 @@ function connectWS() {
     let msg;
     try { msg = JSON.parse(evt.data); } catch { return; }
     const { event, data } = msg;
-    if (event === "connected" || event === "state_updated") {
+    if (event === "connected") {
+      bootstrap();
+    } else if (event === "state_updated") {
       applyEnvelope(data);
     } else if (event === "live_update") {
       applyEnvelope(data);
@@ -987,9 +999,9 @@ function connectWS() {
         : t("scan_working");
       setScanning(true, label);
     } else if (event === "scan_result") {
-      setScanning(false);
       state.forceShowLastMatch = true;
       applyEnvelope(data);
+      setScanning(false);
       switchTab("live");
       if (navigator.vibrate) {
         try { navigator.vibrate([30, 25, 45]); } catch {}
@@ -1028,7 +1040,7 @@ function setScanning(flag, title = null) {
   }
   if (btn) {
     btn.disabled = flag;
-    btn.textContent = flag ? "⏳" : "🧠";
+    btn.querySelector(".hud-icon").textContent = flag ? "⏳" : "🧠";
   }
 
   clearInterval(scanTimerInt);
@@ -1044,6 +1056,7 @@ function setScanning(flag, title = null) {
 
 function applyEnvelope(env) {
   if (!env) return;
+  ++envelopeSeq;
   const prevHero = state.run?.hero_id;
   state.run = env.state;
   state.wishlistPlan = env.wishlist_plan;
@@ -1070,7 +1083,7 @@ function applyEnvelope(env) {
   renderLiveTab();
   renderBuildTab();
 
-  if (state.run?.hero_id && state.run.hero_id !== prevHero) {
+  if ((state.run?.hero_id || "") !== (prevHero || "")) {
     loadHeroDetail(state.run.hero_id);
   } else {
     renderHeroSelectionState();
@@ -1082,9 +1095,12 @@ function applyEnvelope(env) {
 }
 
 /* ---------- Bootstrap & Hero Data ---------- */
+let bootstrapSeq = 0, heroSeq = 0, itemSeq = 0, envelopeSeq = 0;
 async function bootstrap() {
+  const version=++bootstrapSeq, seen=envelopeSeq;
   try {
     const data = await api("/api/bootstrap");
+    if (version !== bootstrapSeq) return;
     state.meta = data.meta;
     state.heroes = data.heroes || [];
     state.settings = data.settings;
@@ -1092,22 +1108,25 @@ async function bootstrap() {
     state.hotkey = data.hotkey;
     state.addresses = data.addresses || [];
     applyStaticI18n();
-    applyEnvelope(data);
+    if (seen===envelopeSeq) applyEnvelope(data);
     renderDifficulty();
     renderHeroGrid();
     renderAlliesGrid();
     renderSettings();
     renderQrBoxes();
-    if (state.run?.hero_id) {
-      await loadHeroDetail(state.run.hero_id);
-    }
+    if (state.run?.hero_id && state.heroDetail) await loadHeroDetail(state.run.hero_id);
     loadMetaTreeMobile();
   } catch (err) {
+    if (version !== bootstrapSeq) return;
     showToast(t("err_load", { msg: err.message }), true);
   }
 }
 
 async function loadHeroDetail(heroId) {
+  const request = ++heroSeq;
+  state.heroDetail = null;
+  for (const id of ["strategiesCard","poolCard"]) document.getElementById(id)?.classList.add("hidden");
+  renderHeroSelectionState();
   if (!heroId) {
     state.heroDetail = null;
     document.getElementById("strategiesCard")?.classList.add("hidden");
@@ -1115,14 +1134,16 @@ async function loadHeroDetail(heroId) {
     return;
   }
   try {
-    state.heroDetail = await api(`/api/hero/${encodeURIComponent(heroId)}`);
+    const detail = await api(`/api/hero/${encodeURIComponent(heroId)}`);
+    if (request!==heroSeq || state.run?.hero_id!==heroId) return;
+    state.heroDetail=detail;
     document.getElementById("strategiesCard")?.classList.remove("hidden");
     document.getElementById("poolCard")?.classList.remove("hidden");
     renderHeroSelectionState();
     renderStrategies();
     renderPoolItems();
   } catch (err) {
-    showToast(t("err_hero_load", { msg: err.message }), true);
+    if (request===heroSeq) showToast(t("err_hero_load", { msg: err.message }), true);
   }
 }
 
@@ -1151,7 +1172,7 @@ function renderHeader() {
     const lvlStr = lvl ? t("hdr_lvl", { lvl }) : "";
     pill.innerHTML = `
       <span class="live-dot in_game"></span>
-      <img src="${esc(hero.cdn_image)}" alt="" onerror="this.style.display='none'" />
+      <img src="${esc(hero.cdn_image)}" alt="" data-image-fallback="hide" />
       <span class="live-status-text">${esc(locName(hero))}${esc(lvlStr)}</span>`;
   } else if (live.status === "in_exchange") {
     const cnt = state.metaTree?.unlocked_count ?? 0;
@@ -1171,7 +1192,7 @@ function renderHeader() {
   }
 
   if (showStats && state.run?.gold !== null && state.run?.gold !== undefined) {
-    goldEl.textContent = `${state.run.gold}g`;
+    goldEl.textContent = `${state.run.gold_current === false ? "≈ " : ""}${state.run.gold}g`;
     goldEl.classList.remove("hidden");
   } else {
     goldEl.classList.add("hidden");
@@ -1213,13 +1234,17 @@ function renderLiveTab() {
   const root = document.getElementById("liveRoot");
   if (!root) return;
 
+  if (state.live?.resource_error) {
+    root.textContent=t("vision_missing")+" "+state.live.resource_error;
+    return;
+  }
   const status = state.live?.status || "waiting_dota";
   const scan = state.run?.last_scan;
 
   // 1. Dota 2 is closed -> calm waiting state + quick next Cog upgrade card
   if (status === "waiting_dota" && !state.forceShowLastMatch) {
     const prevLink = scan
-      ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-top:14px" onclick="showLastMatchPreview()">${esc(t("btn_show_last_match"))}</button>`
+      ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-top:14px" data-action="showLastMatchPreview">${esc(t("btn_show_last_match"))}</button>`
       : "";
     root.innerHTML = `
       <div class="waiting-card">
@@ -1317,7 +1342,7 @@ function renderLiveExchangeHtml() {
       <div class="meta-phase-box">${esc(mt.phase_summary || "")}</div>
       ${recsHtml}
       <div class="exchange-branch-grid">${branchSummary}</div>
-      <button type="button" class="btn btn-ghost btn-sm" style="width:100%;margin-top:10px" onclick="switchTab('cogs')">${esc(t("exch_open_tree"))}</button>
+      <button type="button" class="btn btn-ghost btn-sm" style="width:100%;margin-top:10px" data-action="switchTab" data-value="cogs">${esc(t("exch_open_tree"))}</button>
     </div>`;
 }
 
@@ -1330,8 +1355,8 @@ function renderMenuDraftHtml() {
     ? `<div class="pick-recs">${recs
         .map(
           (r) => `
-          <div class="pick-rec-card" onclick="selectHero('${esc(r.id)}')">
-            <img src="${esc(r.cdn_image)}" alt="${esc(locName(r))}" onerror="this.style.opacity='0.2'" />
+          <div role="button" tabindex="0" class="pick-rec-card" data-action="selectHero" data-value="${esc(r.id)}">
+            <img src="${esc(r.cdn_image)}" alt="${esc(locName(r))}" data-image-fallback="fade" />
             <div class="pick-rec-name">${esc(locName(r))}</div>
             <div class="pick-rec-why">${esc(locReason(r))}</div>
           </div>`
@@ -1342,8 +1367,8 @@ function renderMenuDraftHtml() {
   const allyPicker = state.heroes
     .map(
       (h) => `
-      <span class="ally-chip ${selectedAllies.has(h.id) ? "selected" : ""}" onclick="toggleAlly('${esc(h.id)}')">
-        <img src="${esc(h.cdn_image)}" alt="" onerror="this.style.display='none'" />
+      <span role="button" tabindex="0" class="ally-chip ${selectedAllies.has(h.id) ? "selected" : ""}" data-action="toggleAlly" data-value="${esc(h.id)}">
+        <img src="${esc(h.cdn_image)}" alt="" data-image-fallback="hide" />
         ${esc(locName(h))}
       </span>`
     )
@@ -1374,7 +1399,7 @@ function renderDraftBarHtml() {
   const allyPics = allies.length
     ? allies
         .map(
-          (a) => `<img class="draft-ally-pic" src="${esc(a.cdn_image)}" title="${esc(locName(a))} (${esc(a.role)})" alt="${esc(locName(a))}" onerror="this.style.display='none'" />`
+          (a) => `<img class="draft-ally-pic" src="${esc(a.cdn_image)}" title="${esc(locName(a))} (${esc(a.role)})" alt="${esc(locName(a))}" data-image-fallback="hide" />`
         )
         .join("")
     : `<span class="helper-tiny">${esc(t("draft_detecting"))}</span>`;
@@ -1393,11 +1418,7 @@ function renderDraftBarHtml() {
 async function toggleSkillAugmentBoost(key) {
   const k = String(key || "").toUpperCase();
   if (!["Q", "W", "E", "R"].includes(k)) return;
-  const cur = Array.isArray(state.run?.skill_augment_boosts) ? [...state.run.skill_augment_boosts] : [];
-  const idx = cur.indexOf(k);
-  if (idx >= 0) cur.splice(idx, 1);
-  else cur.push(k);
-  await patchState({ skill_augment_boosts: cur });
+  await setMember("skill_augment_boosts",k);
 }
 window.toggleSkillAugmentBoost = toggleSkillAugmentBoost;
 
@@ -1421,7 +1442,7 @@ function renderSkillCardHtml() {
         a.key === sa.next_key ? "next" : "",
         isBoosted ? "boosted" : "",
       ].filter(Boolean).join(" ");
-      return `<button type="button" class="${cls}" title="${esc(t("skill_aug_tip"))}" onclick="toggleSkillAugmentBoost('${esc(a.key)}')">${isBoosted ? "✨" : ""}${esc(a.key)}:${a.rank}/${a.max}</button>`;
+      return `<button type="button" class="${cls}" title="${esc(t("skill_aug_tip"))}" data-action="toggleSkillAugmentBoost" data-value="${esc(a.key)}">${isBoosted ? "✨" : ""}${esc(a.key)}:${a.rank}/${a.max}</button>`;
     })
     .join("");
 
@@ -1446,7 +1467,7 @@ function renderSkillCardHtml() {
   return `
     <div class="skill-card ${sa.skill_point_ready ? "ready" : ""}">
       <div class="skill-icon-wrap">
-        ${ab.cdn_image ? `<img src="${esc(ab.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
+        ${ab.cdn_image ? `<img src="${esc(ab.cdn_image)}" alt="" data-image-fallback="hide" />` : ""}
         <span class="skill-key-badge">${esc(sa.next_key)}</span>
       </div>
       <div class="skill-main">
@@ -1468,7 +1489,7 @@ function renderUpgradeChainHtml(chain) {
     const isFinal = idx === chain.length - 1;
     return `
       <span class="uc-step ${isFinal ? "final" : ""}">
-        ${step.cdn_image ? `<img src="${esc(step.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
+        ${step.cdn_image ? `<img src="${esc(step.cdn_image)}" alt="" data-image-fallback="hide" />` : ""}
         <span>${step.is_antique ? "✦ " : ""}${esc(locName(step))}</span>
       </span>`;
   });
@@ -1486,13 +1507,13 @@ function renderOfferCardHtml(o) {
 
   const chainHtml = renderUpgradeChainHtml(o.upgrade_chain);
   const benefitLine = o.reason || o.benefit_short || "";
-  const tapAttr = isItem ? `onclick="openItemSheet('${esc(o.matched_id)}')"` : "";
+  const tapAttr = isItem ? `data-action="openItemSheet" data-value="${esc(o.matched_id)}"` : "";
 
   return `
     <div class="offer-card v-${esc(o.verdict)}" ${tapAttr}>
       <div class="offer-top">
         <div class="offer-rank">#${esc(o.priority_rank)}</div>
-        ${o.cdn_image ? `<img class="${isSouv ? "souv-thumb" : "item-thumb"}" src="${esc(o.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
+        ${o.cdn_image ? `<img class="${isSouv ? "souv-thumb" : "item-thumb"}" src="${esc(o.cdn_image)}" alt="" data-image-fallback="hide" />` : ""}
         <div class="offer-main">
           <div class="offer-name-row">
             <span class="offer-name">${esc(locName(o))}</span>
@@ -1548,10 +1569,10 @@ function renderActiveChoiceHtml(scan) {
           const isKeep = p.action === "KEEP_PIN";
           const cls = isUnpin ? "unpin" : isKeep ? "keep" : "pin";
           const tag = isUnpin ? t("pin_unpin") : isKeep ? t("pin_keep") : t("pin_pin");
-          const tap = p.item_id ? `onclick="openItemSheet('${esc(p.item_id)}')"` : "";
+          const tap = p.item_id ? `data-action="openItemSheet" data-value="${esc(p.item_id)}"` : "";
           return `
             <div class="pin-advice-card ${cls}" ${tap}>
-              ${p.cdn_image ? `<img src="${esc(p.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
+              ${p.cdn_image ? `<img src="${esc(p.cdn_image)}" alt="" data-image-fallback="hide" />` : ""}
               <div class="pin-advice-body">
                 <div class="pin-advice-top">
                   <span class="pin-advice-tag">${esc(tag)}</span>
@@ -1615,7 +1636,7 @@ function renderTargetBuildGridHtml() {
   const slotsHtml = slots
     .map((s) => {
       const cls = ["tb-slot", s.is_antique ? "antique" : "", s.owned ? "owned" : ""].filter(Boolean).join(" ");
-      const clickAttr = s.id ? `onclick="openItemSheet('${esc(s.id)}')"` : "";
+      const clickAttr = s.id ? `data-action="openItemSheet" data-value="${esc(s.id)}"` : "";
       const corner = s.owned
         ? `<span class="tb-tag-corner done">✓</span>`
         : s.is_antique
@@ -1631,7 +1652,7 @@ function renderTargetBuildGridHtml() {
       return `
         <div class="${cls}" ${clickAttr}>
           <div class="tb-icon-wrap">
-            ${s.cdn_image ? `<img src="${esc(s.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
+            ${s.cdn_image ? `<img src="${esc(s.cdn_image)}" alt="" data-image-fallback="hide" />` : ""}
             ${corner}
           </div>
           <div class="tb-slot-name">${esc(locName(s))}</div>
@@ -1661,15 +1682,17 @@ async function openItemSheet(itemId, silent = false) {
   if (!itemId) return;
   const backdrop = document.getElementById("itemSheet");
   const body = document.getElementById("itemSheetBody");
+  const request = ++itemSeq;
   state.currentSheetItemId = itemId;
 
   if (!silent) {
-    backdrop.classList.remove("hidden");
+    openDialog("itemSheet");
     body.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:16px 0"><div class="spinner"></div><span>${esc(t("sheet_loading"))}</span></div>`;
   }
 
   try {
     const item = await api(`/api/item/${encodeURIComponent(itemId)}`);
+    if (request !== itemSeq || state.currentSheetItemId !== itemId) return;
     const wished = (state.run?.wishlist_items || []).includes(item.id);
     const banned = (state.run?.banned_items || []).includes(item.id);
 
@@ -1679,7 +1702,7 @@ async function openItemSheet(itemId, silent = false) {
       ? `<span class="badge badge-gold">${esc(t("sheet_remaining", { pct: item.progress_pct, cost: item.remaining_cost }))}</span>`
       : `<span class="badge badge-gold">${esc(item.total_cost)}g</span>`;
 
-    const treeHtml = item.tree && item.tree.children && item.tree.children.length
+    const treeHtml = item.is_composite || item.tree?.children?.length
       ? `<div class="sheet-section-title">${esc(t("sheet_crafted_from"))}</div>
          <div class="rtree">${renderRecipeNode(item.tree, true)}</div>`
       : `<div class="sheet-section-title">${esc(t("sheet_base_comp"))}</div>
@@ -1690,8 +1713,8 @@ async function openItemSheet(itemId, silent = false) {
          <div class="builds-into-row">${item.builds_into
            .map(
              (p) => `
-             <div class="bi-chip" onclick="openItemSheet('${esc(p.id)}')">
-               ${p.cdn_image ? `<img src="${esc(p.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
+             <div role="button" tabindex="0" class="bi-chip" data-action="openItemSheet" data-value="${esc(p.id)}">
+               ${p.cdn_image ? `<img src="${esc(p.cdn_image)}" alt="" data-image-fallback="hide" />` : ""}
                <span>${p.is_antique ? "✦ " : ""}${esc(locName(p))}</span>
              </div>`
            )
@@ -1706,11 +1729,11 @@ async function openItemSheet(itemId, silent = false) {
 
     body.innerHTML = `
       <div class="sheet-head">
-        ${item.cdn_image ? `<img class="sheet-icon" src="${esc(item.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
+        ${item.cdn_image ? `<img class="sheet-icon" src="${esc(item.cdn_image)}" alt="" data-image-fallback="hide" />` : ""}
         <div style="flex:1;min-width:0">
           <div class="row-between" style="margin-bottom:4px">
             <h3 class="sheet-title">${item.is_antique ? "✦ " : ""}${esc(locName(item))}</h3>
-            <button type="button" class="icon-btn" onclick="closeItemSheet()">✕</button>
+            <button type="button" class="icon-btn" data-action="closeItemSheet">✕</button>
           </div>
           <div class="sheet-sub">
             ${item.is_antique ? `<span class="badge badge-purple">${esc(t("sheet_antique"))}</span>` : ""}
@@ -1724,15 +1747,16 @@ async function openItemSheet(itemId, silent = false) {
       ${statsHtml}
       ${descText ? `<p class="sheet-desc">${esc(descText)}</p>` : ""}
       <div class="sheet-actions">
-        <button type="button" class="btn ${wished ? "btn-gold" : "btn-ghost"}" onclick="toggleWishlistItem('${esc(item.id)}')">
+        <button type="button" class="btn ${wished ? "btn-gold" : "btn-ghost"}" data-action="toggleWishlistItem" data-value="${esc(item.id)}">
           ${esc(wished ? t("sheet_unwish") : t("sheet_wish"))}
         </button>
-        <button type="button" class="btn btn-danger-ghost" onclick="toggleBanItem('${esc(item.id)}')">
+        <button type="button" class="btn btn-danger-ghost" data-action="toggleBanItem" data-value="${esc(item.id)}">
           ${esc(banned ? t("sheet_unban") : t("sheet_ban"))}
         </button>
       </div>
     `;
   } catch (err) {
+    if (request !== itemSeq || state.currentSheetItemId !== itemId) return;
     body.innerHTML = `<p class="helper-text">${esc(t("sheet_err", { msg: err.message }))}</p>`;
   }
 }
@@ -1760,8 +1784,8 @@ function renderRecipeNode(node, isRoot = false) {
 
   return `
     <div class="rtree-node">
-      <div class="rtree-row ${node.owned ? "owned" : ""}" onclick="openItemSheet('${esc(node.id)}')">
-        ${node.cdn_image ? `<img src="${esc(node.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
+      <div role="button" tabindex="0" class="rtree-row ${node.owned ? "owned" : ""}" data-action="openItemSheet" data-value="${esc(node.id)}">
+        ${node.cdn_image ? `<img src="${esc(node.cdn_image)}" alt="" data-image-fallback="hide" />` : ""}
         <span class="rtree-row-name">${node.is_antique ? "✦ " : ""}${esc(locName(node))}</span>
         ${node.owned ? `<span class="rtree-row-ok">${esc(t("sheet_owned"))}</span>` : `<span class="rtree-row-cost">${esc(node.total_cost || node.cost)}g</span>`}
       </div>
@@ -1771,41 +1795,20 @@ function renderRecipeNode(node, isRoot = false) {
 }
 
 function closeItemSheet() {
+  ++itemSeq;
   state.currentSheetItemId = null;
-  document.getElementById("itemSheet").classList.add("hidden");
+  closeDialog("itemSheet");
 }
 
-async function toggleWishlistItem(itemId) {
-  const cur = [...(state.run?.wishlist_items || [])];
-  const idx = cur.indexOf(itemId);
-  if (idx >= 0) cur.splice(idx, 1);
-  else cur.push(itemId);
-  await patchState({ wishlist_items: cur });
-  showToast(idx >= 0 ? t("toast_unwished") : t("toast_wished"));
+async function setMember(field,id) {
+  const enabled=!(state.run?.[field] || []).includes(id);
+  const env=await api("/api/state/member",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({field,id,enabled})});
+  applyEnvelope(env);
+  return enabled;
 }
-
-async function toggleWishlistSouvenir(souvId) {
-  const cur = [...(state.run?.wishlist_souvenirs || [])];
-  const idx = cur.indexOf(souvId);
-  if (idx >= 0) cur.splice(idx, 1);
-  else cur.push(souvId);
-  await patchState({ wishlist_souvenirs: cur });
-}
-
-async function toggleBanItem(itemId) {
-  const cur = [...(state.run?.banned_items || [])];
-  const idx = cur.indexOf(itemId);
-  if (idx >= 0) {
-    cur.splice(idx, 1);
-    await patchState({ banned_items: cur });
-    showToast(t("toast_unbanned"));
-  } else {
-    cur.push(itemId);
-    const nextWish = (state.run?.wishlist_items || []).filter((x) => x !== itemId);
-    await patchState({ banned_items: cur, wishlist_items: nextWish });
-    showToast(t("toast_banned"));
-  }
-}
+async function toggleWishlistItem(id) { showToast(t(await setMember("wishlist_items",id) ? "toast_wished" : "toast_unwished")); }
+async function toggleWishlistSouvenir(id) { await setMember("wishlist_souvenirs",id); }
+async function toggleBanItem(id) { showToast(t(await setMember("banned_items",id) ? "toast_banned" : "toast_unbanned")); }
 
 /* ---------- TAB 2: BUILD / HERO / POOL ---------- */
 function renderDifficulty() {
@@ -1814,7 +1817,7 @@ function renderDifficulty() {
   if (!el) return;
   const names = dict().diffs || I18N.en.diffs;
   el.innerHTML = [1, 2, 3, 4, 5, 6]
-    .map((d) => `<button type="button" class="diff-btn ${d === cur ? "active" : ""}" title="${esc(names[d])}" onclick="setDifficulty(${d})">${d === 6 ? "∞" : d}</button>`)
+    .map((d) => `<button type="button" class="diff-btn ${d === cur ? "active" : ""}" title="${esc(names[d])}" data-action="setDifficulty" data-value="${d}">${d === 6 ? "∞" : d}</button>`)
     .join("");
 }
 async function setDifficulty(d) {
@@ -1835,10 +1838,10 @@ function renderHeroGrid() {
   el.innerHTML = filtered
     .map(
       (h) => `
-      <div class="hero-tile ${h.id === cur ? "selected" : ""}" onclick="selectHero('${esc(h.id)}')">
-        <img src="${esc(h.cdn_image)}" alt="${esc(locName(h))}" loading="lazy" onerror="this.style.opacity='0.2'" />
-        <div class="hero-tile-name">${esc(locName(h))}</div>
-      </div>`
+      <button type="button" class="hero-tile ${h.id === cur ? "selected" : ""}" data-action="selectHero" data-value="${esc(h.id)}">
+        <img src="${esc(h.cdn_image)}" alt="${esc(locName(h))}" loading="lazy" data-image-fallback="fade" />
+        <span class="hero-tile-name">${esc(locName(h))}</span>
+      </button>`
     )
     .join("");
 }
@@ -1854,8 +1857,8 @@ function renderAlliesGrid() {
     .filter((h) => h.id !== cur)
     .map(
       (h) => `
-      <span class="ally-chip ${allies.has(h.id) ? "selected" : ""}" onclick="toggleAlly('${esc(h.id)}')">
-        <img src="${esc(h.cdn_image)}" alt="" onerror="this.style.display='none'" />
+      <span role="button" tabindex="0" class="ally-chip ${allies.has(h.id) ? "selected" : ""}" data-action="toggleAlly" data-value="${esc(h.id)}">
+        <img src="${esc(h.cdn_image)}" alt="" data-image-fallback="hide" />
         ${esc(locName(h))}
       </span>`
     )
@@ -1864,20 +1867,10 @@ function renderAlliesGrid() {
 
 async function selectHero(heroId) {
   await patchState({ hero_id: heroId });
-  await loadHeroDetail(heroId);
   showToast(t("toast_hero_selected"));
 }
 
-async function toggleAlly(heroId) {
-  const allies = [...(state.run?.allies || [])];
-  const idx = allies.indexOf(heroId);
-  if (idx >= 0) allies.splice(idx, 1);
-  else {
-    if (allies.length >= 3) allies.shift();
-    allies.push(heroId);
-  }
-  await patchState({ allies });
-}
+async function toggleAlly(heroId) { await setMember("allies",heroId); }
 
 function renderHeroSelectionState() {
   renderHeroGrid();
@@ -1894,13 +1887,13 @@ function renderStrategies() {
   document.getElementById("strategiesList").innerHTML = list
     .map(
       (s) => `
-      <div class="strat-card ${s.id === activeId ? "active" : ""}" onclick="chooseStrategy('${esc(s.id)}')">
-        <div class="row-between" style="margin-bottom:2px">
-          <div class="strat-name">${esc(locName(s))}</div>
+      <button type="button" class="strat-card ${s.id === activeId ? "active" : ""}" data-action="chooseStrategy" data-value="${esc(s.id)}">
+        <span class="row-between" style="margin-bottom:2px">
+          <span class="strat-name">${esc(locName(s))}</span>
           ${s.id === activeId ? `<span class="badge badge-emerald">${esc(t("strat_active"))}</span>` : ""}
-        </div>
-        <div class="strat-summary">${esc(locSummary(s))}</div>
-      </div>`
+        </span>
+        <span class="strat-summary">${esc(locSummary(s))}</span>
+      </button>`
     )
     .join("");
 }
@@ -1940,12 +1933,12 @@ function renderPoolItems() {
         const w = wishedSouvs.has(s.id);
         return `
           <div class="pool-item ${w ? "wished" : ""}">
-            <img class="souv-thumb" src="${esc(s.cdn_image)}" alt="" loading="lazy" onerror="this.style.display='none'" />
+            <img class="souv-thumb" src="${esc(s.cdn_image)}" alt="" loading="lazy" data-image-fallback="hide" />
             <div class="pool-item-body">
               <div class="pool-item-name">${esc(locName(s))}</div>
               <div class="pool-item-meta">${esc(locDesc(s))}</div>
             </div>
-            <button type="button" class="wish-star ${w ? "active" : ""}" onclick="toggleWishlistSouvenir('${esc(s.id)}')">${w ? "★" : "☆"}</button>
+            <button type="button" class="wish-star ${w ? "active" : ""}" data-action="toggleWishlistSouvenir" data-value="${esc(s.id)}">${w ? "★" : "☆"}</button>
           </div>`;
       })
       .join("");
@@ -1958,12 +1951,12 @@ function renderPoolItems() {
       const w = wishedItems.has(it.id);
       return `
         <div class="pool-item ${w ? "wished" : ""}">
-          <img class="item-thumb" style="width:42px;height:32px" src="${esc(it.cdn_image)}" alt="" loading="lazy" onerror="this.style.display='none'" onclick="openItemSheet('${esc(it.id)}')" />
-          <div class="pool-item-body" onclick="openItemSheet('${esc(it.id)}')">
+          <img class="item-thumb" style="width:42px;height:32px" src="${esc(it.cdn_image)}" alt="" loading="lazy" data-image-fallback="hide" data-action="openItemSheet" data-value="${esc(it.id)}" />
+          <div role="button" tabindex="0" class="pool-item-body" data-action="openItemSheet" data-value="${esc(it.id)}">
             <div class="pool-item-name">${it.is_antique ? "✦ " : ""}${esc(locName(it))}</div>
             <div class="pool-item-meta">${esc(it.total_cost)}g · ${esc((it.stats || []).slice(0, 2).join(", "))}</div>
           </div>
-          <button type="button" class="wish-star ${w ? "active" : ""}" onclick="toggleWishlistItem('${esc(it.id)}')">${w ? "★" : "☆"}</button>
+          <button type="button" class="wish-star ${w ? "active" : ""}" data-action="toggleWishlistItem" data-value="${esc(it.id)}">${w ? "★" : "☆"}</button>
         </div>`;
     })
     .join("");
@@ -1976,8 +1969,8 @@ function renderBuildTab() {
       ? state.inventoryDetailed
           .map(
             (it) => `
-            <span class="inv-chip" onclick="openItemSheet('${esc(it.id)}')">
-              ${it.cdn_image ? `<img src="${esc(it.cdn_image)}" alt="" onerror="this.style.display='none'" />` : ""}
+            <span role="button" tabindex="0" class="inv-chip" data-action="openItemSheet" data-value="${esc(it.id)}">
+              ${it.cdn_image ? `<img src="${esc(it.cdn_image)}" alt="" data-image-fallback="hide" />` : ""}
               ${esc(locName(it))}
             </span>`
           )
@@ -1992,7 +1985,7 @@ function renderBuildTab() {
           .map(
             (s) => `
             <span class="inv-chip" style="border-color:var(--purple)">
-              ${s.cdn_image ? `<img src="${esc(s.cdn_image)}" style="border-radius:50%;width:20px;height:20px" alt="" onerror="this.style.display='none'" />` : ""}
+              ${s.cdn_image ? `<img src="${esc(s.cdn_image)}" style="border-radius:50%;width:20px;height:20px" alt="" data-image-fallback="hide" />` : ""}
               ${esc(locName(s))}
             </span>`
           )
@@ -2006,7 +1999,7 @@ function renderBuildTab() {
     banWrap.classList.toggle("hidden", !banned.length);
     document.getElementById("bannedItemsList").innerHTML = banned
       .map(
-        (iid) => `<span class="inv-chip" style="border-color:var(--crimson)" onclick="toggleBanItem('${esc(iid)}')">↩ ${esc(iid.replace(/^item_(dc_)?/, ""))}</span>`
+        (iid) => `<span role="button" tabindex="0" class="inv-chip" style="border-color:var(--crimson)" data-action="toggleBanItem" data-value="${esc(iid)}">↩ ${esc(iid.replace(/^item_(dc_)?/, ""))}</span>`
       )
       .join("");
   }
@@ -2042,8 +2035,8 @@ function renderQuickMetaHintHtml() {
         <div class="meta-rec-title">${esc(locName(top))}</div>
         <div class="meta-rec-desc">${esc(locReason(top) || locDesc(top))}</div>
         <div class="meta-rec-foot">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="switchTab('cogs')">${esc(t("quick_meta_all"))}</button>
-          <button type="button" class="btn btn-gold btn-sm" onclick="toggleMetaNodeMobile('${esc(top.node_id)}')">${esc(t("quick_meta_got"))}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="switchTab" data-value="cogs">${esc(t("quick_meta_all"))}</button>
+          <button type="button" class="btn btn-gold btn-sm" data-action="toggleMetaNodeMobile" data-value="${esc(top.node_id)}">${esc(t("quick_meta_got"))}</button>
         </div>
       </div>
     </div>`;
@@ -2079,7 +2072,7 @@ function renderCogsTab() {
       const isSel = selBuild === b.id;
       const isAutoRes = selBuild === "auto" && b.id === effBuild;
       const cls = ["meta-build-pill", isSel ? "active" : "", isAutoRes ? "resolved" : ""].filter(Boolean).join(" ");
-      return `<button type="button" class="${cls}" onclick="setMetaProfileMobile('${esc(selHero)}','${esc(b.id)}')">${esc(b.short_label || b.label)}</button>`;
+      return `<button type="button" class="${cls}" data-action="setMetaProfileMobile" data-value="${esc(selHero)}" data-extra="${esc(b.id)}">${esc(b.short_label || b.label)}</button>`;
     })
     .join("");
 
@@ -2101,7 +2094,7 @@ function renderCogsTab() {
             <div class="meta-rec-desc" style="color:#fff">${esc(locReason(r))}</div>
             <div class="meta-rec-foot">
               <span class="helper-tiny">${t("cogs_price", { cost: esc(r.cost) })}</span>
-              <button type="button" class="btn btn-gold btn-sm" onclick="toggleMetaNodeMobile('${esc(r.node_id)}')">${esc(t("cogs_mark"))}</button>
+              <button type="button" class="btn btn-gold btn-sm" data-action="toggleMetaNodeMobile" data-value="${esc(r.node_id)}">${esc(t("cogs_mark"))}</button>
             </div>
           </div>`
         )
@@ -2126,7 +2119,7 @@ function renderCogsTab() {
             .filter(Boolean)
             .join(" ");
           return `
-            <button type="button" class="${cls}" onclick="toggleMetaNodeMobile('${esc(nid)}')">
+            <button type="button" class="${cls}" data-action="toggleMetaNodeMobile" data-value="${esc(nid)}">
               <div class="meta-node-name">${unlocked.has(nid) ? "✓ " : ""}${esc(locName(n))}</div>
               <div class="meta-node-sub"><span>T${esc(n.tier)} · ${esc(n.priority_tier)}</span><span>${esc(n.cost)} ${esc(ptsUnit)}</span></div>
             </button>`;
@@ -2146,8 +2139,8 @@ function renderCogsTab() {
   const heroesHtml = (mt.hero_unlock_guide || [])
     .map(
       (h) => `
-      <div class="meta-hero-row ${effHero === h.hero_id ? "active" : ""}" style="cursor:pointer" onclick="setMetaProfileMobile('${esc(h.hero_id)}','auto')">
-        <img src="${esc(h.cdn_image)}" alt="" onerror="this.style.display='none'" />
+      <div role="button" tabindex="0" class="meta-hero-row ${effHero === h.hero_id ? "active" : ""}" style="cursor:pointer" data-action="setMetaProfileMobile" data-value="${esc(h.hero_id)}" data-extra="auto">
+        <img src="${esc(h.cdn_image)}" alt="" data-image-fallback="hide" />
         <div style="flex:1;min-width:0">
           <div class="meta-node-name">${esc(locName(h))} <span class="helper-tiny">(${esc(h.cost)} ⚙️)</span></div>
           <div class="meta-rec-desc" style="margin:2px 0 0">${esc(locReason(h))}</div>
@@ -2167,7 +2160,7 @@ function renderCogsTab() {
         <h2 class="card-title">${esc(t("cogs_profile_title"))}</h2>
         ${mt.build_label ? `<span class="badge badge-gold">${esc(mt.build_label)}</span>` : ""}
       </div>
-      <select class="text-input" style="margin-bottom:8px" onchange="setMetaProfileMobile(this.value, 'auto')">${heroOptsHtml}</select>
+      <select class="text-input" style="margin-bottom:8px" data-profile-select>${heroOptsHtml}</select>
       <div class="meta-build-pills">${buildPillsHtml}</div>
       ${heroNoteHtml}
     </div>
@@ -2185,7 +2178,7 @@ function renderCogsTab() {
     <div class="card">
       <div class="row-between" style="margin-bottom:8px">
         <h2 class="card-title">${esc(t("cogs_tree_title"))}</h2>
-        <button type="button" class="btn btn-danger-ghost btn-sm" onclick="resetMetaNodesMobile()">${esc(t("cogs_reset"))}</button>
+        <button type="button" class="btn btn-danger-ghost btn-sm" data-action="resetMetaNodesMobile">${esc(t("cogs_reset"))}</button>
       </div>
       ${branchesHtml}
     </div>
@@ -2218,22 +2211,12 @@ async function setMetaProfileMobile(heroId, buildType) {
 async function toggleMetaNodeMobile(nodeId) {
   const mt = state.metaTree;
   if (!mt) return;
-  const unlocked = new Set(mt.unlocked_nodes || []);
-  const node = (mt.nodes || {})[nodeId];
-  if (!node) return;
-  const br = (mt.branches || []).find((b) => b.id === node.branch);
-  if (!br) return;
-  const idx = br.node_ids.indexOf(nodeId);
-  if (unlocked.has(nodeId)) {
-    for (let i = idx; i < br.node_ids.length; i++) unlocked.delete(br.node_ids[i]);
-  } else {
-    for (let i = 0; i <= idx; i++) unlocked.add(br.node_ids[i]);
-  }
+  const enabled = !(mt.unlocked_nodes || []).includes(nodeId);
   try {
     state.metaTree = await api("/api/meta/progress", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ unlocked_nodes: Array.from(unlocked) }),
+      body: JSON.stringify({node_id:nodeId,enabled}),
     });
     renderCogsTab();
     if (state.live?.status !== "in_game") renderLiveTab();
@@ -2248,7 +2231,7 @@ async function resetMetaNodesMobile() {
     state.metaTree = await api("/api/meta/progress", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ unlocked_nodes: [] }),
+      body: JSON.stringify({ reset: true }),
     });
     renderCogsTab();
     showToast(t("toast_cogs_reset"));
@@ -2267,7 +2250,7 @@ function renderSettings() {
   const freqEl = document.getElementById("setScanInterval");
   if (freqEl) freqEl.value = String(Number(s.live_interval_sec || 1.0));
   document.getElementById("keyStatusLabel").textContent = s.openai_api_key_set
-    ? t("key_set", { masked: s.openai_api_key_masked })
+    ? t("key_set", { masked: "••••" })
     : t("key_not_set");
   const modelSel = document.getElementById("setModel");
   const curModel = s.openai_model || "gpt-6.2-sol";
@@ -2279,7 +2262,7 @@ function renderSettings() {
   }
   modelSel.value = curModel;
   document.getElementById("setHotkey").value = s.hotkey || "F8";
-  document.getElementById("setProxy").value = s.openai_proxy || "";
+
 
   const hk = state.hotkey;
   const hkEl = document.getElementById("hotkeyStatusHint");
@@ -2309,7 +2292,7 @@ function renderQrBoxes() {
   const tabs = state.addresses
     .map(
       (a, i) =>
-        `<button type="button" class="btn btn-sm ${i === state.selectedAddrIdx ? "btn-gold" : "btn-ghost"}" onclick="selectAddr(${i})">${esc(a.label)}</button>`
+        `<button type="button" class="btn btn-sm ${i === state.selectedAddrIdx ? "btn-gold" : "btn-ghost"}" data-action="selectAddr" data-value="${i}">${esc(a.label)}</button>`
     )
     .join("");
   box.innerHTML = `
@@ -2342,10 +2325,40 @@ async function uploadScanFile(file) {
 }
 
 /* ---------- Event Listeners ---------- */
-document.addEventListener("DOMContentLoaded", () => {
+const hudActions = {chooseStrategy,closeItemSheet,closeSettingsSheet,openItemSheet,resetMetaNodesMobile,selectAddr,
+  selectHero,setDifficulty,setMetaProfileMobile,showLastMatchPreview,switchTab,toggleAlly,toggleBanItem,toggleMetaNodeMobile,
+  toggleSkillAugmentBoost,toggleWishlistItem,toggleWishlistSouvenir};
+document.addEventListener("DOMContentLoaded", async () => {
+  document.addEventListener("click",event=>{
+    const control=event.target.closest("[data-action]");
+    if (control && Object.hasOwn(hudActions,control.dataset.action)) {
+      let value=control.dataset.value;
+      if (["selectAddr","setDifficulty"].includes(control.dataset.action)) value=Number(value);
+      Promise.resolve(hudActions[control.dataset.action](value,control.dataset.extra)).catch(e=>showToast(e.message,true));
+    } else if (event.target.id==="itemSheet") closeItemSheet();
+    else if (event.target.id==="settingsSheet") closeSettingsSheet();
+  });
+  document.addEventListener("keydown",event=>{
+    const modal=document.querySelector('[role="dialog"]:not(.hidden)');
+    if (event.key==="Escape" && modal) {
+      if (modal.id==="itemSheet") closeItemSheet(); else closeSettingsSheet();
+      event.preventDefault(); return;
+    }
+    if (event.key==="Tab" && modal) {
+      const tabs=[...modal.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(el=>el.getClientRects().length);
+      const first=tabs[0],last=tabs.at(-1);
+      if (first && event.shiftKey && (document.activeElement===first || document.activeElement===modal)) { event.preventDefault(); last.focus(); }
+      else if(first && !event.shiftKey && document.activeElement===last) { event.preventDefault(); first.focus(); }
+    }
+    if ((event.key==="Enter" || event.key===" ") && event.target.matches('[role="button"][data-action]')) {
+      event.preventDefault(); event.target.click();
+    }
+  });
+  document.addEventListener("change",e=>{ if (e.target.matches("[data-profile-select]")) setMetaProfileMobile(e.target.value,"auto"); });
+  document.addEventListener("error",e=>{const el=e.target;if(el.dataset?.imageFallback==="hide")el.hidden=true;else if(el.dataset?.imageFallback==="fade")el.style.opacity="0.2";},true);
   applyStaticI18n();
 
-  if ("serviceWorker" in navigator) {
+  if (window.isSecureContext && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
 
@@ -2413,16 +2426,15 @@ document.addEventListener("DOMContentLoaded", () => {
         live_interval_sec: Number(document.getElementById("setScanInterval")?.value || 1.0),
         openai_model: document.getElementById("setModel").value,
         hotkey: document.getElementById("setHotkey").value.trim(),
-        openai_proxy: document.getElementById("setProxy").value.trim(),
+
       };
-      const newKey = document.getElementById("setApiKey").value.trim();
-      if (newKey) payload.openai_api_key = newKey;
+
       const res = await api("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      document.getElementById("setApiKey").value = "";
+
       state.settings = res.settings;
       state.hotkey = res.hotkey;
       if (nextLang !== prevLang) {
@@ -2438,24 +2450,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById("btnRebuildDb").addEventListener("click", async () => {
-    const btn = document.getElementById("btnRebuildDb");
-    btn.disabled = true;
-    btn.textContent = t("btn_rebuilding");
-    try {
-      const res = await api("/api/db/rebuild", { method: "POST" });
-      state.meta = res.meta;
-      renderSettings();
-      showToast(t("toast_db_rebuilt"));
-    } catch (err) {
-      showToast(err.message, true);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = t("btn_rebuild_db");
-    }
-  });
-
-  bootstrap();
+  await bootstrap();
   connectWS();
 
   document.addEventListener("visibilitychange", () => {

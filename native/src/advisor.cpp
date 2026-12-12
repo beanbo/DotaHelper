@@ -800,6 +800,18 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
         if (!ks.empty()) rawDrivers.push_back({88, std::string("💎 Shard → ") + ks});
     }
 
+    if (ctx.difficulty >= 4) {
+        const int weight = 4 * (std::min(6, ctx.difficulty) - 3);
+        auto reason = Tr(lang, "Выживаемость на высокой сложности", "Survival on high difficulty", "高难度生存能力", "高難度生存能力");
+        bool relevant = false;
+        for (int k = 0; k < 3; ++k)
+            if (skillTags[k].count("heal") || skillTags[k].count("tank")) {
+                score[k] += weight;
+                addFactor(k, reason);
+                relevant = true;
+            }
+        if (relevant) rawDrivers.push_back({67, reason});
+    }
     // 3. Equipped Items & Wishlist Build Direction
     double invMagic = 0.0, invAttack = 0.0, invTankHeal = 0.0, invCdrAoe = 0.0;
     std::vector<std::pair<int, std::string>> magicNames, attackNames, tankNames, cdrNames;
@@ -836,6 +848,12 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
         std::vector<std::string> unownedWish;
         for (const auto& w : ctx.wishlist_items) if (!invSet.count(w)) unownedWish.push_back(w);
         applyItems(unownedWish, 0.4, false);
+        std::unordered_set<std::string> counted(invSet);
+        counted.insert(unownedWish.begin(), unownedWish.end());
+        std::vector<std::string> planned;
+        for (const auto& id : ctx.target_build_ids)
+            if (counted.insert(id).second) planned.push_back(id);
+        applyItems(planned, 0.25, false);
     }
 
     auto top2Names = [](std::vector<std::pair<int, std::string>>& v) -> std::string {
@@ -922,15 +940,19 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
     int spNodes = 0, atkNodes = 0, survNodes = 0;
     int spPower = 0, atkPower = 0;
     for (const auto& nid : ctx.meta_unlocked) {
-        if (nid.rfind("meta_spells_", 0) == 0) {
-            spNodes++;
-            spPower += (nid == "meta_spells_8" ? 3 : (nid == "meta_spells_4" || nid == "meta_spells_6" ? 2 : 1));
-        } else if (nid.rfind("meta_attack_", 0) == 0) {
-            atkNodes++;
-            atkPower += (nid == "meta_attack_8" ? 3 : (nid == "meta_attack_4" ? 2 : 1));
-        } else if (nid.rfind("meta_survival_", 0) == 0) {
-            survNodes++;
-        }
+        const auto& nodes = db.Blessings().at("nodes");
+        auto it = nodes.find(nid);
+        if (it == nodes.end()) continue;
+        auto branch = it->value("branch", "");
+        int tier = it->value("tier", 1);
+        if (branch == "spells") {
+            ++spNodes;
+            spPower += tier == 8 ? 3 : (tier == 4 || tier == 6 ? 2 : 1);
+        } else if (branch == "attack") {
+            ++atkNodes;
+            atkPower += tier == 8 ? 3 : (tier == 4 ? 2 : 1);
+        } else if (branch == "survival")
+            ++survNodes;
     }
     if (spNodes >= 2 && spPower >= atkPower + 2) {
         int b = std::min(18, (spPower - atkPower) * 2 + 4);
@@ -1163,10 +1185,14 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
 
 // --- Full Local Advice Dispatcher ---
 
-json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const json& runState,
+json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const json& previous,
                       const std::string& scanId, const std::string& captureSource,
                       int capW, int capH, bool hasSavedImage, Lang lang,
                       const std::vector<std::string>& metaUnlocked, const std::string& metaBuildType) {
+    const bool newMatch = RunStateStore::NewMatch(previous, det.hero_id, det.skill_levels, det.inventory_ids.size());
+    json clean = newMatch ? RunStateStore::DefaultState() : json(nullptr);
+    if (newMatch) clean["difficulty"] = previous.value("difficulty", 1);
+    const json& runState = newMatch ? clean : previous;
     std::string heroId = !det.hero_id.empty() ? det.hero_id : runState.value("hero_id", "");
     std::vector<std::string> inventory = !det.inventory_ids.empty() ? det.inventory_ids : JsonStrVec(runState, "inventory");
     std::vector<std::string> ownedSouvs = JsonStrVec(runState, "owned_souvenirs");
@@ -1188,7 +1214,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
     json draftAnalysis = AnalyzeDraft(db, heroId, mergedAllies, lang);
     std::string buildFocus = draftAnalysis.value("build_focus", "balanced");
 
-    int gold = det.gold >= 0 ? det.gold : (runState.contains("gold") && runState["gold"].is_number_integer() ? runState["gold"].get<int>() : -1);
+    int gold = det.gold;
     int lives = det.lives >= 0 ? det.lives : (runState.contains("lives") && runState["lives"].is_number_integer() ? runState["lives"].get<int>() : -1);
 
     std::unordered_set<std::string> banned = db.trash_items;
@@ -1229,6 +1255,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
 
     SkillContext skCtx;
     skCtx.owned_souvenirs = ownedSouvs;
+    skCtx.difficulty = runState.value("difficulty", 1);
     skCtx.inventory = inventory;
     skCtx.target_build_ids = targetIds;
     skCtx.wishlist_items = wishlistItems;
@@ -1310,6 +1337,26 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
     json pinAdvice = json::array();
 
     if (det.screen_type == "shop") {
+        int discount = 22, lifePrice = 700;
+        const auto& nodes = db.Blessings().at("nodes");
+        for (const auto& id : std::set<std::string>(metaUnlocked.begin(), metaUnlocked.end())) {
+            if (!nodes.contains(id)) continue;
+            const auto& n = nodes.at(id);
+            if (id.starts_with("discount_amount_")) discount += (int)n.value("value", 0.0);
+            if (id == "life_cost_1") lifePrice = lifePrice * (100 - (int)n.value("value", 0.0)) / 100;
+        }
+        if (det.shop_life_price > 0) lifePrice = det.shop_life_price;
+        auto discountText = [&](const char* ru, const char* en, const char* cn, const char* tw) {
+            std::string text = Tr(lang, ru, en, cn, tw);
+            auto at = text.find("{discount}");
+            if (at != std::string::npos) text.replace(at, 10, std::to_string(discount));
+            return text;
+        };
+        auto discounted = [discount](int base) { return base * (100 - std::clamp(discount, 0, 100)) / 100; };
+        auto permanent = [&](const std::string& id) {
+            return (id == "item_aghanims_shard" && hasShard) ||
+                   (id == "item_ultimate_scepter" && hasScepter && !std::count(inventory.begin(), inventory.end(), id));
+        };
         bool invFull = inventory.size() >= 6;
         std::unordered_set<std::string> invSet(inventory.begin(), inventory.end());
         int ownedSurvCnt = 0;
@@ -1358,10 +1405,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         auto scoreItem = [&](const std::string& iid, const std::string& kind, bool isLto,
                              const DetectedShopComponent* cm, const std::string& parentTarget,
                              int parentOwned, int parentMissing,
-                             bool parentTargetOwned, bool compNeededForParent) {
-            if (iid.empty() || !db.FindItem(iid) || seenIds.count(iid)) return;
+                             bool parentTargetOwned, bool compNeededForParent, int colIndex, int observed = -1) {
+            if (iid.empty() || !db.FindItem(iid) || permanent(iid)) return;
             if (cm && cm->owned_dimmed) return;
-            seenIds.insert(iid);
+
             const auto& it = *db.FindItem(iid);
             std::string itName = PickLoc(it, "name", lang, iid);
             int baseCost = it.value("total_cost", 0);
@@ -1369,22 +1416,26 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 baseCost = 1600;  // Only the Blessing recipe is needed once Scepter is owned!
             }
             bool hasAnyDisc = isLto || (cm && cm->has_discount);
-            int estPrice = hasAnyDisc ? (int)(baseCost * 0.78) : baseCost;
+            int estPrice = hasAnyDisc ? discounted(baseCost) : baseCost;
             if (cm && cm->price_markup) estPrice = (int)(estPrice * 1.35);
+            if (cm && cm->observed_price > 0) estPrice = cm->observed_price;
+            if (observed > 0) estPrice = observed;
 
             if (banned.count(iid)) {
                 scored.push_back({-100, {
-                    {"name", itName}, {"kind", kind}, {"verdict", "SKIP"},
-                    {"priority_rank", 99}, {"price", estPrice},
-                    {"reason", Tr(lang,
-                                  "В бан-листе PvE-меты (BKB / блинк / скрыт тобой).",
-                                  "In PvE ban list (BKB / Blink / hidden by you).",
-                                  "位于 PvE 禁用列表（BKB / 跳刀 / 已被你隐藏）。",
-                                  "位於 PvE 禁用清單（BKB / 跳刀 / 已被你隱藏）。")},
-                    {"builds_into", json::array()}, {"matched_id", iid},
-                    {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
-                    {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
-                }});
+                                            {"name", itName},
+                                            {"col_index", colIndex},
+                                            {"kind", kind},
+                                            {"verdict", "SKIP"},
+                                            {"priority_rank", 99},
+                                            {"price", estPrice},
+                                            {"reason", Tr(lang, "В бан-листе PvE-меты (BKB / блинк / скрыт тобой).", "In PvE ban list (BKB / Blink / hidden by you).", "位于 PvE 禁用列表（BKB / 跳刀 / 已被你隐藏）。", "位於 PvE 禁用清單（BKB / 跳刀 / 已被你隱藏）。")},
+                                            {"builds_into", json::array()},
+                                            {"matched_id", iid},
+                                            {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
+                                            {"is_wishlist_direct", false},
+                                            {"builds_into_wishlist", json::array()},
+                                        }});
                 return;
             }
 
@@ -1403,7 +1454,8 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 }
             }
             std::vector<std::string> buildsDisp = buildsWish;
-            for (const auto& x : buildsTb) if (std::find(buildsDisp.begin(), buildsDisp.end(), x) == buildsDisp.end()) buildsDisp.push_back(x);
+            for (const auto& x : buildsTb)
+                if (std::find(buildsDisp.begin(), buildsDisp.end(), x) == buildsDisp.end()) buildsDisp.push_back(x);
 
             bool alreadyOwnItem = invSet.count(iid) > 0;
             bool inWish = unownedWishSet.count(iid) > 0;
@@ -1427,13 +1479,21 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 }
                 if (!dupReason.empty()) {
                     scored.push_back({-45, {
-                        {"name", itName}, {"kind", kind}, {"verdict", "SKIP"},
-                        {"priority_rank", 99}, {"price", estPrice}, {"reason", dupReason},
-                        {"builds_into", json::array()}, {"upgrade_chain", json::array()},
-                        {"benefit_short", Tr(lang, "Уже есть", "Owned", "已拥有", "已擁有")}, {"matched_id", iid},
-                        {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
-                        {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
-                    }});
+                                               {"name", itName},
+                                               {"col_index", colIndex},
+                                               {"kind", kind},
+                                               {"verdict", "SKIP"},
+                                               {"priority_rank", 99},
+                                               {"price", estPrice},
+                                               {"reason", dupReason},
+                                               {"builds_into", json::array()},
+                                               {"upgrade_chain", json::array()},
+                                               {"benefit_short", Tr(lang, "Уже есть", "Owned", "已拥有", "已擁有")},
+                                               {"matched_id", iid},
+                                               {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
+                                               {"is_wishlist_direct", false},
+                                               {"builds_into_wishlist", json::array()},
+                                           }});
                     return;
                 }
             }
@@ -1480,13 +1540,19 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             if (!buildsSurvivalGoal && tbWatch.contains(iid)) {
                 for (const auto& t : tbWatch[iid]) {
                     std::string tid = t.get<std::string>();
-                    if (!invSet.count(tid) && db.survival_core_items.count(tid)) { buildsSurvivalGoal = true; break; }
+                    if (!invSet.count(tid) && db.survival_core_items.count(tid)) {
+                        buildsSurvivalGoal = true;
+                        break;
+                    }
                 }
             }
             if (!buildsSurvivalGoal && wishWatch.contains(iid)) {
                 for (const auto& t : wishWatch[iid]) {
                     std::string tid = t.get<std::string>();
-                    if (!invSet.count(tid) && db.survival_core_items.count(tid)) { buildsSurvivalGoal = true; break; }
+                    if (!invSet.count(tid) && db.survival_core_items.count(tid)) {
+                        buildsSurvivalGoal = true;
+                        break;
+                    }
                 }
             }
             if (ownedSurvCnt < 2) {
@@ -1521,7 +1587,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             if (it.contains("builds_into") && it["builds_into"].is_array()) {
                 for (const auto& p : it["builds_into"]) {
                     std::string pid = p.get<std::string>();
-                    if (!invSet.count(pid) && heroPoolSet.count(pid)) { buildsIntoPool = true; break; }
+                    if (!invSet.count(pid) && heroPoolSet.count(pid)) {
+                        buildsIntoPool = true;
+                        break;
+                    }
                 }
             }
             bool heroUseful = heroPoolSet.count(iid) || db.survival_core_items.count(iid) ||
@@ -1597,34 +1666,30 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     pts += souvCtx.wants_shard ? 115 : 100;
                     reasons.insert(reasons.begin(),
                                    souvCtx.wants_shard
-                                       ? (std::string(Tr(lang, "🏷️ Скидка 22% — Aghanim's Shard (0 слотов + комбо с ", "🏷️ 22% Off — Aghanim's Shard (0 slots + combo with ", "🏷️ 22% 折扣——魔晶（不占格 + 联动 ", "🏷️ 22% 折扣——碎晶（不佔格 + 聯動 ")) +
+                                       ? (std::string(discountText("🏷️ Скидка {discount}% — Aghanim's Shard (0 слотов + комбо с ", "🏷️ {discount}% Off — Aghanim's Shard (0 slots + combo with ", "🏷️ {discount}% 折扣——魔晶（不占格 + 联动 ", "🏷️ {discount}% 折扣——碎晶（不佔格 + 聯動 ")) +
                                           db.SouvenirName(souvCtx.shard_souv, lang) + Tr(lang, ")!", ")!", "）！", "）！"))
-                                       : std::string(Tr(lang,
-                                                        "🏷️ Скидка 22% — Aghanim's Shard (не занимает слот, бери сейчас!)",
-                                                        "🏷️ 22% Off — Aghanim's Shard (uses 0 slots, grab now!)",
-                                                        "🏷️ 22% 折扣——阿哈利姆魔晶（不占格子，立刻拿下！）",
-                                                        "🏷️ 22% 折扣——阿哈利姆碎晶（不佔格子，立刻拿下！）")));
+                                       : std::string(discountText("🏷️ Скидка {discount}% — Aghanim's Shard (не занимает слот, бери сейчас!)",
+                                                        "🏷️ {discount}% Off — Aghanim's Shard (uses 0 slots, grab now!)",
+                                                        "🏷️ {discount}% 折扣——阿哈利姆魔晶（不占格子，立刻拿下！）",
+                                                        "🏷️ {discount}% 折扣——阿哈利姆碎晶（不佔格子，立刻拿下！）")));
                 } else if (pts >= 40) {
                     pts += 40;
-                    reasons.insert(reasons.begin(), Tr(lang,
-                                                       "🏷️ СКИДКА 22% (ограниченное предложение) — бери прямо сейчас, пока дёшево!",
-                                                       "🏷️ 22% OFF (Limited Offer) — buy now while it's cheap!",
-                                                       "🏷️ 22% 限时特惠——正好契合出装，趁便宜直接买！",
-                                                       "🏷️ 22% 限時優惠——正好契合出裝，趁便宜直接買！"));
+                    reasons.insert(reasons.begin(), discountText("🏷️ СКИДКА {discount}% (ограниченное предложение) — бери прямо сейчас, пока дёшево!",
+                                                       "🏷️ {discount}% OFF (Limited Offer) — buy now while it's cheap!",
+                                                       "🏷️ {discount}% 限时特惠——正好契合出装，趁便宜直接买！",
+                                                       "🏷️ {discount}% 限時優惠——正好契合出裝，趁便宜直接買！"));
                 } else if (heroUseful && !isCursed && (!isMeleeFront || db.survival_core_items.count(iid) || ownedSurvCnt >= 2)) {
                     pts += 62;
-                    reasons.insert(reasons.begin(), Tr(lang,
-                                                       "🏷️ Скидка 22% (ограниченное предложение) — сильный слот под героя, сэкономит золото!",
-                                                       "🏷️ 22% Off (Limited Offer) — strong fit for your hero, saves gold!",
-                                                       "🏷️ 22% 限时特惠——非常适合当前英雄，大幅省钱！",
-                                                       "🏷️ 22% 限時優惠——非常適合目前英雄，大幅省錢！"));
+                    reasons.insert(reasons.begin(), discountText("🏷️ Скидка {discount}% (ограниченное предложение) — сильный слот под героя, сэкономит золото!",
+                                                       "🏷️ {discount}% Off (Limited Offer) — strong fit for your hero, saves gold!",
+                                                       "🏷️ {discount}% 限时特惠——非常适合当前英雄，大幅省钱！",
+                                                       "🏷️ {discount}% 限時優惠——非常適合目前英雄，大幅省錢！"));
                 } else {
                     pts += 12;
-                    reasons.push_back(Tr(lang,
-                                         "Ограниченное предложение со скидкой 22%, но не подходит герою",
-                                         "22% Off Limited Offer, but doesn't fit your hero",
-                                         "虽有 22% 限时折扣，但不契合当前英雄",
-                                         "雖有 22% 限時折扣，但不契合目前英雄"));
+                    reasons.push_back(discountText("Ограниченное предложение со скидкой {discount}%, но не подходит герою",
+                                         "{discount}% Off Limited Offer, but doesn't fit your hero",
+                                         "虽有 {discount}% 限时折扣，但不契合当前英雄",
+                                         "雖有 {discount}% 限時折扣，但不契合目前英雄"));
                 }
             }
 
@@ -1632,36 +1697,34 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 if (cm->has_discount && !isCursed) {
                     if (pts >= 40) {
                         pts += 35;
-                        reasons.insert(reasons.begin(), Tr(lang,
-                                                           "🏷️ СКИДКА 22% — забирай сейчас, пока дёшево!",
-                                                           "🏷️ 22% OFF — grab it now while discounted!",
-                                                           "🏷️ 22% 折扣——立刻趁打折拿下！",
-                                                           "🏷️ 22% 折扣——立刻趁打折拿下！"));
+                        reasons.insert(reasons.begin(), discountText("🏷️ СКИДКА {discount}% — забирай сейчас, пока дёшево!",
+                                                           "🏷️ {discount}% OFF — grab it now while discounted!",
+                                                           "🏷️ {discount}% 折扣——立刻趁打折拿下！",
+                                                           "🏷️ {discount}% 折扣——立刻趁打折拿下！"));
                     } else if (heroUseful && (!isMeleeFront || db.early_survival_components.count(iid) ||
                                               db.survival_core_items.count(iid) || (parentUseful && db.survival_core_items.count(parentTarget)) || ownedSurvCnt >= 2)) {
                         if (parentUseful && parentOwned >= 1) {
                             pts += 66;
-                            reasons.insert(reasons.begin(), std::string(Tr(lang, "🏷️ Скидка 22% — сразу дособирает ", "🏷️ 22% Off — finishes ", "🏷️ 22% 折扣——直接折价合成 ", "🏷️ 22% 折扣——直接折價合成 ")) +
+                            reasons.insert(reasons.begin(), std::string(discountText("🏷️ Скидка {discount}% — сразу дособирает ", "🏷️ {discount}% Off — finishes ", "🏷️ {discount}% 折扣——直接折价合成 ", "🏷️ {discount}% 折扣——直接折價合成 ")) +
                                            db.ItemName(parentTarget, lang) +
                                            Tr(lang, " со скидкой!", " at a discount!", "！", "！"));
                         } else {
                             pts += 54;
                             std::string hint = parentUseful ? db.ItemName(parentTarget, lang)
                                                             : std::string(Tr(lang, "сборку", "your build", "当前出装", "目前出裝"));
-                            reasons.insert(reasons.begin(), std::string(Tr(lang, "🏷️ Скидка 22% — выгодно забрать сейчас под ", "🏷️ 22% Off — great value toward ", "🏷️ 22% 折扣——现在买下通往 ", "🏷️ 22% 折扣——現在買下通往 ")) +
+                            reasons.insert(reasons.begin(), std::string(discountText("🏷️ Скидка {discount}% — выгодно забрать сейчас под ", "🏷️ {discount}% Off — great value toward ", "🏷️ {discount}% 折扣——现在买下通往 ", "🏷️ {discount}% 折扣——現在買下通往 ")) +
                                            hint + Tr(lang, "!", "!", " 很划算！", " 很划算！"));
                         }
                     } else {
                         pts += 22;
-                        reasons.push_back(Tr(lang,
-                                             "Со скидкой 22% (но не входит в приоритетную сборку)",
-                                             "22% Off (outside your priority build)",
-                                             "打 22% 折（但不在核心出装内）",
-                                             "打 22% 折（但不在核心出裝內）"));
+                        reasons.push_back(discountText("Со скидкой {discount}% (но не входит в приоритетную сборку)",
+                                             "{discount}% Off (outside your priority build)",
+                                             "打 {discount}% 折（但不在核心出装内）",
+                                             "打 {discount}% 折（但不在核心出裝內）"));
                     }
                 } else if (cm->has_discount && isCursed) {
                     pts += 12;
-                    reasons.push_back(Tr(lang, "Со скидкой 22%", "22% Off", "22% 折扣", "22% 折扣"));
+                    reasons.push_back(discountText("Со скидкой {discount}%", "{discount}% Off", "{discount}% 折扣", "{discount}% 折扣"));
                 }
                 if (cm->has_augment) {
                     if (pts >= 50) {
@@ -1670,9 +1733,12 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                              : (cm->augment_tier == "uncommon"
                                                     ? Tr(lang, "необычная", "Uncommon", "罕见", "罕見")
                                                     : (cm->augment_tier == "common" ? Tr(lang, "обычная", "Common", "普通", "普通") : ""));
-                        if (cm->augment_tier == "rare") pts += 18;
-                        else if (cm->price_markup && !cm->has_discount) pts += 2;
-                        else pts += 10;
+                        if (cm->augment_tier == "rare")
+                            pts += 18;
+                        else if (cm->price_markup && !cm->has_discount)
+                            pts += 2;
+                        else
+                            pts += 10;
                         reasons.push_back(tr.empty()
                                               ? std::string(Tr(lang, "Встроенная примочка", "Socketed Augment", "自带强化", "自帶強化"))
                                               : (std::string(Tr(lang, "Встроенная примочка (", "Socketed Augment (", "自带强化（", "自帶強化（")) + tr + Tr(lang, ")", ")", "）", "）")));
@@ -1695,7 +1761,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             if (!mergesSlot && !alreadyOwnItem && it.contains("recipe") && it["recipe"].is_object() &&
                 it["recipe"].contains("variants") && !it["recipe"]["variants"].empty()) {
                 for (const auto& c : it["recipe"]["variants"][0]) {
-                    if (invSet.count(c.get<std::string>())) { mergesSlot = true; break; }
+                    if (invSet.count(c.get<std::string>())) {
+                        mergesSlot = true;
+                        break;
+                    }
                 }
             }
             if (mergesSlot && pts >= 40 && !(parentUseful && parentOwned >= 1 && parentMissing <= 2)) {
@@ -1710,8 +1779,8 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     reasons.push_back(Tr(lang, "Слоты 6/6 забиты — нужно место", "Slots 6/6 full — need space", "物品栏 6/6 已满——需腾出空位", "物品欄 6/6 已滿——需騰出空位"));
                 }
             }
-            bool affordable = (gold < 0) || (gold >= estPrice);
-            if (!affordable && pts > 30) {
+            bool affordable = estPrice > 0 && gold >= estPrice;
+            if (!affordable && gold >= 0 && pts > 30) {
                 pts -= 20;
                 reasons.push_back(std::string(Tr(lang, "Пока не хватает ", "Short by ", "还差 ", "還差 ")) + std::to_string(estPrice - gold) +
                                   Tr(lang, "g (можно закрепить 📌)", "g (you can Pin 📌)", "g（可先锁定 📌）", "g（可先鎖定 📌）"));
@@ -1736,94 +1805,114 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 reasonStr += ".";
 
             scored.push_back({pts, {
-                {"name", itName}, {"kind", kind}, {"verdict", verdict},
-                {"priority_rank", 1}, {"price", estPrice}, {"reason", reasonStr},
-                {"builds_into", buildsDisp}, {"upgrade_chain", chain},
-                {"benefit_short", db.InferItemRole(benefitId, lang)}, {"matched_id", iid},
-                {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
-                {"is_wishlist_direct", inWish}, {"builds_into_wishlist", buildsWish},
-            }});
+                                       {"name", itName},
+                                       {"col_index", colIndex},
+                                       {"kind", kind},
+                                       {"verdict", verdict},
+                                       {"priority_rank", 1},
+                                       {"price", estPrice},
+                                       {"reason", reasonStr},
+                                       {"builds_into", buildsDisp},
+                                       {"upgrade_chain", chain},
+                                       {"benefit_short", db.InferItemRole(benefitId, lang)},
+                                       {"matched_id", iid},
+                                       {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
+                                       {"is_wishlist_direct", inWish},
+                                       {"builds_into_wishlist", buildsWish},
+                                   }});
         };
 
         // 1. +1 Life urgency
         if (lives == 1 && det.shop_can_buy_life) {
-            bool canAff = (gold < 0) || (gold >= 595);
+            bool canAff = gold >= lifePrice;
             scored.push_back({canAff ? 105 : 55, {
-                {"name", Tr(lang, "+1 жизнь", "+1 Extra Life", "+1 条生命", "+1 條生命")},
-                {"kind", "other"}, {"verdict", canAff ? "MUST_BUY" : "CONSIDER"},
-                {"priority_rank", 1}, {"price", 595},
-                {"reason", Tr(lang,
-                              "Осталась 1 жизнь — страховка забега приоритетнее всего.",
-                              "Only 1 life left — securing your run is top priority.",
-                              "仅剩 1 条命——保住这局通关比买装备更重要。",
-                              "僅剩 1 條命——保住這局通關比買裝備更重要。")},
-                {"builds_into", json::array()}, {"matched_id", nullptr}, {"cdn_image", nullptr},
-                {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
-            }});
+                                                     {"name", Tr(lang, "+1 жизнь", "+1 Extra Life", "+1 条生命", "+1 條生命")},
+                                                     {"kind", "other"},
+                                                     {"verdict", canAff ? "MUST_BUY" : "CONSIDER"},
+                                                     {"priority_rank", 1},
+                                                     {"price", lifePrice},
+                                                     {"reason", Tr(lang, "Осталась 1 жизнь — страховка забега приоритетнее всего.", "Only 1 life left — securing your run is top priority.", "仅剩 1 条命——保住这局通关比买装备更重要。", "僅剩 1 條命——保住這局通關比買裝備更重要。")},
+                                                     {"builds_into", json::array()},
+                                                     {"matched_id", nullptr},
+                                                     {"cdn_image", nullptr},
+                                                     {"is_wishlist_direct", false},
+                                                     {"builds_into_wishlist", json::array()},
+                                                 }});
         }
 
         // 2. LTO
-        if (!det.shop_lto_id.empty()) {
-            if (det.shop_lto_kind == "souvenir" && db.FindSouvenir(det.shop_lto_id)) {
-                const auto& s = *db.FindSouvenir(det.shop_lto_id);
-                std::string sName = PickLoc(s, "name", lang, det.shop_lto_id);
-                bool already = std::find(ownedSouvs.begin(), ownedSouvs.end(), det.shop_lto_id) != ownedSouvs.end();
-                bool inWish = wishlistSouvs.count(det.shop_lto_id) > 0;
-                bool inHeroS = heroSTierSouvs.count(det.shop_lto_id) > 0;
+        for (const auto& limited : det.limited_offers) {
+            if (limited.kind == "souvenir" && db.FindSouvenir(limited.id)) {
+                const auto& s = *db.FindSouvenir(limited.id);
+                std::string sName = PickLoc(s, "name", lang, limited.id);
+                bool already = std::find(ownedSouvs.begin(), ownedSouvs.end(), limited.id) != ownedSouvs.end();
+                bool inWish = wishlistSouvs.count(limited.id) > 0;
+                bool inHeroS = heroSTierSouvs.count(limited.id) > 0;
                 bool inHeroPool = false;
-                if (hero) for (const auto& x : hero->value("pool_souvenirs", json::array())) if (x.get<std::string>() == det.shop_lto_id) inHeroPool = true;
+                if (hero)
+                    for (const auto& x : hero->value("pool_souvenirs", json::array()))
+                        if (x.get<std::string>() == limited.id) inHeroPool = true;
                 int pts = 24;
-                std::string rsn = Tr(lang,
-                                     "Ограниченный сувенир со скидкой 22% — не разбавляй пул, лучше вложись в кор-артефакты.",
-                                     "22% Off Limited Souvenir — avoid diluting your pool, invest in core items instead.",
-                                     "22% 折扣限时纪念品——避免稀释强化池，优先投资核心装备。",
-                                     "22% 折扣限時紀念品——避免稀釋強化池，優先投資核心裝備。");
+                std::string rsn = discountText("Ограниченный сувенир со скидкой {discount}% — не разбавляй пул, лучше вложись в кор-артефакты.",
+                                     "{discount}% Off Limited Souvenir — avoid diluting your pool, invest in core items instead.",
+                                     "{discount}% 折扣限时纪念品——避免稀释强化池，优先投资核心装备。",
+                                     "{discount}% 折扣限時紀念品——避免稀釋強化池，優先投資核心裝備。");
                 if (already) { pts = -40; rsn = Tr(lang, "Этот сувенир уже надет.", "You already own this souvenir.", "你已拥有该纪念品。", "你已擁有該紀念品。"); }
-                else if (inWish) { pts = 95; rsn = Tr(lang, "Сувенир из твоего Wishlist со скидкой 22% (ограниченное предложение)!", "Wishlist souvenir at 22% Off (Limited Offer)!", "心愿单纪念品 22% 限时特惠！", "願望清單紀念品 22% 限時優惠！"); }
-                else if (inHeroS) { pts = ownedSouvs.empty() ? 92 : 72; rsn = Tr(lang, "S-тир сигнатурный сувенир героя со скидкой 22%!", "S-tier signature hero souvenir at 22% Off!", "英雄 S 级核心专属纪念品 22% 折扣！", "英雄 S 級核心專屬紀念品 22% 折扣！"); }
-                else if (univSouvs.contains(det.shop_lto_id)) {
-                    int up = univSouvs[det.shop_lto_id].value("pts", 20);
+                else if (inWish) { pts = 95; rsn = discountText("Сувенир из твоего Wishlist со скидкой {discount}% (ограниченное предложение)!", "Wishlist souvenir at {discount}% Off (Limited Offer)!", "心愿单纪念品 {discount}% 限时特惠！", "願望清單紀念品 {discount}% 限時優惠！"); }
+                else if (inHeroS) { pts = ownedSouvs.empty() ? 92 : 72; rsn = discountText("S-тир сигнатурный сувенир героя со скидкой {discount}%!", "S-tier signature hero souvenir at {discount}% Off!", "英雄 S 级核心专属纪念品 {discount}% 折扣！", "英雄 S 級核心專屬紀念品 {discount}% 折扣！");
+                } else if (univSouvs.contains(limited.id)) {
+                    int up = univSouvs[limited.id].value("pts", 20);
                     pts = 56 + up - (!ownedSouvs.empty() && up < 36 ? 12 : 0);
-                    rsn = std::string(Tr(lang, "Скидка 22% — ", "22% Off — ", "22% 折扣——", "22% 折扣——")) + PickRuleStr(univSouvs[det.shop_lto_id], "tag", lang, "");
+                    rsn = std::string(discountText("Скидка {discount}% — ", "{discount}% Off — ", "{discount}% 折扣——", "{discount}% 折扣——")) + PickRuleStr(univSouvs[limited.id], "tag", lang, "");
                 } else if (inHeroPool) {
                     pts = 48 - (!ownedSouvs.empty() ? 14 : 0);
-                    rsn = Tr(lang, "Профильный сувенир со скидкой 22%.", "Hero-pool souvenir at 22% Off.", "英雄专属池纪念品 22% 折扣。", "英雄專屬池紀念品 22% 折扣。");
+                    rsn = discountText("Профильный сувенир со скидкой {discount}%.", "Hero-pool souvenir at {discount}% Off.", "英雄专属池纪念品 {discount}% 折扣。", "英雄專屬池紀念品 {discount}% 折扣。");
                 }
                 scored.push_back({pts, {
-                    {"name", sName}, {"kind", "souvenir"},
-                    {"verdict", pts >= 78 ? "MUST_BUY" : (pts >= 62 ? "BUY" : (pts >= 44 ? "CONSIDER" : "SKIP"))},
-                    {"priority_rank", 1}, {"price", nullptr}, {"reason", rsn},
-                    {"builds_into", json::array()}, {"matched_id", det.shop_lto_id},
-                    {"cdn_image", s.contains("cdn_image") ? s["cdn_image"] : json(nullptr)},
-                    {"is_wishlist_direct", inWish}, {"builds_into_wishlist", json::array()},
-                }});
-            } else if (det.shop_lto_kind == "augment") {
-                bool isLeg = (det.shop_lto_id == "evt_random_augment_legendary");
-                bool isRare = (det.shop_lto_id == "evt_random_augment_rare");
+                                           {"name", sName},
+                                           {"kind", "souvenir"},
+                                           {"verdict", pts >= 78 ? "MUST_BUY" : (pts >= 62 ? "BUY" : (pts >= 44 ? "CONSIDER" : "SKIP"))},
+                                           {"priority_rank", 1},
+                                           {"price", limited.price > 0 ? json(limited.price) : json(nullptr)},
+                                           {"reason", rsn},
+                                           {"builds_into", json::array()},
+                                           {"matched_id", limited.id},
+                                           {"cdn_image", s.contains("cdn_image") ? s["cdn_image"] : json(nullptr)},
+                                           {"is_wishlist_direct", inWish},
+                                           {"builds_into_wishlist", json::array()},
+                                       }});
+            } else if (limited.kind == "augment") {
+                bool isLeg = (limited.id == "evt_random_augment_legendary");
+                bool isRare = (limited.id == "evt_random_augment_rare");
                 std::string nm = isLeg
                                      ? Tr(lang, "Легендарная случайная примочка", "Legendary Random Augment", "传奇随机强化", "傳奇隨機強化")
                                      : (isRare
                                             ? Tr(lang, "Редкая случайная примочка", "Rare Random Augment", "稀有随机强化", "稀有隨機強化")
                                             : Tr(lang, "Случайная примочка", "Random Augment", "随机强化", "隨機強化"));
                 int pts = isLeg ? 92 : (isRare ? 76 : 58);
-                std::string rsn = std::string(Tr(lang, "🏷️ Скидка 22% (ограниченное предложение) — ", "🏷️ 22% Off (Limited Offer) — ", "🏷️ 22% 限时特惠——", "🏷️ 22% 限時優惠——")) +
+                std::string rsn = std::string(discountText("🏷️ Скидка {discount}% (ограниченное предложение) — ", "🏷️ {discount}% Off (Limited Offer) — ", "🏷️ {discount}% 限时特惠——", "🏷️ {discount}% 限時優惠——")) +
                                   std::string(isLeg
                                                   ? Tr(lang, "легендарная случайная примочка, бери если хватает на кор!", "Legendary random augment — grab if your core is covered!", "传奇随机强化，核心装够钱时强烈推荐！", "傳奇隨機強化，核心裝夠錢時強烈推薦！")
                                                   : (isRare
-                                                         ? Tr(lang, "редкая случайная примочка со скидкой 22%.", "Rare random augment at 22% Off.", "22% 折扣稀有随机强化。", "22% 折扣稀有隨機強化。")
-                                                         : Tr(lang, "случайная примочка со скидкой 22%.", "Random augment at 22% Off.", "22% 折扣随机强化。", "22% 折扣隨機強化。")));
+                                                         ? discountText("редкая случайная примочка со скидкой {discount}%.", "Rare random augment at {discount}% Off.", "{discount}% 折扣稀有随机强化。", "{discount}% 折扣稀有隨機強化。")
+                                                         : discountText("случайная примочка со скидкой {discount}%.", "Random augment at {discount}% Off.", "{discount}% 折扣随机强化。", "{discount}% 折扣隨機強化。")));
                 scored.push_back({pts, {
-                    {"name", nm}, {"kind", "augment"},
-                    {"verdict", pts >= 75 ? "MUST_BUY" : (pts >= 55 ? "BUY" : "CONSIDER")},
-                    {"priority_rank", 1}, {"price", nullptr}, {"reason", rsn},
-                    {"builds_into", json::array()}, {"upgrade_chain", json::array()},
-                    {"benefit_short", Tr(lang, "Случайная примочка со скидкой", "Discounted Random Augment", "折扣随机强化", "折扣隨機強化")},
-                    {"matched_id", nullptr},
-                    {"cdn_image", "/icons/events/" + det.shop_lto_id + ".png"},
-                    {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
-                }});
+                                           {"name", nm},
+                                           {"kind", "augment"},
+                                           {"verdict", pts >= 75 ? "MUST_BUY" : (pts >= 55 ? "BUY" : "CONSIDER")},
+                                           {"priority_rank", 1},
+                                           {"price", limited.price > 0 ? json(limited.price) : json(nullptr)},
+                                           {"reason", rsn},
+                                           {"builds_into", json::array()},
+                                           {"upgrade_chain", json::array()},
+                                           {"benefit_short", Tr(lang, "Случайная примочка со скидкой", "Discounted Random Augment", "折扣随机强化", "折扣隨機強化")},
+                                           {"matched_id", nullptr},
+                                           {"cdn_image", "/icons/events/" + limited.id + ".png"},
+                                           {"is_wishlist_direct", false},
+                                           {"builds_into_wishlist", json::array()},
+                                       }});
             } else {
-                scoreItem(det.shop_lto_id, "item", true, nullptr, "", 0, 99, false, true);
+                scoreItem(limited.id, "item", true, nullptr, "", 0, 99, false, true, -1, limited.price);
             }
         }
 
@@ -1849,7 +1938,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
 
         for (const auto& col : det.shop_columns) {
             const json* ti = db.FindItem(col.target_id);
-            bool colOwned = invSet.count(col.target_id) > 0;
+            bool colOwned = invSet.count(col.target_id) > 0 || permanent(col.target_id);
             json colPlan = ti ? db.ComputeWishlistPlan({col.target_id}, inventory, heroId, lang) : json::object();
             json colWatch = colPlan.value("watch_map", json::object());
             if (colPlan.contains("targets") && colPlan["targets"].is_array() && !colPlan["targets"].empty()) {
@@ -1878,8 +1967,9 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     cm.missing_comp_ids.push_back(c.item_id);
                     const json* ci = db.FindItem(c.item_id);
                     int p = ci ? ci->value("total_cost", 0) : 0;
-                    if (c.has_discount) p = (int)(p * 0.78);
+                    if (c.has_discount) p = discounted(p);
                     if (c.price_markup) p = (int)(p * 1.35);
+                    if (c.observed_price > 0) p = c.observed_price;
                     if (p > 0 && p < cm.min_miss_price) cm.min_miss_price = p;
                     if (!c.has_curse && (c.has_discount || (c.has_augment && c.augment_tier == "rare"))) cm.has_great_deal = true;
                 }
@@ -1895,34 +1985,43 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                  (invSet.count("item_ultimate_scepter") > 0 || heroAghsSTier || souvCtx.wants_aghs));
             if (ti && !colOwned && (banned.count(col.target_id) ||
                                     (col.components.empty() && (unownedWishSet.count(col.target_id) || unownedTargetSet.count(col.target_id) || souvWantsCol)))) {
-                scoreItem(col.target_id, ti->value("is_antique", false) ? "antique" : "item", false, nullptr, "", ownedC, missC, false, true);
+                scoreItem(col.target_id, ti->value("is_antique", false) ? "antique" : "item", false, nullptr, "", ownedC, missC, false, true, col.col_index);
             }
             for (const auto& comp : col.components) {
                 bool neededForCol = !colOwned && (colWatch.empty() || colWatch.contains(comp.item_id));
-                scoreItem(comp.item_id, "component", false, &comp, col.target_id, ownedC, missC, colOwned, neededForCol);
+                scoreItem(comp.item_id, "component", false, &comp, col.target_id, ownedC, missC, colOwned, neededForCol, col.col_index);
             }
         }
 
-        std::sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+        auto eligible = [](const json& offer) {
+            auto verdict = offer.value("verdict", "");
+            return (verdict == "MUST_BUY" || verdict == "BUY") && offer["price"].is_number_integer();
+        };
+        std::stable_sort(scored.begin(), scored.end(), [&](const auto& a, const auto& b) {
+            if (eligible(a.second) != eligible(b.second)) return eligible(a.second);
+            if (a.first != b.first) return a.first > b.first;
+            if (a.second["price"] != b.second["price"]) return a.second["price"] < b.second["price"];
+            return a.second.value("col_index", -1) < b.second.value("col_index", -1);
+        });
         std::vector<json> buyable, considerable;
-        std::unordered_set<std::string> boughtIdsNow;
+        std::map<std::pair<int, std::string>, int> boughtInColumn;
         int spendNow = 0;
-        for (size_t i = 0; i < scored.size() && i < 6; i++) {
-            auto obj = scored[i].second;
-            obj["priority_rank"] = (int)(i + 1);
-            std::string v = obj.value("verdict", "SKIP");
-            if (v == "MUST_BUY" || v == "BUY") {
-                buyable.push_back(obj);
-                if (obj.contains("matched_id") && obj["matched_id"].is_string()) {
-                    int pr = obj["price"].is_number_integer() ? obj["price"].get<int>() : 0;
-                    if (gold < 0 || spendNow + pr <= gold) {
-                        boughtIdsNow.insert(obj["matched_id"].get<std::string>());
-                        spendNow += pr;
-                    }
-                }
-            } else if (v == "CONSIDER") {
-                considerable.push_back(obj);
+        for (auto& candidate : scored) {
+            if (offers.size() >= 6) break;
+            auto obj = std::move(candidate.second);
+            std::string id = obj["matched_id"].is_string() ? obj["matched_id"].get<std::string>() : "";
+            if (!id.empty() && !seenIds.insert(id).second) continue;
+            auto verdict = obj.value("verdict", "");
+            if (verdict == "MUST_BUY" || verdict == "BUY") {
+                if (eligible(obj) && gold >= 0 && spendNow + obj["price"].get<int>() <= gold) {
+                    spendNow += obj["price"].get<int>();
+                    if (!id.empty()) ++boughtInColumn[{obj.value("col_index", -1), id}];
+                    buyable.push_back(obj);
+                } else
+                    obj["verdict"] = "CONSIDER";
             }
+            if (obj["verdict"] == "CONSIDER") considerable.push_back(obj);
+            obj["priority_rank"] = offers.size() + 1;
             offers.push_back(std::move(obj));
         }
 
@@ -1938,7 +2037,11 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
 
             int leftoverMiss = 0;
             for (const auto& cid : cm.missing_comp_ids) {
-                if (!boughtIdsNow.count(cid)) leftoverMiss++;
+                auto& bought = boughtInColumn[{cm.col_index, cid}];
+                if (bought > 0)
+                    --bought;
+                else
+                    ++leftoverMiss;
             }
 
             bool souvWantsPin = souvCtx.item_to_souv.count(cm.target_id) > 0 ||
@@ -1990,7 +2093,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                  ? Tr(lang, "Редкая целевая реликвия — закрепи 📌 перед рероллом!", "Rare target Antique — pin 📌 before rerolling!", "稀有目标古董——刷新前务必先锁定 📌！", "稀有目標古董——重骰前務必先鎖定 📌！")
                                  : Tr(lang, "Редкая целевая реликвия — закрепи 📌, чтобы не потерять на следующем раунде.", "Rare target Antique — pin 📌 so you don't lose it next round.", "稀有目标古董——先锁定 📌 防止下回合刷掉。", "稀有目標古董——先鎖定 📌 防止下回合刷掉。"));
             } else if (cm.has_great_deal) {
-                rsn = Tr(lang, "В колонке скидка 22% / редкая примочка под твою сборку — закрепи 📌!", "22% discount / Rare augment for your build in this column — pin 📌!", "本栏含 22% 折扣或稀有强化且契合出装——先锁定 📌！", "本欄含 22% 折扣或稀有強化且契合出裝——先鎖定 📌！");
+                rsn = discountText("В колонке скидка {discount}% / редкая примочка под твою сборку — закрепи 📌!", "{discount}% discount / Rare augment for your build in this column — pin 📌!", "本栏含 {discount}% 折扣或稀有强化且契合出装——先锁定 📌！", "本欄含 {discount}% 折扣或稀有強化且契合出裝——先鎖定 📌！");
             } else if (cm.owned_c >= 1) {
                 rsn = Tr(lang, "Часть компонентов уже куплена — закрепи 📌, чтобы спокойно дособрать слот.", "Some components already owned — pin 📌 to finish the item cleanly.", "已有部分配件——锁定 📌 稳步合成。", "已有部分配件——鎖定 📌 穩步合成。");
             } else if (invFull) {
@@ -2475,6 +2578,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 ben = Tr(lang, "+8% маг. урона", "+8% Spell Amp", "+8% 技能增强", "+8% 技能增強");
             } else if (eid == "evt_plunge" || eid == "evt_splash") {
                 bool isPl = (eid == "evt_plunge");
+                int loss = c.stat_loss_amount > 0 ? c.stat_loss_amount : (isPl ? 20 : 5);
                 int amt = c.stat_amount > 0 ? c.stat_amount : (isPl ? 30 : 10);
                 std::string baseNm = isPl ? Tr(lang, "Погружение", "Plunge", "跳水强化", "跳水強化")
                                           : Tr(lang, "Всплеск", "Splash", "水花强化", "水花強化");
@@ -2492,10 +2596,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 };
                 if (!c.stat_gain.empty() && !c.stat_loss.empty()) {
                     std::string g = c.stat_gain, l = c.stat_loss;
-                    nm = baseNm + " (+" + std::to_string(amt) + " " + statNm(g) + " / –" + std::to_string(amt) + " " + statNm(l) + ")";
-                    ben = "+" + std::to_string(amt) + " " + statShort(g) + " / –" + std::to_string(amt) + " " + statShort(l);
-                    int hpDelta = amt * 22;
-                    int manaDelta = amt * 12;
+                    nm = baseNm + " (+" + std::to_string(amt) + " " + statNm(g) + " / –" + std::to_string(loss) + " " + statNm(l) + ")";
+                    ben = "+" + std::to_string(amt) + " " + statShort(g) + " / –" + std::to_string(loss) + " " + statShort(l);
+                    int hpDelta = (l == "str" ? loss : amt) * 22;
+                    int manaDelta = (l == "int" ? loss : amt) * 12;
                     if (globalSouvCtx.has_gorgons_gem && g == "int") {
                         pts = isPl ? 132 : 112;
                         rsn = std::string(Tr(lang, "🔥 IMBA под Gorgon's Gem: +", "🔥 OP with Gorgon's Gem: +", "🔥 戈尔贡宝石神级收益：+", "🔥 戈爾貢寶石神級收益：+")) +
@@ -2510,7 +2614,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     } else if (l == "str") {
                         pts = isPl ? (isMeleeTank ? -35 : -15) : (isMeleeTank ? 5 : 22);
                         rsn = std::string(Tr(lang, "⚠️ ОПАСНО: срезает –", "⚠️ DANGER: cuts -", "⚠️ 危险：直接扣除 -", "⚠️ 危險：直接扣除 -")) +
-                              std::to_string(amt) + Tr(lang, " Силы (–", " STR (-", " 力量（-", " 力量（-") + std::to_string(hpDelta) +
+                              std::to_string(loss) + Tr(lang, " Силы (–", " STR (-", " 力量（-", " 力量（-") + std::to_string(hpDelta) +
                               Tr(lang, " макс. HP)! В PvE терять HP критично — лучше бери золото!", " Max HP)! Losing HP in PvE is brutal — take gold instead!", " 最大生命）！PvE 掉血上限很致命——拿钱更稳！", " 最大生命）！PvE 掉血上限很致命——拿錢更穩！");
                         ben = "–" + std::to_string(hpDelta) + Tr(lang, " HP (пропускай!)", " HP (skip!)", " 生命（跳过！）", " 生命（跳過！）");
                     } else if (g == "str") {
@@ -2564,18 +2668,18 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                         }
                     } else {
                         pts = 45;
-                        rsn = std::string(Tr(lang, "Обмен статов ±", "Stat swap ±", "属性互换 ±", "屬性互換 ±")) + std::to_string(amt) +
+                        rsn = std::string(Tr(lang, "Обмен статов +", "Stat swap +", "属性互换 +", "屬性互換 +")) + std::to_string(amt) + "/−" + std::to_string(loss) +
                               Tr(lang, " — оцени, не просядут ли HP или мана.", " — check if HP or mana suffers.", "——注意别掉太多血量或蓝量。", "——注意別掉太多血量或魔量。");
                     }
                 } else {
                     pts = 35;
-                    nm = baseNm + " (±" + std::to_string(amt) + Tr(lang, " стата)", " attr)", " 属性)", " 屬性)");
+                    nm = baseNm + " (+" + std::to_string(amt) + "/−" + std::to_string(loss) + Tr(lang, " стата)", " attr)", " 属性)", " 屬性)");
                     rsn = Tr(lang,
                              "Обмен статов у Брызгуна: бери только если даёт Силу (+HP) или твой главный стат без потери Силы.",
                              "Splashy stat swap: only take if it gives Strength (+HP) or your primary stat without losing Strength.",
                              "斯小拉属性交换：仅在增加力量（血量）或不扣力量换主属性时拿取。",
                              "小潑屬性交換：僅在增加力量（血量）或不扣力量換主屬性時拿取。");
-                    ben = std::string(Tr(lang, "Обмен ±", "Swap ±", "互换 ±", "互換 ±")) + std::to_string(amt);
+                    ben = std::string(Tr(lang, "Обмен +", "Swap +", "互换 +", "互換 +")) + std::to_string(amt) + "/−" + std::to_string(loss);
                 }
             } else if (eid == "evt_hexed_bargain") {
                 pts = 5;
@@ -2818,9 +2922,12 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
     }
 
     json detAlliesLoc = json::array(), detInvLoc = json::array(), detSouvsLoc = json::array();
-    for (const auto& a : mergedAllies) detAlliesLoc.push_back(db.HeroName(a, lang));
-    for (const auto& i : inventory) detInvLoc.push_back(db.ItemName(i, lang));
-    for (const auto& s : ownedSouvs) detSouvsLoc.push_back(db.SouvenirName(s, lang));
+    for (const auto& a : det.ally_ids)
+        detAlliesLoc.push_back(db.HeroName(a, lang));
+    for (const auto& i : det.inventory_ids)
+        detInvLoc.push_back(db.ItemName(i, lang));
+    for (const auto& s : det.owned_souvenir_ids)
+        detSouvsLoc.push_back(db.SouvenirName(s, lang));
 
     json recAntNames = json::array(), recAntIds = json::array();
     for (const auto& s : targetBuild) {
@@ -2847,16 +2954,16 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         {"action_mode", actionMode},
         {"confidence", det.needs_ai_fallback ? 0.65 : 0.95},
         {"stage_info", hasSavedImage ? Tr(lang, "Локальный скан", "Local Scan", "本地扫描", "本地掃描") : "Live"},
-        {"detected_hero", hero ? json(heroName) : json(nullptr)},
-        {"detected_hero_id", heroId.empty() ? json(nullptr) : json(heroId)},
+        {"detected_hero", det.hero_id.empty() ? json(nullptr) : json(heroName)},
+        {"detected_hero_id", det.hero_id.empty() ? json(nullptr) : json(det.hero_id)},
         {"detected_allies", detAlliesLoc},
-        {"detected_ally_ids", mergedAllies},
+        {"detected_ally_ids", det.ally_ids},
         {"detected_gold", gold >= 0 ? json(gold) : json(nullptr)},
-        {"detected_lives", lives >= 0 ? json(lives) : json(nullptr)},
+        {"detected_lives", det.lives >= 0 ? json(det.lives) : json(nullptr)},
         {"detected_inventory", detInvLoc},
-        {"detected_inventory_ids", inventory},
+        {"detected_inventory_ids", det.inventory_ids},
         {"detected_souvenirs", detSouvsLoc},
-        {"detected_souvenir_ids", ownedSouvs},
+        {"detected_souvenir_ids", det.owned_souvenir_ids},
         {"detected_skill_levels", det.skill_levels},
         {"skill_point_ready", det.skill_point_ready},
         {"detected_has_scepter", hasScepter},
