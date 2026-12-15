@@ -14,6 +14,7 @@ struct LimitedOffer {
     float score = 0;
     int price = -1;
     int y = 0;
+    int x = 0;
 };
 
 struct ShopAugment {
@@ -22,6 +23,8 @@ struct ShopAugment {
     bool has_curse = false;
     int price = -1;
     json effect = json::object();  // Matched stat and localized labels, never an inferred roll.
+    int x = 0;
+    int y = 0;
 };
 
 struct DetectedShopComponent {
@@ -37,6 +40,7 @@ struct DetectedShopComponent {
     bool price_markup = false;
     std::string augment_target_id;
     json augment_effect = json::object();
+    int x = 0;
 };
 
 struct DetectedShopColumn {
@@ -45,6 +49,8 @@ struct DetectedShopColumn {
     float score = 0.0f;
     bool is_pinned = false;
     std::vector<DetectedShopComponent> components;
+    int header_x = 0;
+    int base_x = 0;
 };
 
 struct DetectedSouvenirCard {
@@ -53,6 +59,7 @@ struct DetectedSouvenirCard {
     std::string souvenir_id;
     float score = 0.0f;
     bool has_curse = false;
+    int canon_x = 0;
 };
 
 struct DetectedEventCard {
@@ -64,12 +71,15 @@ struct DetectedEventCard {
     int stat_loss_amount = 0;
     int stat_amount = 0;     // Splashy: 30 (plunge) or 10 (splash)
     std::string item_id;     // When NPC card displays an actual Dota item icon (e.g. Augment Smith collect)
+    int canon_x = 0;
 };
 
 struct DetectedAugmentSlot {
     std::string item_id;
     int filled_sockets = 0;
     int empty_sockets = 0;
+    int canon_x = 0;
+    int canon_y = 0;
 };
 
 struct LocalDetection {
@@ -88,6 +98,7 @@ struct LocalDetection {
     bool has_scepter = false;
     bool has_shard = false;
     std::vector<DetectedShopColumn> shop_columns;
+    int shop_specials_dx = 0;
     std::vector<LimitedOffer> limited_offers;
     ShopAugment shop_augment;  // Separate, pinnable slot above the limited offers.
     bool shop_can_buy_life = false;
@@ -101,6 +112,11 @@ struct LocalDetection {
     std::vector<std::string> detected_unlocked_nodes;
     bool sideshow_detected = false;
     bool sideshow_mystery_box = false;
+    bool sideshow_hero_cannonball = false;
+    bool sideshow_rolling_globe = false;
+    bool sideshow_unicycle = false;
+    bool sideshow_balance_act = false;
+    bool sideshow_big_top_brawl = false;
     bool inspecting_ally = false;
     bool needs_ai_fallback = false;
 };

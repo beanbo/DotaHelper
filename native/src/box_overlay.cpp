@@ -174,6 +174,141 @@ void DrawPillBadge(uint32_t* canvas, int cw, int ch,
     DeleteDC(sdc);
 }
 
+// Anti-aliased ellipse ring (for explosion blast radius, safe zone, target rings)
+void DrawEllipseRing(uint32_t* canvas, int cw, int ch,
+                     float cx, float cy, float rx, float ry,
+                     float thickness, uint32_t rgb, float alpha,
+                     bool softFill = false, float fillAlpha = 0.0f) {
+    if (!canvas || rx < 2.0f || ry < 2.0f || alpha <= 0.001f) return;
+    const uint8_t r = (uint8_t)((rgb >> 16) & 0xff);
+    const uint8_t g = (uint8_t)((rgb >> 8) & 0xff);
+    const uint8_t b = (uint8_t)(rgb & 0xff);
+    const float avgR = 0.5f * (rx + ry);
+    const float halfT = thickness * 0.5f;
+    int x0 = std::max(0, (int)std::floor(cx - rx - thickness - 2.0f));
+    int x1 = std::min(cw, (int)std::ceil(cx + rx + thickness + 2.0f));
+    int y0 = std::max(0, (int)std::floor(cy - ry - thickness - 2.0f));
+    int y1 = std::min(ch, (int)std::ceil(cy + ry + thickness + 2.0f));
+
+    for (int y = y0; y < y1; y++) {
+        uint32_t* row = canvas + (size_t)y * cw;
+        float dy = (y + 0.5f - cy) / ry;
+        float dy2 = dy * dy;
+        for (int x = x0; x < x1; x++) {
+            float dx = (x + 0.5f - cx) / rx;
+            float e = std::sqrt(dx * dx + dy2);
+            float distPx = (e - 1.0f) * avgR;
+            float ringCov = std::clamp(halfT + 0.7f - std::fabs(distPx), 0.0f, 1.0f);
+            float outA = ringCov * alpha;
+            if (softFill && e < 1.0f) {
+                float insideA = fillAlpha * (0.45f + 0.55f * e * e);
+                outA = std::max(outA, insideA);
+            }
+            if (outA > 0.003f) {
+                row[x] = CompositeOverPremul(row[x], PackPremul(r, g, b, outA));
+            }
+        }
+    }
+}
+
+// Anti-aliased line segment (for ballistic lead arrows, crosshairs, wind vectors)
+void DrawLineAA(uint32_t* canvas, int cw, int ch,
+                float x0, float y0, float x1, float y1,
+                float thickness, uint32_t rgb, float alpha) {
+    if (!canvas || alpha <= 0.001f) return;
+    float vx = x1 - x0, vy = y1 - y0;
+    float len2 = vx * vx + vy * vy;
+    if (len2 < 0.25f) return;
+    const uint8_t r = (uint8_t)((rgb >> 16) & 0xff);
+    const uint8_t g = (uint8_t)((rgb >> 8) & 0xff);
+    const uint8_t b = (uint8_t)(rgb & 0xff);
+    const float halfT = thickness * 0.5f;
+    int bx0 = std::max(0, (int)std::floor(std::min(x0, x1) - halfT - 2.0f));
+    int bx1 = std::min(cw, (int)std::ceil(std::max(x0, x1) + halfT + 2.0f));
+    int by0 = std::max(0, (int)std::floor(std::min(y0, y1) - halfT - 2.0f));
+    int by1 = std::min(ch, (int)std::ceil(std::max(y0, y1) + halfT + 2.0f));
+
+    for (int y = by0; y < by1; y++) {
+        uint32_t* row = canvas + (size_t)y * cw;
+        float py = y + 0.5f;
+        for (int x = bx0; x < bx1; x++) {
+            float px = x + 0.5f;
+            float t = std::clamp(((px - x0) * vx + (py - y0) * vy) / len2, 0.0f, 1.0f);
+            float cx = x0 + vx * t, cy = y0 + vy * t;
+            float d = std::hypot(px - cx, py - cy);
+            float cov = std::clamp(halfT + 0.65f - d, 0.0f, 1.0f);
+            if (cov > 0.003f) {
+                row[x] = CompositeOverPremul(row[x], PackPremul(r, g, b, cov * alpha));
+            }
+        }
+    }
+}
+
+void DrawArrowAA(uint32_t* canvas, int cw, int ch,
+                 float x0, float y0, float x1, float y1,
+                 float thickness, float headLen, uint32_t rgb, float alpha) {
+    float dx = x1 - x0, dy = y1 - y0;
+    float len = std::hypot(dx, dy);
+    if (len < 3.0f) return;
+    DrawLineAA(canvas, cw, ch, x0, y0, x1, y1, thickness, rgb, alpha);
+    float ux = dx / len, uy = dy / len;
+    float px = -uy, py = ux;
+    float hl = std::min(headLen, len * 0.45f);
+    float hw = hl * 0.58f;
+    DrawLineAA(canvas, cw, ch, x1, y1, x1 - ux * hl + px * hw, y1 - uy * hl + py * hw, thickness, rgb, alpha);
+    DrawLineAA(canvas, cw, ch, x1, y1, x1 - ux * hl - px * hw, y1 - uy * hl - py * hw, thickness, rgb, alpha);
+}
+
+void DrawCrosshair(uint32_t* canvas, int cw, int ch,
+                   float cx, float cy, float rad, float thickness,
+                   uint32_t rgb, float alpha) {
+    DrawEllipseRing(canvas, cw, ch, cx, cy, rad, rad, thickness, rgb, alpha, true, alpha * 0.14f);
+    float arm = rad * 1.45f;
+    float gap = rad * 0.35f;
+    DrawLineAA(canvas, cw, ch, cx - arm, cy, cx - gap, cy, thickness, rgb, alpha);
+    DrawLineAA(canvas, cw, ch, cx + gap, cy, cx + arm, cy, thickness, rgb, alpha);
+    DrawLineAA(canvas, cw, ch, cx, cy - arm, cx, cy - gap, thickness, rgb, alpha);
+    DrawLineAA(canvas, cw, ch, cx, cy + gap, cx, cy + arm, thickness, rgb, alpha);
+}
+
+// Anti-aliased rounded rectangle highlight border + subtle inner tint + outer glow (for Shop/Card/Slot frames)
+void DrawRoundRectFrame(uint32_t* canvas, int cw, int ch,
+                        float cx, float cy, float rw, float rh, float radius,
+                        float thickness, uint32_t rgb, float alpha, bool glow = true) {
+    if (!canvas || rw < 8.0f || rh < 8.0f || alpha <= 0.001f) return;
+    const uint8_t r = (uint8_t)((rgb >> 16) & 0xff);
+    const uint8_t g = (uint8_t)((rgb >> 8) & 0xff);
+    const uint8_t b = (uint8_t)(rgb & 0xff);
+    const float hx = rw * 0.5f, hy = rh * 0.5f;
+    const float rad = std::min(radius, std::min(hx, hy));
+    const float halfT = thickness * 0.5f;
+    const float glowPad = glow ? 8.0f : 2.0f;
+
+    int x0 = std::max(0, (int)std::floor(cx - hx - halfT - glowPad));
+    int x1 = std::min(cw, (int)std::ceil(cx + hx + halfT + glowPad));
+    int y0 = std::max(0, (int)std::floor(cy - hy - halfT - glowPad));
+    int y1 = std::min(ch, (int)std::ceil(cy + hy + halfT + glowPad));
+
+    for (int y = y0; y < y1; y++) {
+        uint32_t* row = canvas + (size_t)y * cw;
+        float py = y + 0.5f;
+        for (int x = x0; x < x1; x++) {
+            float d = SdfRoundRect(x + 0.5f, py, cx, cy, hx, hy, rad);
+            float strokeCov = std::clamp(halfT + 0.65f - std::fabs(d), 0.0f, 1.0f);
+            float outA = strokeCov * alpha;
+            if (glow && d > 0.0f && d < glowPad) {
+                float t = 1.0f - d / glowPad;
+                outA = std::max(outA, t * t * 0.36f * alpha);
+            } else if (d < 0.0f) {
+                outA = std::max(outA, 0.055f * alpha);
+            }
+            if (outA > 0.003f) {
+                row[x] = CompositeOverPremul(row[x], PackPremul(r, g, b, outA));
+            }
+        }
+    }
+}
+
 }  // namespace
 
 BoxOverlayWindow::~BoxOverlayWindow() {
@@ -280,12 +415,20 @@ void BoxOverlayWindow::EnsureDib(int w, int h) {
     dibH_ = h;
 }
 
-void BoxOverlayWindow::Update(const MysteryBoxState& state, bool enabled, Lang lang) {
+void BoxOverlayWindow::Update(const MysteryBoxState& state, const SideshowAssistState& assist,
+                              const AdvisorOverlayState& advisor,
+                              bool sideshowEnabled, bool advisorEnabled, Lang lang) {
     state_ = state;
-    enabled_ = enabled;
+    assist_ = assist;
+    advisor_ = advisor;
+    enabled_ = sideshowEnabled;
+    advisorEnabled_ = advisorEnabled;
     lang_ = lang;
 
-    const bool wantActive = enabled_ && state_.active && state_.phase != MysteryPhase::Idle;
+    const bool wantMystery = enabled_ && state_.active && state_.phase != MysteryPhase::Idle;
+    const bool wantAssist = enabled_ && assist_.active && assist_.kind != SideshowKind::None;
+    const bool wantAdvisor = advisorEnabled_ && advisor_.active && !advisor_.badges.empty();
+    const bool wantActive = wantMystery || wantAssist || wantAdvisor;
     if (!wantActive) {
         HideAndReleaseBuffers();
         return;
@@ -297,14 +440,19 @@ void BoxOverlayWindow::Update(const MysteryBoxState& state, bool enabled, Lang l
 
 void BoxOverlayWindow::SyncVisibilityAndRender(bool forceRedraw) {
     if (!hwnd_) return;
-    const bool wantActive = enabled_ && state_.active && state_.phase != MysteryPhase::Idle;
+    const bool wantMystery = enabled_ && state_.active && state_.phase != MysteryPhase::Idle;
+    const bool wantAssist = enabled_ && assist_.active && assist_.kind != SideshowKind::None;
+    const bool wantAdvisor = advisorEnabled_ && advisor_.active && !advisor_.badges.empty();
+    const bool wantActive = wantMystery || wantAssist || wantAdvisor;
     if (!wantActive) {
         HideAndReleaseBuffers();
         return;
     }
 
-    // Safety on legacy Windows 10 (<2004): never render over the arena while boxes are still shuffling
-    if (!captureExcluded_ && !state_.shuffle_done) {
+    // Safety on legacy Windows 10 (<2004): never render over the game while CV tracking needs unobstructed frames.
+    // Match RenderIntoDib priority (Mystery > Assist > Advisor) so stale advisor_ cannot hide finished Mystery Shuffle.
+    const bool blocksCapture = wantMystery ? !state_.shuffle_done : (wantAssist || wantAdvisor);
+    if (!captureExcluded_ && blocksCapture) {
         if (visible_) {
             ShowWindow(hwnd_, SW_HIDE);
             visible_ = false;
@@ -367,6 +515,24 @@ void BoxOverlayWindow::RenderIntoDib(int w, int h) {
     // 100% transparent background
     std::memset(bits_, 0, (size_t)w * h * 4);
 
+    if (enabled_ && state_.active && state_.phase != MysteryPhase::Idle) {
+        RenderMysteryBox(w, h);
+    } else if (enabled_ && assist_.active && assist_.kind == SideshowKind::HeroCannonball) {
+        RenderHeroCannonball(w, h);
+    } else if (enabled_ && assist_.active && assist_.kind == SideshowKind::RollingGlobe) {
+        RenderRollingGlobe(w, h);
+    } else if (enabled_ && assist_.active && assist_.kind == SideshowKind::UnicycleDerby) {
+        RenderUnicycleDerby(w, h);
+    } else if (enabled_ && assist_.active && assist_.kind == SideshowKind::BalanceAct) {
+        RenderBalanceAct(w, h);
+    } else if (enabled_ && assist_.active && assist_.kind == SideshowKind::BigTopBrawl) {
+        RenderBigTopBrawl(w, h);
+    } else if (advisorEnabled_ && advisor_.active && !advisor_.badges.empty()) {
+        RenderAdvisorOverlay(w, h);
+    }
+}
+
+void BoxOverlayWindow::RenderMysteryBox(int w, int h) {
     const float s = std::clamp((float)h / 720.0f, 0.75f, 2.5f);
 
     // 1. Top status pill just below the "SIDESHOW" banner
@@ -415,11 +581,14 @@ void BoxOverlayWindow::RenderIntoDib(int w, int h) {
     }
 
     if (!bannerTxt.empty()) {
-        int bw = (int)std::lround(std::clamp((float)bannerTxt.size() * 8.2f + 34.0f, 220.0f, 440.0f) * s);
+        std::wstring wban = Utf8ToWide(bannerTxt);
+        float estCh = 0.0f;
+        for (wchar_t ch : wban) estCh += (ch >= 0x2E80) ? 1.55f : 1.0f;
+        int bw = (int)std::lround(std::clamp(estCh * 8.6f + 36.0f, 220.0f, 460.0f) * s);
         int bh = (int)std::lround(30.0f * s);
         DrawPillBadge(bits_, w, h, w * 0.5f, h * 0.072f, bw, bh, 11.0f * s,
                       bannerFill, 0.90f, bannerBorder, 2.0f * s,
-                      Utf8ToWide(bannerTxt), bannerTextCol, 13.5f * s, false);
+                      wban, bannerTextCol, 13.5f * s, false);
     }
 
     // 2. Render 24 box badges directly on box lids once map is ready
@@ -483,6 +652,560 @@ void BoxOverlayWindow::RenderIntoDib(int w, int h) {
             default:
                 break;
         }
+    }
+}
+
+void BoxOverlayWindow::RenderHeroCannonball(int w, int h) {
+    const float s = std::clamp((float)h / 720.0f, 0.75f, 2.5f);
+
+    // 1. Top status pill below the "SIDESHOW 2" banner
+    std::string bannerTxt;
+    uint32_t bannerFill = 0x121826;
+    uint32_t bannerBorder = 0xfbbf24;
+    uint32_t bannerTextCol = 0xf8fafc;
+
+    char buf[180];
+    if (assist_.cannon_life_count > 0) {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "🎯 ♥ ЖИЗНЬ НА ПОЛЕ! СТРЕЛЯЙ ПО КРАСНОМУ ПРИЦЕЛУ!",
+                    "🎯 ♥ LIFE SPOTTED! SHOOT THE CRIMSON LEAD RETICLE!",
+                    "🎯 ♥ 发现额外生命！瞄准红色提前量准星！",
+                    "🎯 ♥ 發現額外生命！瞄準紅色提前量準星！"));
+        bannerTxt = buf;
+        bannerFill = 0x5c0d20;
+        bannerBorder = 0xff4d7d;
+        bannerTextCol = 0xffffff;
+    } else if (assist_.cannon_tome_count > 0) {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "🎯 ★ ТОМ +3 НА ПОЛЕ · 250g ×%d · КРАСН. ×%d",
+                    "🎯 ★ TOME +3 SPOTTED · 250g ×%d · RED ×%d",
+                    "🎯 ★ 发现属性书 +3 · 金鸭 ×%d · 红鸭 ×%d",
+                    "🎯 ★ 發現屬性書 +3 · 金鴨 ×%d · 紅鴨 ×%d"),
+                 assist_.cannon_golden_count, assist_.cannon_red_count);
+        bannerTxt = buf;
+        bannerFill = 0x0d2b45;
+        bannerBorder = 0x38bdf8;
+        bannerTextCol = 0xe0f2fe;
+    } else {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "🎯 ГЕРОЙСКИЙ ЗАЛП · 250g ×%d · 🚫 -100 ×%d",
+                    "🎯 HERO CANNONBALL · 250g ×%d · 🚫 -100 ×%d",
+                    "🎯 英雄炮弹 · 金鸭 ×%d · 🚫 红鸭 ×%d",
+                    "🎯 英雄砲彈 · 金鴨 ×%d · 🚫 紅鴨 ×%d"),
+                 assist_.cannon_golden_count, assist_.cannon_red_count);
+        bannerTxt = buf;
+        bannerFill = 0x261d0c;
+        bannerBorder = 0xfbbf24;
+    }
+
+    std::wstring wban = Utf8ToWide(bannerTxt);
+    float estCh = 0.0f;
+    for (wchar_t ch : wban) estCh += (ch >= 0x2E80) ? 1.55f : 1.0f;
+    int bw = (int)std::lround(std::clamp(estCh * 8.2f + 38.0f, 250.0f, 540.0f) * s);
+    int bh = (int)std::lround(30.0f * s);
+    DrawPillBadge(bits_, w, h, w * 0.5f, h * 0.072f, bw, bh, 11.0f * s,
+                  bannerFill, 0.90f, bannerBorder, 2.0f * s,
+                  wban, bannerTextCol, 13.0f * s, assist_.cannon_life_count > 0);
+
+    // 2. Render Best Shot exact explosion blast ellipse (radius = 250 units projected onto screen)
+    const float blastRxPx = assist_.cannon_blast_rx * (float)w;
+    const float blastRyPx = assist_.cannon_blast_ry * (float)h;
+    if (assist_.cannon_has_best && blastRxPx >= 16.0f && blastRyPx >= 12.0f) {
+        float bx = assist_.cannon_best_x * (float)w;
+        float by = assist_.cannon_best_y * (float)h;
+        uint32_t ringCol = 0xfbbf24;
+        if (assist_.cannon_best_kind == CannonTargetKind::Life) ringCol = 0xff4d7d;
+        else if (assist_.cannon_best_kind == CannonTargetKind::Tome) ringCol = 0x38bdf8;
+        else if (assist_.cannon_best_red_risk) ringCol = 0xf97316;
+
+        DrawEllipseRing(bits_, w, h, bx, by, blastRxPx, blastRyPx, 2.5f * s, ringCol, 0.72f, true, 0.11f);
+        DrawCrosshair(bits_, w, h, bx, by, 14.0f * s, 2.4f * s, ringCol, 0.96f);
+
+        std::string bestLbl;
+        if (assist_.cannon_best_kind == CannonTargetKind::Life) {
+            bestLbl = Tr(lang_, "⊕ ♥ ЖИЗНЬ!", "⊕ ♥ LIFE!", "⊕ ♥ 生命!", "⊕ ♥ 生命!");
+        } else if (assist_.cannon_best_kind == CannonTargetKind::Tome) {
+            bestLbl = Tr(lang_, "⊕ ★ ТОМ +3", "⊕ ★ TOME +3", "⊕ ★ 宝典 +3", "⊕ ★ 寶典 +3");
+        } else if (assist_.cannon_best_combo >= 2) {
+            snprintf(buf, sizeof(buf),
+                     Tr(lang_, "⊕ КОМБО ×%d (+%dg)", "⊕ COMBO ×%d (+%dg)", "⊕ 连击 ×%d (+%dg)", "⊕ 連擊 ×%d (+%dg)"),
+                     assist_.cannon_best_combo, assist_.cannon_best_value);
+            bestLbl = buf;
+        } else {
+            bestLbl = assist_.cannon_best_red_risk
+                          ? Tr(lang_, "⊕ 250g ⚠ КРАСН.", "⊕ 250g ⚠ RED", "⊕ 250g ⚠ 红鸭", "⊕ 250g ⚠ 紅鴨")
+                          : Tr(lang_, "⊕ СЮДА 250g", "⊕ AIM 250g", "⊕ 瞄准 250g", "⊕ 瞄準 250g");
+        }
+        std::wstring wbest = Utf8ToWide(bestLbl);
+        float estBest = 0.0f;
+        for (wchar_t ch : wbest) estBest += (ch >= 0x2E80) ? 1.55f : 1.0f;
+        int pw = (int)std::lround(std::clamp(estBest * 8.0f + 24.0f, 84.0f, 195.0f) * s);
+        int ph = (int)std::lround(24.0f * s);
+        uint32_t pFill = (assist_.cannon_best_kind == CannonTargetKind::Life) ? 0x6b0f26
+                       : (assist_.cannon_best_kind == CannonTargetKind::Tome ? 0x0c3152 : 0x38270a);
+        DrawPillBadge(bits_, w, h, bx, by - 26.0f * s, pw, ph, 8.0f * s,
+                      pFill, 0.92f, ringCol, 2.0f * s,
+                      wbest, 0xffffff, 12.0f * s,
+                      assist_.cannon_best_kind != CannonTargetKind::Golden || assist_.cannon_best_combo >= 2);
+    }
+
+    // 3. Render lead arrows & markers for individual tracked targets
+    for (const auto& t : assist_.cannon_targets) {
+        float tx = t.norm_x * (float)w;
+        float ty = t.norm_y * (float)h;
+        float lx = t.lead_x * (float)w;
+        float ly = t.lead_y * (float)h;
+
+        if (t.kind == CannonTargetKind::Red) {
+            // Subtle red avoidance ring so player doesn't splash -100g
+            DrawEllipseRing(bits_, w, h, tx, ty, 17.0f * s, 15.0f * s, 1.8f * s, 0xf43f5e, 0.55f, false, 0.0f);
+            if (std::hypot(lx - tx, ly - ty) > 10.0f * s) {
+                DrawArrowAA(bits_, w, h, tx, ty, lx, ly, 1.5f * s, 7.0f * s, 0xf43f5e, 0.45f);
+            }
+            continue;
+        }
+
+        uint32_t col = 0xfbbf24;
+        uint32_t fill = 0x38270a;
+        std::wstring lbl = L"250";
+        bool strong = false;
+        if (t.kind == CannonTargetKind::Life) {
+            col = 0xff4d7d;
+            fill = 0x6b0f26;
+            lbl = Utf8ToWide(Tr(lang_, "♥ ЖИЗНЬ", "♥ LIFE", "♥ 生命", "♥ 生命"));
+            strong = true;
+        } else if (t.kind == CannonTargetKind::Tome) {
+            col = 0x38bdf8;
+            fill = 0x0c3152;
+            lbl = Utf8ToWide(Tr(lang_, "★ ТОМ", "★ TOME", "★ 宝典", "★ 寶典"));
+            strong = true;
+        } else if (t.red_hazard) {
+            col = 0xf97316;
+            lbl = L"250 ⚠";
+        } else if (t.safe_offset) {
+            col = 0x34d399;
+            lbl = L"250 ✓";
+        }
+
+        // Ring around current target + ballistic lead arrow to predicted landing spot
+        DrawEllipseRing(bits_, w, h, tx, ty, 15.0f * s, 15.0f * s, 1.8f * s, col, 0.70f, false, 0.0f);
+        float leadDist = std::hypot(lx - tx, ly - ty);
+        if (leadDist > 12.0f * s) {
+            DrawArrowAA(bits_, w, h, tx, ty, lx, ly, 2.2f * s, 9.5f * s, col, 0.88f);
+            DrawCrosshair(bits_, w, h, lx, ly, 9.0f * s, 1.8f * s, col, 0.88f);
+        }
+
+        // Skip duplicate pill if it sits right on top of the Best Shot pill
+        bool nearBest = assist_.cannon_has_best &&
+                        std::hypot(lx - assist_.cannon_best_x * (float)w, ly - assist_.cannon_best_y * (float)h) < 38.0f * s;
+        if (!nearBest) {
+            int pw = (int)std::lround((strong ? 70.0f : 50.0f) * s);
+            int ph = (int)std::lround((strong ? 24.0f : 20.0f) * s);
+            DrawPillBadge(bits_, w, h, lx, ly - 18.0f * s, pw, ph, 7.0f * s,
+                          fill, 0.86f, col, 1.8f * s, lbl, 0xffffff, (strong ? 12.0f : 10.8f) * s, strong);
+        }
+    }
+}
+
+void BoxOverlayWindow::RenderRollingGlobe(int w, int h) {
+    const float s = std::clamp((float)h / 720.0f, 0.75f, 2.5f);
+
+    // 1. Top tactical status pill: Hurricane > Wind > Life Spotted > Life Window > Dash CD
+    std::string bannerTxt;
+    uint32_t bannerFill = 0x121826;
+    uint32_t bannerBorder = 0x38bdf8;
+    uint32_t bannerTextCol = 0xf8fafc;
+    bool urgentGlow = false;
+
+    char buf[200];
+    std::string dashTag = assist_.globe_dash_ready
+                              ? Tr(lang_, "⚡ РЫВОК ГОТОВ", "⚡ DASH READY", "⚡ 冲刺就绪", "⚡ 衝刺就緒")
+                              : [&]() {
+                                    char db[48];
+                                    snprintf(db, sizeof(db), Tr(lang_, "⏳ Рывок %.0fс", "⏳ Dash %.0fs", "⏳ 冲刺 %.0fs", "⏳ 衝刺 %.0fs"),
+                                             std::ceil(assist_.globe_dash_cd_sec));
+                                    return std::string(db);
+                                }();
+
+    if (assist_.globe_hurricane_now) {
+        bannerTxt = Tr(lang_, "🌪️ ФИНАЛЬНЫЙ УРАГАН (700)! УПИРАЙСЯ К ЦЕНТРУ!",
+                       "🌪️ FINAL HURRICANE (700)! PUSH TO CENTER!",
+                       "🌪️ 终极飓风 (700)！顶风靠向中心！",
+                       "🌪️ 終極颶風 (700)！頂風靠向中心！");
+        bannerFill = 0x5c0d20;
+        bannerBorder = 0xff4d7d;
+        bannerTextCol = 0xffffff;
+        urgentGlow = true;
+    } else if (assist_.globe_life_window_state == 2) {
+        bannerTxt = Tr(lang_, "♥ ЖИЗНЬ ПАДАЕТ! ХВАТАЙ СЕРДЦЕ!",
+                       "♥ LIFE DROPPING! GRAB THE HEART!",
+                       "♥ 额外生命掉落中！快去接住！",
+                       "♥ 額外生命掉落中！快去接住！");
+        bannerFill = 0x6b0f26;
+        bannerBorder = 0xff4d7d;
+        bannerTextCol = 0xffffff;
+        urgentGlow = true;
+    } else if (assist_.globe_hurricane_soon) {
+        int secLeft = std::max(1, (int)std::ceil(55.0 - assist_.elapsed_sec));
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "⚠️ ФИНАЛЬНЫЙ УРАГАН ЧЕРЕЗ %dс — ДЕРЖИСЬ ЦЕНТРА! · %s",
+                    "⚠️ FINAL HURRICANE IN %ds — STAY CENTER! · %s",
+                    "⚠️ %d秒后终极飓风——保持居中！· %s",
+                    "⚠️ %d秒後終極颶風——保持居中！· %s"),
+                 secLeft, dashTag.c_str());
+        bannerTxt = buf;
+        bannerFill = 0x451a03;
+        bannerBorder = 0xf97316;
+        bannerTextCol = 0xffedd5;
+        urgentGlow = true;
+    } else if (assist_.globe_wind_active) {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "🌪️ ВЕТЕР (%.1fс) — УПИРАЙСЯ ПРОТИВ ВЕТРА! · %s",
+                    "🌪️ WIND GUST (%.1fs) — PUSH AGAINST WIND! · %s",
+                    "🌪️ 强风 (%.1fs) — 逆风稳住！· %s",
+                    "🌪️ 強風 (%.1fs) — 逆風穩住！· %s"),
+                 assist_.globe_wind_left_sec, dashTag.c_str());
+        bannerTxt = buf;
+        bannerFill = 0x06352a;
+        bannerBorder = 0x34d399;
+        bannerTextCol = 0xd1fae5;
+        urgentGlow = true;
+    } else if (assist_.globe_life_window_state == 1) {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "🔥 ОКНО ЖИЗНИ (10–30с) — СМОТРИ ПОЛЕ! · %s",
+                    "🔥 LIFE WINDOW (10–30s) — WATCH FOR HEART! · %s",
+                    "🔥 生命刷新窗口 (10–30s) — 留意红心！· %s",
+                    "🔥 生命刷新窗口 (10–30s) — 留意紅心！· %s"),
+                 dashTag.c_str());
+        bannerTxt = buf;
+        bannerFill = 0x3b1224;
+        bannerBorder = 0xf472b6;
+        bannerTextCol = 0xfce7f3;
+    } else if (assist_.globe_life_window_state == 0) {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "🎪 КАТАНИЕ НА МЯЧЕ · ♥ Жизнь через %.0fс · %s",
+                    "🎪 GLOBETROTTING · ♥ Life window in %.0fs · %s",
+                    "🎪 滚球杂技 · ♥ 生命窗口 %.0fs 后 · %s",
+                    "🎪 滾球雜技 · ♥ 生命窗口 %.0fs 後 · %s"),
+                 std::ceil(assist_.globe_life_eta_sec), dashTag.c_str());
+        bannerTxt = buf;
+        bannerFill = 0x102536;
+        bannerBorder = 0x38bdf8;
+    } else {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "🎪 КАТАНИЕ НА МЯЧЕ · Ветер через ~%dс · %s",
+                    "🎪 GLOBETROTTING · Next wind ~%ds · %s",
+                    "🎪 滚球杂技 · 下次强风约 %ds · %s",
+                    "🎪 滾球雜技 · 下次強風約 %ds · %s"),
+                 std::max(1, (int)std::lround(std::max(0.0f, 6.0f - assist_.globe_wind_since_sec))),
+                 dashTag.c_str());
+        bannerTxt = buf;
+        bannerFill = 0x102536;
+        bannerBorder = 0x38bdf8;
+    }
+
+    std::wstring wban = Utf8ToWide(bannerTxt);
+    float estCh = 0.0f;
+    for (wchar_t ch : wban) estCh += (ch >= 0x2E80) ? 1.55f : 1.0f;
+    int bw = (int)std::lround(std::clamp(estCh * 8.0f + 38.0f, 260.0f, 580.0f) * s);
+    int bh = (int)std::lround(30.0f * s);
+    DrawPillBadge(bits_, w, h, w * 0.5f, h * 0.072f, bw, bh, 11.0f * s,
+                  bannerFill, 0.90f, bannerBorder, 2.0f * s,
+                  wban, bannerTextCol, 13.0f * s, urgentGlow);
+
+    // Optional counter-wind push arrow just below the banner when wind direction is known
+    if (assist_.globe_wind_active && std::hypot(assist_.globe_wind_dx, assist_.globe_wind_dy) > 0.25f) {
+        float acx = w * 0.5f;
+        float acy = h * 0.132f;
+        float alen = 34.0f * s;
+        // Point OPPOSITE the wind push direction so player knows where to push!
+        float pdx = -assist_.globe_wind_dx;
+        float pdy = -assist_.globe_wind_dy;
+        DrawArrowAA(bits_, w, h, acx - pdx * alen * 0.5f, acy - pdy * alen * 0.5f,
+                    acx + pdx * alen * 0.8f, acy + pdy * alen * 0.8f, 3.6f * s, 12.0f * s, 0x34d399, 0.94f);
+    }
+
+    // 2. Safe Wooden Platform Zone (when >= 1 dangerous bomb is active)
+    if (assist_.globe_has_safe) {
+        float sx = assist_.globe_safe_x * (float)w;
+        float sy = assist_.globe_safe_y * (float)h;
+        DrawEllipseRing(bits_, w, h, sx, sy, 28.0f * s, 21.0f * s, 2.4f * s, 0x34d399, 0.82f, true, 0.14f);
+        std::wstring sLbl = Utf8ToWide(Tr(lang_, "✓ БЕЗОПАСНО", "✓ SAFE", "✓ 安全区", "✓ 安全區"));
+        int pw = (int)std::lround(86.0f * s);
+        int ph = (int)std::lround(21.0f * s);
+        DrawPillBadge(bits_, w, h, sx, sy - 27.0f * s, pw, ph, 7.0f * s,
+                      0x06352a, 0.84f, 0x34d399, 1.6f * s, sLbl, 0xd1fae5, 11.0f * s, false);
+    }
+
+    // 3. Imminent Bomb Countdown Badges (cleanly at bomb centers without obscuring outer ring)
+    for (const auto& b : assist_.globe_bombs) {
+        if (b.fill < 0.28f) continue;
+        float bx = b.norm_x * (float)w;
+        float by = b.norm_y * (float)h;
+        bool imminent = (b.eta_sec <= 0.75f);
+        char bbuf[24];
+        snprintf(bbuf, sizeof(bbuf), "💣 %.1fs", b.eta_sec);
+        int pw = (int)std::lround(60.0f * s);
+        int ph = (int)std::lround(22.0f * s);
+        DrawPillBadge(bits_, w, h, bx, by, pw, ph, 7.5f * s,
+                      imminent ? 0x6b0f26 : 0x360d2c, 0.88f,
+                      imminent ? 0xff4d7d : 0xf472b6, imminent ? 2.2f * s : 1.6f * s,
+                      Utf8ToWide(bbuf), 0xffffff, 11.5f * s, imminent);
+    }
+
+    // 4. High-Priority Pickups: ♥ Life Heart & ★ Attribute Tome Beacons!
+    for (const auto& p : assist_.globe_pickups) {
+        float px = p.norm_x * (float)w;
+        float py = p.norm_y * (float)h;
+        if (p.is_life) {
+            DrawEllipseRing(bits_, w, h, px, py, 24.0f * s, 24.0f * s, 3.0f * s, 0xff4d7d, 0.96f, true, 0.16f);
+            std::wstring lbl = Utf8ToWide(Tr(lang_, "♥ ЖИЗНЬ!", "♥ LIFE!", "♥ 生命!", "♥ 生命!"));
+            int pw = (int)std::lround(84.0f * s);
+            int ph = (int)std::lround(28.0f * s);
+            DrawPillBadge(bits_, w, h, px, py - 34.0f * s, pw, ph, 9.0f * s,
+                          0x6b0f26, 0.96f, 0xff4d7d, 2.4f * s, lbl, 0xffffff, 13.5f * s, true);
+        } else {
+            DrawEllipseRing(bits_, w, h, px, py, 20.0f * s, 20.0f * s, 2.4f * s, 0x38bdf8, 0.90f, true, 0.12f);
+            std::wstring lbl = Utf8ToWide(Tr(lang_, "★ ТОМ +1", "★ TOME +1", "★ 宝典 +1", "★ 寶典 +1"));
+            int pw = (int)std::lround(76.0f * s);
+            int ph = (int)std::lround(24.0f * s);
+            DrawPillBadge(bits_, w, h, px, py - 28.0f * s, pw, ph, 8.0f * s,
+                          0x0c3152, 0.92f, 0x38bdf8, 2.0f * s, lbl, 0xe0f2fe, 12.0f * s, true);
+        }
+    }
+}
+
+void BoxOverlayWindow::RenderUnicycleDerby(int w, int h) {
+    const float s = std::clamp((float)h / 720.0f, 0.75f, 2.5f);
+    char buf[200];
+
+    std::string boostTag = assist_.uni_boost_ready
+                               ? Tr(lang_, "⚡ УСКОРЕНИЕ (Q) ГОТОВО!", "⚡ BOOST (Q) READY!", "⚡ 加速 (Q) 就绪!", "⚡ 加速 (Q) 就緒!")
+                               : [&]() {
+                                     char b[48];
+                                     snprintf(b, sizeof(b), Tr(lang_, "⏳ Q %.1fс", "⏳ Q %.1fs", "⏳ Q %.1fs", "⏳ Q %.1fs"),
+                                              assist_.uni_boost_cd_sec);
+                                     return std::string(b);
+                                 }();
+    std::string banTag = assist_.uni_banana_ready
+                             ? Tr(lang_, "🍌 E готов", "🍌 E ready", "🍌 E 就绪", "🍌 E 就緒")
+                             : [&]() {
+                                   char b[48];
+                                   snprintf(b, sizeof(b), "🍌 %.0fs", std::ceil(assist_.uni_banana_cd_sec));
+                                   return std::string(b);
+                               }();
+
+    snprintf(buf, sizeof(buf),
+             Tr(lang_, "🚲 ДЕРБИ · %s · %s · НЕ ВРЕЗАЙСЯ В СТЕНЫ!",
+                "🚲 UNICYCLE DERBY · %s · %s · AVOID WALLS!",
+                "🚲 独轮车 · %s · %s · 别撞墙!",
+                "🚲 獨輪車 · %s · %s · 別撞牆!"),
+             boostTag.c_str(), banTag.c_str());
+    std::wstring wban = Utf8ToWide(buf);
+    float estCh = 0.0f;
+    for (wchar_t ch : wban) estCh += (ch >= 0x2E80) ? 1.55f : 1.0f;
+    int bw = (int)std::lround(std::clamp(estCh * 7.8f + 38.0f, 280.0f, 580.0f) * s);
+    int bh = (int)std::lround(28.0f * s);
+    DrawPillBadge(bits_, w, h, w * 0.5f, h * 0.072f, bw, bh, 10.0f * s,
+                  assist_.uni_boost_ready ? 0x06352a : 0x102536, 0.90f,
+                  assist_.uni_boost_ready ? 0x34d399 : 0x38bdf8, 2.0f * s,
+                  wban, 0xf8fafc, 12.5f * s, assist_.uni_boost_ready);
+
+    // Banana hazard rings (1.5s stun!)
+    for (const auto& bn : assist_.uni_bananas) {
+        float bx = bn.first * (float)w;
+        float by = bn.second * (float)h;
+        DrawEllipseRing(bits_, w, h, bx, by, 21.0f * s, 17.0f * s, 2.4f * s, 0xf59e0b, 0.88f, true, 0.14f);
+        DrawPillBadge(bits_, w, h, bx, by - 22.0f * s, (int)std::lround(44.0f * s), (int)std::lround(18.0f * s),
+                      6.0f * s, 0x451a03, 0.86f, 0xf59e0b, 1.5f * s, L"⚠ 🍌", 0xfef3c7, 10.5f * s, false);
+    }
+
+    // Life & Tome beacons
+    for (const auto& p : assist_.uni_pickups) {
+        float px = p.norm_x * (float)w;
+        float py = p.norm_y * (float)h;
+        if (p.is_life) {
+            DrawEllipseRing(bits_, w, h, px, py, 24.0f * s, 24.0f * s, 3.0f * s, 0xff4d7d, 0.96f, true, 0.16f);
+            DrawPillBadge(bits_, w, h, px, py - 34.0f * s, (int)std::lround(84.0f * s), (int)std::lround(26.0f * s),
+                          9.0f * s, 0x6b0f26, 0.95f, 0xff4d7d, 2.4f * s,
+                          Utf8ToWide(Tr(lang_, "♥ ЖИЗНЬ!", "♥ LIFE!", "♥ 生命!", "♥ 生命!")), 0xffffff, 13.0f * s, true);
+        } else {
+            DrawEllipseRing(bits_, w, h, px, py, 20.0f * s, 20.0f * s, 2.4f * s, 0x38bdf8, 0.90f, true, 0.12f);
+            DrawPillBadge(bits_, w, h, px, py - 28.0f * s, (int)std::lround(76.0f * s), (int)std::lround(22.0f * s),
+                          8.0f * s, 0x0c3152, 0.92f, 0x38bdf8, 2.0f * s,
+                          Utf8ToWide(Tr(lang_, "★ ТОМ +1", "★ TOME +1", "★ 宝典 +1", "★ 寶典 +1")), 0xe0f2fe, 11.5f * s, true);
+        }
+    }
+}
+
+void BoxOverlayWindow::RenderBalanceAct(int w, int h) {
+    const float s = std::clamp((float)h / 720.0f, 0.75f, 2.5f);
+    char buf[220];
+
+    std::string shTag = assist_.bal_shield_ready
+                            ? Tr(lang_, "🛡️ ЩИТ (W) ГОТОВ", "🛡️ SHIELD (W) READY", "🛡️ 护盾 (W) 就绪", "🛡️ 護盾 (W) 就緒")
+                            : [&]() {
+                                  char b[48];
+                                  snprintf(b, sizeof(b), Tr(lang_, "⏳ Щит %.0fс", "⏳ Shield %.0fs", "⏳ 护盾 %.0fs", "⏳ 護盾 %.0fs"),
+                                           std::ceil(assist_.bal_shield_cd_sec));
+                                  return std::string(b);
+                              }();
+
+    std::string bannerTxt;
+    uint32_t bFill = 0x102536, bBorder = 0x38bdf8;
+    bool urgent = false;
+
+    if (assist_.bal_life_window_state == 2) {
+        bannerTxt = Tr(lang_, "♥ ЖИЗНЬ НА КАНАТЕ! ХВАТАЙ СЕРДЦЕ!",
+                       "♥ LIFE ON ROPE! GRAB THE HEART!",
+                       "♥ 钢丝刷新生命！快拿红心！",
+                       "♥ 鋼絲刷新生命！快拿紅心！");
+        bFill = 0x6b0f26; bBorder = 0xff4d7d; urgent = true;
+    } else if (!assist_.bal_back_daggers_active) {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "🪢 БАЛАНС · ⚠️ Кинжалы сзади через %.1fс! · %s",
+                    "🪢 BALANCE ACT · ⚠️ Rear daggers in %.1fs! · %s",
+                    "🪢 走钢丝 · ⚠️ %.1fs 后背后飞刀！· %s",
+                    "🪢 走鋼絲 · ⚠️ %.1fs 後背後飛刀！· %s"),
+                 assist_.bal_back_daggers_eta_sec, shTag.c_str());
+        bannerTxt = buf;
+        bFill = 0x451a03; bBorder = 0xf97316; urgent = true;
+    } else if (assist_.bal_life_window_state == 1) {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "🪢 ОКНО ЖИЗНИ (15–35с) · 🗡️ Кинжалы с обеих сторон · %s",
+                    "🪢 LIFE WINDOW (15–35s) · 🗡️ Both-side daggers · %s",
+                    "🪢 生命窗口 (15–35s) · 🗡️ 双面飞刀 · %s",
+                    "🪢 生命窗口 (15–35s) · 🗡️ 雙面飛刀 · %s"),
+                 shTag.c_str());
+        bannerTxt = buf;
+        bFill = 0x3b1224; bBorder = 0xf472b6;
+    } else {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "🪢 БАЛАНС · 🗡️ Кинжалы с обеих сторон · %s · Береги 3 попытки!",
+                    "🪢 BALANCE ACT · 🗡️ Daggers both sides · %s · Keep 3 tries!",
+                    "🪢 走钢丝 · 🗡️ 双面飞刀 · %s · 保住 3 次机会!",
+                    "🪢 走鋼絲 · 🗡️ 雙面飛刀 · %s · 保住 3 次機會!"),
+                 shTag.c_str());
+        bannerTxt = buf;
+    }
+
+    std::wstring wban = Utf8ToWide(bannerTxt);
+    float estCh = 0.0f;
+    for (wchar_t ch : wban) estCh += (ch >= 0x2E80) ? 1.55f : 1.0f;
+    int bw = (int)std::lround(std::clamp(estCh * 7.8f + 38.0f, 300.0f, 600.0f) * s);
+    int bh = (int)std::lround(30.0f * s);
+    DrawPillBadge(bits_, w, h, w * 0.5f, h * 0.072f, bw, bh, 11.0f * s,
+                  bFill, 0.90f, bBorder, 2.0f * s,
+                  wban, 0xffffff, 12.5f * s, urgent);
+
+    for (const auto& p : assist_.bal_pickups) {
+        float px = p.norm_x * (float)w;
+        float py = p.norm_y * (float)h;
+        if (p.is_life) {
+            DrawEllipseRing(bits_, w, h, px, py, 24.0f * s, 24.0f * s, 3.0f * s, 0xff4d7d, 0.96f, true, 0.16f);
+            DrawPillBadge(bits_, w, h, px, py - 34.0f * s, (int)std::lround(84.0f * s), (int)std::lround(26.0f * s),
+                          9.0f * s, 0x6b0f26, 0.95f, 0xff4d7d, 2.4f * s,
+                          Utf8ToWide(Tr(lang_, "♥ ЖИЗНЬ!", "♥ LIFE!", "♥ 生命!", "♥ 生命!")), 0xffffff, 13.0f * s, true);
+        } else {
+            DrawEllipseRing(bits_, w, h, px, py, 20.0f * s, 20.0f * s, 2.4f * s, 0x38bdf8, 0.90f, true, 0.12f);
+            DrawPillBadge(bits_, w, h, px, py - 28.0f * s, (int)std::lround(76.0f * s), (int)std::lround(22.0f * s),
+                          8.0f * s, 0x0c3152, 0.92f, 0x38bdf8, 2.0f * s,
+                          Utf8ToWide(Tr(lang_, "★ ТОМ +1", "★ TOME +1", "★ 宝典 +1", "★ 寶典 +1")), 0xe0f2fe, 11.5f * s, true);
+        }
+    }
+}
+
+void BoxOverlayWindow::RenderBigTopBrawl(int w, int h) {
+    const float s = std::clamp((float)h / 720.0f, 0.75f, 2.5f);
+    char buf[220];
+
+    std::string bannerTxt;
+    uint32_t bFill = 0x38270a, bBorder = 0xfbbf24;
+    if (assist_.brawl_final_phase) {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "⚔️ ФИНАЛ (%.0fс) · ДОЖИМАЙ УРОН! ВСЁ ЗОЛОТО ИДЁТ ВСЕМ!",
+                    "⚔️ FINAL %.0fs · DUMP MAX DMG! ALL GOLD IS SHARED!",
+                    "⚔️ 冲刺 %.0fs · 全力输出！全部金币全队共享！",
+                    "⚔️ 衝刺 %.0fs · 全力輸出！全部金幣全隊共享！"),
+                 std::ceil(assist_.brawl_remaining_sec));
+        bannerTxt = buf;
+        bFill = 0x5c0d20; bBorder = 0xff4d7d;
+    } else {
+        snprintf(buf, sizeof(buf),
+                 Tr(lang_, "⚔️ ПОБОИЩЕ · СБЕЙТЕСЬ В ЦЕНТР! УРОН = ЗОЛОТО ВСЕМ · НЕ ЖМИ БКБ / НЕ КАЙТИ!",
+                    "⚔️ BIG TOP BRAWL · CLUMP CENTER! DMG = TEAM GOLD · NO BKB / NO KITING!",
+                    "⚔️ 大乱斗 · 中路抱团！伤害 = 全队金币 · 别开BKB / 别风筝！",
+                    "⚔️ 大亂鬥 · 中路抱團！傷害 = 全隊金幣 · 別開BKB / 別風箏！"));
+        bannerTxt = buf;
+    }
+
+    std::wstring wban = Utf8ToWide(bannerTxt);
+    float estCh = 0.0f;
+    for (wchar_t ch : wban) estCh += (ch >= 0x2E80) ? 1.55f : 1.0f;
+    int bw = (int)std::lround(std::clamp(estCh * 7.6f + 38.0f, 320.0f, 640.0f) * s);
+    int bh = (int)std::lround(30.0f * s);
+    DrawPillBadge(bits_, w, h, w * 0.5f, h * 0.072f, bw, bh, 11.0f * s,
+                  bFill, 0.90f, bBorder, 2.0f * s,
+                  wban, 0xffffff, 12.2f * s, true);
+
+    if (assist_.brawl_has_clump) {
+        float cx = assist_.brawl_clump_x * (float)w;
+        float cy = assist_.brawl_clump_y * (float)h;
+        DrawEllipseRing(bits_, w, h, cx, cy, 46.0f * s, 32.0f * s, 2.2f * s, 0xfbbf24, 0.65f, true, 0.08f);
+        DrawPillBadge(bits_, w, h, cx, cy - 38.0f * s, (int)std::lround(112.0f * s), (int)std::lround(21.0f * s),
+                      7.0f * s, 0x38270a, 0.84f, 0xfbbf24, 1.6f * s,
+                      Utf8ToWide(Tr(lang_, "⚔ ЦЕНТР БОЯ", "⚔ CLUMP HERE", "⚔ 抱团点", "⚔ 抱團點")),
+                      0xfef3c7, 11.0f * s, false);
+    }
+}
+
+void BoxOverlayWindow::RenderAdvisorOverlay(int w, int h) {
+    // Exact inverse Hor+ canonical (1280x788) -> live Dota 2 client coordinates!
+    const float pp = (float)h / 788.0f;
+    constexpr float kCxCanon = 583.5294f;
+    auto toScreenX = [&](float cx) { return (float)w * 0.5f + (cx - kCxCanon) * pp; };
+    auto toScreenY = [&](float cy) { return cy * pp; };
+
+    auto toneColors = [](OverlayTone t, uint32_t& fill, uint32_t& border, uint32_t& text) {
+        switch (t) {
+            case OverlayTone::Gold:   fill = 0x3b2606; border = 0xfbbf24; text = 0xfef3c7; break;
+            case OverlayTone::Green:  fill = 0x063526; border = 0x34d399; text = 0xd1fae5; break;
+            case OverlayTone::Purple: fill = 0x2e1065; border = 0xc084fc; text = 0xf3e8ff; break;
+            case OverlayTone::Pink:   fill = 0x6b0f26; border = 0xff4d7d; text = 0xffffff; break;
+            case OverlayTone::Cyan:   fill = 0x0c3152; border = 0x38bdf8; text = 0xe0f2fe; break;
+            case OverlayTone::Red:    fill = 0x450a0a; border = 0xf43f5e; text = 0xffe4e6; break;
+        }
+    };
+
+    // Pass 1: Draw highlight rounded-rect frames underneath all pill badges
+    for (const auto& b : advisor_.badges) {
+        if (b.box_w <= 2.0f || b.box_h <= 2.0f) continue;
+        uint32_t fill, border, text;
+        toneColors(b.tone, fill, border, text);
+        float bx = toScreenX(b.box_cx);
+        float by = toScreenY(b.box_cy);
+        float bw = b.box_w * pp;
+        float bh = b.box_h * pp;
+        DrawRoundRectFrame(bits_, w, h, bx, by, bw, bh, 8.0f * pp,
+                           (b.glow ? 2.6f : 1.8f) * pp, border, b.glow ? 0.90f : 0.72f, b.glow);
+    }
+
+    // Pass 2: Draw crisp pill badges on top
+    for (const auto& b : advisor_.badges) {
+        if (b.label.empty()) continue;
+        uint32_t fill, border, text;
+        toneColors(b.tone, fill, border, text);
+        float sx = toScreenX(b.canon_x);
+        float sy = toScreenY(b.canon_y);
+        std::wstring wlbl = Utf8ToWide(b.label);
+        // Estimate clean width by UTF-16 code units (CJK chars wider than ASCII/Cyrillic)
+        float estChars = 0.0f;
+        for (wchar_t ch : wlbl) estChars += (ch >= 0x2E80) ? 1.55f : 1.0f;
+        int pw = (int)std::lround(std::clamp(estChars * 8.2f + 22.0f, 44.0f, 220.0f) * pp);
+        int ph = (int)std::lround(22.0f * pp);
+        DrawPillBadge(bits_, w, h, sx, sy, pw, ph, 7.5f * pp,
+                      fill, 0.93f, border, (b.glow ? 2.0f : 1.5f) * pp,
+                      wlbl, text, 11.8f * pp, b.glow);
     }
 }
 

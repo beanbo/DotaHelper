@@ -1,6 +1,6 @@
 <div align="center">
   <img src="assets/dota_helper_512.png" alt="DotaHelper" width="128" height="128" />
-  <h1>DotaHelper v2.4 — Midway of Madness</h1>
+  <h1>DotaHelper v2.5 — Midway of Madness</h1>
   <p>
     <strong>English</strong> &nbsp;|&nbsp;
     <a href="README.ru.md">Русский</a> &nbsp;|&nbsp;
@@ -22,12 +22,12 @@
 
 ---
 
-## What's New in v2.4
+## What's New in v2.5
 
-- **60 FPS Mystery Shuffle Tracker & Overlay:** automatically detects the 6×4 Mystery Box sideshow, tracks all 24 boxes through every shuffle via native DXGI/WGC capture, renders a click-through capture-excluded desktop overlay right over the arena, and streams the live 6×4 reward map to your phone HUD.
-- **3×3 Augment Socket Reader & Augment Cleanser:** reads filled vs. empty sockets across all 6 inventory + 3 backpack slots so full items (`5/5`, `3/3`) are skipped and Augment Boosters (`+25%`) prioritize your highest-filled permanent slot; recognizes **Augment Cleanser** (`evt_tool_cleanse`) in both Shop Limited Offers and NPC events.
-- **Arcana/Persona Portraits, Death Recovery & Pre-Game Strategy:** includes all 13 official alternate hero portraits from the Dota 2 VPK, recovers your hero while dead (grayscale portrait + respawn timer), detects the pre-game Strategy screen before Room 1, adds cooldown-resilient item/souvenir masks, and adds a Developer H.264/MP4 Dota 2 recording toggle.
-- **Full 4-language localization (`English`, `Русский`, `简体中文`, `繁體中文`):** official Dota 2 VPK terminology for all **31 heroes**, **25 Antiques**, **244 items**, **186 Souvenirs**, **22 Tarots**, and **64 Strange Exchange blessings** — across the Win32 desktop app, Mobile Live HUD PWA, curated meta guides, AI Vision prompts, and the Inno Setup installer.
+- **60 FPS Sideshow Assistant (All 6/6 Minigames):** real-time DXGI/GDI tracking & click-through overlays for **Mystery Shuffle**, **Hero Cannonball** (ballistic lead reticles + multi-target combos + Red Duck safe offsets), **Rolling Globe** (bomb ETA + safe deck zones + wind/hurricane warnings), **Unicycle Derby** (banana hazards + Q/E cooldowns), **Balance Act** (5s rear-dagger & 15–35s Life window timers), and **Big Top Brawl** (clump center + final burst countdown).
+- **In-Game Click-Through Advisor Overlay:** renders compact badges directly over Dota 2 for Shop purchases/LTOs/Pins, Souvenir & NPC Event picks, 3×3 Augment sockets, and level-up skill hints — capture-excluded on Windows 10 2004+ / Windows 11.
+- **Collection Hunter & Run History Analytics (Progress Tab):** tracks all **28 achievements**, **31 hero wins**, **25 Antiques**, and **186 Souvenirs** with optional **Hunt Mode** highlights, plus personal run history & winrate analytics per hero/souvenir/relic — synced live between desktop and phone.
+- **Reliability & Polish Hardening:** preserves active runs across Alt-Tab, fixes 4-tab mobile HUD dock & iOS safe-area top padding, eliminates idle WebSocket repaints, fixes multi-variant recipes (`Apex`/`Trident`/`Vambrace`/`Power Treads`), hardens shutdown/WebSocket/DXGI/firewall/updater paths, and cleans raw HTML tags from DB item stats.
 
 ### Native C++20 Architecture (v2.x vs Python v1.0)
 

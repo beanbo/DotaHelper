@@ -72,7 +72,7 @@ def decode_vtex_c(raw: bytes) -> Image.Image:
     w, h, _d, fmt, _mips = struct.unpack_from("<HHHBB", hdr, 20)
     px = raw[data_off + data_sz :]
 
-    png_at = px.find(b"\x89PNG\r\n\x1a\n")
+    png_at = px.rfind(b"\x89PNG\r\n\x1a\n")
     if png_at != -1:
         return Image.open(io.BytesIO(px[png_at:])).convert("RGBA")
 
@@ -526,7 +526,8 @@ def extract_event_icons(dota_path: str = DEFAULT_DOTA_PATH, icons_dir: Path | No
 
     egg_src = base_icons / "items" / "item_precious_egg.png"
     if egg_src.exists():
-        Image.open(egg_src).save(ev_dir / "evt_precious_egg.png", format="PNG", optimize=True)
+        with Image.open(egg_src) as egg_im:
+            egg_im.save(ev_dir / "evt_precious_egg.png", format="PNG", optimize=True)
         count += 1
 
     # Rasterize Valve's official exit.vsvg_c in warm gold gradient (#FFDFB7 -> #977656) for "Уйти" cards

@@ -90,7 +90,8 @@ std::filesystem::path NextRecordingPath(const std::filesystem::path& dir) {
     snprintf(base, sizeof(base), "dota_%04u%02u%02u_%02u%02u%02u",
              st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
     std::filesystem::path p = dir / (std::string(base) + ".mp4");
-    for (int idx = 2; std::filesystem::exists(p) && idx < 100; idx++) {
+    std::error_code ec;
+    for (int idx = 2; std::filesystem::exists(p, ec) && !ec && idx < 100; idx++) {
         p = dir / (std::string(base) + "_" + std::to_string(idx) + ".mp4");
     }
     return p;
@@ -138,6 +139,11 @@ class DxgiCapturer {
 public:
     bool Init(const RECT& clientRect, int dstW, int dstH) {
         Reset();
+        struct FailReset {
+            DxgiCapturer* self;
+            bool ok = false;
+            ~FailReset() { if (!ok) self->Reset(); }
+        } guard{this};
         if (dstW < 64 || dstH < 64) return false;
         HMONITOR targetMon = MonitorFromRect(&clientRect, MONITOR_DEFAULTTONEAREST);
         if (!targetMon) return false;
@@ -163,6 +169,8 @@ public:
             chosenAdapter.Reset();
         }
         if (!chosenAdapter || !chosenOutput) return false;
+        // DXGI returns unrotated textures; fall back cleanly to GDI on rotated monitors.
+        if (chosenDesc.Rotation != DXGI_MODE_ROTATION_IDENTITY) return false;
 
         monRect_ = chosenDesc.DesktopCoordinates;
         monW_ = (int)(monRect_.right - monRect_.left);
@@ -265,7 +273,24 @@ public:
         dstW_ = dstW;
         dstH_ = dstH;
         hasFrame_ = false;
+        guard.ok = true;
         return true;
+    }
+
+    void InvalidateFrame() {
+        hasFrame_ = false;
+        lastSrc_ = {};
+        if (dupl_) {
+            // Drain any stale OS mailbox frame (e.g. from Alt-Tab / Start Menu) without copying it.
+            for (int i = 0; i < 4; ++i) {
+                DXGI_OUTDUPL_FRAME_INFO fi{};
+                ComPtr<IDXGIResource> res;
+                HRESULT hr = dupl_->AcquireNextFrame(0, &fi, &res);
+                if (FAILED(hr)) break;
+                res.Reset();
+                dupl_->ReleaseFrame();
+            }
+        }
     }
 
     GrabResult GrabNv12(const RECT& clientRect, std::vector<uint8_t>& nv12Buf) {
@@ -283,26 +308,38 @@ public:
             return GrabResult::ReinitNeeded;
         }
 
-        DXGI_OUTDUPL_FRAME_INFO fi{};
-        ComPtr<IDXGIResource> res;
-        UINT timeoutMs = hasFrame_ ? 0 : 120;
-        HRESULT hr = dupl_->AcquireNextFrame(timeoutMs, &fi, &res);
-        if (hr == DXGI_ERROR_WAIT_TIMEOUT) {
-            // Static desktop frame: keep emitting cached NV12 at CFR 60fps with zero GPU work!
+        auto reuseStatic = [&]() -> GrabResult {
             if (hasFrame_ && nv12Buf.size() == (size_t)dstW_ * dstH_ * 3 / 2) {
                 if (srcRect.left == lastSrc_.left && srcRect.top == lastSrc_.top &&
                     srcRect.right == lastSrc_.right && srcRect.bottom == lastSrc_.bottom) {
                     return GrabResult::Ok;
                 }
-                // Window moved while screen was static: re-blit from cached desktopCopy_!
-                return BlitDesktopToNv12(srcRect, nv12Buf) ? GrabResult::Ok : GrabResult::Failed;
+                // Window moved while screen was static: re-blit from cached desktopCopy_ and update lastSrc_.
+                if (!BlitDesktopToNv12(srcRect, nv12Buf)) return GrabResult::Failed;
+                lastSrc_ = srcRect;
+                return GrabResult::Ok;
             }
             return GrabResult::Timeout;
+        };
+
+        DXGI_OUTDUPL_FRAME_INFO fi{};
+        ComPtr<IDXGIResource> res;
+        UINT timeoutMs = hasFrame_ ? 0 : 120;
+        HRESULT hr = dupl_->AcquireNextFrame(timeoutMs, &fi, &res);
+        if (hr == DXGI_ERROR_WAIT_TIMEOUT) {
+            return reuseStatic();
         }
         if (hr == DXGI_ERROR_ACCESS_LOST || hr == DXGI_ERROR_INVALID_CALL) {
             return GrabResult::AccessLost;
         }
         if (FAILED(hr)) return GrabResult::Failed;
+
+        // Ignore mouse-cursor-only packets that carry no presented desktop image.
+        if (fi.LastPresentTime.QuadPart == 0 && fi.AccumulatedFrames == 0) {
+            res.Reset();
+            dupl_->ReleaseFrame();
+            return reuseStatic();
+        }
 
         ComPtr<ID3D11Texture2D> frameTex;
         bool copied = false;
@@ -496,7 +533,7 @@ int ComputeRecordBitrate(int dstW, int dstH, int fps) {
 }
 
 void ConvertBgraToNv12(const uint8_t* bgra, int bgraStride, int w, int h, uint8_t* nv12Out) {
-    if (!bgra || !nv12Out || w < 2 || h < 2) return;
+    if (!bgra || !nv12Out || w < 2 || h < 2 || (w & 1) || (h & 1) || bgraStride < w * 4) return;
     uint8_t* yPlane = nv12Out;
     uint8_t* uvPlane = nv12Out + (size_t)w * h;
 
@@ -768,28 +805,39 @@ void DotaVideoRecorder::EnsureWorkerStarted() {
 }
 
 void DotaVideoRecorder::Stop() {
-    running_.store(false, std::memory_order_release);
-    enabled_.store(false, std::memory_order_release);
+    std::thread toJoin;
+    {
+        std::lock_guard<std::mutex> lk(wakeMu_);
+        running_.store(false, std::memory_order_release);
+        enabled_.store(false, std::memory_order_release);
+        toJoin = std::move(worker_);
+    }
     wakeCv_.notify_all();
-    if (worker_.joinable()) worker_.join();
+    if (toJoin.joinable()) toJoin.join();
 }
 
 void DotaVideoRecorder::SetEnabled(bool enabled) {
-    enabled_.store(enabled, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lk(wakeMu_);
+        enabled_.store(enabled, std::memory_order_release);
+        if (enabled && running_.load(std::memory_order_acquire) && !worker_.joinable()) {
+            worker_ = std::thread(&DotaVideoRecorder::WorkerLoop, this);
+        }
+    }
     {
         std::lock_guard<std::mutex> lk(statusMu_);
         status_.enabled = enabled;
         if (enabled) status_.error.clear();
-    }
-    if (enabled && running_.load(std::memory_order_acquire)) {
-        EnsureWorkerStarted();
     }
     wakeCv_.notify_all();
     NotifyStatus();
 }
 
 void DotaVideoRecorder::RequestSplitNow() {
-    split_requested_.store(true, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lk(wakeMu_);
+        split_requested_.store(true, std::memory_order_release);
+    }
     wakeCv_.notify_all();
 }
 
@@ -830,6 +878,7 @@ std::vector<RecordingEntry> DotaVideoRecorder::ListRecordings(size_t maxCount) {
 }
 
 void DotaVideoRecorder::WorkerLoop() {
+try {
     HighResSleeper sleeper;
     Mp4Writer writer;
     DxgiCapturer dxgi;
@@ -1080,6 +1129,9 @@ void DotaVideoRecorder::WorkerLoop() {
         if (win.iconic || !win.foreground || !win.unobscured) {
             if (obscuredSinceSec < 0.0) {
                 obscuredSinceSec = now;
+                // Purge cached desktop/NV12 frames immediately so no obscured/private window can be emitted on resume.
+                dxgi.InvalidateFrame();
+                nv12Buf.clear();
                 {
                     std::lock_guard<std::mutex> lk(statusMu_);
                     status_.paused_obscured = true;
@@ -1096,6 +1148,9 @@ void DotaVideoRecorder::WorkerLoop() {
 
         if (obscuredSinceSec >= 0.0) {
             obscuredSinceSec = -1.0;
+            // Drain any foreign foreground frame left in DXGI's OS mailbox while Dota was unfocused.
+            dxgi.InvalidateFrame();
+            nv12Buf.clear();
             lastWriteSec = now;
             nextFrameSec = now;
             fpsWindowStartSec = now;
@@ -1155,6 +1210,14 @@ void DotaVideoRecorder::WorkerLoop() {
                         grabbed = gdi.GrabNv12(win.client_rect, nv12Buf);
                         std::lock_guard<std::mutex> lk(statusMu_);
                         status_.capture_backend = "GDI";
+                    } else {
+                        LogError("Dev video recorder GDI fallback init failed; finalizing segment");
+                        {
+                            std::lock_guard<std::mutex> lk(statusMu_);
+                            status_.error = "Screen capture fallback failed";
+                        }
+                        closeSegment("capture_failed");
+                        continue;
                     }
                 }
             } else {
@@ -1166,6 +1229,14 @@ void DotaVideoRecorder::WorkerLoop() {
                     grabbed = gdi.GrabNv12(win.client_rect, nv12Buf);
                     std::lock_guard<std::mutex> lk(statusMu_);
                     status_.capture_backend = "GDI";
+                } else {
+                    LogError("Dev video recorder GDI fallback init failed; finalizing segment");
+                    {
+                        std::lock_guard<std::mutex> lk(statusMu_);
+                        status_.error = "Screen capture fallback failed";
+                    }
+                    closeSegment("capture_failed");
+                    continue;
                 }
             }
         } else {
@@ -1176,6 +1247,8 @@ void DotaVideoRecorder::WorkerLoop() {
             // Re-verify foreground + unobscured right after grab so Start Menu / Alt-Tab never leaks into MP4!
             DotaWindowInfo postCheck{};
             if (!InspectDotaWindow(postCheck) || postCheck.iconic || !postCheck.foreground || !postCheck.unobscured) {
+                dxgi.InvalidateFrame();
+                nv12Buf.clear();
                 nextFrameSec = frameNow + kFrameIntervalSec;
                 continue;
             }
@@ -1222,6 +1295,11 @@ void DotaVideoRecorder::WorkerLoop() {
     }
 
     closeSegment("shutdown");
+} catch (const std::exception& e) {
+    LogError(std::string("Dev video recorder worker exception: ") + e.what());
+} catch (...) {
+    LogError("Dev video recorder worker unknown exception");
+}
 }
 
 }  // namespace dh

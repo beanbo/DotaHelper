@@ -105,7 +105,18 @@ void UiCanvas::Resize(int widthPx, int heightPx, float dpiScale) {
     if (!interop_ && !Init()) return;
     const int width = std::max(1, widthPx), height = std::max(1, heightPx);
     if (brt_) {
-        if (FAILED(brt_->Resize((UINT32)width, (UINT32)height))) return;
+        if (FAILED(brt_->Resize((UINT32)width, (UINT32)height))) {
+            // Re-validate existing backing surface so stale pointers are never left behind on partial Resize failure.
+            HDC prevDc = brt_->GetMemoryDC();
+            DIBSECTION prevDs{};
+            if (!prevDc || GetObjectW(GetCurrentObject(prevDc, OBJ_BITMAP), sizeof(prevDs), &prevDs) != sizeof(prevDs) ||
+                !prevDs.dsBm.bmBits || prevDs.dsBm.bmWidth < w_ || std::abs(prevDs.dsBm.bmHeight) < h_) {
+                bits_ = row0_ = nullptr;
+                memDc_ = nullptr;
+                w_ = h_ = 0;
+            }
+            return;
+        }
     } else if (FAILED(interop_->CreateBitmapRenderTarget(nullptr, (UINT32)width, (UINT32)height, &brt_)))
         return;
     HDC dc = brt_->GetMemoryDC();
@@ -131,7 +142,8 @@ void UiCanvas::Resize(int widthPx, int heightPx, float dpiScale) {
     GdiFlush();
     bool topDown = (bits_[0] & 0xffffff) == 0x010203;
     bits_[0] = save;
-    if (!topDown) { row0_ = bits_ + (size_t)(h_ - 1) * pitch; stride_ = -pitch; }
+    const int dibH = std::abs(ds.dsBm.bmHeight);
+    if (!topDown) { row0_ = bits_ + (size_t)(dibH - 1) * pitch; stride_ = -pitch; }
     else { row0_ = bits_; stride_ = pitch; }
 }
 
@@ -247,20 +259,21 @@ void UiCanvas::RoundRectPx(float l, float t, float r, float b, float rad, uint32
     };
 
     if (strokeW <= 0.0f) {
-        int iy0 = (int)std::ceil(t + rad), iy1 = (int)std::floor(b - rad);
-        int ix0 = (int)std::ceil(l), ix1 = (int)std::floor(r);
-        int cx0 = ix0, cy0 = iy0, cx1 = ix1, cy1 = iy1;
-        ClipPx(cx0, cy0, cx1, cy1);
-        if (alpha >= 0.999f) {
-            for (int y = cy0; y < cy1; y++) { uint32_t* p = Row(y); for (int x = cx0; x < cx1; x++) p[x] = rgb; }
-        } else {
-            for (int y = cy0; y < cy1; y++) { uint32_t* p = Row(y); for (int x = cx0; x < cx1; x++) p[x] = BlendRgb(p[x], rgb, alpha); }
-        }
         auto sdf = [&](float px, float py) { return std::clamp(0.5f - RRDist(px, py, cx, cy, hx, hy, rad), 0.0f, 1.0f); };
-        drawBand(l, t, r, (float)iy0, sdf);
-        drawBand(l, (float)iy1, r, b, sdf);
-        if (ix0 > l) drawBand(l, (float)iy0, (float)ix0, (float)iy1, sdf);
-        if (ix1 < r) drawBand((float)ix1, (float)iy0, r, (float)iy1, sdf);
+        if (alpha >= 0.999f) {
+            int iy0 = (int)std::ceil(t + rad), iy1 = (int)std::floor(b - rad);
+            int ix0 = (int)std::ceil(l), ix1 = (int)std::floor(r);
+            int cx0 = ix0, cy0 = iy0, cx1 = ix1, cy1 = iy1;
+            ClipPx(cx0, cy0, cx1, cy1);
+            for (int y = cy0; y < cy1; y++) { uint32_t* p = Row(y); for (int x = cx0; x < cx1; x++) p[x] = rgb; }
+            drawBand(l, t, r, (float)iy0, sdf);
+            drawBand(l, (float)iy1, r, b, sdf);
+            if (ix0 > l) drawBand(l, (float)iy0, (float)ix0, (float)iy1, sdf);
+            if (ix1 < r) drawBand((float)ix1, (float)iy0, r, (float)iy1, sdf);
+        } else {
+            // Single non-overlapping pass avoids 1px double-blended seams on semi-transparent panels/tooltips.
+            drawBand(l, t, r, b, sdf);
+        }
     } else {
         drawBand(l, t, r, b, [&](float px, float py) {
             float d = RRDist(px, py, cx, cy, hx, hy, rad);

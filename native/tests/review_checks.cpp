@@ -4,6 +4,8 @@
 #include "capture.h"
 #include "http_server.h"
 #include "hud_access.h"
+#include "progress_store.h"
+#include "sideshow_assist.h"
 #include "ui_canvas.h"
 #include "video_recorder.h"
 #include <algorithm>
@@ -824,6 +826,483 @@ struct AppCoreTest {
                 check(finalSt.map_ready && finalSt.shuffle_done && finalSt.shuffle_step == 7 && exactMatches == 24,
                       "MysteryBoxEngine achieves 24/24 (100%) on real 60fps recording");
             }
+        }
+
+        // Hero Cannonball & Rolling Globe 60 FPS engines + advisor integration checks
+        {
+            HeroCannonballEngine hc;
+            auto hcInit = hc.GetState().ToJson();
+            check(!hcInit["active"].get<bool>() && hcInit["kind"] == "none",
+                  "HeroCannonballEngine initial state & JSON schema valid");
+
+            // Synthetic moving Golden Duck + nearby Red Duck -> verify tracking, forward lead & safe offset!
+            RgbaImage syn;
+            syn.w = 1280;
+            syn.h = 536;
+            syn.bgra.resize((size_t)syn.w * syn.h * 4);
+            for (int f = 0; f < 8; f++) {
+                // Static textured swamp/stone background so global camera-pan estimation stays anchored at (0,0)
+                for (int y = 0; y < syn.h; y++) {
+                    for (int x = 0; x < syn.w; x++) {
+                        size_t p = ((size_t)y * syn.w + x) * 4;
+                        uint8_t tex = (uint8_t)(((x / 24 + y / 24) & 1) ? 24 : 46);
+                        syn.bgra[p + 0] = tex; syn.bgra[p + 1] = (uint8_t)(tex + 8); syn.bgra[p + 2] = (uint8_t)(tex - 4); syn.bgra[p + 3] = 255;
+                    }
+                }
+                // Moving Golden Duck moving right (+3 px/frame @ 30fps = ~215 u/s) with dark bullseye center
+                int gx = 520 + f * 3, gy = 250;
+                for (int dy = -16; dy <= 16; dy++) {
+                    for (int dx = -16; dx <= 16; dx++) {
+                        int d2 = dx * dx + dy * dy;
+                        if (d2 > 256) continue;
+                        size_t off = ((size_t)(gy + dy) * syn.w + (gx + dx)) * 4;
+                        if (d2 <= 36) {
+                            syn.bgra[off + 0] = 18; syn.bgra[off + 1] = 22; syn.bgra[off + 2] = 40;
+                        } else {
+                            syn.bgra[off + 0] = 35; syn.bgra[off + 1] = 175; syn.bgra[off + 2] = 195;
+                        }
+                    }
+                }
+                hc.ProcessFrame(syn, f / 30.0);
+            }
+            auto hcSt = hc.GetState();
+            bool hasForwardLead = false;
+            for (const auto& t : hcSt.cannon_targets) {
+                if (t.kind == CannonTargetKind::Golden && t.lead_x > t.norm_x + 0.03f) hasForwardLead = true;
+            }
+            check(hcSt.active && hcSt.kind == SideshowKind::HeroCannonball && hcSt.cannon_golden_count >= 1 &&
+                      hcSt.cannon_has_best && hasForwardLead,
+                  "HeroCannonballEngine tracks moving Golden Duck and computes forward ballistic lead");
+
+            RollingGlobeEngine rg;
+            auto rgInit = rg.GetState().ToJson();
+            check(!rgInit["active"].get<bool>() && rgInit["kind"] == "none",
+                  "RollingGlobeEngine initial state & JSON schema valid");
+
+            // Synthetic wooden deck + neon magenta bomb + ruby-red Life heart + green wind ring
+            for (int f = 0; f < 5; f++) {
+                for (int y = 0; y < syn.h; y++) {
+                    for (int x = 0; x < syn.w; x++) {
+                        size_t off = ((size_t)y * syn.w + x) * 4;
+                        // Warm dark wood across platform interior, black abyss outside
+                        if (x >= 300 && x <= 1060 && y >= 50 && y <= 430) {
+                            syn.bgra[off + 0] = 48; syn.bgra[off + 1] = 42; syn.bgra[off + 2] = 68;
+                        } else {
+                            syn.bgra[off + 0] = 5; syn.bgra[off + 1] = 5; syn.bgra[off + 2] = 5;
+                        }
+                        syn.bgra[off + 3] = 255;
+                    }
+                }
+                // Neon magenta inner bomb disc at (500, 240)
+                for (int dy = -34; dy <= 34; dy++) {
+                    for (int dx = -44; dx <= 44; dx++) {
+                        if ((dx * dx) / (44.0 * 44.0) + (dy * dy) / (34.0 * 34.0) <= 1.0) {
+                            size_t off = ((size_t)(240 + dy) * syn.w + (500 + dx)) * 4;
+                            syn.bgra[off + 0] = 210; syn.bgra[off + 1] = 20; syn.bgra[off + 2] = 240;
+                        }
+                    }
+                }
+                // Ruby-red Life heart at (820, 180)
+                for (int dy = -11; dy <= 11; dy++) {
+                    for (int dx = -9; dx <= 9; dx++) {
+                        if (dx * dx + dy * dy <= 90) {
+                            size_t off = ((size_t)(180 + dy) * syn.w + (820 + dx)) * 4;
+                            syn.bgra[off + 0] = 25; syn.bgra[off + 1] = 20; syn.bgra[off + 2] = 230;
+                        }
+                    }
+                }
+                // Green wind vortex band near top edge
+                for (int y = 55; y < 78; y++) {
+                    for (int x = 340; x < 980; x++) {
+                        size_t off = ((size_t)y * syn.w + x) * 4;
+                        syn.bgra[off + 0] = 140; syn.bgra[off + 1] = 225; syn.bgra[off + 2] = 85;
+                    }
+                }
+                rg.ProcessFrame(syn, 14.0 + f / 30.0);
+            }
+            auto rgSt = rg.GetState();
+            bool sawLife = false;
+            for (const auto& p : rgSt.globe_pickups) if (p.is_life) sawLife = true;
+            check(rgSt.active && rgSt.kind == SideshowKind::RollingGlobe &&
+                      rgSt.globe_bombs.size() == 1 && rgSt.globe_wind_active &&
+                      rgSt.globe_has_safe && sawLife,
+                  "RollingGlobeEngine detects magenta bomb, safe deck zone, wind gust, and ruby Life heart");
+
+            // Verify localized advisor headlines for Hero Cannonball & Rolling Globe
+            LocalDetection ssDet;
+            ssDet.hero_id = "legion_commander";
+            ssDet.screen_type = "sideshow";
+            ssDet.sideshow_detected = true;
+            ssDet.sideshow_hero_cannonball = true;
+            auto hcAdv = BuildLocalAdvice(ssDet, db, RunStateStore::DefaultState(), "hc", "", 1280, 788, false, Lang::Ru);
+            check(hcAdv.value("action_mode", "") == "SIDESHOW" &&
+                      hcAdv.value("headline", "").find("Геройский залп") != std::string::npos,
+                  "advisor reports Hero Cannonball sideshow mode");
+            ssDet.sideshow_hero_cannonball = false;
+            ssDet.sideshow_rolling_globe = true;
+            auto rgAdv = BuildLocalAdvice(ssDet, db, RunStateStore::DefaultState(), "rg", "", 1280, 788, false, Lang::Ru);
+            check(rgAdv.value("action_mode", "") == "SIDESHOW" &&
+                      rgAdv.value("headline", "").find("Катание на мяче") != std::string::npos,
+                  "advisor reports Rolling Globe sideshow mode");
+
+            // --- UnicycleDerbyEngine, BalanceActEngine, BigTopBrawlEngine ---
+            {
+                RgbaImage uniFrame;
+                uniFrame.w = 1280; uniFrame.h = 536;
+                uniFrame.bgra.assign((size_t)1280 * 536 * 4, 0);
+                for (size_t i = 0; i < uniFrame.bgra.size(); i += 4) {
+                    uniFrame.bgra[i + 0] = 28; uniFrame.bgra[i + 1] = 44; uniFrame.bgra[i + 2] = 32; uniFrame.bgra[i + 3] = 255;
+                }
+                // Paint a lemon-yellow banana peel (3-petal shape at x=620, y=240)
+                for (int dy = -12; dy <= 12; dy++) {
+                    for (int dx = -16; dx <= 16; dx++) {
+                        if (std::abs(dx) + std::abs(dy) <= 15 && !(std::abs(dx) < 3 && dy > 2)) {
+                            size_t o = ((size_t)(240 + dy) * 1280 + (620 + dx)) * 4;
+                            uniFrame.bgra[o + 0] = 55; uniFrame.bgra[o + 1] = 232; uniFrame.bgra[o + 2] = 240;
+                        }
+                    }
+                }
+                UnicycleDerbyEngine uni;
+                uni.ProcessFrame(uniFrame, 1.0);
+                auto uniSt = uni.GetState();
+                check(uniSt.active && uniSt.kind == SideshowKind::UnicycleDerby && !uniSt.uni_bananas.empty(),
+                      "UnicycleDerbyEngine detects lemon-yellow banana hazard");
+
+                BalanceActEngine bal;
+                bal.ProcessFrame(uniFrame, 10.0);
+                auto balEarly = bal.GetState();
+                bal.ProcessFrame(uniFrame, 28.0);
+                auto balMid = bal.GetState();
+                check(balEarly.active && !balEarly.bal_back_daggers_active && balMid.bal_back_daggers_active &&
+                          balMid.bal_life_window_state == 1,
+                      "BalanceActEngine tracks 5s rear-dagger countdown and 15-35s Life window");
+
+                RgbaImage brawlFrame = uniFrame;
+                // Paint 2 hero HP bars (1 green self bar + 1 red opponent bar)
+                for (int y = 200; y < 206; y++) {
+                    for (int x = 520; x < 564; x++) {
+                        size_t o = ((size_t)y * 1280 + x) * 4;
+                        brawlFrame.bgra[o + 0] = 20; brawlFrame.bgra[o + 1] = 225; brawlFrame.bgra[o + 2] = 65;
+                    }
+                    for (int x = 680; x < 724; x++) {
+                        size_t o = ((size_t)y * 1280 + x) * 4;
+                        brawlFrame.bgra[o + 0] = 25; brawlFrame.bgra[o + 1] = 32; brawlFrame.bgra[o + 2] = 235;
+                    }
+                }
+                BigTopBrawlEngine br;
+                br.ProcessFrame(brawlFrame, 100.0);
+                br.ProcessFrame(brawlFrame, 136.0);
+                auto brSt = br.GetState();
+                check(brSt.active && brSt.kind == SideshowKind::BigTopBrawl && brSt.brawl_has_clump &&
+                          brSt.brawl_heroes_visible >= 2 && brSt.brawl_final_phase,
+                      "BigTopBrawlEngine detects brawl hero clump and final phase");
+
+                ssDet.sideshow_rolling_globe = false;
+                ssDet.sideshow_unicycle = true;
+                auto uniAdv = BuildLocalAdvice(ssDet, db, RunStateStore::DefaultState(), "u", "", 1280, 788, false, Lang::Ru);
+                check(uniAdv.value("headline", "").find("дерби") != std::string::npos, "advisor reports Unicycle Derby");
+                ssDet.sideshow_unicycle = false;
+                ssDet.sideshow_balance_act = true;
+                auto balAdv = BuildLocalAdvice(ssDet, db, RunStateStore::DefaultState(), "b", "", 1280, 788, false, Lang::Ru);
+                check(balAdv.value("headline", "").find("баланса") != std::string::npos, "advisor reports Balance Act");
+                ssDet.sideshow_balance_act = false;
+                ssDet.sideshow_big_top_brawl = true;
+                auto brAdv = BuildLocalAdvice(ssDet, db, RunStateStore::DefaultState(), "br", "", 1280, 788, false, Lang::Ru);
+                check(brAdv.value("headline", "").find("побоище") != std::string::npos, "advisor reports Big Top Brawl");
+            }
+
+            // --- CollectionStore, Hunt Mode & RunHistoryStore ---
+            {
+                auto colPath = UserDataDir() / "test_collection_check.json";
+                auto histPath = UserDataDir() / "test_history_check.json";
+                std::error_code ec;
+                fs::remove(colPath, ec);
+                fs::remove(histPath, ec);
+
+                CollectionStore col;
+                col.SetStoragePath(colPath);
+                col.Load();
+                check(!col.HuntMode(), "CollectionStore starts with hunt_mode disabled");
+                col.SetHuntMode(true);
+                check(col.HuntMode(), "CollectionStore toggles hunt_mode");
+
+                // Find one souvenir and one antique from DB
+                std::string sampleSouv = db.Souvenirs().begin().key();
+                std::string sampleRelic;
+                for (auto it = db.Items().begin(); it != db.Items().end(); ++it) {
+                    if (it.value().value("is_antique", false)) { sampleRelic = it.key(); break; }
+                }
+                check(col.IsNewSouvenir(sampleSouv, db) && col.IsNewRelic(sampleRelic, db),
+                      "uncollected souvenir & Antique reported as new");
+
+                // Verify Hunt Mode boosts uncollected souvenir in souvenir_choice & BuildAdvisorOverlay marks it
+                LocalDetection svDet;
+                svDet.hero_id = "legion_commander";
+                svDet.screen_type = "souvenir_choice";
+                DetectedSouvenirCard sc1;
+                sc1.slot_index = 0; sc1.kind = "souvenir"; sc1.souvenir_id = sampleSouv; sc1.score = 0.95f; sc1.canon_x = 474;
+                svDet.souvenir_cards.push_back(sc1);
+                auto svAdv = BuildLocalAdvice(svDet, db, RunStateStore::DefaultState(), "sv", "", 1280, 788, false, Lang::Ru, {}, "", &col);
+                check(!svAdv["offers"].empty() && svAdv["offers"][0].value("collection_new", false) &&
+                          svAdv["offers"][0].value("reason", "").find("КОЛЛЕКЦИЮ") != std::string::npos,
+                      "Hunt Mode boosts and tags uncollected souvenir");
+                auto svOvl = BuildAdvisorOverlay(svDet, svAdv, db, &col, Lang::Ru);
+                check(svOvl.active && !svOvl.badges.empty() && svOvl.badges[0].label.find("НОВОЕ") != std::string::npos,
+                      "BuildAdvisorOverlay highlights #1 new souvenir card");
+
+                // Auto-observation marks souvenir & relic discovered and unlocks ability_level_8
+                bool changed = col.RecordLiveObservations("legion_commander", {sampleRelic}, {sampleSouv}, {8, 1, 1, 1}, 1, db);
+                check(changed && !col.IsNewSouvenir(sampleSouv, db) && !col.IsNewRelic(sampleRelic, db),
+                      "CollectionStore auto-tracks live relics, souvenirs & achievements");
+
+                // Reload persistence check
+                CollectionStore colReload;
+                colReload.SetStoragePath(colPath);
+                colReload.Load();
+                check(colReload.HuntMode() && !colReload.IsNewSouvenir(sampleSouv, db),
+                      "CollectionStore persists hunt_mode and discovered items");
+
+                // RunHistoryStore tracking, Win marking (auto-marks hero won!), analytics & delete
+                RunHistoryStore hist;
+                hist.SetStoragePath(histPath);
+                hist.Load();
+                json liveSt = RunStateStore::DefaultState();
+                liveSt["hero_id"] = "legion_commander";
+                liveSt["gold"] = 3400;
+                liveSt["lives"] = 2;
+                liveSt["inventory"] = json::array({sampleRelic, "item_dc_power_treads"});
+                liveSt["owned_souvenirs"] = json::array({sampleSouv});
+                hist.TrackLiveRun(liveSt, db, "big_top_brawl");
+                std::string runId;
+                check(hist.MarkRunOutcome("current", "win", db, &col, &runId) && !runId.empty(),
+                      "RunHistoryStore archives current run on Win mark");
+                check(col.IsHeroWon("legion_commander"),
+                      "marking run as Win auto-records hero victory in CollectionStore");
+                auto hJson = hist.ToJson(db, Lang::Ru);
+                check(hJson["analytics"].value("wins", 0) == 1 && hJson["analytics"].value("winrate_pct", 0) == 100 &&
+                          hJson["records"].size() == 1,
+                      "RunHistoryStore computes personal winrate and hero/souvenir analytics");
+                check(hist.DeleteRun(runId) && hist.SummaryJson().value("total_runs", -1) == 0,
+                      "RunHistoryStore deletes archived run");
+
+                // Gameplay overlay skill-up indicator appears ONLY when skill_point_ready == true
+                LocalDetection gpDet;
+                gpDet.hero_id = "legion_commander";
+                gpDet.screen_type = "gameplay";
+                gpDet.skill_levels = {1, 0, 1, 0};
+                gpDet.skill_point_ready = false;
+                auto gpAdvOff = BuildLocalAdvice(gpDet, db, RunStateStore::DefaultState(), "g0", "", 1280, 788, false, Lang::Ru);
+                auto gpOvlOff = BuildAdvisorOverlay(gpDet, gpAdvOff, db, &col, Lang::Ru);
+                check(!gpOvlOff.active, "BuildAdvisorOverlay stays completely hidden in combat when no skill point ready");
+                gpDet.skill_point_ready = true;
+                auto gpAdvOn = BuildLocalAdvice(gpDet, db, RunStateStore::DefaultState(), "g1", "", 1280, 788, false, Lang::Ru);
+                auto gpOvlOn = BuildAdvisorOverlay(gpDet, gpAdvOn, db, &col, Lang::Ru);
+                check(gpOvlOn.active && gpOvlOn.badges.size() == 1 && gpOvlOn.badges[0].label.find("▲") != std::string::npos,
+                      "BuildAdvisorOverlay shows compact skill-up badge when skill_point_ready");
+
+                fs::remove(colPath, ec);
+                fs::remove(histPath, ec);
+            }
+        }
+
+        // Audit regression checks (B01, B03, B07, B08, B09, B10, B16, B23, B24, B26, B27, B29, B31, B35, B49)
+        {
+            std::error_code ec;
+            auto colPath = UserDataDir() / "test_audit_col.json";
+            auto histPath = UserDataDir() / "test_audit_hist.json";
+            fs::remove(colPath, ec);
+            fs::remove(histPath, ec);
+
+            // B01 + B26: TrackLiveRun must not throw on gold == null, must capture strategy_name & emit cdn_image icons
+            RunHistoryStore hNull;
+            hNull.SetStoragePath(histPath);
+            json nullGoldSt = RunStateStore::DefaultState();
+            nullGoldSt["hero_id"] = "axe";
+            nullGoldSt["strategy_name"] = "Tank Core";
+            nullGoldSt["lives"] = 2;
+            nullGoldSt["inventory"] = json::array({"item_dc_apex", "item_heart"});
+            check(nullGoldSt["gold"].is_null(), "audit B01: DefaultState gold starts null");
+            hNull.TrackLiveRun(nullGoldSt, db, "hero_cannonball");
+            std::string rid;
+            check(hNull.MarkRunOutcome("current", "win", db, nullptr, &rid) && !rid.empty(),
+                  "audit B01: TrackLiveRun handles null gold without throwing");
+            auto hj = hNull.ToJson(db, Lang::Ru);
+            check(hj["records"].size() == 1 && hj["records"][0]["strategy"] == "Tank Core" &&
+                  !hj["records"][0].value("hero_icon", "").empty(),
+                  "audit B26: RunHistoryStore records strategy_name and non-empty hero_icon");
+
+            // B16: Single malformed record in run_history.json does not discard valid subsequent records
+            WriteFileString(histPath, R"({"version":1,"records":[{"id":"bad","hero_id":"axe","peak_gold":null,"difficulty":3},{"id":"ok1","hero_id":"axe","peak_gold":1200,"lives_left":2,"outcome":"win"}]})");
+            RunHistoryStore hResilient;
+            hResilient.SetStoragePath(histPath);
+            hResilient.Load();
+            check(hResilient.SummaryJson().value("total_runs", 0) == 2,
+                  "audit B16: RunHistoryStore resiliently loads records with null/numeric fields");
+
+            // B16 + B26 + B27: CollectionStore resilient hunt_mode, icons, points-based upgrades & derived untoggle
+            WriteFileString(colPath, R"({"hunt_mode":null,"heroes_won":["axe"],"relics_discovered":["item_dc_apex"],"souvenirs_collected":[],"achievements_done":["discover_an_antique"]})");
+            CollectionStore cAudit;
+            cAudit.SetStoragePath(colPath);
+            cAudit.Load();
+            check(cAudit.IsHeroWon("axe") && !cAudit.IsNewRelic("item_dc_apex", db),
+                  "audit B16: CollectionStore preserves sets when hunt_mode is null");
+            bool outDone = true;
+            check(cAudit.Toggle("achievement", "discover_an_antique", db, &outDone) && !outDone,
+                  "audit B27: unchecking derived achievement returns accurate outDone=false");
+            check(cAudit.RecordMetaPoints(40, db), "audit B27: 40 meta points unlocks upgrade_points_40");
+            auto cj = cAudit.ToJson(db, Lang::En);
+            bool has40 = false, has80 = false, hasHeroIcon = false;
+            for (const auto& a : cj["achievements"]) {
+                if (a["id"] == "upgrade_points_40" && a["done"] == true) has40 = true;
+                if (a["id"] == "upgrade_points_80" && a["done"] == true) has80 = true;
+            }
+            if (!cj["heroes"].empty() && !cj["heroes"][0].value("icon", "").empty()) hasHeroIcon = true;
+            check(has40 && !has80 && hasHeroIcon, "audit B26/B27: upgrade_points thresholds use spent points and heroes expose cdn_image");
+
+            // B03: MysteryBoxEngine handles mid-session resize and square/narrow window without OOB
+            {
+                MysteryBoxEngine mb;
+                RgbaImage smallImg; smallImg.w = 320; smallImg.h = 320; smallImg.bgra.assign(320 * 320 * 4, 40);
+                RgbaImage bigImg; bigImg.w = 960; bigImg.h = 536; bigImg.bgra.assign(960 * 536 * 4, 40);
+                mb.ProcessFrame(smallImg, 1.0);
+                mb.ProcessFrame(bigImg, 1.5);
+                check(mb.GetState().active, "audit B03: MysteryBoxEngine survives narrow window and mid-session resize");
+            }
+
+            // B07 + B24: LTO item gets source=limited_offer + overlay badge, and unaffordable LTO souvenir does not steal rank #1
+            {
+                LocalDetection sd;
+                sd.screen_type = "shop";
+                sd.hero_id = "axe";
+                sd.gold = 1500;
+                sd.limited_offers = {
+                    {"item_aghanims_shard", "item", 1, 1000, 260},
+                    {db.Souvenirs().begin().key(), "souvenir", 2, 3000, 350},
+                };
+                json st = RunStateStore::DefaultState();
+                st["hero_id"] = "axe";
+                auto adv = BuildLocalAdvice(sd, db, st, "lto_item", "test", 1280, 788, false, Lang::En);
+                auto sh = offer(adv, "item_aghanims_shard");
+                check(sh.is_object() && sh.value("source", "") == "limited_offer" && sh.value("priority_rank", 99) == 1,
+                      "audit B07/B24: LTO item has source=limited_offer and ranks ahead of unaffordable souvenir");
+                auto ovl = BuildAdvisorOverlay(sd, adv, db, nullptr, Lang::En);
+                check(ovl.active && !ovl.badges.empty(), "audit B07: LTO item renders Advisor Overlay badge");
+            }
+
+            // B08: Multi-variant equal-cost recipe (Apex) does not mark alternative Mystic Staff as SKIP "already in inventory"
+            {
+                LocalDetection sd;
+                sd.screen_type = "shop";
+                sd.hero_id = "axe";
+                sd.gold = 3500;
+                DetectedShopColumn col;
+                col.col_index = 0;
+                col.target_id = "item_dc_apex";
+                DetectedShopComponent comp;
+                comp.item_id = "item_mystic_staff";
+                comp.observed_price = 2800;
+                col.components = {comp};
+                sd.shop_columns = {col};
+                json st = RunStateStore::DefaultState();
+                st["hero_id"] = "axe";
+                st["wishlist_items"] = {"item_dc_apex"};
+                auto adv = BuildLocalAdvice(sd, db, st, "apex_alt", "test", 1280, 788, false, Lang::En);
+                auto ms = offer(adv, "item_mystic_staff");
+                check(ms.is_object() && ms.value("verdict", "") != "SKIP",
+                      "audit B08: equal-cost recipe alternative (Apex -> Mystic Staff) not falsely marked SKIP");
+            }
+
+            // B09 + B10: event_choice verdict formula (i <= 1) and lives == 0 final-life safety for Precious Egg / Glass Cannon
+            {
+                LocalDetection ed;
+                ed.screen_type = "event_choice";
+                ed.hero_id = "axe";
+                ed.lives = 0;
+                DetectedEventCard cEgg, cLeave;
+                cEgg.icon_id = "evt_precious_egg"; cEgg.slot_index = 0;
+                cLeave.icon_id = "evt_leave"; cLeave.slot_index = 1;
+                ed.event_cards = {cEgg, cLeave};
+                auto eAdv = BuildLocalAdvice(ed, db, RunStateStore::DefaultState(), "egg0", "test", 1280, 788, false, Lang::En);
+                check(!eAdv["offers"].empty() && eAdv["offers"][0]["verdict"] == "MUST_BUY" &&
+                      eAdv["offers"][0]["name"].get<std::string>().find("Leave") != std::string::npos,
+                      "audit B10: lives==0 advises Leave instead of Precious Egg");
+
+                LocalDetection edMid;
+                edMid.screen_type = "event_choice";
+                edMid.hero_id = "axe";
+                DetectedEventCard cAoe; cAoe.icon_id = "evt_aoe"; cAoe.slot_index = 0;
+                DetectedEventCard cLv; cLv.icon_id = "evt_leave"; cLv.slot_index = 1;
+                edMid.event_cards = {cAoe, cLv};
+                auto eMidAdv = BuildLocalAdvice(edMid, db, RunStateStore::DefaultState(), "evmid", "test", 1280, 788, false, Lang::En);
+                check(eMidAdv["offers"].size() == 2 && eMidAdv["offers"][0]["verdict"] == "CONSIDER",
+                      "audit B09: #1 event card with score 52 gets CONSIDER, not SKIP");
+            }
+
+            // B23: Hunt Mode pinned new Antique is never told to UNPIN
+            {
+                CollectionStore cHunt;
+                cHunt.SetStoragePath(colPath);
+                fs::remove(colPath, ec);
+                cHunt.Load();
+                cHunt.SetHuntMode(true);
+                LocalDetection sd;
+                sd.screen_type = "shop";
+                sd.hero_id = "axe";
+                sd.gold = 200;
+                DetectedShopColumn col;
+                col.col_index = 0;
+                col.target_id = "item_dc_telescope";
+                col.is_pinned = true;
+                DetectedShopComponent comp;
+                comp.item_id = "item_aether_lens";
+                comp.observed_price = 2275;
+                col.components = {comp};
+                sd.shop_columns = {col};
+                auto adv = BuildLocalAdvice(sd, db, RunStateStore::DefaultState(), "hunt_pin", "test", 1280, 788, false, Lang::En, {}, "", &cHunt);
+                bool hasUnpin = false;
+                for (const auto& p : adv.value("pin_advice", json::array()))
+                    if (p.value("action", "") == "UNPIN") hasUnpin = true;
+                check(!hasUnpin, "audit B23: Hunt Mode never emits UNPIN for pinned uncollected Antique");
+            }
+
+            // B29: Russian archetype priorities render in Russian (non-ASCII Cyrillic), not English
+            {
+                auto strats = db.GetStrategiesForHero("axe", Lang::Ru);
+                bool hasCyrillicPrio = false;
+                for (const auto& s : strats) {
+                    if (s.value("id", "") == "recommended") continue;
+                    if (s.contains("priorities") && s["priorities"].is_array() && !s["priorities"].empty()) {
+                        std::string p0 = s["priorities"][0].get<std::string>();
+                        for (unsigned char ch : p0) if (ch >= 0x80) { hasCyrillicPrio = true; break; }
+                        if (hasCyrillicPrio) break;
+                    }
+                }
+                check(hasCyrillicPrio, "audit B29: Russian archetype strategy priorities render in Russian");
+            }
+
+            // B31 + B35 + B49: ConvertBgraToNv12 odd-size guard, .env key preserved over empty settings blob, ParseLang/ParseHotkey/UrlDecode
+            {
+                uint8_t dummyIn[64]{}, dummyOut[64]{};
+                ConvertBgraToNv12(dummyIn, 20, 5, 5, dummyOut);
+                ConvertBgraToNv12(dummyIn, -16, 4, 4, dummyOut);
+                check(dummyOut[0] == 0, "audit B31: ConvertBgraToNv12 ignores odd sizes and invalid stride safely");
+
+                WriteFileString(UserDataDir() / ".env", "OPENAI_API_KEY=env-secret-key\n");
+                WriteFileString(SettingsPath(), R"({"openai_key_protected":"","language":"en"})");
+                auto envLoaded = Settings::Load();
+                check(envLoaded.openai_api_key == "env-secret-key", "audit B35: empty openai_key_protected preserves .env OPENAI_API_KEY");
+                fs::remove(UserDataDir() / ".env", ec);
+                fs::remove(SettingsPath(), ec);
+
+                UINT m = 0, v = 0;
+                check(ParseLang("zh-Hant-HK") == Lang::ZhTw && ParseLang(" zh-Hant-MO ") == Lang::ZhTw &&
+                      !ParseHotkey("F 8", m, v) && !ParseHotkey("A", m, v) && ParseHotkey("Ctrl+A", m, v) &&
+                      UrlDecode("a+b%20c", false) == "a+b c" && UrlDecode("a+b%20c", true) == "a b c",
+                      "audit B49: ParseLang zh-Hant-*, strict ParseHotkey, and RFC-3986 path UrlDecode");
+            }
+
+            fs::remove(colPath, ec);
+            fs::remove(histPath, ec);
         }
 
         {

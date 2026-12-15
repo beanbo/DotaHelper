@@ -49,6 +49,7 @@ struct Settings {
     bool dev_record_dota_video = false;
     bool mystery_box_tracker = true;
     bool mystery_box_overlay = true;
+    bool advisor_overlay = true;
 
     Lang LangEnum() const { return ParseLang(language); }
     static Settings Load();
@@ -72,6 +73,8 @@ std::filesystem::path RecordingsDir();
 std::filesystem::path SettingsPath();
 std::filesystem::path RunStatePath();
 std::filesystem::path MetaProgressPath();
+std::filesystem::path CollectionPath();
+std::filesystem::path RunHistoryPath();
 std::string DetectDotaPath();
 
 // String / encoding helpers
@@ -85,7 +88,7 @@ std::string RandomHex(size_t bytes);
 std::string Base64Encode(const uint8_t* data, size_t len);
 std::string Sha256Hex(const uint8_t* data, size_t len);
 std::string Sha1Raw(const uint8_t* data, size_t len);
-std::string UrlDecode(const std::string& s);
+std::string UrlDecode(const std::string& s, bool plusAsSpace = true);
 double MonotonicSec();
 
 // File I/O

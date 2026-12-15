@@ -126,6 +126,13 @@ bool InstallPrivateFirewallRule(int port) {
     auto exe = CurrentExe();
     if (exe.empty() || FAILED(CoCreateInstance(__uuidof(NetFwPolicy2), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&policy))) ||
         FAILED(policy->get_Rules(&rules)) || FAILED(CoCreateInstance(__uuidof(NetFwRule), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&rule)))) return false;
+    // Remove any existing or legacy rules sharing the same name so Add() replaces cleanly instead of duplicating.
+    BString name(Utf8ToWide(RuleName(port)));
+    for (int i = 0; i < 16; ++i) {
+        Microsoft::WRL::ComPtr<INetFwRule> existing;
+        if (FAILED(rules->Item(name.value, &existing))) break;
+        if (FAILED(rules->Remove(name.value))) break;
+    }
     return ConfigurePrivateFirewallRule(rule.Get(), port, exe) && SUCCEEDED(rules->Add(rule.Get()));
 }
 
@@ -251,12 +258,21 @@ PortStatus OpenFirewallPortUac(int port, Lang lang) {
     sei.nShow = SW_HIDE;
 
     if (!ShellExecuteExW(&sei)) {
+        DWORD errCode = GetLastError();
         auto st = GetPortStatus(port, lang);
-        st.error = Tr(lang,
-                      "Запрос прав администратора отменён.",
-                      "Administrator permission prompt was cancelled.",
-                      "管理员权限请求已取消。",
-                      "管理員權限要求已取消。");
+        if (errCode == ERROR_CANCELLED) {
+            st.error = Tr(lang,
+                          "Запрос прав администратора отменён.",
+                          "Administrator permission prompt was cancelled.",
+                          "管理员权限请求已取消。",
+                          "管理員權限要求已取消。");
+        } else {
+            st.error = std::string(Tr(lang,
+                                      "Не удалось запустить настройку брандмауэра (код ",
+                                      "Failed to launch firewall setup (code ",
+                                      "无法启动防火墙配置（错误码 ",
+                                      "無法啟動防火牆設定（錯誤碼 ")) + std::to_string(errCode) + ")";
+        }
         return st;
     }
     DWORD exitCode = 1;
@@ -276,8 +292,11 @@ bool GetAutostart() {
     HKEY k = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, kRunRegKey, 0, KEY_READ, &k) != ERROR_SUCCESS) return false;
     wchar_t buf[1024]{};
+    DWORD type = 0;
     DWORD cb = sizeof(buf);
-    bool ok = (RegQueryValueExW(k, L"DotaHelper", nullptr, nullptr, (LPBYTE)buf, &cb) == ERROR_SUCCESS) && buf[0] != 0;
+    LSTATUS st = RegQueryValueExW(k, L"DotaHelper", nullptr, &type, (LPBYTE)buf, &cb);
+    bool ok = (type == REG_SZ || type == REG_EXPAND_SZ) &&
+              ((st == ERROR_SUCCESS && buf[0] != 0) || st == ERROR_MORE_DATA);
     RegCloseKey(k);
     return ok;
 }
@@ -286,9 +305,12 @@ bool SetAutostart(bool enabled) {
     HKEY k = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, kRunRegKey, 0, KEY_SET_VALUE, &k) != ERROR_SUCCESS) return false;
     if (enabled) {
-        wchar_t exe[MAX_PATH * 4]{};
-        GetModuleFileNameW(nullptr, exe, (DWORD)std::size(exe));
-        std::wstring val = std::wstring(L"\"") + exe + L"\" --minimized";
+        std::wstring exe = CurrentExe();
+        if (exe.empty()) {
+            RegCloseKey(k);
+            return false;
+        }
+        std::wstring val = L"\"" + exe + L"\" --minimized";
         RegSetValueExW(k, L"DotaHelper", 0, REG_SZ, (const BYTE*)val.c_str(), (DWORD)((val.size() + 1) * sizeof(wchar_t)));
     } else {
         RegDeleteValueW(k, L"DotaHelper");
@@ -300,7 +322,7 @@ bool SetAutostart(bool enabled) {
 ResourceStats GetResourceStats() {
     static std::mutex samples;
     std::lock_guard lock(samples);
-    static uint64_t prevWall = 0;
+    static double prevMono = 0.0;
     static uint64_t prevProc = 0;
     static double lastCpu = 0.0;
     static const DWORD kNumCpus = []() {
@@ -314,19 +336,18 @@ ResourceStats GetResourceStats() {
         return ((uint64_t)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
     };
 
-    FILETIME ftCreate{}, ftExit{}, ftKern{}, ftUser{}, ftNow{};
-    GetSystemTimeAsFileTime(&ftNow);
+    FILETIME ftCreate{}, ftExit{}, ftKern{}, ftUser{};
+    double nowMono = MonotonicSec();
     if (GetProcessTimes(GetCurrentProcess(), &ftCreate, &ftExit, &ftKern, &ftUser)) {
-        uint64_t nowWall = ft64(ftNow);
         uint64_t nowProc = ft64(ftKern) + ft64(ftUser);
-        if (prevWall > 0 && nowWall > prevWall + 2000000) {  // >= 200ms delta
-            double dtWall = (double)(nowWall - prevWall);
-            double dtProc = (double)(nowProc - prevProc);
-            lastCpu = std::clamp((dtProc / dtWall) * 100.0 / (double)kNumCpus, 0.0, 100.0);
-            prevWall = nowWall;
+        if (prevMono > 0.0 && nowMono - prevMono >= 0.2) {  // >= 200ms monotonic delta (immune to NTP jumps)
+            double dtWall100ns = (nowMono - prevMono) * 10000000.0;
+            double dtProc = (nowProc >= prevProc) ? (double)(nowProc - prevProc) : 0.0;
+            lastCpu = std::clamp((dtProc / dtWall100ns) * 100.0 / (double)kNumCpus, 0.0, 100.0);
+            prevMono = nowMono;
             prevProc = nowProc;
-        } else if (prevWall == 0) {
-            prevWall = nowWall;
+        } else if (prevMono == 0.0) {
+            prevMono = nowMono;
             prevProc = nowProc;
         }
     }
@@ -394,11 +415,13 @@ bool ParseHotkey(const std::string& spec, UINT& outMods, UINT& outVk) {
         else if (outVk)
             return false;
         else if (tok.size() >= 2 && tok[0] == 'f') {
+            for (size_t i = 1; i < tok.size(); ++i)
+                if (tok[i] < '0' || tok[i] > '9') return false;
             try {
                 size_t used = 0;
                 int fn = std::stoi(tok.substr(1), &used);
                 if (used != tok.size() - 1 || fn < 1 || fn > 24) return false;
-                if (fn >= 1 && fn <= 24) outVk = (UINT)(VK_F1 + fn - 1);
+                outVk = (UINT)(VK_F1 + fn - 1);
             } catch (...) {
                 return false;
             }
@@ -411,7 +434,10 @@ bool ParseHotkey(const std::string& spec, UINT& outMods, UINT& outVk) {
         else
             return false;
     }
-    return outVk != 0;
+    if (outVk == 0) return false;
+    // Never allow unmodified single alphanumeric keys to hijack global keyboard input.
+    if (outMods == 0 && ((outVk >= 'A' && outVk <= 'Z') || (outVk >= '0' && outVk <= '9'))) return false;
+    return true;
 }
 
 }  // namespace dh

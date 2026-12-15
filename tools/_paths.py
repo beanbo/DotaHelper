@@ -27,7 +27,14 @@ def detect_dota_path() -> str:
             ):
                 try:
                     with winreg.OpenKey(hive, sub) as k:
-                        sp, _ = winreg.QueryValueEx(k, "SteamPath")
+                        sp = None
+                        for val_name in ("SteamPath", "InstallPath"):
+                            try:
+                                sp, _ = winreg.QueryValueEx(k, val_name)
+                                if sp:
+                                    break
+                            except OSError:
+                                continue
                         if sp:
                             root = Path(str(sp))
                             cands.append(root / "steamapps" / "common" / "dota 2 beta")
@@ -53,8 +60,10 @@ def configured_dota_path() -> str:
     if env_file.is_file():
         for line in env_file.read_text(encoding="utf-8-sig").splitlines():
             key, sep, value = line.partition("=")
-            if sep and key.strip() == "DOTA_PATH" and value.strip():
-                return value.strip().strip('"').strip("'")
+            if sep and key.strip() == "DOTA_PATH":
+                cleaned = value.strip().strip('"').strip("'")
+                if cleaned:
+                    return cleaned
     return detect_dota_path()
 
 

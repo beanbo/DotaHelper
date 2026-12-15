@@ -1,9 +1,9 @@
-; Inno Setup 6 Multi-Language Installer (EN / RU / zh-CN / zh-TW) for DotaHelper v2.4 (Pure C++20 Native Edition)
+; Inno Setup 6 Multi-Language Installer (EN / RU / zh-CN / zh-TW) for DotaHelper v2.5 (Pure C++20 Native Edition)
 #ifndef BundleID
   #error Run packaging/build.ps1 to prepare and validate game data before compiling the installer.
 #endif
 #define MyAppName "DotaHelper"
-#define MyAppVersion "2.4.0"
+#define MyAppVersion "2.5.0"
 #define MyAppPublisher "beanbo"
 #define MyAppURL "https://github.com/beanbo/DotaHelper"
 #define MyAppExeName "DotaHelper.exe"
@@ -35,6 +35,7 @@ ShowLanguageDialog=auto
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=force
 RestartApplications=no
+AppMutex=Local\DotaHelper_SingleInstance_v2
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -78,6 +79,8 @@ Name: "autostart"; Description: "{cm:AutoStart}"; GroupDescription: "{cm:AutoSta
 [InstallDelete]
 ; Clean up leftover Python v1 _internal directory when upgrading from v1.0.0 -> v2.x!
 Type: filesandordirs; Name: "{app}\_internal"
+; Remove obsolete CV icon templates from previous versions before unpacking the new immutable bundle.
+Type: filesandordirs; Name: "{app}\data\icons"
 
 [Files]
 ; Standalone native C++20 binary (1.6 MB, static CRT, zero external DLLs!)
@@ -102,6 +105,8 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilen
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#MyAppName}"; ValueData: """{app}\{#MyAppExeName}"" --minimized"; Flags: uninsdeletevalue; Tasks: autostart
+; Also remove autostart entry on uninstall if the user enabled it from inside DotaHelper rather than during install.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#MyAppName}"; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--show"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent

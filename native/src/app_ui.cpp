@@ -415,6 +415,7 @@ void DesktopAppWindow::ShowTrayMenu() {
     GetCursorPos(&pt);
     SetForegroundWindow(hwnd_);
     UINT cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd_, nullptr);
+    PostMessageW(hwnd_, WM_NULL, 0, 0);
     DestroyMenu(m);
 
     if (cmd == kCmdShow) ShowAndRaise();
@@ -425,24 +426,34 @@ void DesktopAppWindow::ShowTrayMenu() {
     else if (cmd == kCmdQuit) QuitCleanly();
 }
 
-void DesktopAppWindow::CreateSettingsEdits() {
+void DesktopAppWindow::RebuildEditFont() {
     float sc = canvas_.Scale();
-    edFont_ = CreateFontW(-(int)(13.5f * sc), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                          DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                          DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+    HFONT nextFont = CreateFontW(-(int)std::lround(13.5f * sc), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                                 DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+    if (!nextFont) return;
+    HFONT oldFont = edFont_;
+    edFont_ = nextFont;
+    if (edApiKey_) SendMessageW(edApiKey_, WM_SETFONT, (WPARAM)edFont_, TRUE);
+    if (edProxy_) SendMessageW(edProxy_, WM_SETFONT, (WPARAM)edFont_, TRUE);
+    if (edHotkey_) SendMessageW(edHotkey_, WM_SETFONT, (WPARAM)edFont_, TRUE);
+    if (oldFont) DeleteObject(oldFont);
+}
+
+void DesktopAppWindow::CreateSettingsEdits() {
     edBgBrush_ = CreateSolidBrush(RGB(0x0b, 0x0e, 0x14));
 
     auto mk = [&](DWORD extraStyle) -> HWND {
         HWND h = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
                                  WS_CHILD | ES_AUTOHSCROLL | extraStyle,
                                  0, 0, 100, 26, hwnd_, nullptr, hInst_, nullptr);
-        SendMessageW(h, WM_SETFONT, (WPARAM)edFont_, TRUE);
         SetWindowTheme(h, L"DarkMode_Explorer", nullptr);
         return h;
     };
     edApiKey_ = mk(ES_PASSWORD);
     edProxy_ = mk(0);
     edHotkey_ = mk(0);
+    RebuildEditFont();
     SyncEditsFromSettings();
 }
 
@@ -451,29 +462,46 @@ void DesktopAppWindow::SyncEditsFromSettings() {
     SetEditUtf8(edApiKey_, "");
     SetEditUtf8(edProxy_, s.openai_proxy);
     SetEditUtf8(edHotkey_, s.hotkey);
-    editPopulated_ = true;
+    syncedHotkey_ = s.hotkey;
 }
 
 void DesktopAppWindow::HideSettingsEdits() {
-    if (edApiKey_) ShowWindow(edApiKey_, SW_HIDE);
-    if (edProxy_) ShowWindow(edProxy_, SW_HIDE);
-    if (edHotkey_) ShowWindow(edHotkey_, SW_HIDE);
+    HWND eds[3] = {edApiKey_, edProxy_, edHotkey_};
+    for (int i = 0; i < 3; ++i) {
+        if (eds[i] && edVis_[i]) {
+            ShowWindow(eds[i], SW_HIDE);
+            edVis_[i] = false;
+        }
+    }
 }
 
 void DesktopAppWindow::PositionSettingsEdits(float mainL, float mainW, float yBase) {
     float sc = canvas_.Scale();
-    auto place = [&](HWND h, float x, float y, float w, float ht) {
+    auto place = [&](int idx, HWND h, float x, float y, float w, float ht) {
         if (!h) return;
         bool vis = (y >= kHeaderH + 4.0f && y + ht <= canvas_.HeightDip() - 4.0f);
-        if (!vis) { ShowWindow(h, SW_HIDE); return; }
-        MoveWindow(h, (int)(x * sc), (int)(y * sc), (int)(w * sc), (int)(ht * sc), TRUE);
-        if (!IsWindowVisible(h)) ShowWindow(h, SW_SHOW);
+        if (!vis) {
+            if (edVis_[idx]) {
+                ShowWindow(h, SW_HIDE);
+                edVis_[idx] = false;
+            }
+            return;
+        }
+        RECT nr{(LONG)(x * sc), (LONG)(y * sc), (LONG)(x * sc) + (LONG)(w * sc), (LONG)(y * sc) + (LONG)(ht * sc)};
+        if (!EqualRect(&nr, &edRects_[idx])) {
+            MoveWindow(h, nr.left, nr.top, nr.right - nr.left, nr.bottom - nr.top, TRUE);
+            edRects_[idx] = nr;
+        }
+        if (!edVis_[idx]) {
+            ShowWindow(h, SW_SHOW);
+            edVis_[idx] = true;
+        }
     };
     float innerW = mainW - 32.0f;
     float halfW = (innerW - 14.0f) * 0.5f;
-    place(edApiKey_, mainL + 16.0f, yBase + 66.0f, innerW, 30.0f);
-    place(edProxy_,  mainL + 16.0f, yBase + 126.0f, halfW, 30.0f);
-    place(edHotkey_, mainL + 16.0f + halfW + 14.0f, yBase + 126.0f, halfW, 30.0f);
+    place(0, edApiKey_, mainL + 16.0f, yBase + 66.0f, innerW, 30.0f);
+    place(1, edProxy_,  mainL + 16.0f, yBase + 126.0f, halfW, 30.0f);
+    place(2, edHotkey_, mainL + 16.0f + halfW + 14.0f, yBase + 126.0f, halfW, 30.0f);
 }
 
 void DesktopAppWindow::AddHit(float l, float t, float r, float b, const std::string& id,
@@ -624,7 +652,7 @@ void DesktopAppWindow::PaintHeader(float W) {
 
     // 2. Update chip if available
     auto upd = core_.GetUpdateInfo();
-    if (upd.available) {
+    if (upd.available && upd.error.empty()) {
         float uw = 104.0f, ux = rx - uw;
         canvas_.FillRoundRect(ux, 13.0f, rx, 43.0f, 8.0f, kGreenDark);
         canvas_.StrokeRoundRect(ux, 13.0f, rx, 43.0f, 8.0f, 1.2f, kGreen);
@@ -989,55 +1017,73 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     y += freqH + 14.0f;
 
     // Row 3: System Toggles
-    float togH = 224.0f;
+    float togH = 282.0f;
     canvas_.FillRoundRect(x, y, x + w, y + togH, 12.0f, kSurface);
     canvas_.StrokeRoundRect(x, y, x + w, y + togH, 12.0f, 1.0f, kBorder);
     canvas_.DrawTextUtf8(Tr(lang, "⚙️ Поведение приложения", "⚙️ App Behavior", "⚙️ 应用行为设置", "⚙️ 應用程式行為設定"),
                          x + 16.0f, y + 13.0f, w - 32.0f, 20.0f, 14.0f, kText, true);
 
     bool autoStart = GetAutostart();
+    bool huntMode = core_.GetHuntMode();
     struct TogRow { const char* id; const char* title; bool val; std::function<void()> click; };
-    TogRow rows[6] = {
-        {"tog_live", Tr(lang, "Автоскан Dota 2 в реальном времени (ждёт запуска игры в фоне)", "Real-time Dota 2 auto-scan (waits for game in background)", "实时自动扫描 Dota 2（后台等待游戏启动）", "即時自動掃描 Dota 2（背景等待遊戲啟動）"), set.live_watch, [this, set]() {
-            core_.UpdateSettings({{"live_watch", !set.live_watch}});
+    TogRow rows[8] = {
+        {"tog_live", Tr(lang, "Автоскан Dota 2 в реальном времени (ждёт запуска игры в фоне)", "Real-time Dota 2 auto-scan (waits for game in background)", "实时自动扫描 Dota 2（后台等待游戏启动）", "即時自動掃描 Dota 2（背景等待遊戲啟動）"), set.live_watch, [this]() {
+            bool next = !core_.GetSettings().live_watch;
+            core_.UpdateSettings({{"live_watch", next}});
             Lang l = core_.GetLang();
-            ShowToast(!set.live_watch
+            ShowToast(next
                           ? Tr(l, "Автоскан включён", "Auto-scan enabled", "已开启自动扫描", "已開啟自動掃描")
                           : Tr(l, "Автоскан выключен", "Auto-scan disabled", "已关闭自动扫描", "已關閉自動掃描"));
         }},
-        {"tog_mb", Tr(lang, "🎪 Трекер «Игры в ящики» (60 FPS слежение · карта 6×4 в Live HUD)", "🎪 Mystery Shuffle Tracker (60 FPS tracking · 6×4 map on HUD)", "🎪 神秘宝箱追踪器（60 FPS 追踪 · 手机端 6×4 地图）", "🎪 神秘寶箱追蹤器（60 FPS 追蹤 · 手機端 6×4 地圖）"), set.mystery_box_tracker, [this, set]() {
-            bool next = !set.mystery_box_tracker;
+        {"tog_adv_ovl", Tr(lang, "✨ Оверлей советника поверх Dota 2 (Лавка · Сувениры · NPC · Скиллы)", "✨ Advisor overlay over Dota 2 (Shop · Souvenirs · NPC · Skill-up)", "✨ Dota 2 画面悬浮建议（商店 · 纪念品 · NPC · 加点）", "✨ Dota 2 畫面懸浮建議（商店 · 紀念品 · NPC · 加點）"), set.advisor_overlay, [this]() {
+            bool next = !core_.GetSettings().advisor_overlay;
+            core_.UpdateSettings({{"advisor_overlay", next}});
+            Lang l = core_.GetLang();
+            ShowToast(next
+                          ? Tr(l, "✨ Оверлей советника поверх Dota 2 включён", "✨ Advisor overlay enabled", "✨ 已开启悬浮建议", "✨ 已開啟懸浮建議")
+                          : Tr(l, "Оверлей советника выключен", "Advisor overlay disabled", "已关闭悬浮建议", "已關閉懸浮建議"));
+        }},
+        {"tog_hunt", Tr(lang, "🏆 Охота за коллекцией (подсветка новых сувениров и реликвий)", "🏆 Collection Hunter mode (highlight uncollected souvenirs & Antiques)", "🏆 收藏猎手模式（高亮未收集纪念品与古物）", "🏆 收藏獵手模式（高亮未收集紀念品與古物）"), huntMode, [this]() {
+            bool next = !core_.GetHuntMode();
+            core_.SetHuntMode(next);
+            Lang l = core_.GetLang();
+            ShowToast(next
+                          ? Tr(l, "🏆 Охота за коллекцией включена!", "🏆 Collection Hunt enabled!", "🏆 已开启收藏猎手！", "🏆 已開啟收藏獵手！")
+                          : Tr(l, "Охота за коллекцией выключена", "Collection Hunt disabled", "已关闭收藏猎手", "已關閉收藏獵手"));
+        }},
+        {"tog_mb", Tr(lang, "🎪 60 FPS ассистент сайдшоу (все 6 мини-игр Балагана)", "🎪 60 FPS Sideshow Assistant (all 6 Dark Carnival minigames)", "🎪 60 FPS 小游戏助手（全部 6 个马戏团小游戏）", "🎪 60 FPS 小遊戲助手（全部 6 個馬戲團小遊戲）"), set.mystery_box_tracker, [this]() {
+            bool next = !core_.GetSettings().mystery_box_tracker;
             core_.UpdateSettings({{"mystery_box_tracker", next}});
             Lang l = core_.GetLang();
             ShowToast(next
-                          ? Tr(l, "🎪 Трекер «Игры в ящики» включён", "🎪 Mystery Shuffle tracker enabled", "🎪 已开启神秘宝箱追踪", "🎪 已開啟神秘寶箱追蹤")
-                          : Tr(l, "Трекер «Игры в ящики» выключен", "Mystery Shuffle tracker disabled", "已关闭神秘宝箱追踪", "已關閉神秘寶箱追蹤"));
+                          ? Tr(l, "🎪 Ассистент сайдшоу включён", "🎪 Sideshow assistant enabled", "🎪 已开启小游戏助手", "🎪 已開啟小遊戲助手")
+                          : Tr(l, "Ассистент сайдшоу выключен", "Sideshow assistant disabled", "已关闭小游戏助手", "已關閉小遊戲助手"));
         }},
-        {"tog_mb_ovl", Tr(lang, "✨ Оверлей карты ящиков поверх Dota 2 (клик сквозь метки)", "✨ Mystery Shuffle on-screen overlay over Dota 2 (click-through)", "✨ 在 Dota 2 画面上方显示宝箱悬浮标记（鼠标穿透）", "✨ 在 Dota 2 畫面上方顯示寶箱懸浮標記（滑鼠穿透）"), set.mystery_box_overlay, [this, set]() {
-            bool next = !set.mystery_box_overlay;
+        {"tog_mb_ovl", Tr(lang, "🎯 Оверлей сайдшоу поверх Dota 2 (клик сквозь метки и прицелы)", "🎯 Sideshow on-screen overlay over Dota 2 (click-through markers & reticles)", "🎯 在 Dota 2 画面上方显示小游戏悬浮标记与准星（鼠标穿透）", "🎯 在 Dota 2 畫面上方顯示小遊戲懸浮標記與準星（滑鼠穿透）"), set.mystery_box_overlay, [this]() {
+            bool next = !core_.GetSettings().mystery_box_overlay;
             core_.UpdateSettings({{"mystery_box_overlay", next}});
             Lang l = core_.GetLang();
             ShowToast(next
-                          ? Tr(l, "✨ Оверлей поверх Dota 2 включён", "✨ On-screen overlay enabled", "✨ 已开启屏幕悬浮标记", "✨ 已開啟螢幕懸浮標記")
-                          : Tr(l, "Оверлей поверх Dota 2 выключен (карта останется на телефоне)", "On-screen overlay disabled (map still shows on phone)", "已关闭屏幕悬浮标记（手机端仍显示）", "已關閉螢幕懸浮標記（手機端仍顯示）"));
+                          ? Tr(l, "🎯 Оверлей сайдшоу включён", "🎯 Sideshow overlay enabled", "🎯 已开启小游戏悬浮标记", "🎯 已開啟小遊戲懸浮標記")
+                          : Tr(l, "Оверлей сайдшоу выключен (подсказки останутся на телефоне)", "Sideshow overlay disabled (hints still show on phone)", "已关闭小游戏悬浮标记（手机端仍显示）", "已關閉小遊戲懸浮標記（手機端仍顯示）"));
         }},
-        {"tog_as", Tr(lang, "Запускать вместе с Windows (автозагрузка в системный трей)", "Start with Windows (launch minimized to system tray)", "随 Windows 开机自启（最小化至系统托盘）", "隨 Windows 開機自動啟動（最小化至系統匣）"), autoStart, [this, autoStart]() {
-            bool en = SetAutostart(!autoStart);
+        {"tog_as", Tr(lang, "Запускать вместе с Windows (автозагрузка в системный трей)", "Start with Windows (launch minimized to system tray)", "随 Windows 开机自启（最小化至系统托盘）", "隨 Windows 開機自動啟動（最小化至系統匣）"), autoStart, [this]() {
+            bool en = SetAutostart(!GetAutostart());
             Lang l = core_.GetLang();
             ShowToast(en
                           ? Tr(l, "🚀 Автозагрузка с Windows включена", "🚀 Start with Windows enabled", "🚀 已开启开机自启", "🚀 已開啟開機自動啟動")
                           : Tr(l, "Автозагрузка отключена", "Start with Windows disabled", "已关闭开机自启", "已關閉開機自動啟動"));
         }},
-        {"tog_min", Tr(lang, "Сворачивать в трей сразу при запуске", "Start minimized to system tray", "启动时直接最小化到托盘", "啟動時直接最小化至系統匣"), set.start_minimized, [this, set]() {
-            core_.UpdateSettings({{"start_minimized", !set.start_minimized}});
+        {"tog_min", Tr(lang, "Сворачивать в трей сразу при запуске", "Start minimized to system tray", "启动时直接最小化到托盘", "啟動時直接最小化至系統匣"), set.start_minimized, [this]() {
+            core_.UpdateSettings({{"start_minimized", !core_.GetSettings().start_minimized}});
         }},
-        {"tog_upd", Tr(lang, "Автоматически проверять обновления на GitHub Releases", "Automatically check for updates on GitHub Releases", "自动检查 GitHub Releases 更新", "自動檢查 GitHub Releases 更新"), set.auto_check_updates, [this, set]() {
-            core_.UpdateSettings({{"auto_check_updates", !set.auto_check_updates}});
+        {"tog_upd", Tr(lang, "Автоматически проверять обновления на GitHub Releases", "Automatically check for updates on GitHub Releases", "自动检查 GitHub Releases 更新", "自動檢查 GitHub Releases 更新"), set.auto_check_updates, [this]() {
+            core_.UpdateSettings({{"auto_check_updates", !core_.GetSettings().auto_check_updates}});
         }},
     };
 
     float ty = y + 42.0f;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 8; i++) {
         bool hov = (hoveredId_ == rows[i].id);
         if (hov) canvas_.FillRoundRect(x + 10.0f, ty - 2.0f, x + w - 10.0f, ty + 26.0f, 7.0f, kSurface2);
         canvas_.DrawTextUtf8(rows[i].title, x + 18.0f, ty + 4.0f, w - 84.0f, 20.0f, 12.5f, kText);
@@ -1611,9 +1657,11 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
 
     auto pub = set.PublicJson();
     std::string keyLbl = pub.value("openai_api_key_set", false)
-                             ? (std::string(Tr(lang, "OpenAI API Key (задан: ", "OpenAI API Key (set: ", "OpenAI API Key（已配置：", "OpenAI API Key（已設定：")) +
-                                pub.value("openai_api_key_masked", "") +
-                                Tr(lang, " — оставь пустым, чтобы не менять):", " — leave empty to keep):", " ——留空则保持不变）：", " ——留空則保持不變）："))
+                             ? Tr(lang,
+                                  "OpenAI API Key (задан: •••• — оставь пустым, чтобы не менять):",
+                                  "OpenAI API Key (set: •••• — leave empty to keep):",
+                                  "OpenAI API Key（已配置：•••• ——留空则保持不变）：",
+                                  "OpenAI API Key（已設定：•••• ——留空則保持不變）：")
                              : Tr(lang,
                                   "OpenAI API Key (не задан — весь локальный режим 100% бесплатен!):",
                                   "OpenAI API Key (not set — local engine is 100% free & offline!):",
@@ -1656,16 +1704,29 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     canvas_.DrawTextUtf8(Tr(lang, "💾 Сохранить настройки", "💾 Save Settings", "💾 保存设置", "💾 儲存設定"),
                          x + 16.0f, svY + 9.0f, 194.0f, 18.0f, 12.5f, 0x0b0e14, true, UiCanvas::Align::Center);
     AddHit(x + 16.0f, svY, x + 210.0f, svY + 36.0f, "btn_save", [this]() {
+        Lang l = core_.GetLang();
+        std::string hk = Trim(GetEditUtf8(edHotkey_));
+        if (hk.empty()) hk = "F8";
+        UINT mod = 0, vk = 0;
+        if (!ParseHotkey(hk, mod, vk)) {
+            ShowToast(Tr(l,
+                         "⚠️ Некорректная горячая клавиша (пример: F8, Ctrl+Shift+F8)",
+                         "⚠️ Invalid hotkey (example: F8, Ctrl+Shift+F8)",
+                         "⚠️ 快捷键格式无效（示例：F8、Ctrl+Shift+F8）",
+                         "⚠️ 快捷鍵格式無效（範例：F8、Ctrl+Shift+F8）"),
+                      4.0);
+            return;
+        }
         json patch = {
             {"openai_proxy", Trim(GetEditUtf8(edProxy_))},
-            {"hotkey", Trim(GetEditUtf8(edHotkey_)).empty() ? "F8" : Trim(GetEditUtf8(edHotkey_))},
+            {"hotkey", hk},
         };
         std::string k = Trim(GetEditUtf8(edApiKey_));
         if (!k.empty()) patch["openai_api_key"] = k;
         core_.UpdateSettings(patch);
+        syncedHotkey_ = hk;
         SetEditUtf8(edApiKey_, "");
         RegisterGlobalHotkey();
-        Lang l = core_.GetLang();
         ShowToast(Tr(l, "✅ Настройки сохранены", "✅ Settings saved", "✅ 设置已保存", "✅ 設定已儲存"));
     });
 
@@ -1717,8 +1778,8 @@ void DesktopAppWindow::PaintTabDev(float x, float y, float w) {
                "H.264 MP4 · 60 FPS · 720p（21:9 为 1720×720）· 约 8 Mbps · BT.709 · 10 GB 自动清理 · 切屏防隐私泄露。",
                "H.264 MP4 · 60 FPS · 720p（21:9 為 1720×720）· 約 8 Mbps · BT.709 · 10 GB 自動清理 · 切屏防隱私洩漏。"),
             set.dev_record_dota_video,
-            [this, set]() {
-                bool next = !set.dev_record_dota_video;
+            [this]() {
+                bool next = !core_.GetSettings().dev_record_dota_video;
                 core_.UpdateSettings({{"dev_record_dota_video", next}});
                 lastRecordingsRefresh_ = -10.0;
                 Lang l = core_.GetLang();
@@ -2018,6 +2079,7 @@ LRESULT DesktopAppWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
             RECT cr{};
             GetClientRect(hwnd_, &cr);
             canvas_.Resize(cr.right, cr.bottom, (float)HIWORD(wp) / 96.0f);
+            RebuildEditFont();
             InvalidateRect(hwnd_, nullptr, FALSE);
             return 0;
         }
@@ -2033,7 +2095,19 @@ LRESULT DesktopAppWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
 
+        case WM_SETCURSOR: {
+            if (LOWORD(lp) == HTCLIENT) {
+                SetCursor(LoadCursorW(nullptr, hoveredId_.empty() ? IDC_ARROW : IDC_HAND));
+                return TRUE;
+            }
+            break;
+        }
+
         case WM_MOUSEMOVE: {
+            if (!mouseTracked_) {
+                TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd_, 0};
+                if (TrackMouseEvent(&tme)) mouseTracked_ = true;
+            }
             float mx = (float)(short)LOWORD(lp) / canvas_.Scale();
             float my = (float)(short)HIWORD(lp) / canvas_.Scale();
             std::string foundId, foundTip;
@@ -2044,10 +2118,20 @@ LRESULT DesktopAppWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
                     break;
                 }
             }
-            SetCursor(LoadCursorW(nullptr, foundId.empty() ? IDC_ARROW : IDC_HAND));
             if (foundId != hoveredId_ || foundTip != hoveredTooltip_) {
                 hoveredId_ = foundId;
                 hoveredTooltip_ = foundTip;
+                SetCursor(LoadCursorW(nullptr, hoveredId_.empty() ? IDC_ARROW : IDC_HAND));
+                InvalidateRect(hwnd_, nullptr, FALSE);
+            }
+            return 0;
+        }
+
+        case WM_MOUSELEAVE: {
+            mouseTracked_ = false;
+            if (!hoveredId_.empty() || !hoveredTooltip_.empty()) {
+                hoveredId_.clear();
+                hoveredTooltip_.clear();
                 InvalidateRect(hwnd_, nullptr, FALSE);
             }
             return 0;
@@ -2100,7 +2184,13 @@ LRESULT DesktopAppWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
             lastMetaRefresh_ = 0.0;
             {
                 auto setNow = core_.GetSettings();
-                box_overlay_.Update(core_.GetMysteryBoxState(), setNow.mystery_box_overlay, setNow.LangEnum());
+                if (edHotkey_ && setNow.hotkey != syncedHotkey_ && GetFocus() != edHotkey_) {
+                    SetEditUtf8(edHotkey_, setNow.hotkey);
+                    syncedHotkey_ = setNow.hotkey;
+                }
+                box_overlay_.Update(core_.GetMysteryBoxState(), core_.GetSideshowAssistState(),
+                                    core_.GetAdvisorOverlayState(),
+                                    setNow.mystery_box_overlay, setNow.advisor_overlay, setNow.LangEnum());
             }
             if (IsWindowVisible(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
             return 0;

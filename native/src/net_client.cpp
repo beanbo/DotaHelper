@@ -85,11 +85,15 @@ bool WinHttpRequest(const std::wstring& method, const std::wstring& url,
 
     bool ok = false;
     HINTERNET hConn = WinHttpConnect(hSess, host, uc.nPort, 0);
-    if (hConn) {
+    if (!hConn) {
+        outErr = "WinHttpConnect failed (" + std::to_string(GetLastError()) + ")";
+    } else {
         DWORD flags = https ? WINHTTP_FLAG_SECURE : 0;
         HINTERNET hReq = WinHttpOpenRequest(hConn, method.c_str(), path, nullptr, WINHTTP_NO_REFERER,
                                             WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
-        if (hReq) {
+        if (!hReq) {
+            outErr = "WinHttpOpenRequest failed (" + std::to_string(GetLastError()) + ")";
+        } else {
             DWORD redir = postBody ? WINHTTP_OPTION_REDIRECT_POLICY_NEVER : WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
             bool redirectPolicySet = WinHttpSetOption(hReq, WINHTTP_OPTION_REDIRECT_POLICY, &redir, sizeof(redir)) != FALSE;
             const void* bodyPtr = (postBody && !postBody->empty()) ? postBody->data() : WINHTTP_NO_REQUEST_DATA;
@@ -208,23 +212,36 @@ UpdateInfo CheckForUpdates(const std::string& repo, const std::string& curVer, L
         info.error = std::string(Tr(lang, "GitHub вернул код ", "GitHub returned HTTP ", "GitHub 返回状态码 ", "GitHub 回傳狀態碼 ")) + std::to_string(status);
         return info;
     }
+    auto safeStr = [](const json& obj, const char* key, const std::string& def = "") -> std::string {
+        if (!obj.is_object()) return def;
+        auto it = obj.find(key);
+        return (it != obj.end() && it->is_string()) ? it->get<std::string>() : def;
+    };
+    auto safeI64 = [](const json& obj, const char* key, int64_t def = 0) -> int64_t {
+        if (!obj.is_object()) return def;
+        auto it = obj.find(key);
+        return (it != obj.end() && it->is_number_integer()) ? it->get<int64_t>() : def;
+    };
     try {
         auto j = json::parse(body.begin(), body.end());
-        std::string tag = Trim(j.value("tag_name", ""));
+        if (!j.is_object()) throw std::runtime_error("Expected JSON object");
+        std::string rawTag = safeStr(j, "tag_name");
+        std::string tag = Trim(rawTag);
         if (!tag.empty() && (tag[0] == 'v' || tag[0] == 'V')) tag.erase(0, 1);
         if (!tag.empty()) info.latest_version = tag;
         info.available = IsNewerSemver(info.latest_version, curVer);
-        info.release_url = j.value("html_url", info.release_url);
-        info.notes = TruncateUtf8(Trim(j.value("body", "")), 1200);
+        info.release_url = safeStr(j, "html_url", info.release_url);
+        info.notes = TruncateUtf8(Trim(safeStr(j, "body")), 1200);
         if (j.contains("assets") && j["assets"].is_array()) {
             for (const auto& a : j["assets"]) {
-                std::string nm = a.value("name", "");
-                std::string expected = "https://github.com/" + repo + "/releases/download/" + j.value("tag_name", "") + "/DotaHelperSetup.exe";
-                if (nm == "DotaHelperSetup.exe" && a.value("browser_download_url", "") == expected) {
+                if (!a.is_object()) continue;
+                std::string nm = safeStr(a, "name");
+                std::string expected = "https://github.com/" + repo + "/releases/download/" + rawTag + "/DotaHelperSetup.exe";
+                if (nm == "DotaHelperSetup.exe" && safeStr(a, "browser_download_url") == expected) {
                     info.asset_name = nm;
                     info.download_url = expected;
-                    info.digest = a.contains("digest") && a["digest"].is_string() ? a["digest"].get<std::string>() : "";
-                    int64_t sz = a.value("size", (int64_t)0);
+                    info.digest = safeStr(a, "digest");
+                    int64_t sz = safeI64(a, "size", 0);
                     info.asset_bytes = sz;
                     info.asset_size_mb = sz > 0 ? std::round((double)sz / (1024.0 * 1024.0) * 10.0) / 10.0 : 0.0;
                     break;
@@ -234,6 +251,7 @@ UpdateInfo CheckForUpdates(const std::string& repo, const std::string& curVer, L
         // WinVerifyTrust can block. Resolve the button on the update worker, never during painting.
         if (info.Action() != UpdateAction::None) info.trusted_publisher = !CurrentPublisherKey().empty();
     } catch (const std::exception& e) {
+        info.available = false;
         info.error = std::string(Tr(lang, "Ошибка разбора ответа GitHub: ", "Failed to parse GitHub response: ", "解析 GitHub 响应失败：", "解析 GitHub 回應失敗：")) + e.what();
     }
     return info;
@@ -261,8 +279,18 @@ bool DownloadAndLaunchInstaller(const UpdateInfo& update, std::string& outErr, L
             outErr = std::string(Tr(lang, "Не удалось скачать установочник (HTTP ", "Failed to download installer (HTTP ", "下载安装程序失败 (HTTP ", "下載安裝程式失敗 (HTTP ")) + std::to_string(status) + ")";
         return false;
     }
-    wchar_t tmpDir[MAX_PATH]{};
-    GetTempPathW(MAX_PATH, tmpDir);
+    DWORD needed = GetTempPathW(0, nullptr);
+    if (needed == 0) {
+        outErr = Tr(lang, "Не удалось определить временную папку Windows", "Failed to locate Windows temp directory", "无法定位 Windows 临时目录", "無法定位 Windows 暫存目錄");
+        return false;
+    }
+    std::wstring tmpDir(needed + 1, L'\0');
+    DWORD got = GetTempPathW((DWORD)tmpDir.size(), tmpDir.data());
+    if (got == 0 || got >= tmpDir.size()) {
+        outErr = Tr(lang, "Не удалось определить временную папку Windows", "Failed to locate Windows temp directory", "无法定位 Windows 临时目录", "無法定位 Windows 暫存目錄");
+        return false;
+    }
+    tmpDir.resize(got);
     std::filesystem::path dir = std::filesystem::path(tmpDir) / L"DotaHelperUpdate";
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
@@ -309,6 +337,11 @@ bool DownloadAndLaunchInstaller(const UpdateInfo& update, std::string& outErr, L
     sei.nShow = SW_SHOWNORMAL;
     if (!ShellExecuteExW(&sei)) {
         DWORD errCode = GetLastError();
+        if (lock.handle != INVALID_HANDLE_VALUE) {
+            CloseHandle(lock.handle);
+            lock.handle = INVALID_HANDLE_VALUE;
+        }
+        std::filesystem::remove(target, ec);
         if (errCode == ERROR_CANCELLED) {
             outErr = Tr(lang, "Установка обновления отменена пользователем.", "Update installation was cancelled.", "已取消安装更新。", "已取消安裝更新。");
         } else {
@@ -448,18 +481,46 @@ bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, in
         return false;
     }
 
+    auto safeStr = [](const json& obj, const char* key, const std::string& def = "") -> std::string {
+        if (!obj.is_object()) return def;
+        auto it = obj.find(key);
+        return (it != obj.end() && it->is_string()) ? it->get<std::string>() : def;
+    };
+    auto safeInt = [](const json& obj, const char* key, int def = 0) -> int {
+        if (!obj.is_object()) return def;
+        auto it = obj.find(key);
+        if (it == obj.end()) return def;
+        if (it->is_number_integer()) return it->get<int>();
+        if (it->is_number_float()) return (int)std::lround(it->get<double>());
+        return def;
+    };
+    auto safeBool = [](const json& obj, const char* key, bool def = false) -> bool {
+        if (!obj.is_object()) return def;
+        auto it = obj.find(key);
+        return (it != obj.end() && it->is_boolean()) ? it->get<bool>() : def;
+    };
+
     try {
         auto resp = json::parse(respBytes.begin(), respBytes.end());
-        std::string content = resp["choices"][0]["message"]["content"].get<std::string>();
+        if (!resp.is_object() || !resp.contains("choices") || !resp["choices"].is_array() || resp["choices"].empty())
+            throw std::runtime_error("Missing choices in OpenAI response");
+        const auto& choice0 = resp["choices"][0];
+        if (!choice0.is_object() || !choice0.contains("message") || !choice0["message"].is_object() ||
+            !choice0["message"].contains("content") || !choice0["message"]["content"].is_string())
+            throw std::runtime_error("Missing text content in OpenAI response");
+        std::string content = choice0["message"]["content"].get<std::string>();
         auto parsed = json::parse(content);
+        if (!parsed.is_object()) throw std::runtime_error("AI response content is not a JSON object");
 
+        const std::string parsedScreen = safeStr(parsed, "screen_type", "other");
         // Normalize offers & resolve icons/IDs from local DB
         json offersOut = json::array();
         if (parsed.contains("offers") && parsed["offers"].is_array()) {
             int rank = 1;
             for (const auto& o : parsed["offers"]) {
-                std::string nm = o.value("name", "");
-                std::string kind = o.value("kind", "other");
+                if (!o.is_object()) continue;
+                std::string nm = safeStr(o, "name");
+                std::string kind = safeStr(o, "kind", "other");
                 std::string mid;
                 json img = nullptr;
                 if (kind == "souvenir") {
@@ -469,15 +530,18 @@ bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, in
                     mid = db.MatchItemId(nm);
                     if (auto* it = db.FindItem(mid); it && it->contains("cdn_image")) img = (*it)["cdn_image"];
                 }
+                json priceVal = nullptr;
+                if (o.contains("price") && o["price"].is_number_integer()) priceVal = o["price"];
+                else if (o.contains("price") && o["price"].is_number_float()) priceVal = (int)std::lround(o["price"].get<double>());
                 offersOut.push_back({
                     {"name", nm},
                     {"kind", kind},
-                    {"source", parsed.value("screen_type", "") != "shop" ? "" :
+                    {"source", parsedScreen != "shop" ? "" :
                         kind == "souvenir" ? "limited_offer" : kind == "augment" ? "shop_augment" : ""},
-                    {"verdict", o.value("verdict", "CONSIDER")},
-                    {"priority_rank", o.value("priority_rank", rank)},
-                    {"price", o.contains("price") ? o["price"] : json(nullptr)},
-                    {"reason", o.value("reason", "")},
+                    {"verdict", safeStr(o, "verdict", "CONSIDER")},
+                    {"priority_rank", safeInt(o, "priority_rank", rank)},
+                    {"price", priceVal},
+                    {"reason", safeStr(o, "reason")},
                     {"builds_into", json::array()},
                     {"upgrade_chain", json::array()},
                     {"benefit_short", ""},
@@ -501,15 +565,15 @@ bool AnalyzeScreenshotWithAi(const std::vector<uint8_t>& jpegBytes, int imgW, in
             {"capture_source", "dota2_live"},
             {"capture_size", json::array({imgW, imgH})},
             {"image_url", nullptr},
-            {"screen_type", parsed.value("screen_type", "other")},
-            {"action_mode", parsed.value("action_mode", "PICK_CARD")},
+            {"screen_type", parsedScreen},
+            {"action_mode", safeStr(parsed, "action_mode", "PICK_CARD")},
             {"confidence", 0.92},
             {"stage_info", Tr(lang, "ИИ-анализ", "AI Analysis", "AI 分析", "AI 分析")},
-            {"headline", parsed.value("headline", std::string(Tr(lang, "Совет ИИ готов", "AI advice ready", "AI 建议已就绪", "AI 建議已就緒")))},
+            {"headline", safeStr(parsed, "headline", std::string(Tr(lang, "Совет ИИ готов", "AI advice ready", "AI 建议已就绪", "AI 建議已就緒")))},
             {"top_pick", !offersOut.empty() ? offersOut[0]["name"] : json(nullptr)},
-            {"summary", parsed.value("summary", "")},
-            {"should_reroll", parsed.value("should_reroll", false)},
-            {"reroll_reason", parsed.value("reroll_reason", "")},
+            {"summary", safeStr(parsed, "summary")},
+            {"should_reroll", safeBool(parsed, "should_reroll", false)},
+            {"reroll_reason", safeStr(parsed, "reroll_reason")},
             {"offers", offersOut},
             {"next_steps", json::array()},
         };

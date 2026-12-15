@@ -1,4 +1,5 @@
 #include "advisor.h"
+#include "progress_store.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1035,10 +1036,12 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
     // 4. Upgrades («Улучшения»): Strange Exchange 8x8 branches + Selected Build Type + Skill Augments!
     int spNodes = 0, atkNodes = 0, survNodes = 0;
     int spPower = 0, atkPower = 0;
+    const json* blessNodes = (db.Blessings().is_object() && db.Blessings().contains("nodes") && db.Blessings()["nodes"].is_object())
+                                 ? &db.Blessings()["nodes"] : nullptr;
     for (const auto& nid : ctx.meta_unlocked) {
-        const auto& nodes = db.Blessings().at("nodes");
-        auto it = nodes.find(nid);
-        if (it == nodes.end()) continue;
+        if (!blessNodes) break;
+        auto it = blessNodes->find(nid);
+        if (it == blessNodes->end()) continue;
         auto branch = it->value("branch", "");
         int tier = it->value("tier", 1);
         if (branch == "spells") {
@@ -1286,7 +1289,9 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
 json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const json& previous,
                       const std::string& scanId, const std::string& captureSource,
                       int capW, int capH, bool hasSavedImage, Lang lang,
-                      const std::vector<std::string>& metaUnlocked, const std::string& metaBuildType) {
+                      const std::vector<std::string>& metaUnlocked, const std::string& metaBuildType,
+                      const CollectionStore* collection) {
+    const bool huntMode = (collection != nullptr && collection->HuntMode());
     const bool newMatch = RunStateStore::NewMatch(previous, det.hero_id, det.skill_levels, det.inventory_ids.size());
     json clean = newMatch ? RunStateStore::DefaultState() : json(nullptr);
     if (newMatch) clean["difficulty"] = previous.value("difficulty", 1);
@@ -1439,12 +1444,14 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
 
     if (det.screen_type == "shop") {
         int discount = 22, lifePrice = 700;
-        const auto& nodes = db.Blessings().at("nodes");
-        for (const auto& id : std::set<std::string>(metaUnlocked.begin(), metaUnlocked.end())) {
-            if (!nodes.contains(id)) continue;
-            const auto& n = nodes.at(id);
-            if (id.starts_with("discount_amount_")) discount += (int)n.value("value", 0.0);
-            if (id == "life_cost_1") lifePrice = lifePrice * (100 - (int)n.value("value", 0.0)) / 100;
+        if (db.Blessings().is_object() && db.Blessings().contains("nodes") && db.Blessings()["nodes"].is_object()) {
+            const auto& nodes = db.Blessings().at("nodes");
+            for (const auto& id : std::set<std::string>(metaUnlocked.begin(), metaUnlocked.end())) {
+                if (!nodes.contains(id)) continue;
+                const auto& n = nodes.at(id);
+                if (id.starts_with("discount_amount_")) discount += (int)n.value("value", 0.0);
+                if (id == "life_cost_1") lifePrice = lifePrice * (100 - (int)n.value("value", 0.0)) / 100;
+            }
         }
         if (det.shop_life_price > 0) lifePrice = det.shop_life_price;
         auto discountText = [&](const char* ru, const char* en, const char* cn, const char* tw) {
@@ -1457,8 +1464,9 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             return (int)std::nearbyint(base * (100 - std::clamp(discount, 0, 100)) / 100.0);
         };
         auto permanent = [&](const std::string& id) {
+            const bool consumedScepter = hasScepter && !std::count(inventory.begin(), inventory.end(), "item_ultimate_scepter");
             return (id == "item_aghanims_shard" && hasShard) ||
-                   (id == "item_ultimate_scepter" && hasScepter && !std::count(inventory.begin(), inventory.end(), id));
+                   ((id == "item_ultimate_scepter" || id == "item_ultimate_scepter_2") && consumedScepter);
         };
         bool invFull = inventory.size() >= 6;
         std::unordered_set<std::string> invSet(inventory.begin(), inventory.end());
@@ -1532,6 +1540,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                             {"name", itName},
                                             {"col_index", colIndex},
                                             {"kind", kind},
+                                            {"source", isLto ? "limited_offer" : ""},
                                             {"verdict", "SKIP"},
                                             {"priority_rank", 99},
                                             {"price", estPrice},
@@ -1588,6 +1597,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                                {"name", itName},
                                                {"col_index", colIndex},
                                                {"kind", kind},
+                                               {"source", isLto ? "limited_offer" : ""},
                                                {"verdict", "SKIP"},
                                                {"priority_rank", 99},
                                                {"price", estPrice},
@@ -1851,12 +1861,16 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
 
             bool mergesSlot = parentUseful && !banned.count(parentTarget) && parentOwned >= 1;
             if (!mergesSlot && !alreadyOwnItem && it.contains("recipe") && it["recipe"].is_object() &&
-                it["recipe"].contains("variants") && !it["recipe"]["variants"].empty()) {
-                for (const auto& c : it["recipe"]["variants"][0]) {
-                    if (invSet.count(c.get<std::string>())) {
-                        mergesSlot = true;
-                        break;
+                it["recipe"].contains("variants") && it["recipe"]["variants"].is_array()) {
+                for (const auto& variant : it["recipe"]["variants"]) {
+                    if (!variant.is_array()) continue;
+                    for (const auto& c : variant) {
+                        if (c.is_string() && invSet.count(c.get<std::string>())) {
+                            mergesSlot = true;
+                            break;
+                        }
                     }
+                    if (mergesSlot) break;
                 }
             }
             if (mergesSlot && pts >= 40 && !(parentUseful && parentOwned >= 1 && parentMissing <= 2)) {
@@ -1878,6 +1892,16 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 pts -= 20;
                 reasons.push_back(std::string(Tr(lang, "Пока не хватает ", "Short by ", "还差 ", "還差 ")) + std::to_string(estPrice - gold) +
                                   Tr(lang, "g (можно закрепить 📌)", "g (you can Pin 📌)", "g（可先锁定 📌）", "g（可先鎖定 📌）"));
+            }
+
+            bool isColNewRelic = (collection != nullptr) &&
+                                 ((!parentTarget.empty() && collection->IsNewRelic(parentTarget, db)) ||
+                                  collection->IsNewRelic(iid, db));
+            if (huntMode && isColNewRelic && !alreadyOwnItem && !parentTargetOwned && compNeededForParent) {
+                pts += 22;
+                reasons.insert(reasons.begin(),
+                               Tr(lang, "🏆 НОВАЯ реликвия в коллекцию!", "🏆 NEW Antique for collection!",
+                                  "🏆 收藏新古物！", "🏆 收藏新古物！"));
             }
 
             std::string verdict = (pts >= 75 && affordable) ? "MUST_BUY"
@@ -1906,6 +1930,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                        {"name", itName},
                                        {"col_index", colIndex},
                                        {"kind", kind},
+                                       {"source", isLto ? "limited_offer" : ""},
                                        {"verdict", verdict},
                                        {"priority_rank", 1},
                                        {"price", unreadAugPrice ? json(nullptr) : json(estPrice)},
@@ -1913,6 +1938,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                        {"augment_id", cm ? cm->augment_effect.value("id", "") : ""},
                                        {"augment_tier", cm ? cm->augment_tier : ""},
                                        {"has_curse", cm && cm->has_curse},
+                                       {"collection_new", isColNewRelic},
                                        {"reason", reasonStr},
                                        {"builds_into", buildsDisp},
                                        {"upgrade_chain", chain},
@@ -2035,12 +2061,19 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     }
                     reason += desc;
                 }
+                bool isColNew = (collection != nullptr && collection->IsNewSouvenir(id, db));
+                if (huntMode && isColNew && !already) {
+                    pts += 24;
+                    reason = std::string(Tr(lang, "🏆 НОВОЕ В КОЛЛЕКЦИЮ! ", "🏆 NEW FOR COLLECTION! ",
+                                            "🏆 收藏新解锁！", "🏆 收藏新解鎖！")) + reason;
+                }
                 std::replace(reason.begin(), reason.end(), '\n', ' ');
                 scored.push_back({pts, {
                     {"name", db.SouvenirName(id, lang)}, {"kind", "souvenir"}, {"source", "limited_offer"},
                     {"verdict", pts >= 85 ? "MUST_BUY" : pts >= 62 ? "BUY" : pts >= 40 ? "CONSIDER" : "SKIP"},
                     {"price", limited.price > 0 ? json(limited.price) : json(nullptr)},
                     {"base_price", s.value("base_cost", 0)}, {"reason", reason},
+                    {"collection_new", isColNew},
                     {"matched_id", id}, {"cdn_image", s.value("cdn_image", "")},
                     {"is_wishlist_direct", inWish}, {"builds_into", json::array()}, {"builds_into_wishlist", json::array()},
                 }});
@@ -2069,7 +2102,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                            {"builds_into", json::array()},
                                            {"upgrade_chain", json::array()},
                                            {"benefit_short", Tr(lang, "Случайная примочка со скидкой", "Discounted Random Augment", "折扣随机强化", "折扣隨機強化")},
-                                           {"matched_id", nullptr},
+                                           {"matched_id", limited.id},
                                            {"cdn_image", "/icons/events/" + limited.id + ".png"},
                                            {"is_wishlist_direct", false},
                                            {"builds_into_wishlist", json::array()},
@@ -2201,7 +2234,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             bool souvWantsCol = souvCtx.item_to_souv.count(col.target_id) > 0 ||
                                 col.target_id == "item_aghanims_shard" ||
                                 (col.target_id == "item_ultimate_scepter" && heroAghsSTier) ||
-                                (col.target_id == "item_ultimate_scepter_2" &&
+                                (col.target_id == "item_ultimate_scepter_2" && !permanent(col.target_id) &&
                                  (invSet.count("item_ultimate_scepter") > 0 || heroAghsSTier || souvCtx.wants_aghs));
             if (ti && !colOwned && (banned.count(col.target_id) ||
                                     (col.components.empty() && (unownedWishSet.count(col.target_id) || unownedTargetSet.count(col.target_id) || souvWantsCol)))) {
@@ -2213,9 +2246,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             }
         }
 
-        auto eligible = [](const json& offer) {
+        auto eligible = [&](const json& offer) {
             auto verdict = offer.value("verdict", "");
-            return (verdict == "MUST_BUY" || verdict == "BUY") && offer["price"].is_number_integer();
+            if ((verdict != "MUST_BUY" && verdict != "BUY") || !offer["price"].is_number_integer()) return false;
+            return gold >= 0 && offer["price"].get<int>() <= gold;
         };
         std::stable_sort(scored.begin(), scored.end(), [&](const auto& a, const auto& b) {
             if (eligible(a.second) != eligible(b.second)) return eligible(a.second);
@@ -2246,25 +2280,40 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         }
         std::unordered_map<std::string, int> primaryColForId;
         std::map<std::pair<int, std::string>, int> seenColIdCount;
+        std::unordered_map<std::string, int> seenLtoIdCount;
         std::vector<json> buyable, considerable;
         std::map<std::pair<int, std::string>, int> boughtInColumn;
+        std::unordered_map<std::string, int> boughtLto;
         int spendNow = 0;
         std::string checkPrice;
         for (auto& candidate : scored) {
             // Six *inventory* slots are not a limit on the number of offers.
             auto obj = std::move(candidate.second);
             std::string id = obj["matched_id"].is_string() ? obj["matched_id"].get<std::string>() : "";
+            std::string oKind = obj.value("kind", "");
             int colIdx = obj.value("col_index", -1);
-            if (!id.empty()) {
+            if (!id.empty() && oKind != "augment") {
                 auto pit = primaryColForId.find(id);
                 if (pit == primaryColForId.end()) {
                     primaryColForId[id] = colIdx;
-                    seenColIdCount[{colIdx, id}] = 1;
+                    if (colIdx < 0) ++seenLtoIdCount[id];
+                    else seenColIdCount[{colIdx, id}] = 1;
                     seenIds.insert(id);
                 } else {
-                    int needInCol = (colIdx >= 0 && colIdx == pit->second) ? colNeedCount[{colIdx, id}] : 1;
-                    if (colIdx >= 0 && colIdx == pit->second && seenColIdCount[{colIdx, id}] < needInCol) {
-                        ++seenColIdCount[{colIdx, id}];
+                    if (colIdx >= 0 && colIdx == pit->second) {
+                        int needInCol = colNeedCount[{colIdx, id}];
+                        if (seenColIdCount[{colIdx, id}] < needInCol) ++seenColIdCount[{colIdx, id}];
+                        else continue;
+                    } else if (colIdx >= 0 && pit->second < 0) {
+                        // LTO supplied the 1st copy; allow the primary shop column to supply remaining needed copies (e.g. 2x Bracer).
+                        int needInCol = colNeedCount[{colIdx, id}];
+                        int alreadySupplied = seenLtoIdCount[id] + seenColIdCount[{colIdx, id}];
+                        if (alreadySupplied < needInCol) {
+                            primaryColForId[id] = colIdx;
+                            ++seenColIdCount[{colIdx, id}];
+                        } else {
+                            continue;
+                        }
                     } else {
                         continue;
                     }
@@ -2274,7 +2323,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             if (verdict == "MUST_BUY" || verdict == "BUY") {
                 if (eligible(obj) && gold >= 0 && spendNow + obj["price"].get<int>() <= gold) {
                     spendNow += obj["price"].get<int>();
-                    if (!id.empty()) ++boughtInColumn[{obj.value("col_index", -1), id}];
+                    if (!id.empty()) {
+                        if (colIdx < 0) ++boughtLto[id];
+                        else ++boughtInColumn[{colIdx, id}];
+                    }
                     buyable.push_back(obj);
                 } else {
                     obj["verdict"] = "CONSIDER";
@@ -2312,8 +2364,11 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             int leftoverMiss = 0;
             for (const auto& cid : cm.missing_comp_ids) {
                 auto& bought = boughtInColumn[{cm.col_index, cid}];
+                auto& boughtFromLto = boughtLto[cid];
                 if (bought > 0)
                     --bought;
+                else if (boughtFromLto > 0)
+                    --boughtFromLto;
                 else
                     ++leftoverMiss;
             }
@@ -2321,9 +2376,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             bool souvWantsPin = souvCtx.item_to_souv.count(cm.target_id) > 0 ||
                                 cm.target_id == "item_aghanims_shard" ||
                                 (cm.target_id == "item_ultimate_scepter" && heroAghsSTier) ||
-                                (cm.target_id == "item_ultimate_scepter_2" && invSet.count("item_ultimate_scepter") > 0);
+                                (cm.target_id == "item_ultimate_scepter_2" && !permanent(cm.target_id) && invSet.count("item_ultimate_scepter") > 0);
+            bool isNewRelicCol = huntMode && collection && cm.is_antique && collection->IsNewRelic(cm.target_id, db);
             if (cm.is_pinned && (cm.col_owned || cm.is_banned || cm.is_boot_dup ||
-                                 (!cm.in_wish && !cm.in_tb && !souvWantsPin && !(cm.owned_c >= 1 && cm.in_pool) && !cm.has_great_deal))) {
+                                 (!cm.in_wish && !cm.in_tb && !souvWantsPin && !(cm.owned_c >= 1 && cm.in_pool) && !cm.has_great_deal && !isNewRelicCol))) {
                 std::string rsn = cm.col_owned
                                       ? Tr(lang, "Уже собран в инвентаре — сними закреп 🔓, освободи колонку!", "Already completed in inventory — unpin 🔓 to free the column!", "物品栏已合成——取消锁定 🔓 腾出栏位！", "物品欄已合成——取消鎖定 🔓 騰出欄位！")
                                       : (cm.is_banned
@@ -2340,19 +2396,17 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
 
             if (cm.col_owned || cm.is_banned || cm.is_boot_dup) continue;
             if (leftoverMiss <= 0 && !cm.missing_comp_ids.empty()) continue;
+            if (cm.missing_comp_ids.empty() && (boughtInColumn[{cm.col_index, cm.target_id}] > 0 || boughtLto[cm.target_id] > 0)) continue;
 
-            bool souvWantsCol = souvCtx.item_to_souv.count(cm.target_id) > 0 ||
-                                cm.target_id == "item_aghanims_shard" ||
-                                (cm.target_id == "item_ultimate_scepter" && heroAghsSTier) ||
-                                (cm.target_id == "item_ultimate_scepter_2" && invSet.count("item_ultimate_scepter") > 0);
-            bool wantCol = cm.in_wish || cm.in_tb || souvWantsCol || (cm.owned_c >= 1 && cm.in_pool);
+            bool souvWantsCol = souvWantsPin;
+            bool wantCol = cm.in_wish || cm.in_tb || souvWantsCol || (cm.owned_c >= 1 && cm.in_pool) || isNewRelicCol;
             if (!wantCol) continue;
 
             bool cantAffordLeft = (goldAfterBuys >= 0 && cm.min_miss_price < (1 << 29) && cm.min_miss_price > goldAfterBuys);
-            bool needPin = cm.in_wish || cm.in_tb || souvWantsCol || cm.is_antique || cm.has_great_deal || cantAffordLeft || invFull || willReroll || cm.owned_c >= 1;
+            bool needPin = cm.in_wish || cm.in_tb || souvWantsCol || cm.is_antique || cm.has_great_deal || cantAffordLeft || invFull || willReroll || cm.owned_c >= 1 || isNewRelicCol;
             if (!needPin) continue;
 
-            int pScore = (cm.in_wish ? 95 : (cm.in_tb ? 80 : (souvWantsCol ? 74 : 55))) + (cm.is_antique ? 18 : 0) + (cm.owned_c >= 1 ? 14 : 0) + (cm.has_great_deal ? 12 : 0);
+            int pScore = (cm.in_wish ? 95 : (cm.in_tb ? 80 : (souvWantsCol ? 74 : (isNewRelicCol ? 78 : 55)))) + (cm.is_antique ? 18 : 0) + (cm.owned_c >= 1 ? 14 : 0) + (cm.has_great_deal ? 12 : 0) + (isNewRelicCol ? 16 : 0);
             std::string act = cm.is_pinned ? "KEEP_PIN" : "PIN";
             std::string rsn;
             if (cm.is_pinned) {
@@ -2528,7 +2582,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 }
                 scored.push_back({pts, {
                     {"name", tierLbl + Tr(lang, " примочка для сувенира", " Souvenir Augment", "纪念品强化", "紀念品強化")},
-                    {"kind", "augment"},
+                    {"kind", "augment"}, {"slot_index", card.slot_index},
                     {"verdict", pts >= 90 ? "MUST_BUY" : (pts >= 60 ? "BUY" : "SKIP")},
                     {"priority_rank", 1}, {"price", nullptr}, {"reason", rsn},
                     {"builds_into", json::array()}, {"upgrade_chain", json::array()},
@@ -2576,6 +2630,14 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     rsns.insert(rsns.begin(), std::string(Tr(lang, "Разбавит пул примочек для ", "Dilutes augment pool for ", "会稀释 ", "會稀釋 ")) +
                                 db.SouvenirName(ownedSouvs[0], lang) + Tr(lang, "", "", " 的强化池", " 的強化池"));
                 }
+                bool isColNew = (collection != nullptr && collection->IsNewSouvenir(card.souvenir_id, db));
+                if (huntMode && isColNew) {
+                    pts += 28;
+                    std::string hTag = Tr(lang, "🏆 НОВОЕ В КОЛЛЕКЦИЮ!", "🏆 NEW FOR COLLECTION!",
+                                          "🏆 收藏新解锁！", "🏆 收藏新解鎖！");
+                    rsns.insert(rsns.begin(), hTag);
+                    if (btag.empty()) btag = hTag;
+                }
                 if (card.has_curse) pts -= 12;
                 std::string dshort = PickLoc(s, "description", lang, "");
                 for (char& c : dshort) if (c == '\n') c = ' ';
@@ -2583,7 +2645,9 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 if (!dshort.empty() && rsns.size() < 2) rsns.push_back(dshort);
                 scored.push_back({pts, {
                     {"name", sName}, {"kind", "souvenir"}, {"verdict", "BUY"},
-                    {"priority_rank", 1}, {"price", nullptr}, {"has_curse", card.has_curse}, {"reason", JoinComma(rsns, 2)},
+                    {"priority_rank", 1}, {"price", nullptr}, {"has_curse", card.has_curse},
+                    {"collection_new", isColNew}, {"slot_index", card.slot_index},
+                    {"reason", JoinComma(rsns, 2)},
                     {"builds_into", json::array()}, {"upgrade_chain", json::array()},
                     {"benefit_short", !btag.empty() ? btag : dshort},
                     {"matched_id", card.souvenir_id},
@@ -2597,7 +2661,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         for (size_t i = 0; i < scored.size(); i++) {
             auto obj = scored[i].second;
             obj["priority_rank"] = (int)(i + 1);
-            obj["verdict"] = (i == 0 && scored[i].first >= 60) ? "MUST_BUY" : ((i == 1 && scored[i].first >= 40) ? "CONSIDER" : "SKIP");
+            obj["verdict"] = (i == 0 && scored[i].first >= 60) ? "MUST_BUY" : ((i <= 1 && scored[i].first >= 40) ? "CONSIDER" : "SKIP");
             offers.push_back(std::move(obj));
         }
         actionMode = "PICK_CARD";
@@ -2612,7 +2676,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
     } else if (det.screen_type == "augment_choice") {
         std::vector<std::pair<int, json>> scored;
         const bool isBooster = (det.augment_pending_id == "evt_support_all" || det.augment_pending_id == "evt_support_adjacent");
-        auto scoreAugmentCandidate = [&](const std::string& iid, int filledSocks, int emptySocks, bool hasSocketInfo) {
+        auto scoreAugmentCandidate = [&](const std::string& iid, int filledSocks, int emptySocks, bool hasSocketInfo, int slotIndex) {
             if (!db.FindItem(iid)) return;
             const auto& it = *db.FindItem(iid);
             std::string itName = PickLoc(it, "name", lang, iid);
@@ -2682,18 +2746,20 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 {"is_wishlist_direct", false}, {"builds_into_wishlist", upgs},
                 {"filled_sockets", hasSocketInfo ? json(filledSocks) : json(nullptr)},
                 {"empty_sockets", hasSocketInfo ? json(emptySocks) : json(nullptr)},
+                {"slot_index", slotIndex},
             }});
         };
         if (!det.augment_slots.empty()) {
-            for (const auto& sl : det.augment_slots) {
-                scoreAugmentCandidate(sl.item_id, sl.filled_sockets, sl.empty_sockets, true);
+            for (int si = 0; si < (int)det.augment_slots.size(); si++) {
+                const auto& sl = det.augment_slots[si];
+                scoreAugmentCandidate(sl.item_id, sl.filled_sockets, sl.empty_sockets, true, si);
             }
         } else {
             std::unordered_set<std::string> seen;
             for (const auto& iid : inventory) {
                 if (seen.count(iid)) continue;
                 seen.insert(iid);
-                scoreAugmentCandidate(iid, 0, 0, false);
+                scoreAugmentCandidate(iid, 0, 0, false, -1);
             }
         }
         std::sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
@@ -2752,11 +2818,13 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     nm = Tr(lang, "Сдать яйцо (Яйкин)", "Turn in Egg (Eggmund)", "交还金蛋（蛋叔）", "交還金蛋（蛋蒙德）");
                     rsn = Tr(lang, "Гарантированные +500g каждому в команде (+2000g на пачку!), не рискуй двойной ставкой.", "Guaranteed +500g for every teammate (+2000g team total!) — don't risk double-or-nothing.", "稳拿全队每人 +500g（全队共 +2000g！），别冒双倍风险。", "穩拿全隊每人 +500g（全隊共 +2000g！），別冒雙倍風險。");
                     ben = Tr(lang, "+500g всей команде", "+500g to whole team", "全队 +500g", "全隊 +500g");
-                } else if (lives == 1) {
+                } else if (lives == 0 || lives == 1) {
                     pts = 15;
                     nm = Tr(lang, "Взять яйцо (Яйкин)", "Take Egg (Eggmund)", "拿取金蛋（蛋叔）", "拿取金蛋（蛋蒙德）");
-                    rsn = Tr(lang, "Осталась 1 жизнь — яйцо режет хил и разобьётся при смерти!", "Only 1 life left — the egg cuts healing and breaks on death!", "仅剩 1 条命——金蛋削弱治疗且阵亡即碎！", "僅剩 1 條命——金蛋削弱治療且陣亡即碎！");
-                    ben = Tr(lang, "Опасно при 1 жизни", "Risky at 1 life", "1 命时高风险", "1 命時高風險");
+                    rsn = (lives == 0)
+                        ? Tr(lang, "Последняя жизнь (0 запасных) — яйцо режет хил и разобьётся при смерти!", "Final life (0 revives left) — the egg cuts healing and breaks on death!", "最后一条命（0 条备用）——金蛋削弱治疗且阵亡即碎！", "最後一條命（0 條備用）——金蛋削弱治療且陣亡即碎！")
+                        : Tr(lang, "Осталась 1 жизнь — яйцо режет хил и разобьётся при смерти!", "Only 1 life left — the egg cuts healing and breaks on death!", "仅剩 1 条命——金蛋削弱治疗且阵亡即碎！", "僅剩 1 條命——金蛋削弱治療且陣亡即碎！");
+                    ben = Tr(lang, "Опасно на последних жизнях", "Risky on low lives", "低命数高风险", "低命數高風險");
                 } else {
                     pts = 110;
                     nm = Tr(lang, "Взять яйцо (Яйкин)", "Take Egg (Eggmund)", "拿取金蛋（蛋叔）", "拿取金蛋（蛋蒙德）");
@@ -2802,14 +2870,14 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     nm = Tr(lang, "Уйти (сохранить жизни)", "Leave (Keep Lives)", "离开（保住生命）", "離開（保住生命）");
                     rsn = Tr(lang, "Не отдавай максимум жизней Асмоделю — сохрани запас на боссов!", "Never sacrifice max life to Asmodeal — save your lives for bosses!", "绝不把生命上限交给阿斯摩蒂尔——留着打首领！", "絕不把生命上限交給阿斯莫迪爾——留著打首領！");
                     ben = Tr(lang, "Сохраняет жизни", "Keeps your lives", "保留生命", "保留生命");
-                } else if (iconSet.count("evt_precious_egg") && lives == 1 && !hasEgg) {
+                } else if (iconSet.count("evt_precious_egg") && (lives == 0 || lives == 1) && !hasEgg) {
                     pts = 105;
                     nm = Tr(lang, "Уйти (не брать яйцо)", "Leave (Skip Egg)", "离开（不拿金蛋）", "離開（不拿金蛋）");
-                    rsn = Tr(lang, "При 1 жизни лучше уйти без дебаффа на хил.", "At 1 life it's safer to leave without the healing debuff.", "仅剩 1 命时离开避免减治疗负面。", "僅剩 1 命時離開避免減治療負面。");
+                    rsn = Tr(lang, "При 0–1 жизни лучше уйти без дебаффа на хил.", "On your last life it's safer to leave without the healing debuff.", "命数紧张时离开避免减治疗负面。", "命數緊張時離開避免減治療負面。");
                     ben = Tr(lang, "Без дебаффа", "No debuff", "无负面效果", "無負面效果");
                 } else if (iconSet.count("evt_support_all") || iconSet.count("evt_extra_charge")) {
                     bool lowG = (gold >= 0 && gold < 1500);
-                    bool tightForLife = (lives <= 1 && gold >= 0 && gold < 2000);
+                    bool tightForLife = (lives >= 0 && lives <= 1 && gold >= 0 && gold < 2000);
                     pts = (lowG || tightForLife) ? 90 : 45;
                     nm = Tr(lang, "Уйти (сохранить золото)", "Leave (Save Gold)", "离开（留钱）", "離開（留錢）");
                     rsn = lowG ? Tr(lang, "Золота немного — лучше потратить его в лавке.", "Gold is tight — save it for the shop.", "金钱不多——留着进商店更划算。", "金錢不多——留著進商店更划算。")
@@ -2863,7 +2931,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 rsn = Tr(lang, "Средний дроп 550g против 300g — почти в 2 раза выгоднее!", "Averages 550g vs 300g — nearly 2× expected value!", "平均产出 550g 对比稳拿 300g——期望接近翻倍！", "平均產出 550g 對比穩拿 300g——期望接近翻倍！");
                 ben = Tr(lang, "Среднее 550g", "Avg 550g", "平均 550g", "平均 550g");
             } else if (eid == "evt_glass_cannon") {
-                pts = (isMeleeTank || lives == 1) ? 10 : 72;
+                pts = (isMeleeTank || lives == 0 || lives == 1) ? 10 : 72;
                 nm = Tr(lang, "Стеклянная пушка (+10%/+10%)", "Glass Cannon (+10% / +10%)", "玻璃大炮 (+10% / +10%)", "玻璃大砲 (+10% / +10%)");
                 rsn = isMeleeTank ? Tr(lang, "+10% входящего урона на милишнике смертельно — бери 500g!", "+10% damage taken is fatal on melee — take 500g instead!", "近战多受 10% 伤害极易暴毙——选 500g！", "近戰多受 10% 傷害極易暴斃——選 500g！")
                                   : Tr(lang, "Опасно на боссах.", "Risky against boss bursts.", "首领战高风险。", "首領戰高風險。");
@@ -3149,6 +3217,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     : json(nullptr);
             scored.push_back({pts, {
                 {"name", nm + " (" + posLbl + ")"}, {"kind", "other"}, {"verdict", "CONSIDER"},
+                {"slot_index", c.slot_index}, {"score", pts},
                 {"priority_rank", 1}, {"price", pr}, {"reason", rsn},
                 {"builds_into", json::array()}, {"upgrade_chain", json::array()},
                 {"benefit_short", ben}, {"matched_id", nullptr}, {"cdn_image", imgUrl},
@@ -3172,7 +3241,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             for (size_t i = 0; i < scored.size(); i++) {
                 auto obj = scored[i].second;
                 obj["priority_rank"] = (int)(i + 1);
-                obj["verdict"] = (i == 0 && scored[i].first >= 60) ? "MUST_BUY" : ((i == 1 && scored[i].first >= 50) ? "CONSIDER" : "SKIP");
+                obj["verdict"] = (i == 0 && scored[i].first >= 60) ? "MUST_BUY" : ((i <= 1 && scored[i].first >= 50) ? "CONSIDER" : "SKIP");
                 offers.push_back(std::move(obj));
             }
             topPick = offers[0]["name"];
@@ -3216,19 +3285,35 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                            "已在選角畫面識別英雄——第 1 關目標出裝已就緒。")
                       : (std::string(Tr(lang, "Состав команды: ", "Team draft: ", "队伍阵容：", "隊伍陣容：")) +
                          JoinComma(allyNames) + ". " +
-                         draftAnalysis.value("summary", ""));
+                         draftAnalysis.value("focus_reason", ""));
         nextSteps.push_back(Tr(lang, "Сверь целевые 6 слотов и приоритет сувениров до старта 1-го зала.",
                                "Review your 6 target slots and souvenir priority before Room 1 starts.",
                                "开局前查看你的 6 件目标神装和纪念品优先级。",
                                "開局前查看你的 6 件目標神裝與紀念品優先順序。"));
     } else if (det.screen_type == "sideshow") {
         actionMode = "SIDESHOW";
-        headline = det.sideshow_mystery_box
-                       ? Tr(lang, "🎪 Игра в ящики — трекинг активен", "🎪 Mystery Shuffle — Tracker Active", "🎪 神秘箱子——追踪运行中", "🎪 神秘箱子——追蹤執行中")
-                       : Tr(lang, "🎪 Сайдшоу — мини-игра", "🎪 Sideshow Minigame", "🎪 嘉年华小游戏", "🎪 嘉年華小遊戲");
-        summary = det.sideshow_mystery_box
-                      ? Tr(lang, "Следим за перемешиванием 24 ящиков в 60 FPS — карта 6×4 обновится автоматически.", "Tracking all 24 shuffling boxes at 60 FPS — the 6×4 map updates automatically.", "正在以 60 FPS 追踪 24 个箱子——6×4 地图将自动更新。", "正在以 60 FPS 追蹤 24 個箱子——6×4 地圖將自動更新。")
-                      : Tr(lang, "Синхронизация инвентаря приостановлена на время мини-игры.", "Inventory sync is paused during the Sideshow minigame.", "小游戏期间已暂停物品栏同步。", "小遊戲期間已暫停物品欄同步。");
+        if (det.sideshow_mystery_box) {
+            headline = Tr(lang, "🎪 Игра в ящики — трекинг активен", "🎪 Mystery Shuffle — Tracker Active", "🎪 神秘箱子——追踪运行中", "🎪 神秘箱子——追蹤執行中");
+            summary = Tr(lang, "Следим за перемешиванием 24 ящиков в 60 FPS — карта 6×4 обновится автоматически.", "Tracking all 24 shuffling boxes at 60 FPS — the 6×4 map updates automatically.", "正在以 60 FPS 追踪 24 个箱子——6×4 地图将自动更新。", "正在以 60 FPS 追蹤 24 個箱子——6×4 地圖將自動更新。");
+        } else if (det.sideshow_hero_cannonball) {
+            headline = Tr(lang, "🎯 Геройский залп — прицел упреждения активен", "🎯 Hero Cannonball — Lead Aim Active", "🎯 英雄炮弹——提前量瞄准运行中", "🎯 英雄砲彈——提前量瞄準執行中");
+            summary = Tr(lang, "Отслеживаем Жизнь, Тома (+3) и Золотых уток (+250g) в 60 FPS с расчётом упреждения и защитой от красных уток (-100g).", "Tracking Life, Tomes (+3), and Golden Ducks (+250g) at 60 FPS with ballistic lead prediction and Red Duck (-100g) avoidance.", "正以 60 FPS 追踪生命、属性书 (+3) 与金鸭 (+250g)，自动计算弹道提前量并规避红鸭 (-100g)。", "正以 60 FPS 追蹤生命、屬性書 (+3) 與金鴨 (+250g)，自動計算彈道提前量並規避紅鴨 (-100g)。");
+        } else if (det.sideshow_rolling_globe) {
+            headline = Tr(lang, "🎪 Катание на мяче — ассистент активен", "🎪 Globetrotting — Live Assist Active", "🎪 滚球杂技——实时辅助运行中", "🎪 滾球雜技——即時輔助執行中");
+            summary = Tr(lang, "Показываем таймеры бомб, безопасную зону, окно спавна Жизни (10–30с), Тома и предупреждение о финальном урагане.", "Showing bomb timers, safe deck zone, Life spawn window (10–30s), Tomes, and final hurricane warnings.", "实时显示炸弹倒计时、安全落脚点、生命刷新窗口 (10–30s)、属性书与终极飓风预警。", "即時顯示炸彈倒數計時、安全落腳點、生命刷新窗口 (10–30s)、屬性書與終極颶風預警。");
+        } else if (det.sideshow_unicycle) {
+            headline = Tr(lang, "🚲 Одноколёсное дерби — радар бананов и ускорения", "🚲 Unicycle Derby — Banana & Boost Radar", "🚲 独轮车大赛——香蕉与加速雷达", "🚲 獨輪車大賽——香蕉與加速雷達");
+            summary = Tr(lang, "Подсвечиваем бананы (стан 1.5с), Жизнь и Тома (+1), а также КД Ускорения (Q, 5с). Жми Q по КД на прямых и не врезайся в стены (стан 1с)!", "Highlighting banana peels (1.5s stun), Life & Tomes (+1), and Boost CD (Q, 5s). Spam Q on straights and avoid wall crashes (1s stun)!", "高亮香蕉皮（眩晕 1.5s）、生命与属性书 (+1)，追踪加速冷却 (Q, 5s)。直道卡 CD 用 Q，别撞墙！", "高亮香蕉皮（暈眩 1.5s）、生命與屬性書 (+1)，追蹤加速冷卻 (Q, 5s)。直道卡 CD 用 Q，別撞牆！");
+        } else if (det.sideshow_balance_act) {
+            headline = Tr(lang, "🪢 Поиск баланса — таймер кинжалов и Жизни", "🪢 Balance Act — Dagger & Life Timer", "🪢 走钢丝——背后飞刀与生命计时", "🪢 走鋼絲——背後飛刀與生命計時");
+            summary = Tr(lang, "Через 5с полетят кинжалы сзади! Окно Жизни: 15–35с. Держи Щит (W, 12с КД / 2с) под двойной залп, сохраняй все 3 попытки (+600g)!", "Back daggers start at 5s! Life spawns 15–35s. Save Shield (W, 12s CD / 2s) for double volleys and protect all 3 tries (+600g)!", "5 秒后背后飞刀启动！生命刷新窗口 15–35s。留好护盾 (W, 12s CD) 挡双飞刀，保住 3 次机会 (+600g)！", "5 秒後背後飛刀啟動！生命刷新窗口 15–35s。留好護盾 (W, 12s CD) 擋雙飛刀，保住 3 次機會 (+600g)！");
+        } else if (det.sideshow_big_top_brawl) {
+            headline = Tr(lang, "⚔️ Цирковое побоище — СБИТЬСЯ В ЦЕНТР! Урон = Золото ВСЕМ", "⚔️ Big Top Brawl — CLUMP CENTER! Damage = Team Gold", "⚔️ 马戏团大乱斗——中路抱团互殴！伤害 = 全队金币", "⚔️ 馬戲團大亂鬥——中路抱團互毆！傷害 = 全隊金幣");
+            summary = Tr(lang, "Всё золото даётся всей команде (+20g за 100 урона). НЕ кайти и НЕ жми БКБ/неуяз — вставайте вчетвером в центр, жмите хилы/лайфстил/Blade Mail и вливайте AoE нон-стоп!", "All gold goes to the whole team (+20g per 100 dmg). NEVER kite or press BKB/invulnerability — clump all 4 in center, pop heals/lifesteal/Blade Mail, and dump AoE non-stop!", "所有金币全队共享（每 100 伤害 +20g）。千万别风筝或开 BKB/无敌——四人中路抱团，开治疗/吸血/刃甲疯狂互轰 AoE！", "所有金幣全隊共享（每 100 傷害 +20g）。千萬別風箏或開 BKB/無敵——四人中路抱團，開治療/吸血/刃甲瘋狂互轟 AoE！");
+        } else {
+            headline = Tr(lang, "🎪 Сайдшоу — мини-игра", "🎪 Sideshow Minigame", "🎪 嘉年华小游戏", "🎪 嘉年華小遊戲");
+            summary = Tr(lang, "Синхронизация инвентаря приостановлена на время мини-игры.", "Inventory sync is paused during the Sideshow minigame.", "小游戏期间已暂停物品栏同步。", "小遊戲期間已暫停物品欄同步。");
+        }
     } else if (det.screen_type == "strange_exchange") {
         actionMode = "META_UPGRADE";
         int cnt = (int)det.detected_unlocked_nodes.size();
@@ -3317,6 +3402,340 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         {"pin_advice", pinAdvice},
         {"next_steps", nextSteps},
     };
+}
+
+// --- In-Game Click-Through Advisor Overlay State Builder ---
+
+AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& advice,
+                                        const GameDatabase& db, const CollectionStore* collection,
+                                        Lang lang) {
+    AdvisorOverlayState ov;
+    ov.screen_type = det.screen_type;
+    const bool huntMode = (collection != nullptr && collection->HuntMode());
+
+    if (det.screen_type == "shop") {
+        const float sdx = (float)det.shop_specials_dx;
+        // Track used components (col_index, comp_idx) so duplicate items in one column get separate badges
+        std::set<std::pair<int, int>> usedComps;
+        std::set<int> usedLtos;
+
+        if (advice.contains("offers") && advice["offers"].is_array()) {
+            for (const auto& off : advice["offers"]) {
+                const std::string verdict = off.value("verdict", "");
+                const std::string kind = off.value("kind", "");
+                const std::string source = off.value("source", "");
+                const std::string mid = (off.contains("matched_id") && off["matched_id"].is_string())
+                                            ? off["matched_id"].get<std::string>()
+                                            : "";
+                const bool colNew = huntMode && off.value("collection_new", false);
+                const bool isMust = (verdict == "MUST_BUY");
+                const bool isBuy = (verdict == "BUY");
+
+                // 1. Extra Life card (bottom-right)
+                if (kind == "other" && mid.empty() && (isMust || isBuy)) {
+                    OverlayHintBadge b;
+                    b.canon_x = 915.0f + sdx;
+                    b.canon_y = 546.0f;
+                    b.box_cx = 915.0f + sdx;
+                    b.box_cy = 582.0f;
+                    b.box_w = 194.0f;
+                    b.box_h = 64.0f;
+                    b.label = Tr(lang, "♥ ЖИЗНЬ!", "♥ LIFE!", "♥ 买生命!", "♥ 買生命!");
+                    b.tone = OverlayTone::Pink;
+                    b.glow = true;
+                    ov.badges.push_back(std::move(b));
+                    continue;
+                }
+
+                // 2. Shop Augment scroll (top-right)
+                if (source == "shop_augment" && (isMust || isBuy) && !det.shop_augment.tier.empty()) {
+                    OverlayHintBadge b;
+                    b.canon_x = (float)det.shop_augment.x;
+                    b.canon_y = (float)det.shop_augment.y - 38.0f;
+                    b.box_cx = (float)det.shop_augment.x;
+                    b.box_cy = (float)det.shop_augment.y + 8.0f;
+                    b.box_w = 192.0f;
+                    b.box_h = 94.0f;
+                    b.label = isMust ? Tr(lang, "★ СКРОЛЛ!", "★ SCROLL!", "★ 必买卷轴", "★ 必買卷軸")
+                                     : Tr(lang, "✓ СКРОЛЛ", "✓ SCROLL", "✓ 买卷轴", "✓ 買卷軸");
+                    b.tone = OverlayTone::Cyan;
+                    b.glow = isMust;
+                    ov.badges.push_back(std::move(b));
+                    continue;
+                }
+
+                // 3. Limited Time Offers (right column)
+                if (source == "limited_offer" && (isMust || isBuy || colNew)) {
+                    for (int li = 0; li < (int)det.limited_offers.size(); li++) {
+                        if (usedLtos.count(li)) continue;
+                        const auto& lto = det.limited_offers[li];
+                        bool match = (!mid.empty() && lto.id == mid) ||
+                                     (mid.empty() && kind == lto.kind);
+                        if (!match) continue;
+                        usedLtos.insert(li);
+                        OverlayHintBadge b;
+                        b.canon_x = (float)lto.x + 14.0f;
+                        b.canon_y = (float)lto.y + 2.0f;
+                        b.box_cx = (float)lto.x + 8.0f;
+                        b.box_cy = (float)lto.y + 22.0f;
+                        b.box_w = 192.0f;
+                        b.box_h = 62.0f;
+                        if (colNew) {
+                            b.label = Tr(lang, "🏆 НОВОЕ!", "🏆 NEW!", "🏆 新收藏!", "🏆 新收藏!");
+                            b.tone = OverlayTone::Pink;
+                            b.glow = true;
+                        } else {
+                            b.label = isMust ? Tr(lang, "★ КУПИТЬ", "★ BUY!", "★ 必买", "★ 必買")
+                                             : Tr(lang, "✓ БРАТЬ", "✓ BUY", "✓ 可买", "✓ 可買");
+                            b.tone = isMust ? OverlayTone::Gold : OverlayTone::Green;
+                            b.glow = isMust;
+                        }
+                        ov.badges.push_back(std::move(b));
+                        break;
+                    }
+                    continue;
+                }
+
+                // 4. Shop Column Components
+                int colIdx = off.value("col_index", -1);
+                if (colIdx >= 0 && !mid.empty() && (isMust || isBuy || (colNew && verdict != "SKIP"))) {
+                    for (const auto& col : det.shop_columns) {
+                        if (col.col_index != colIdx) continue;
+                        bool placed = false;
+                        for (int ci = 0; ci < (int)col.components.size(); ci++) {
+                            if (usedComps.count({colIdx, ci})) continue;
+                            const auto& comp = col.components[ci];
+                            if (comp.owned_dimmed || comp.item_id != mid) continue;
+                            usedComps.insert({colIdx, ci});
+                            OverlayHintBadge b;
+                            b.canon_x = (float)comp.x + 136.0f;
+                            b.canon_y = (float)comp.y - 4.0f;
+                            if (isMust || colNew) {
+                                b.box_cx = (float)comp.x + 88.0f;
+                                b.box_cy = comp.has_augment ? ((float)comp.y + 44.0f) : ((float)comp.y + 20.0f);
+                                b.box_w = 190.0f;
+                                b.box_h = comp.has_augment ? 102.0f : 52.0f;
+                            }
+                            if (colNew && !isMust) {
+                                b.label = Tr(lang, "🏆 НОВОЕ!", "🏆 NEW!", "🏆 新古物", "🏆 新古物");
+                                b.tone = OverlayTone::Pink;
+                                b.glow = true;
+                            } else if (isMust) {
+                                b.label = colNew ? Tr(lang, "★ 🏆 КУПИТЬ", "★ 🏆 BUY!", "★ 🏆 必买", "★ 🏆 必買")
+                                                 : Tr(lang, "★ КУПИТЬ", "★ BUY!", "★ 必买", "★ 必買");
+                                b.tone = OverlayTone::Gold;
+                                b.glow = true;
+                            } else {
+                                b.label = Tr(lang, "✓ БРАТЬ", "✓ BUY", "✓ 购买", "✓ 購買");
+                                b.tone = OverlayTone::Green;
+                                b.glow = false;
+                            }
+                            ov.badges.push_back(std::move(b));
+                            placed = true;
+                            break;
+                        }
+                        if (!placed && col.components.empty() && col.target_id == mid) {
+                            OverlayHintBadge b;
+                            b.canon_x = (float)col.header_x + 28.0f;
+                            b.canon_y = 122.0f;
+                            b.box_cx = (float)col.header_x + 28.0f;
+                            b.box_cy = 154.0f;
+                            b.box_w = 68.0f;
+                            b.box_h = 52.0f;
+                            if (colNew && !isMust) {
+                                b.label = Tr(lang, "🏆 НОВОЕ!", "🏆 NEW!", "🏆 新古物", "🏆 新古物");
+                                b.tone = OverlayTone::Pink;
+                                b.glow = true;
+                            } else if (isMust) {
+                                b.label = Tr(lang, "★ КУПИТЬ", "★ BUY!", "★ 必买", "★ 必買");
+                                b.tone = OverlayTone::Gold;
+                                b.glow = true;
+                            } else {
+                                b.label = Tr(lang, "✓ БРАТЬ", "✓ BUY", "✓ 购买", "✓ 購買");
+                                b.tone = OverlayTone::Green;
+                                b.glow = false;
+                            }
+                            ov.badges.push_back(std::move(b));
+                            placed = true;
+                        }
+                        if (placed) break;
+                    }
+                }
+            }
+        }
+
+        // 5. Column Pin / Unpin badges + Hunt Mode New Relic column tag
+        if (advice.contains("pin_advice") && advice["pin_advice"].is_array()) {
+            for (const auto& p : advice["pin_advice"]) {
+                const std::string act = p.value("action", "");
+                if (act != "PIN" && act != "UNPIN") continue;
+                const int colIdx = p.value("col_index", -1);
+                for (const auto& col : det.shop_columns) {
+                    if (col.col_index != colIdx) continue;
+                    OverlayHintBadge b;
+                    b.canon_x = (float)col.header_x + 28.0f;
+                    b.canon_y = 92.0f;
+                    if (act == "PIN") {
+                        b.label = Tr(lang, "📌 ЗАКРЕПИТЬ", "📌 PIN", "📌 锁定", "📌 鎖定");
+                        b.tone = OverlayTone::Purple;
+                        b.glow = true;
+                    } else {
+                        b.label = Tr(lang, "✂ ОТКРЕПИТЬ", "✂ UNPIN", "✂ 解锁", "✂ 解鎖");
+                        b.tone = OverlayTone::Red;
+                        b.glow = false;
+                    }
+                    ov.badges.push_back(std::move(b));
+                    break;
+                }
+            }
+        }
+        if (huntMode && collection) {
+            for (const auto& col : det.shop_columns) {
+                if (collection->IsNewRelic(col.target_id, db)) {
+                    OverlayHintBadge b;
+                    b.canon_x = (float)col.header_x + 28.0f;
+                    b.canon_y = 186.0f;
+                    b.label = Tr(lang, "🏆 НОВАЯ РЕЛИКВИЯ", "🏆 NEW ANTIQUE", "🏆 新古物!", "🏆 新古物!");
+                    b.tone = OverlayTone::Pink;
+                    b.glow = true;
+                    ov.badges.push_back(std::move(b));
+                }
+            }
+        }
+
+        // 6. Reroll button badge
+        if (advice.value("should_reroll", false)) {
+            OverlayHintBadge b;
+            b.canon_x = 640.0f;
+            b.canon_y = 650.0f;
+            b.box_cx = 640.0f;
+            b.box_cy = 650.0f;
+            b.box_w = 234.0f;
+            b.box_h = 34.0f;
+            b.label = Tr(lang, "🔄 РЕРОЛЛ!", "🔄 REROLL!", "🔄 刷新商店!", "🔄 重骰商店!");
+            b.tone = OverlayTone::Purple;
+            b.glow = true;
+            ov.badges.push_back(std::move(b));
+        }
+
+        ov.active = !ov.badges.empty();
+    } else if (det.screen_type == "souvenir_choice") {
+        int topSlot = -1;
+        if (advice.contains("offers") && advice["offers"].is_array() && !advice["offers"].empty()) {
+            topSlot = advice["offers"][0].value("slot_index", -1);
+        }
+        for (const auto& card : det.souvenir_cards) {
+            bool isTop = (card.slot_index == topSlot);
+            bool isNew = huntMode && collection && card.kind == "souvenir" && collection->IsNewSouvenir(card.souvenir_id, db);
+            if (isTop) {
+                OverlayHintBadge b;
+                b.canon_x = (float)card.canon_x;
+                b.canon_y = 208.0f;
+                b.box_cx = (float)card.canon_x;
+                b.box_cy = 374.0f;
+                b.box_w = 212.0f;
+                b.box_h = 318.0f;
+                b.label = isNew ? Tr(lang, "★ #1 🏆 НОВОЕ!", "★ #1 🏆 NEW!", "★ #1 🏆 新收藏!", "★ #1 🏆 新收藏!")
+                                : Tr(lang, "★ #1 БРАТЬ!", "★ #1 PICK!", "★ #1 必选!", "★ #1 必選!");
+                b.tone = OverlayTone::Gold;
+                b.glow = true;
+                ov.badges.push_back(std::move(b));
+            } else if (isNew) {
+                OverlayHintBadge b;
+                b.canon_x = (float)card.canon_x;
+                b.canon_y = 208.0f;
+                b.box_cx = (float)card.canon_x;
+                b.box_cy = 374.0f;
+                b.box_w = 212.0f;
+                b.box_h = 318.0f;
+                b.label = Tr(lang, "🏆 НОВОЕ В КОЛЛЕКЦИЮ", "🏆 NEW FOR COLLECTION", "🏆 收藏新解锁", "🏆 收藏新解鎖");
+                b.tone = OverlayTone::Pink;
+                b.glow = true;
+                ov.badges.push_back(std::move(b));
+            }
+        }
+        ov.active = !ov.badges.empty();
+    } else if (det.screen_type == "event_choice") {
+        if (advice.contains("offers") && advice["offers"].is_array()) {
+            for (const auto& off : advice["offers"]) {
+                int slotIdx = off.value("slot_index", -1);
+                int rank = off.value("priority_rank", 99);
+                std::string verdict = off.value("verdict", "");
+                int sc = off.value("score", 50);
+                for (const auto& ec : det.event_cards) {
+                    if (ec.slot_index != slotIdx) continue;
+                    if (rank == 1 && verdict != "SKIP") {
+                        OverlayHintBadge b;
+                        b.canon_x = (float)ec.canon_x;
+                        b.canon_y = 208.0f;
+                        b.box_cx = (float)ec.canon_x;
+                        b.box_cy = 374.0f;
+                        b.box_w = 212.0f;
+                        b.box_h = 318.0f;
+                        b.label = Tr(lang, "★ #1 БРАТЬ!", "★ #1 PICK!", "★ #1 推荐!", "★ #1 推薦!");
+                        b.tone = OverlayTone::Gold;
+                        b.glow = true;
+                        ov.badges.push_back(std::move(b));
+                    } else if (verdict == "SKIP" && sc < 30) {
+                        OverlayHintBadge b;
+                        b.canon_x = (float)ec.canon_x;
+                        b.canon_y = 208.0f;
+                        b.label = Tr(lang, "✕ ОПАСНО / ПРОПУСК", "✕ SKIP / TRAP", "✕ 避坑", "✕ 避坑");
+                        b.tone = OverlayTone::Red;
+                        b.glow = false;
+                        ov.badges.push_back(std::move(b));
+                    }
+                    break;
+                }
+            }
+        }
+        ov.active = !ov.badges.empty();
+    } else if (det.screen_type == "augment_choice") {
+        if (advice.contains("offers") && advice["offers"].is_array() && !advice["offers"].empty()) {
+            const auto& top = advice["offers"][0];
+            if (top.value("verdict", "") != "SKIP") {
+                int slotIdx = top.value("slot_index", -1);
+                if (slotIdx >= 0 && slotIdx < (int)det.augment_slots.size()) {
+                    const auto& sl = det.augment_slots[slotIdx];
+                    OverlayHintBadge b;
+                    b.canon_x = (float)sl.canon_x + 122.0f;
+                    b.canon_y = (float)sl.canon_y - 14.0f;
+                    b.box_cx = (float)sl.canon_x + 74.0f;
+                    b.box_cy = (float)sl.canon_y;
+                    b.box_w = 198.0f;
+                    b.box_h = 44.0f;
+                    b.label = Tr(lang, "★ СЮДА!", "★ SOCKET HERE!", "★ 镶这里!", "★ 鑲這裡!");
+                    b.tone = OverlayTone::Gold;
+                    b.glow = true;
+                    ov.badges.push_back(std::move(b));
+                }
+            }
+        }
+        ov.active = !ov.badges.empty();
+    } else if (det.screen_type == "gameplay" && det.skill_point_ready) {
+        if (advice.contains("skill_advice") && advice["skill_advice"].is_object() &&
+            !advice["skill_advice"].value("all_maxed", false)) {
+            std::string key = advice["skill_advice"].value("next_key", "");
+            static constexpr float kSkillCx[4] = {480.0f, 530.0f, 580.0f, 630.0f};
+            int idx = (key == "Q") ? 0 : (key == "W") ? 1 : (key == "E") ? 2 : (key == "R") ? 3 : -1;
+            if (idx >= 0) {
+                OverlayHintBadge b;
+                b.canon_x = kSkillCx[idx];
+                b.canon_y = 666.0f;
+                b.box_cx = kSkillCx[idx];
+                b.box_cy = 704.0f;
+                b.box_w = 48.0f;
+                b.box_h = 48.0f;
+                b.label = "▲ " + key;
+                b.tone = OverlayTone::Green;
+                b.glow = true;
+                ov.badges.push_back(std::move(b));
+                ov.active = true;
+            }
+        }
+    }
+
+    return ov;
 }
 
 }  // namespace dh

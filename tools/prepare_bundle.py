@@ -105,6 +105,9 @@ def prepare(dota=DEFAULT_DOTA_PATH, ensure=False, export=False):
                     (previous / f).is_file() and digest(previous / f) == h
                     for f, h in manifest["files"].items()
                 ):
+                    if export:
+                        for file in ("dark_carnival_db.json", "splashy_stats.bin"):
+                            replace_bytes(DATA_DIR / file, (previous / file).read_bytes())
                     return previous
     with tempfile.TemporaryDirectory(dir=BUNDLES, prefix="stage-") as work:
         stage = Path(work) / "data"

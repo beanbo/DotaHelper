@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common.h"
+#include <memory>
 
 namespace dh {
 
@@ -27,5 +28,22 @@ RgbaImage CompactUltrawideDota(const RgbaImage& src);
 bool CaptureDotaFrame(RgbaImage& outImg, bool smartCrop = true);
 bool CaptureScreen(const std::string& mode, bool smartCrop, CaptureFrame& out);
 bool SaveScanJpeg(const RgbaImage& img, const std::string& scanId, std::vector<uint8_t>& outJpeg, int maxW = 1280, int quality = 82);
+
+// Compact 60 FPS BGRA capturer for sideshow tracking bursts (DXGI GPU crop+scale primary, GDI StretchBlt fallback).
+class BurstBgraCapturer {
+public:
+    BurstBgraCapturer();
+    ~BurstBgraCapturer();
+    BurstBgraCapturer(const BurstBgraCapturer&) = delete;
+    BurstBgraCapturer& operator=(const BurstBgraCapturer&) = delete;
+
+    bool Init(const RECT& clientRect, int dstW, int dstH);
+    bool Grab(const RECT& clientRect, RgbaImage& out);
+    void Reset();
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
 
 }  // namespace dh

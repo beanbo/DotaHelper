@@ -162,7 +162,7 @@ std::string Sha1Raw(const uint8_t* data, size_t len) {
     return std::string((const char*)d.data(), d.size());
 }
 
-std::string UrlDecode(const std::string& s) {
+std::string UrlDecode(const std::string& s, bool plusAsSpace) {
     std::string out;
     out.reserve(s.size());
     auto hexVal = [](char c) -> int {
@@ -179,7 +179,7 @@ std::string UrlDecode(const std::string& s) {
                 i += 2;
                 continue;
             }
-        } else if (s[i] == '+') {
+        } else if (plusAsSpace && s[i] == '+') {
             out.push_back(' ');
             continue;
         }
@@ -260,6 +260,8 @@ std::filesystem::path RecordingsDir() { return UserDataDir() / "recordings"; }
 std::filesystem::path SettingsPath() { return UserDataDir() / "settings.json"; }
 std::filesystem::path RunStatePath() { return UserDataDir() / "run_state.json"; }
 std::filesystem::path MetaProgressPath() { return UserDataDir() / "meta_progress.json"; }
+std::filesystem::path CollectionPath() { return UserDataDir() / "collection_progress.json"; }
+std::filesystem::path RunHistoryPath() { return UserDataDir() / "run_history.json"; }
 
 bool ReadFileBytes(const std::filesystem::path& p, std::vector<uint8_t>& out) {
     std::ifstream f(p, std::ios::binary | std::ios::ate);
@@ -284,11 +286,24 @@ bool WriteFileBytes(const std::filesystem::path& p, const void* data, size_t siz
     if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path(), ec);
     auto tmp = p;
     tmp += L"." + Utf8ToWide(RandomHex(16)) + L".tmp";
-    std::ofstream file(tmp, std::ios::binary | std::ios::trunc);
-    if (!file) return false;
-    file.write(static_cast<const char*>(data), (std::streamsize)size);
-    file.close();
-    if (file && MoveFileExW(tmp.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    bool ok = true;
+    const uint8_t* ptr = static_cast<const uint8_t*>(data);
+    size_t remaining = size;
+    while (remaining > 0) {
+        DWORD chunk = (DWORD)std::min<size_t>(remaining, 1u << 26);
+        DWORD written = 0;
+        if (!WriteFile(h, ptr, chunk, &written, nullptr) || written != chunk) {
+            ok = false;
+            break;
+        }
+        ptr += written;
+        remaining -= written;
+    }
+    if (ok) FlushFileBuffers(h);
+    CloseHandle(h);
+    if (ok && MoveFileExW(tmp.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
     std::filesystem::remove(tmp, ec);
     return false;
 }
@@ -455,12 +470,14 @@ Settings Settings::Load() {
             };
             if (j.contains("openai_key_protected") && j["openai_key_protected"].is_string()) {
                 auto blob = j.at("openai_key_protected").get<std::string>();
-                try {
-                    s.openai_api_key = UnprotectKey(blob);
-                } catch (const std::exception& e) {
-                    s.openai_api_key.clear();
-                    s.unreadable_key_blob = blob;
-                    LogError(e.what());
+                if (!blob.empty()) {
+                    try {
+                        s.openai_api_key = UnprotectKey(blob);
+                    } catch (const std::exception& e) {
+                        s.openai_api_key.clear();
+                        s.unreadable_key_blob = blob;
+                        LogError(e.what());
+                    }
                 }
             } else {
                 gs("openai_api_key", s.openai_api_key, false);
@@ -483,6 +500,7 @@ Settings Settings::Load() {
             gb("dev_record_dota_video", s.dev_record_dota_video);
             gb("mystery_box_tracker", s.mystery_box_tracker);
             gb("mystery_box_overlay", s.mystery_box_overlay);
+            gb("advisor_overlay", s.advisor_overlay);
             if (j.contains("port") && j["port"].is_number_integer()) s.port = j["port"].get<int>();
             if (j.contains("live_interval_sec") && j["live_interval_sec"].is_number())
                 s.live_interval_sec = j["live_interval_sec"].get<double>();
@@ -523,6 +541,7 @@ void Settings::Save() const {
         {"dev_record_dota_video", dev_record_dota_video},
         {"mystery_box_tracker", mystery_box_tracker},
         {"mystery_box_overlay", mystery_box_overlay},
+        {"advisor_overlay", advisor_overlay},
     };
     if (!WriteFileString(SettingsPath(), j.dump(2))) throw std::runtime_error("Could not save Windows settings");
 }
@@ -547,6 +566,7 @@ json Settings::PublicJson() const {
         {"dev_record_dota_video", dev_record_dota_video},
         {"mystery_box_tracker", mystery_box_tracker},
         {"mystery_box_overlay", mystery_box_overlay},
+        {"advisor_overlay", advisor_overlay},
     };
 }
 
@@ -752,11 +772,14 @@ static void WriteLogLine(const char* lvl, const std::string& msg) {
     std::lock_guard<std::mutex> lk(g_logMu);
     if (g_logPath.empty()) return;
     std::error_code ec;
-    if (std::filesystem::exists(g_logPath, ec) && std::filesystem::file_size(g_logPath, ec) > 5u * 1024 * 1024) {
-        auto oldPath = g_logPath;
-        oldPath += L".old";
-        std::filesystem::remove(oldPath, ec);
-        std::filesystem::rename(g_logPath, oldPath, ec);
+    if (std::filesystem::exists(g_logPath, ec) && !ec) {
+        auto sz = std::filesystem::file_size(g_logPath, ec);
+        if (!ec && sz > 5u * 1024 * 1024) {
+            auto oldPath = g_logPath;
+            oldPath += L".old";
+            std::filesystem::remove(oldPath, ec);
+            std::filesystem::rename(g_logPath, oldPath, ec);
+        }
     }
     std::ofstream f(g_logPath, std::ios::app);
     if (!f) return;

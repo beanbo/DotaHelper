@@ -89,12 +89,18 @@ def lz4_decompress(src: bytes) -> bytes:
                 lit_len += b
                 if b != 255:
                     break
+        if i + lit_len > n:
+            raise ValueError(f"Truncated LZ4 literal: need {lit_len} bytes, only {n - i} left")
         out.extend(src[i : i + lit_len])
         i += lit_len
         if i >= n:
             break
+        if i + 2 > n:
+            raise ValueError("Truncated LZ4 match offset")
         offset = src[i] | (src[i + 1] << 8)
         i += 2
+        if offset == 0 or offset > len(out):
+            raise ValueError(f"Invalid LZ4 match offset {offset} (output size {len(out)})")
         match_len = (token & 0x0F) + 4
         if (token & 0x0F) == 15:
             while i < n:
@@ -229,9 +235,9 @@ def decode_kv3_v5(block: bytes) -> Any:
         if t is None:
             t = types[ti]
             ti += 1
+            if t & 0x80:
+                ti += 1  # skip flag byte once when consuming from the types stream
         bt = t & 0x7F
-        if t & 0x80:
-            ti += 1  # skip flag byte
 
         if bt == 1:  # NULL
             return None
@@ -273,6 +279,9 @@ def decode_kv3_v5(block: bytes) -> Any:
             ii += 1
             et = types[ti]
             ti += 1
+            if et & 0x80:
+                ti += 1  # skip flag byte once for the array's element type
+            et &= 0x7F
             return [read_val(et) for _ in range(ln)]
         if bt == 11:  # INT32
             v = struct.unpack("<i", struct.pack("<I", ints4[ii]))[0]
@@ -315,12 +324,18 @@ def decode_kv3_v5(block: bytes) -> Any:
             bi += 1
             et = types[ti]
             ti += 1
+            if et & 0x80:
+                ti += 1  # skip flag byte once for the array's element type
+            et &= 0x7F
             return [read_val(et) for _ in range(ln)]
         if bt == 25:  # ARRAY_TYPED_AUX_BUFFER
             ln = bytes1[bi]
             bi += 1
             et = types[ti]
             ti += 1
+            if et & 0x80:
+                ti += 1  # skip flag byte once for the array's element type
+            et &= 0x7F
             return [read_aux_val(et) for _ in range(ln)]
         raise ValueError(f"Unsupported KV3 v5 value type {bt} (raw={t}) at ti={ti - 1}")
 
@@ -431,7 +446,8 @@ def parse_kv1(text: str) -> dict[str, Any]:
                 pos += 1
                 obj[key] = nval
             elif nkind == "RBRACE":
-                # Stray key without value before closing brace
+                # Stray key without value before closing brace: consume RBRACE so parent block stays aligned.
+                pos += 1
                 break
         return obj
 

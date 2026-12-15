@@ -8,8 +8,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>DotaHelper · Midway of Madness</title>
   <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="stylesheet" href="/styles.css?v=2.4.0" />
+  <link rel="stylesheet" href="/styles.css?v=2.5.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -99,9 +100,14 @@
       <section id="tab-cogs" class="tab-panel">
         <div id="cogsMobileRoot"></div>
       </section>
+
+      <!-- TAB 4: COLLECTION, ACHIEVEMENTS & RUN HISTORY -->
+      <section id="tab-progress" class="tab-panel">
+        <div id="progressRoot"></div>
+      </section>
     </main>
 
-    <!-- Ultra-Minimal Bottom Dock: 3 Tabs + 1 Iconic AI Helper Button -->
+    <!-- Ultra-Minimal Bottom Dock: 4 Tabs + 1 Iconic AI Helper Button -->
     <footer class="bottom-dock">
       <nav class="dock-tabs">
         <button type="button" class="dock-tab active" data-tab="live">
@@ -115,6 +121,10 @@
         <button type="button" class="dock-tab" data-tab="cogs">
           <span class="dock-tab-ico">⚙️</span>
           <span data-i18n="dock_cogs">Cogs</span>
+        </button>
+        <button type="button" class="dock-tab" data-tab="progress">
+          <span class="dock-tab-ico">🏆</span>
+          <span data-i18n="dock_progress">Progress</span>
         </button>
       </nav>
       <button type="button" id="btnAskAi" class="btn-ai-fab" data-i18n-title="tip_ask_ai" title="Send current screen & full run context to AI for advice">
@@ -210,6 +220,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=2.4.0"></script>
+  <script src="/app.js?v=2.5.0"></script>
 </body>
 </html>

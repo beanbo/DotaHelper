@@ -48,10 +48,12 @@ void SendHttpResponse(SOCKET s, int code, const char* statusText, const std::str
                       const void* body, size_t len, const std::string& extraHdrs = "",
                       std::string_view hudAuthority = {}) {
     std::ostringstream hdr;
-    hdr << "HTTP/1.1 " << code << " " << statusText << "\r\n"
-        << "Content-Type: " << contentType << "\r\n"
-        << "Content-Length: " << len << "\r\n"
-        << "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'";
+    hdr << "HTTP/1.1 " << code << " " << statusText << "\r\n";
+    if (code != 204) {
+        hdr << "Content-Type: " << contentType << "\r\n"
+            << "Content-Length: " << len << "\r\n";
+    }
+    hdr << "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'";
     // Older WebKit does not match an HTTP document's 'self' to its ws:// endpoint.
     // Only the HUD document supplies the socket-validated Host, including its port.
     if (!hudAuthority.empty()) hdr << " ws://" << hudAuthority << "/ws";
@@ -62,12 +64,27 @@ void SendHttpResponse(SOCKET s, int code, const char* statusText, const std::str
         << "\r\n";
     std::string h = hdr.str();
     SendAll(s, h.data(), h.size());
-    if (len > 0 && body) SendAll(s, body, len);
+    if (code != 204 && len > 0 && body) SendAll(s, body, len);
+}
+
+const char* HttpReasonPhrase(int code) {
+    switch (code) {
+        case 200: return "OK";
+        case 204: return "No Content";
+        case 400: return "Bad Request";
+        case 403: return "Forbidden";
+        case 404: return "Not Found";
+        case 409: return "Conflict";
+        case 413: return "Payload Too Large";
+        case 500: return "Internal Server Error";
+        case 503: return "Service Unavailable";
+        default: return "Error";
+    }
 }
 
 void SendJson(SOCKET s, int code, const json& j) {
     std::string body = j.dump(-1, ' ', false, json::error_handler_t::replace);
-    SendHttpResponse(s, code, code == 200 ? "OK" : (code == 404 ? "Not Found" : (code == 409 ? "Conflict" : "Bad Request")),
+    SendHttpResponse(s, code, HttpReasonPhrase(code),
                      "application/json; charset=utf-8", body.data(), body.size());
 }
 
@@ -91,11 +108,18 @@ std::map<std::string, std::string> ParseQueryString(const std::string& qs) {
 
 bool ExtractMultipart(const std::string& contentType, const std::string& body,
                       std::vector<uint8_t>& fileBytes, std::string& userNote, std::string& engine) {
-    auto bp = contentType.find("boundary=");
+    std::string lowerCt = ToLowerAscii(contentType);
+    auto bp = lowerCt.find("boundary=");
     if (bp == std::string::npos) return false;
     std::string boundary = Trim(contentType.substr(bp + 9));
-    if (boundary.size() >= 2 && boundary.front() == '"' && boundary.back() == '"')
-        boundary = boundary.substr(1, boundary.size() - 2);
+    if (!boundary.empty() && boundary.front() == '"') {
+        auto endQ = boundary.find('"', 1);
+        boundary = (endQ != std::string::npos) ? boundary.substr(1, endQ - 1) : boundary.substr(1);
+    } else {
+        auto semi = boundary.find(';');
+        if (semi != std::string::npos) boundary = Trim(boundary.substr(0, semi));
+    }
+    if (boundary.empty()) return false;
     std::string delim = "--" + boundary;
 
     size_t pos = body.find(delim);
@@ -147,6 +171,8 @@ AppCore::AppCore() {
     settings_ = Settings::Load();
     run_store_.Load();
     meta_store_.Load();
+    collection_store_.Load();
+    history_store_.Load();
 }
 
 AppCore::~AppCore() { Stop(); }
@@ -163,25 +189,35 @@ Settings AppCore::GetSettings() const {
 json AppCore::HotkeyStatus() const {
     std::lock_guard lock(settingsMu_);
     bool active = hotkeyActive_ && registeredHotkey_ == settings_.hotkey;
-    return {{"hotkey", settings_.hotkey}, {"active", active}, {"error", active ? "" : "Hotkey unavailable or not registered"}};
+    bool pending = hotkeyPending_ && registeredHotkey_ != settings_.hotkey;
+    return {
+        {"hotkey", settings_.hotkey},
+        {"active", active},
+        {"pending", pending},
+        {"error", (active || pending) ? "" : "Hotkey unavailable or not registered"},
+    };
 }
 void AppCore::SetHotkeyStatus(const std::string& spec, bool active) {
     {
         std::lock_guard lock(settingsMu_);
         registeredHotkey_ = spec;
         hotkeyActive_ = active;
+        hotkeyPending_ = false;
     }
     BroadcastWs("settings_updated", {{"settings", GetSettings().PublicJson()}, {"hotkey", HotkeyStatus()}});
 }
 void AppCore::UpdateSettings(const json& patch) {
     Settings s;
     bool langChanged = false;
+    bool liveWatchChanged = false;
     bool recChanged = false;
     bool mbTrackerChanged = false;
     {
         std::lock_guard<std::mutex> lk(settingsMu_);
         Settings next = settings_;
         std::string prevLang = next.language;
+        std::string prevHotkey = next.hotkey;
+        bool prevLiveWatch = next.live_watch;
         bool prevRec = next.dev_record_dota_video;
         bool prevMbTracker = next.mystery_box_tracker;
         if (patch.contains("openai_api_key") && patch["openai_api_key"].is_string()) {
@@ -215,12 +251,17 @@ void AppCore::UpdateSettings(const json& patch) {
         sb("dev_record_dota_video", next.dev_record_dota_video);
         sb("mystery_box_tracker", next.mystery_box_tracker);
         sb("mystery_box_overlay", next.mystery_box_overlay);
+        sb("advisor_overlay", next.advisor_overlay);
         if (patch.contains("live_interval_sec") && patch["live_interval_sec"].is_number())
             next.live_interval_sec = std::clamp(patch["live_interval_sec"].get<double>(), 0.5, 5.0);
         next.language = LangCode(ParseLang(next.language));
         langChanged = (next.language != prevLang);
+        liveWatchChanged = (next.live_watch != prevLiveWatch);
         recChanged = (next.dev_record_dota_video != prevRec);
         mbTrackerChanged = (next.mystery_box_tracker != prevMbTracker);
+        if (next.hotkey != prevHotkey && on_ui_changed) {
+            hotkeyPending_ = true;
+        }
         if (has_port_override_) {
             Settings toSave = next;
             toSave.port = persisted_port_;
@@ -236,6 +277,7 @@ void AppCore::UpdateSettings(const json& patch) {
     }
     if (mbTrackerChanged) {
         mystery_box_.SetEnabled(s.mystery_box_tracker);
+        sideshow_assist_.SetEnabled(s.mystery_box_tracker);
     }
     if (langChanged) {
         {
@@ -248,9 +290,16 @@ void AppCore::UpdateSettings(const json& patch) {
         GetPortStatusCached(true);
     }
     BroadcastWs("settings_updated", {{"settings", s.PublicJson()}, {"hotkey", HotkeyStatus()}});
+    if (liveWatchChanged) {
+        auto env = StateEnvelope();
+        env["modal_opened"] = false;
+        BroadcastWs("live_update", env);
+    }
     if (langChanged && db_ready_.load()) {
         BroadcastWs("meta_updated", GetMetaTreeJson());
         BroadcastWs("state_updated", StateEnvelope());
+        BroadcastWs("collection_updated", GetCollectionJson());
+        BroadcastWs("history_updated", GetHistoryJson());
     }
     NotifyUi();
 }
@@ -375,9 +424,27 @@ json AppCore::GetMetaTreeJson() const {
     return meta_store_.BuildMetaTreePayload(db_, GetLang(), liveHero);
 }
 
+namespace {
+int CalcMetaPointsSpent(const std::vector<std::string>& unlocked, const GameDatabase& db) {
+    if (!db.Blessings().is_object() || !db.Blessings().contains("nodes") || !db.Blessings()["nodes"].is_object())
+        return 0;
+    const auto& nodes = db.Blessings()["nodes"];
+    int pts = 0;
+    std::set<std::string> uniq(unlocked.begin(), unlocked.end());
+    for (const auto& id : uniq) {
+        auto it = nodes.find(id);
+        if (it != nodes.end() && it->is_object()) pts += it->value("cost", 1);
+    }
+    return pts;
+}
+}  // namespace
+
 json AppCore::SetMetaUnlocked(const std::vector<std::string>& ids, const std::set<std::string>* expected) {
     if (!db_ready_.load()) return GetMetaTreeJson();
-    meta_store_.SetUnlocked(ids, db_, expected);
+    auto cur = meta_store_.SetUnlocked(ids, db_, expected);
+    if (collection_store_.RecordMetaPoints(CalcMetaPointsSpent(cur, db_), db_)) {
+        BroadcastWs("collection_updated", GetCollectionJson());
+    }
     std::string liveHero = run_store_.Snapshot().value("hero_id", "");
     auto payload = meta_store_.BuildMetaTreePayload(db_, GetLang(), liveHero);
     BroadcastWs("meta_updated", payload);
@@ -387,7 +454,11 @@ json AppCore::SetMetaUnlocked(const std::vector<std::string>& ids, const std::se
 }
 
 json AppCore::ChangeMetaNode(const std::string& id, bool enabled) {
+    if (!db_ready_.load()) return GetMetaTreeJson();
     meta_store_.ChangeNode(id, enabled, db_);
+    if (collection_store_.RecordMetaPoints(CalcMetaPointsSpent(meta_store_.GetUnlocked(), db_), db_)) {
+        BroadcastWs("collection_updated", GetCollectionJson());
+    }
     auto payload = GetMetaTreeJson();
     BroadcastWs("meta_updated", payload);
     BroadcastWs("state_updated", StateEnvelope());
@@ -403,6 +474,95 @@ json AppCore::SetMetaProfile(const std::string& heroId, const std::string& build
     BroadcastWs("meta_updated", payload);
     if (!liveHero.empty()) BroadcastWs("state_updated", StateEnvelope());
     NotifyUi();
+    return payload;
+}
+
+AdvisorOverlayState AppCore::GetAdvisorOverlayState() const {
+    std::lock_guard<std::mutex> lk(advisorOvlMu_);
+    return advisor_overlay_;
+}
+
+void AppCore::ClearAdvisorOverlay() {
+    bool wasActive = false;
+    {
+        std::lock_guard<std::mutex> lk(advisorOvlMu_);
+        wasActive = advisor_overlay_.active;
+        advisor_overlay_ = AdvisorOverlayState{};
+    }
+    if (wasActive) NotifyUi();
+}
+
+json AppCore::GetCollectionJson() const {
+    if (!db_ready_.load()) return {{"hunt_mode", collection_store_.HuntMode()}, {"summary", json::object()}};
+    return collection_store_.ToJson(db_, GetLang());
+}
+
+json AppCore::GetCollectionSummaryJson() const {
+    if (!db_ready_.load()) return {{"hunt_mode", collection_store_.HuntMode()}};
+    return collection_store_.SummaryJson(db_);
+}
+
+json AppCore::SetHuntMode(bool enabled) {
+    collection_store_.SetHuntMode(enabled);
+    {
+        std::lock_guard<std::mutex> lk(liveMu_);
+        last_live_sig_.clear();
+    }
+    auto payload = GetCollectionJson();
+    BroadcastWs("collection_updated", payload);
+    BroadcastWs("state_updated", StateEnvelope());
+    NotifyUi();
+    return payload;
+}
+
+json AppCore::ToggleCollectionItem(const std::string& category, const std::string& id, bool& outOk) {
+    outOk = false;
+    if (!db_ready_.load()) return GetCollectionJson();
+    outOk = collection_store_.Toggle(category, id, db_);
+    if (!outOk) return {{"error", "Invalid collection category or id"}};
+    {
+        std::lock_guard<std::mutex> lk(liveMu_);
+        last_live_sig_.clear();
+    }
+    auto payload = GetCollectionJson();
+    BroadcastWs("collection_updated", payload);
+    BroadcastWs("state_updated", StateEnvelope());
+    NotifyUi();
+    return payload;
+}
+
+json AppCore::GetHistoryJson() const {
+    if (!db_ready_.load()) return {{"active_run", nullptr}, {"analytics", json::object()}, {"records", json::array()}};
+    return history_store_.ToJson(db_, GetLang());
+}
+
+json AppCore::GetHistorySummaryJson() const {
+    return history_store_.SummaryJson();
+}
+
+json AppCore::MarkRunOutcome(const std::string& id, const std::string& outcome, bool& outOk) {
+    outOk = false;
+    if (!db_ready_.load()) return GetHistoryJson();
+    std::string affectedId;
+    outOk = history_store_.MarkRunOutcome(id, outcome, db_, &collection_store_, &affectedId);
+    auto payload = GetHistoryJson();
+    if (outOk) {
+        BroadcastWs("history_updated", payload);
+        BroadcastWs("collection_updated", GetCollectionJson());
+        BroadcastWs("state_updated", StateEnvelope());
+        NotifyUi();
+    }
+    return payload;
+}
+
+json AppCore::DeleteRunRecord(const std::string& id, bool& outOk) {
+    outOk = history_store_.DeleteRun(id);
+    auto payload = GetHistoryJson();
+    if (outOk) {
+        BroadcastWs("history_updated", payload);
+        BroadcastWs("state_updated", StateEnvelope());
+        NotifyUi();
+    }
     return payload;
 }
 
@@ -425,6 +585,18 @@ void AppCore::Start(int portOverride) {
     mystery_box_.SetEnabled(GetSettings().mystery_box_tracker);
     mystery_box_.Start();
 
+    sideshow_assist_.on_state_changed = [this](const SideshowAssistState& st) {
+        double now = MonotonicSec();
+        double prev = last_assist_ws_sec_.load(std::memory_order_acquire);
+        if (!st.active || (now - prev) >= 0.22) {
+            last_assist_ws_sec_.store(now, std::memory_order_release);
+            BroadcastWs("sideshow_assist_update", st.ToJson());
+        }
+        NotifyUi();
+    };
+    sideshow_assist_.SetEnabled(GetSettings().mystery_box_tracker);
+    sideshow_assist_.Start();
+
     // Initialize Winsock2 and bind listener immediately on a background thread so UI first-frame is NEVER blocked!
     init_thread_ = std::thread(&AppCore::InitWorker, this);
 }
@@ -439,22 +611,29 @@ void AppCore::InitWorker() {
     winsockReady_ = WSAStartup(MAKEWORD(2, 2), &wsa) == 0;
     if (winsockReady_) {
         SOCKET ls = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        if (ls != INVALID_SOCKET) {
+        if (ls == INVALID_SOCKET) {
+            listenError_.store(WSAGetLastError());
+            LogError("Failed to create listener socket: " + std::to_string(listenError_.load()));
+        } else {
             BOOL exclusive = TRUE;
             setsockopt(ls, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char*)&exclusive, sizeof(exclusive));
             auto settings = GetSettings();
             sockaddr_in addr{};
             addr.sin_family = AF_INET;
             addr.sin_port = htons((u_short)settings.port);
-            if (inet_pton(AF_INET, settings.host.c_str(), &addr.sin_addr) == 1 &&
-                bind(ls, (sockaddr*)&addr, sizeof(addr)) == 0 && listen(ls, SOMAXCONN) == 0) {
+            if (inet_pton(AF_INET, settings.host.c_str(), &addr.sin_addr) != 1) {
+                listenError_.store(WSAEINVAL);
+                closesocket(ls);
+                LogError("Failed to bind listener: invalid host " + settings.host);
+            } else if (bind(ls, (sockaddr*)&addr, sizeof(addr)) == 0 && listen(ls, SOMAXCONN) == 0) {
                 listen_sock_ = (uintptr_t)ls;
                 listening_.store(true);
                 accept_thread_ = std::thread(&AppCore::AcceptLoop, this, listen_sock_);
             } else {
-                listenError_.store(inet_pton(AF_INET, settings.host.c_str(), &addr.sin_addr) == 1 ? WSAGetLastError() : WSAEINVAL);
+                int wsaErr = WSAGetLastError();
+                listenError_.store(wsaErr);
                 closesocket(ls);
-                LogError("Failed to bind listener: " + std::to_string(listenError_.load()));
+                LogError("Failed to bind listener: " + std::to_string(wsaErr));
             }
         }
     }
@@ -497,11 +676,20 @@ void AppCore::WaitForQuit() {
 
 void AppCore::Stop() {
     if (!running_.exchange(false)) return;
-    mystery_box_.Stop();
-    recorder_.Stop();
+    // 1. Stop producers and network threads first so no callback or thread can spawn new workers after teardown.
     if (init_thread_.joinable()) init_thread_.join();
     if (accept_thread_.joinable()) accept_thread_.join();
     if (listening_.exchange(false)) closesocket((SOCKET)listen_sock_);
+    {
+        std::lock_guard lock(wsMu_);
+        for (auto& peer : ws_clients_) {
+            {
+                std::lock_guard plk(peer->mutex);
+                peer->stopped = true;
+            }
+            peer->changed.notify_all();
+        }
+    }
     {
         std::lock_guard lock(clientsMu_);
         for (auto& job : clients_)
@@ -511,7 +699,18 @@ void AppCore::Stop() {
         if (job.thread.joinable()) job.thread.join();
     clients_.clear();
     if (live_thread_.joinable()) live_thread_.join();
-    if (hotkeyWorker_.joinable()) hotkeyWorker_.join();
+    {
+        std::thread hk;
+        {
+            std::lock_guard lock(hotkeyWorkerMu_);
+            hk = std::move(hotkeyWorker_);
+        }
+        if (hk.joinable()) hk.join();
+    }
+    // 2. Now that all callers have exited, stop background burst/recorder workers cleanly.
+    mystery_box_.Stop();
+    sideshow_assist_.Stop();
+    recorder_.Stop();
     if (winsockReady_) WSACleanup();
 }
 
@@ -591,6 +790,9 @@ json AppCore::StateEnvelope() const {
             {"live", {{"status", GetDotaStatus()}, {"enabled", GetSettings().live_watch}, {"paused", live_paused_.load()},
                       {"interval_sec", GetSettings().live_interval_sec}, {"has_frame", false}}},
             {"mystery_box", mystery_box_.GetState().ToJson()},
+            {"sideshow_assist", sideshow_assist_.GetState().ToJson()},
+            {"hunt_mode", collection_store_.HuntMode()},
+            {"history_summary", history_store_.SummaryJson()},
             {"scanning", scanning_.load()},
         };
     }
@@ -692,6 +894,10 @@ json AppCore::StateEnvelope() const {
         {"skill_advice", skillInfo},
         {"live", {{"status", dstat}, {"enabled", set.live_watch}, {"paused", live_paused_.load()}, {"resource_error", vision_.ResourceError()}, {"interval_sec", set.live_interval_sec}, {"has_frame", hasFrame}, {"has_unspent_points", exUnspent}}},
         {"mystery_box", mystery_box_.GetState().ToJson()},
+        {"sideshow_assist", sideshow_assist_.GetState().ToJson()},
+        {"hunt_mode", collection_store_.HuntMode()},
+        {"collection_summary", collection_store_.SummaryJson(db_)},
+        {"history_summary", history_store_.SummaryJson()},
         {"scanning", scanning_.load()},
     };
 }
@@ -757,7 +963,20 @@ void AppCore::RunLiveTick() {
 
     RgbaImage frame;
     if (!CaptureDotaFrame(frame, false)) {
-        if (!IsDotaRunning()) mystery_box_.ForceClear();
+        ClearAdvisorOverlay();
+        const bool dotaAlive = IsDotaRunning();
+        if (dotaAlive) {
+            // Dota 2 is still running (Alt-Tabbed / minimized): keep the active run, sideshows, and phone state intact,
+            // only invalidating last_live_sig_ so Advisor Overlay re-renders immediately upon Alt-Tabbing back in.
+            std::lock_guard<std::mutex> lk(liveMu_);
+            last_live_sig_.clear();
+            return;
+        }
+        mystery_box_.ForceClear();
+        sideshow_assist_.ForceClear();
+        if (!history_store_.FinalizeCurrentRun("finished", db_, false, nullptr).empty()) {
+            BroadcastWs("history_updated", GetHistoryJson());
+        }
         bool changed = false;
         {
             std::lock_guard<std::mutex> lk(liveMu_);
@@ -791,22 +1010,55 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
     auto det = vision_.Analyze(frame, db_, true);
     // Repeated observations still advance temporal confirmation.
 
-    // Trigger or dismiss the 60 FPS Mystery Shuffle ("Игра в ящики") tracker immediately
+    // Trigger or dismiss 60 FPS Sideshow trackers (all 6/6 Dark Carnival minigames) immediately
+    std::string detectedSideshowName;
     if (det.sideshow_mystery_box) {
         non_sideshow_ticks_ = 0;
+        detectedSideshowName = "mystery_shuffle";
+        sideshow_assist_.ForceClear();
         if (set.mystery_box_tracker) mystery_box_.TriggerIfDetected();
+    } else if (det.sideshow_hero_cannonball) {
+        non_sideshow_ticks_ = 0;
+        detectedSideshowName = "hero_cannonball";
+        mystery_box_.ForceClear();
+        if (set.mystery_box_tracker) sideshow_assist_.TriggerIfDetected(SideshowKind::HeroCannonball);
+    } else if (det.sideshow_rolling_globe) {
+        non_sideshow_ticks_ = 0;
+        detectedSideshowName = "rolling_globe";
+        mystery_box_.ForceClear();
+        if (set.mystery_box_tracker) sideshow_assist_.TriggerIfDetected(SideshowKind::RollingGlobe);
+    } else if (det.sideshow_unicycle) {
+        non_sideshow_ticks_ = 0;
+        detectedSideshowName = "unicycle_derby";
+        mystery_box_.ForceClear();
+        if (set.mystery_box_tracker) sideshow_assist_.TriggerIfDetected(SideshowKind::UnicycleDerby);
+    } else if (det.sideshow_balance_act) {
+        non_sideshow_ticks_ = 0;
+        detectedSideshowName = "balance_act";
+        mystery_box_.ForceClear();
+        if (set.mystery_box_tracker) sideshow_assist_.TriggerIfDetected(SideshowKind::BalanceAct);
+    } else if (det.sideshow_big_top_brawl) {
+        non_sideshow_ticks_ = 0;
+        detectedSideshowName = "big_top_brawl";
+        mystery_box_.ForceClear();
+        if (set.mystery_box_tracker) sideshow_assist_.TriggerIfDetected(SideshowKind::BigTopBrawl);
     } else if (det.sideshow_detected) {
         non_sideshow_ticks_ = 0;
     } else {
         auto mb = mystery_box_.GetState();
-        if (mb.active) {
-            bool leftArenaNow = (det.screen_type == "shop" || det.screen_type == "souvenir_choice" ||
-                                 det.screen_type == "augment_choice" || det.screen_type == "event_choice" ||
-                                 det.strange_exchange_detected);
-            if (leftArenaNow || (++non_sideshow_ticks_ >= 4 && (mb.shuffle_done || mb.phase == MysteryPhase::WaitingReveal))) {
-                non_sideshow_ticks_ = 0;
+        auto sa = sideshow_assist_.GetState();
+        bool leftArenaNow = (det.screen_type == "shop" || det.screen_type == "souvenir_choice" ||
+                             det.screen_type == "augment_choice" || det.screen_type == "event_choice" ||
+                             det.strange_exchange_detected);
+        if (mb.active || sa.active) {
+            int ticks = ++non_sideshow_ticks_;
+            if (mb.active && (leftArenaNow || (ticks >= 4 && (mb.shuffle_done || mb.phase == MysteryPhase::WaitingReveal)))) {
                 mystery_box_.ForceClear();
             }
+            if (sa.active && (leftArenaNow || ticks >= 3)) {
+                sideshow_assist_.ForceClear();
+            }
+            if (leftArenaNow || ticks >= 4) non_sideshow_ticks_ = 0;
         } else {
             non_sideshow_ticks_ = 0;
         }
@@ -898,6 +1150,8 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
 
     // Preserve active match run_state while user peeks at Strange Exchange ("ВЕРНУТЬСЯ В ИГРУ")!
     // Auto-reset stale previous-match souvenirs/build when entering a fresh match from menu/exchange!
+    bool collectionChanged = false;
+    bool historyChanged = false;
     if (!det.strange_exchange_detected) {
         auto st = run_store_.Snapshot();
         if (det.inspecting_ally || det.screen_type == "sideshow") {
@@ -912,9 +1166,54 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
                               !st.value("skill_levels", json::array()).empty()));
         bool enteringFreshMatch = !det.inspecting_ally &&
                                   (pregameReset || RunStateStore::NewMatch(st, det.hero_id, det.skill_levels, det.inventory_ids.size()));
-        auto res = BuildLocalAdvice(det, db_, st, "live" + std::to_string(tickNo), "dota2_live", 1280, 788, false, set.LangEnum(),
-                                    meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
-        run_store_.RecordScan(res, set.auto_sync_inventory, true, preserveAi, enteringFreshMatch);
+        if (enteringFreshMatch) {
+            if (!history_store_.FinalizeCurrentRun("finished", db_, false, nullptr).empty()) historyChanged = true;
+        }
+        auto metaUnlocked = meta_store_.GetUnlocked();
+        // When starting a fresh match (including same-hero rematch on hero_select), compute advice against clean state
+        // so previous-match allies, maxed skills, or souvenir pivots never contaminate the newly reset run_state.
+        json adviceState = st;
+        if (enteringFreshMatch) {
+            adviceState = RunStateStore::DefaultState();
+            if (st.contains("difficulty")) adviceState["difficulty"] = st["difficulty"];
+        }
+        auto res = BuildLocalAdvice(det, db_, adviceState, "live" + std::to_string(tickNo), "dota2_live", 1280, 788, false, set.LangEnum(),
+                                    metaUnlocked, meta_store_.GetSelectedBuildType(), &collection_store_);
+        auto updatedSt = run_store_.RecordScan(res, set.auto_sync_inventory, true, preserveAi, enteringFreshMatch);
+
+        // Build click-through in-game Advisor Overlay badges (Shop / Souvenir / NPC Event / Augment 3x3 / Skill-Up)
+        AdvisorOverlayState nextOvl;
+        if (newStatus == "in_game" && !det.sideshow_detected && !det.inspecting_ally) {
+            nextOvl = BuildAdvisorOverlay(det, res, db_, &collection_store_, set.LangEnum());
+        }
+        {
+            std::lock_guard<std::mutex> lk(advisorOvlMu_);
+            advisor_overlay_ = std::move(nextOvl);
+        }
+
+        // Auto-track discovered Relics/Souvenirs/Achievements & live Run History (never let analytics block live_update!)
+        if (newStatus == "in_game" && !det.inspecting_ally) {
+            try {
+                std::vector<std::string> obsInv, obsSouvs;
+                std::vector<int> obsSkills;
+                for (const auto& x : updatedSt.value("inventory", json::array())) if (x.is_string()) obsInv.push_back(x.get<std::string>());
+                for (const auto& x : updatedSt.value("owned_souvenirs", json::array())) if (x.is_string()) obsSouvs.push_back(x.get<std::string>());
+                for (const auto& x : updatedSt.value("skill_levels", json::array())) if (x.is_number_integer()) obsSkills.push_back(x.get<int>());
+                std::string curHero = (updatedSt.contains("hero_id") && updatedSt["hero_id"].is_string())
+                                          ? updatedSt["hero_id"].get<std::string>() : std::string();
+                int metaPts = CalcMetaPointsSpent(metaUnlocked, db_);
+                if (collection_store_.RecordLiveObservations(curHero, obsInv, obsSouvs, obsSkills, metaPts, db_)) {
+                    collectionChanged = true;
+                }
+                if (history_store_.TrackLiveRun(updatedSt, db_, detectedSideshowName)) {
+                    historyChanged = true;
+                }
+            } catch (const std::exception& e) {
+                LogError(std::string("Live progress tracking error: ") + e.what());
+            }
+        }
+    } else {
+        ClearAdvisorOverlay();
     }
 
     bool modalOpened = (det.screen_type == "shop" || det.screen_type == "souvenir_choice" ||
@@ -925,6 +1224,8 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
     env["modal_opened"] = modalOpened;
     if (det.strange_exchange_detected) env["meta_tree"] = GetMetaTreeJson();
     BroadcastWs("live_update", env);
+    if (collectionChanged) BroadcastWs("collection_updated", GetCollectionJson());
+    if (historyChanged) BroadcastWs("history_updated", GetHistoryJson());
     NotifyUi();
 }
 
@@ -1066,10 +1367,10 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
                     return nullptr;
                 }
                 res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang,
-                                       meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
+                                       meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType(), &collection_store_);
             } else if (det.screen_type == "shop") {
                 auto local = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang,
-                                              meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
+                                              meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType(), &collection_store_);
                 KeepShopOffers(res, local, lang);
                 for (const auto& field : local.items())
                     if (field.key().starts_with("detected_") || field.key() == "target_build" ||
@@ -1077,7 +1378,7 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
             }
         } else {
             res = BuildLocalAdvice(det, db_, st, scanId, cap.source, cap.img.w, cap.img.h, saved, lang,
-                                   meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
+                                   meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType(), &collection_store_);
         }
 
         res["capture_source"] = cap.source;
@@ -1110,31 +1411,41 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
     std::string scanId = RandomHex(6);
     BroadcastWs("scan_started", {{"scan_id", scanId}, {"trigger", "ask_ai"}, {"engine", "ai"}});
 
+    if (!db_ready_.load()) {
+        outErr = Tr(lang, "База данных ещё загружается.", "Database is still loading.", "数据库仍在加载中。", "資料庫仍在載入中。");
+        return nullptr;
+    }
     try {
         CaptureFrame capture;
-        if (!capture_(set.capture_mode, set.smart_crop, capture)) {
+        if (!capture_(set.capture_mode, false, capture)) {
             outErr = Tr(lang, "Не удалось получить кадр Dota 2 для ИИ.", "Could not capture a Dota 2 frame for AI.", "无法获取供 AI 分析的 Dota 2 画面。", "無法取得供 AI 分析的 Dota 2 畫面。");
             scanning_.store(false);
             BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
             return nullptr;
         }
 
+        // Run local CV on the full uncompacted capture (preserves ultrawide hero_select / sideshow detection),
+        // then optionally compact only the JPEG copy sent to Vision AI.
+        RgbaImage visionImg = capture.img;
+        RgbaImage aiImg = set.smart_crop ? CompactUltrawideDota(visionImg) : visionImg;
         std::vector<uint8_t> jpegBytes;
-        auto& img = capture.img;
-        SaveScanJpeg(img, "", jpegBytes);
-        auto det = vision_.Analyze(img, db_, false);
+        SaveScanJpeg(aiImg, "", jpegBytes);
+        auto det = vision_.Analyze(visionImg, db_, false);
+        json metaPayload = nullptr;
         if (det.strange_exchange_detected) {
-            SetMetaUnlocked(det.detected_unlocked_nodes);
+            metaPayload = SetMetaUnlocked(det.detected_unlocked_nodes);
+            std::lock_guard<std::mutex> lk(liveMu_);
+            exchange_has_unspent_ = det.strange_exchange_has_unspent;
         }
         auto st = run_store_.Snapshot();
-        auto preview = BuildLocalAdvice(det, db_, st, scanId, capture.source, img.w, img.h, false, lang,
-                                        meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
+        auto preview = BuildLocalAdvice(det, db_, st, scanId, capture.source, aiImg.w, aiImg.h, false, lang,
+                                        meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType(), &collection_store_);
         std::string ctxNote = userNote;
         if (!ctxNote.empty()) ctxNote += "\n";
         ctxNote += std::string(Tr(lang, "Текущий локальный алгоритм советует: ", "Current local heuristic recommends: ", "当前本地引擎建议：", "目前本地引擎建議：")) + preview.value("headline", "");
 
         json res;
-        if (!analyzeAi_(jpegBytes, img.w, img.h, db_, AiState(det, st, meta_store_), set, scanId, ctxNote, res, outErr)) {
+        if (!analyzeAi_(jpegBytes, aiImg.w, aiImg.h, db_, AiState(det, st, meta_store_), set, scanId, ctxNote, res, outErr)) {
             scanning_.store(false);
             BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
             return nullptr;
@@ -1146,7 +1457,9 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
                 field.key() == "target_build" || field.key() == "draft_analysis" || field.key() == "skill_advice") res[field.key()] = field.value();
         }
         res["capture_source"] = capture.source;
-        run_store_.RecordScan(res, set.auto_sync_inventory, false, false);
+        if (!det.strange_exchange_detected) {
+            run_store_.RecordScan(res, set.auto_sync_inventory, false, false);
+        }
         {
             std::lock_guard lock(liveMu_);
             ai_pinned_sig_ = res.value("engine", "") == "ai" ? ModalSignature(det) : std::string{};
@@ -1154,6 +1467,7 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
         scanning_.store(false);
         auto env = StateEnvelope();
         env["scan"] = res;
+        if (!metaPayload.is_null()) env["meta_tree"] = metaPayload;
         BroadcastWs("scan_result", env);
         NotifyUi();
         return env;
@@ -1210,6 +1524,10 @@ void AppCore::HandleClientSocket(uintptr_t rawSock) {
         return;
     }
 
+    static const std::set<std::string> kSingletonHeaders = {
+        "host", "content-length", "transfer-encoding", "origin", "content-type",
+        "upgrade", "sec-websocket-key", "sec-websocket-version", "authorization"
+    };
     std::map<std::string, std::string> headers;
     size_t pos = firstLineEnd + 2;
     while (pos < hdrEnd) {
@@ -1220,10 +1538,14 @@ void AppCore::HandleClientSocket(uintptr_t rawSock) {
             std::string k = ToLowerAscii(Trim(req.substr(pos, col - pos)));
             std::string v = Trim(req.substr(col + 1, le - col - 1));
             if (headers.contains(k)) {
-                SendErrorJson(s, 400, "Duplicate HTTP header");
-                return;
+                if (kSingletonHeaders.contains(k)) {
+                    SendErrorJson(s, 400, "Duplicate HTTP header");
+                    return;
+                }
+                headers[k] += (k == "cookie" ? "; " : ", ") + v;
+            } else {
+                headers[k] = v;
             }
-            headers[k] = v;
         }
         pos = le + 2;
     }
@@ -1237,7 +1559,7 @@ void AppCore::HandleClientSocket(uintptr_t rawSock) {
     std::string port = ":" + std::to_string(ntohs(bound.sin_port));
     std::string host = ToLowerAscii(headers["host"]);
     bool validHost = host == std::string(ip) + port || (local && host == "localhost" + port);
-    if (!validHost || (headers.contains("origin") && headers["origin"] != "http://" + host)) {
+    if (!validHost || (headers.contains("origin") && ToLowerAscii(headers["origin"]) != "http://" + host)) {
         SendErrorJson(s, 403, "Untrusted origin");
         return;
     }
@@ -1346,7 +1668,7 @@ void AppCore::HandleWebSocket(uintptr_t rawSock, const std::string& wsKey) {
             core.NotifyUi();
         }
     } unregister{*this, peer};
-    peer->Enqueue("connected", json({{"event", "connected"}, {"data", StateEnvelope()}}).dump());
+    peer->Enqueue("connected", json({{"event", "connected"}, {"data", StateEnvelope()}}).dump(-1, ' ', false, json::error_handler_t::replace));
     std::jthread writer([peer](std::stop_token stop) {
         std::unique_lock lock(peer->mutex);
         while (!stop.stop_requested() && !peer->stopped) {
@@ -1357,6 +1679,9 @@ void AppCore::HandleWebSocket(uintptr_t rawSock, const std::string& wsKey) {
             peer->queue.pop_front();
             lock.unlock();
             if (!SendWsFrame((SOCKET)peer->socket, msg.payload, msg.opcode)) {
+                lock.lock();
+                peer->stopped = true;
+                lock.unlock();
                 shutdown((SOCKET)peer->socket, SD_BOTH);
                 return;
             }
@@ -1365,36 +1690,92 @@ void AppCore::HandleWebSocket(uintptr_t rawSock, const std::string& wsKey) {
     });
     NotifyUi();
 
-    // Read incoming client frames (mostly ping JSON or WS ping/close)
+    // Poll-backed exact reader so AppCore::Stop() and failed writers wake half-open sockets within <=200ms (never 60s hang!).
+    auto recvExact = [&](void* dst, size_t need, double idleTimeoutSec = 60.0) -> bool {
+        uint8_t* p = static_cast<uint8_t*>(dst);
+        size_t got = 0;
+        const double deadline = MonotonicSec() + idleTimeoutSec;
+        while (got < need) {
+            if (!running_.load()) return false;
+            {
+                std::lock_guard plk(peer->mutex);
+                if (peer->stopped) return false;
+            }
+            double rem = deadline - MonotonicSec();
+            if (rem <= 0.0) return false;
+            fd_set rd;
+            FD_ZERO(&rd);
+            FD_SET(s, &rd);
+            timeval to{};
+            to.tv_sec = 0;
+            to.tv_usec = (long)std::min<double>(200000.0, rem * 1000000.0);
+            int sel = select(0, &rd, nullptr, nullptr, &to);
+            if (sel < 0) return false;
+            if (sel == 0) continue;
+            int n = recv(s, reinterpret_cast<char*>(p + got), (int)(need - got), 0);
+            if (n <= 0) return false;
+            got += (size_t)n;
+        }
+        return true;
+    };
+
+    // Read incoming client frames (ping JSON, WS ping/pong, close, fragmented text)
     uint8_t hdr[2];
+    bool inFragment = false;
+    bool peerClosed = false;
+    uint8_t fragOpcode = 0;
+    std::string fragBuf;
     while (running_.load()) {
-        int r = recv(s, (char*)hdr, 2, MSG_WAITALL);
-        if (r != 2) break;
+        if (!recvExact(hdr, 2)) break;
+        bool fin = (hdr[0] & 0x80) != 0;
         uint8_t op = hdr[0] & 0x0f;
         bool masked = (hdr[1] & 0x80) != 0;
         uint64_t plen = hdr[1] & 0x7f;
         if (plen == 126) {
             uint8_t ext[2];
-            if (recv(s, (char*)ext, 2, MSG_WAITALL) != 2) break;
+            if (!recvExact(ext, 2, 10.0)) break;
             plen = ((uint64_t)ext[0] << 8) | ext[1];
         } else if (plen == 127) {
             uint8_t ext[8];
-            if (recv(s, (char*)ext, 8, MSG_WAITALL) != 8) break;
+            if (!recvExact(ext, 8, 10.0)) break;
             plen = 0;
             for (int i = 0; i < 8; i++) plen = (plen << 8) | ext[i];
         }
-        if (!masked || (hdr[0] & 0x70) || plen > 65536 || ((op & 8) && plen > 125)) break;
+        const bool isCtrl = (op & 8) != 0;
+        const bool validOp = (op == 0x0 || op == 0x1 || op == 0x2 || op == 0x8 || op == 0x9 || op == 0xA);
+        if (!masked || (hdr[0] & 0x70) || !validOp || plen > 65536 || (isCtrl && (!fin || plen > 125))) break;
         uint8_t maskKey[4]{};
-        if (masked && recv(s, (char*)maskKey, 4, MSG_WAITALL) != 4) break;
+        if (!recvExact(maskKey, 4, 10.0)) break;
         std::string payload((size_t)plen, '\0');
-        if (plen > 0 && recv(s, payload.data(), (int)plen, MSG_WAITALL) != (int)plen) break;
-        if (masked) for (size_t i = 0; i < payload.size(); i++) payload[i] ^= (char)maskKey[i & 3];
+        if (plen > 0 && !recvExact(payload.data(), (size_t)plen, 10.0)) break;
+        for (size_t i = 0; i < payload.size(); i++) payload[i] ^= (char)maskKey[i & 3];
 
-        if (op == 0x8) break;  // Close
+        if (op == 0x8) {
+            peerClosed = true;
+            break;
+        }
         if (op == 0x9) {
             peer->Enqueue("pong", payload, 0xA);
             continue;
-        } // Pong
+        }
+        if (op == 0xA) continue;
+        if (op == 0x0) {
+            if (!inFragment || fragBuf.size() + payload.size() > 65536) break;
+            fragBuf += payload;
+            if (!fin) continue;
+            op = fragOpcode;
+            payload = std::move(fragBuf);
+            fragBuf.clear();
+            inFragment = false;
+        } else if (!fin) {
+            if (inFragment) break;
+            inFragment = true;
+            fragOpcode = op;
+            fragBuf = std::move(payload);
+            continue;
+        } else if (inFragment) {
+            break;
+        }
         if (op == 0x1 && payload.find("\"ping\"") != std::string::npos) {
             peer->Enqueue("pong", "{\"event\":\"pong\",\"data\":{}}");
         }
@@ -1402,6 +1783,8 @@ void AppCore::HandleWebSocket(uintptr_t rawSock, const std::string& wsKey) {
 
     writer.request_stop();
     peer->changed.notify_one();
+    if (writer.joinable()) writer.join();
+    if (peerClosed) SendWsFrame(s, "", 0x8);
 }
 
 void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std::string& rawTarget,
@@ -1484,7 +1867,7 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
     }
 
     if (method == "GET" && path.rfind("/api/hero/", 0) == 0) {
-        std::string hid = UrlDecode(path.substr(10));
+        std::string hid = UrlDecode(path.substr(10), false);
         auto det = db_.BuildHeroDetailJson(hid, GetLang());
         if (det.is_null()) SendErrorJson(s, 404, "Hero not found");
         else SendJson(s, 200, det);
@@ -1492,7 +1875,7 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
     }
 
     if (method == "GET" && path.rfind("/api/item/", 0) == 0) {
-        std::string iid = UrlDecode(path.substr(10));
+        std::string iid = UrlDecode(path.substr(10), false);
         auto st = run_store_.Snapshot();
         std::vector<std::string> inv;
         for (const auto& x : st.value("inventory", json::array())) if (x.is_string()) inv.push_back(x.get<std::string>());
@@ -1548,9 +1931,18 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
                     if (field == "banned_items") {
                         auto& wish = next["wishlist_items"];
                         wish.erase(std::remove(wish.begin(), wish.end(), json(id)), wish.end());
+                    } else if (field == "wishlist_items") {
+                        auto& ban = next["banned_items"];
+                        ban.erase(std::remove(ban.begin(), ban.end(), json(id)), ban.end());
                     }
                 } else if (!enabled && it != list.end())
                     list.erase(it);
+            }
+            // Ensure the selected main hero is never left stranded inside allies.
+            const std::string curHero = next.value("hero_id", "");
+            if (!curHero.empty() && next.contains("allies") && next["allies"].is_array()) {
+                auto& allies = next["allies"];
+                allies.erase(std::remove(allies.begin(), allies.end(), json(curHero)), allies.end());
             }
             next["target_build"] = json::array();
             if (!next.value("hero_id", "").empty()) {
@@ -1576,9 +1968,20 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
 
     if (method == "POST" && path == "/api/state/reset") {
         auto j = parseBodyJson();
-        run_store_.ResetRun(j.at("keep_hero").get<bool>());
+        const bool keepHero = j.at("keep_hero").get<bool>();
+        if (!history_store_.FinalizeCurrentRun("finished", db_, false, nullptr).empty()) {
+            BroadcastWs("history_updated", GetHistoryJson());
+        }
+        ClearAdvisorOverlay();
+        run_store_.ResetRun(keepHero);
+        {
+            std::lock_guard<std::mutex> lk(liveMu_);
+            last_live_sig_.clear();
+        }
         auto env = StateEnvelope();
         BroadcastWs("state_updated", env);
+        if (!keepHero) BroadcastWs("meta_updated", GetMetaTreeJson());
+        NotifyUi();
         SendJson(s, 200, env);
         return;
     }
@@ -1704,6 +2107,67 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
         return;
     }
 
+    if (method == "GET" && path == "/api/collection") {
+        SendJson(s, 200, GetCollectionJson());
+        return;
+    }
+
+    if (method == "POST" && path == "/api/collection/hunt") {
+        auto j = parseBodyJson();
+        if (!j.contains("enabled") || !j["enabled"].is_boolean()) throw std::invalid_argument("Missing enabled boolean");
+        SendJson(s, 200, SetHuntMode(j["enabled"].get<bool>()));
+        return;
+    }
+
+    if (method == "POST" && path == "/api/collection/toggle") {
+        auto j = parseBodyJson();
+        std::string cat = j.value("category", "");
+        std::string id = j.value("id", "");
+        if (cat.empty() || id.empty() || id.size() > 128) throw std::invalid_argument("Invalid collection item");
+        bool ok = false;
+        auto payload = ToggleCollectionItem(cat, id, ok);
+        if (!ok) {
+            SendErrorJson(s, 400, "Unknown collection item or category");
+            return;
+        }
+        SendJson(s, 200, payload);
+        return;
+    }
+
+    if (method == "GET" && path == "/api/history") {
+        SendJson(s, 200, GetHistoryJson());
+        return;
+    }
+
+    if (method == "POST" && path == "/api/history/mark") {
+        auto j = parseBodyJson();
+        std::string id = j.value("id", "current");
+        std::string outcome = j.value("outcome", "");
+        if (outcome != "win" && outcome != "loss" && outcome != "finished") throw std::invalid_argument("Invalid outcome");
+        bool ok = false;
+        auto payload = MarkRunOutcome(id, outcome, ok);
+        if (!ok) {
+            SendErrorJson(s, 404, "No matching run found");
+            return;
+        }
+        SendJson(s, 200, payload);
+        return;
+    }
+
+    if (method == "POST" && path == "/api/history/delete") {
+        auto j = parseBodyJson();
+        std::string id = j.value("id", "");
+        if (id.empty() || id.size() > 64) throw std::invalid_argument("Missing run id");
+        bool ok = false;
+        auto payload = DeleteRunRecord(id, ok);
+        if (!ok) {
+            SendErrorJson(s, 404, "Run not found");
+            return;
+        }
+        SendJson(s, 200, payload);
+        return;
+    }
+
     if (method == "GET" && path == "/api/desktop/status") {
         bool refresh = query.count("refresh") && (query["refresh"] == "1" || query["refresh"] == "true");
         auto set = GetSettings();
@@ -1769,7 +2233,7 @@ void AppCore::HandleHttp(uintptr_t rawSock, const std::string& method, const std
     }
 
     if (method == "GET") {
-        std::string rel = path == "/" ? "index.html" : UrlDecode(path.substr(1));
+        std::string rel = path == "/" ? "index.html" : UrlDecode(path.substr(1), false);
         std::filesystem::path root;
         if (PublicWebFile(rel))
             root = WebDir();

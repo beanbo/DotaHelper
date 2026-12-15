@@ -780,6 +780,12 @@ const state = {
   wakeLockWanted: false,
   metaTree: null,
   mysteryBox: null,
+  sideshowAssist: null,
+  huntMode: false,
+  collection: null,
+  history: null,
+  progressSubTab: "collection",
+  collectionCat: "achievements",
 };
 
 Object.assign(I18N.en, {
@@ -793,6 +799,71 @@ Object.assign(I18N.en, {
   mb_tome: "TOME",
   mb_hint_track: "Tracking all 24 boxes at 60 FPS — don't Alt-Tab during the shuffle.",
   mb_hint_ready: "Pick ♥ Life, ★ Tomes, and 500g bags! Opened boxes fade out automatically.",
+  hc_title: "🎯 Hero Cannonball",
+  hc_life_alert: "♥ LIFE ON FIELD!",
+  hc_tome_alert: "★ TOME +3 SPOTTED",
+  hc_active: "60 FPS Lead Aim",
+  hc_best_combo: "Best shot: {combo}× combo (+{val}g)",
+  hc_best_life: "Best shot: ♥ EXTRA LIFE!",
+  hc_best_tome: "Best shot: ★ TOME (+3 stats)",
+  hc_best_gold: "Best shot: ★ Golden Duck (+250g)",
+  hc_hint: "Aim at the overlay lead reticle (⊕) — it predicts ballistic flight time and shifts away from Red Ducks (-100g).",
+  rg_title: "🎪 Globetrotting",
+  rg_hurricane_now: "🌪️ FINAL HURRICANE!",
+  rg_hurricane_soon: "⚠️ Hurricane in {sec}s",
+  rg_wind_now: "🌪️ Wind ({sec}s)",
+  rg_life_spotted: "♥ LIFE DROPPING!",
+  rg_life_window: "🔥 Life Window (10–30s)",
+  rg_life_eta: "♥ Life in {sec}s",
+  rg_dash_ready: "⚡ Dash Ready",
+  rg_dash_cd: "⏳ Dash {sec}s",
+  rg_bombs: "💣 {n} bombs",
+  rg_hint: "Stay near the center before the final 700-speed hurricane! Watch the overlay for Life/Tome beacons and safe deck spots.",
+  uni_title: "🚲 Unicycle Derby",
+  uni_boost_ready: "⚡ Boost (Q) Ready!",
+  uni_boost_cd: "⏳ Boost {sec}s",
+  uni_bananas: "🍌 {n} peels",
+  uni_hint: "Spam Speed Boost (Q, 5s CD) on straights, dodge yellow banana peels (1.5s stun), and avoid wall crashes (1s stun).",
+  bal_title: "🪢 Balance Act",
+  bal_back_eta: "⚠️ Rear daggers in {sec}s!",
+  bal_back_on: "🗡️ Rear daggers active",
+  bal_life_spotted: "♥ LIFE ON ROPE!",
+  bal_life_window: "🔥 Life Window (15–35s)",
+  bal_life_eta: "♥ Life in {sec}s",
+  bal_shield_ready: "🛡️ Shield (W) Ready",
+  bal_shield_cd: "⏳ Shield {sec}s",
+  bal_hint: "Rear daggers start at 5s. Save Shield (W, 12s CD / 2s) for double volleys and keep all 3 tries (+600g)!",
+  brawl_title: "⚔️ Big Top Brawl",
+  brawl_final: "🔥 FINAL {sec}s — DUMP MAX DMG!",
+  brawl_clump: "⚔️ CLUMP CENTER — DMG = TEAM GOLD!",
+  brawl_hint: "ALL gold goes to the whole team (+20g per 100 dmg)! NEVER kite or pop BKB/invulnerability — clump all 4 in center, heal/lifesteal/Blade Mail and deal non-stop AoE!",
+  dock_progress: "Progress",
+  badge_col_new: "🏆 NEW!",
+  prog_hunt_title: "🏆 Collection Hunter Mode",
+  prog_hunt_desc: "Boosts & highlights uncollected souvenirs and Antiques in Shop, choices & in-game overlay.",
+  prog_loading: "Loading...",
+  prog_on: "ON",
+  prog_off: "OFF",
+  prog_sub_col: "🏆 Collection",
+  prog_sub_hist: "📊 Run History",
+  prog_heroes: "Heroes",
+  prog_relics: "Antiques",
+  prog_souvs: "Souvenirs",
+  prog_achs: "Achievements",
+  prog_active_run: "Active Run",
+  prog_btn_win: "✅ Victory",
+  prog_btn_loss: "💀 Defeat",
+  prog_runs: "Runs",
+  prog_winrate: "Winrate",
+  prog_avg_time: "Avg Time",
+  prog_top_heroes: "Top Heroes",
+  prog_top_souvs: "Top Winning Souvenirs",
+  prog_recent_runs: "Recent Runs",
+  prog_no_runs: "No completed runs yet — finish a run or tap Victory / Defeat above!",
+  prog_outcome_win: "WIN",
+  prog_outcome_loss: "LOSS",
+  prog_outcome_finished: "DONE",
+  prog_delete: "🗑",
 });
 Object.assign(I18N.ru, {
   wake_lan: "Для удержания экрана этому браузеру нужно защищённое соединение.",
@@ -805,6 +876,71 @@ Object.assign(I18N.ru, {
   mb_tome: "ТОМ",
   mb_hint_track: "Отслеживаем все 24 ящика в 60 FPS — не сворачивай игру во время перемешивания.",
   mb_hint_ready: "Забирай ♥ Жизнь, ★ Томы и мешки по 500! Открытые ящики отмечаются автоматически.",
+  hc_title: "🎯 Геройский залп",
+  hc_life_alert: "♥ ЖИЗНЬ НА ПОЛЕ!",
+  hc_tome_alert: "★ ТОМ +3 НА ПОЛЕ",
+  hc_active: "Прицел 60 FPS",
+  hc_best_combo: "Лучший выстрел: комбо ×{combo} (+{val}g)",
+  hc_best_life: "Лучший выстрел: ♥ ДОП. ЖИЗНЬ!",
+  hc_best_tome: "Лучший выстрел: ★ ТОМ (+3 ко всем статам)",
+  hc_best_gold: "Лучший выстрел: ★ Золотая утка (+250g)",
+  hc_hint: "Стреляй по маркеру упреждения (⊕) на оверлее — он учитывает время полёта и уводит выстрел от красных уток (-100g).",
+  rg_title: "🎪 Катание на мяче",
+  rg_hurricane_now: "🌪️ ФИНАЛЬНЫЙ УРАГАН!",
+  rg_hurricane_soon: "⚠️ Ураган через {sec}с",
+  rg_wind_now: "🌪️ Ветер ({sec}с)",
+  rg_life_spotted: "♥ ЖИЗНЬ ПАДАЕТ!",
+  rg_life_window: "🔥 Окно жизни (10–30с)",
+  rg_life_eta: "♥ Жизнь через {sec}с",
+  rg_dash_ready: "⚡ Рывок готов",
+  rg_dash_cd: "⏳ Рывок {sec}с",
+  rg_bombs: "💣 Бомб: {n}",
+  rg_hint: "Перед финальным ураганом (700) держись центра! Оверлей подсвечивает Жизнь, Тома, таймеры бомб и безопасную зону.",
+  uni_title: "🚲 Одноколёсное дерби",
+  uni_boost_ready: "⚡ Ускорение (Q) готово!",
+  uni_boost_cd: "⏳ Ускорение {sec}с",
+  uni_bananas: "🍌 Бананов: {n}",
+  uni_hint: "Жми Ускорение (Q, 5с) по КД на прямых, объезжай бананы (стан 1.5с) и не врезайся в стены (стан 1с).",
+  bal_title: "🪢 Поиск баланса",
+  bal_back_eta: "⚠️ Кинжалы сзади через {sec}с!",
+  bal_back_on: "🗡️ Кинжалы с обеих сторон",
+  bal_life_spotted: "♥ ЖИЗНЬ НА КАНАТЕ!",
+  bal_life_window: "🔥 Окно жизни (15–35с)",
+  bal_life_eta: "♥ Жизнь через {sec}с",
+  bal_shield_ready: "🛡️ Щит (W) готов",
+  bal_shield_cd: "⏳ Щит {sec}с",
+  bal_hint: "Через 5с полетят кинжалы сзади. Держи Щит (W, 12с КД / 2с) под двойной залп и береги все 3 попытки (+600g)!",
+  brawl_title: "⚔️ Цирковое побоище",
+  brawl_final: "🔥 ФИНАЛ {sec}с — ДОЖИМАЙ УРОН!",
+  brawl_clump: "⚔️ В ЦЕНТР! УРОН = ЗОЛОТО ВСЕМ",
+  brawl_hint: "ВСЁ золото идёт всей команде (+20g за 100 урона)! НЕ кайти и НЕ жми БКБ/неуяз — сбейтесь вчетвером в центр, жмите хил/лайфстил/Blade Mail и вливайте AoE нон-стоп!",
+  dock_progress: "Прогресс",
+  badge_col_new: "🏆 НОВОЕ!",
+  prog_hunt_title: "🏆 Охота за коллекцией",
+  prog_hunt_desc: "Поднимает и подсвечивает несобранные сувениры и реликвии в лавке, выборах и оверлее.",
+  prog_loading: "Загрузка...",
+  prog_on: "ВКЛ",
+  prog_off: "ВЫКЛ",
+  prog_sub_col: "🏆 Коллекция",
+  prog_sub_hist: "📊 История забегов",
+  prog_heroes: "Герои",
+  prog_relics: "Реликвии",
+  prog_souvs: "Сувениры",
+  prog_achs: "Достижения",
+  prog_active_run: "Текущий забег",
+  prog_btn_win: "✅ Победа",
+  prog_btn_loss: "💀 Поражение",
+  prog_runs: "Забеги",
+  prog_winrate: "Винрейт",
+  prog_avg_time: "Среднее",
+  prog_top_heroes: "Топ героев",
+  prog_top_souvs: "Лучшие сувениры",
+  prog_recent_runs: "Последние забеги",
+  prog_no_runs: "Забегов пока нет — сыграй матч или отметь Победу / Поражение выше!",
+  prog_outcome_win: "ПОБЕДА",
+  prog_outcome_loss: "ПОРАЖ.",
+  prog_outcome_finished: "ЗАВЕРШ.",
+  prog_delete: "🗑",
 });
 Object.assign(I18N["zh-CN"], {
   wake_lan: "此浏览器需要安全连接才能保持屏幕常亮。",
@@ -817,6 +953,71 @@ Object.assign(I18N["zh-CN"], {
   mb_tome: "宝典",
   mb_hint_track: "正在以 60 FPS 追踪全部 24 个宝箱，请勿在洗牌时切屏。",
   mb_hint_ready: "优先开启 ♥ 生命、★ 宝典和 500 金币袋！已开启的箱子会自动变暗。",
+  hc_title: "🎯 英雄炮弹",
+  hc_life_alert: "♥ 发现额外生命！",
+  hc_tome_alert: "★ 发现属性书 +3",
+  hc_active: "60 FPS 提前量",
+  hc_best_combo: "最佳落点：{combo}连击 (+{val}g)",
+  hc_best_life: "最佳落点：♥ 额外生命！",
+  hc_best_tome: "最佳落点：★ 属性书 (+3 全属性)",
+  hc_best_gold: "最佳落点：★ 金鸭 (+250g)",
+  hc_hint: "瞄准悬浮层上的提前量准星 (⊕)，自动计算飞行时间并避开红鸭 (-100g)。",
+  rg_title: "🎪 滚球杂技",
+  rg_hurricane_now: "🌪️ 终极飓风！",
+  rg_hurricane_soon: "⚠️ {sec}秒后飓风",
+  rg_wind_now: "🌪️ 强风 ({sec}s)",
+  rg_life_spotted: "♥ 生命掉落中！",
+  rg_life_window: "🔥 生命窗口 (10–30s)",
+  rg_life_eta: "♥ {sec}s 后刷生命",
+  rg_dash_ready: "⚡ 冲刺就绪",
+  rg_dash_cd: "⏳ 冲刺 {sec}s",
+  rg_bombs: "💣 炸弹: {n}",
+  rg_hint: "终极飓风前保持居中！悬浮层会标记生命、属性书、炸弹倒计时和安全区域。",
+  uni_title: "🚲 独轮车大赛",
+  uni_boost_ready: "⚡ 加速 (Q) 就绪！",
+  uni_boost_cd: "⏳ 加速 {sec}s",
+  uni_bananas: "🍌 香蕉皮: {n}",
+  uni_hint: "直道卡 CD 用加速 (Q, 5s)，避开香蕉皮（眩晕 1.5s）和墙壁碰撞（眩晕 1s）。",
+  bal_title: "🪢 走钢丝",
+  bal_back_eta: "⚠️ {sec}s 后背后飞刀！",
+  bal_back_on: "🗡️ 双面飞刀已开启",
+  bal_life_spotted: "♥ 钢丝刷出生命！",
+  bal_life_window: "🔥 生命窗口 (15–35s)",
+  bal_life_eta: "♥ {sec}s 后刷生命",
+  bal_shield_ready: "🛡️ 护盾 (W) 就绪",
+  bal_shield_cd: "⏳ 护盾 {sec}s",
+  bal_hint: "5 秒后背后开始飞刀！留好护盾 (W, 12s CD) 挡双飞刀，保住 3 次机会 (+600g)！",
+  brawl_title: "⚔️ 马戏团大乱斗",
+  brawl_final: "🔥 冲刺 {sec}s — 全力输出！",
+  brawl_clump: "⚔️ 中路抱团！伤害 = 全队金币",
+  brawl_hint: "所有金币全队共享（每 100 伤害 +20g）！别风筝、别开 BKB/无敌——四人中路抱团，开治疗/吸血/刃甲猛打 AoE！",
+  dock_progress: "进度",
+  badge_col_new: "🏆 新收藏!",
+  prog_hunt_title: "🏆 收藏猎手模式",
+  prog_hunt_desc: "在商店、纪念品选择与屏幕悬浮层中高亮并优先推荐未解锁的纪念品和古物。",
+  prog_loading: "加载中...",
+  prog_on: "开启",
+  prog_off: "关闭",
+  prog_sub_col: "🏆 收藏与成就",
+  prog_sub_hist: "📊 历史战绩",
+  prog_heroes: "英雄通关",
+  prog_relics: "古物图鉴",
+  prog_souvs: "纪念品",
+  prog_achs: "官方成就",
+  prog_active_run: "当前对局",
+  prog_btn_win: "✅ 标记胜利",
+  prog_btn_loss: "💀 标记失败",
+  prog_runs: "总局数",
+  prog_winrate: "胜率",
+  prog_avg_time: "均时",
+  prog_top_heroes: "常用英雄",
+  prog_top_souvs: "高胜率纪念品",
+  prog_recent_runs: "近期对局",
+  prog_no_runs: "暂无战绩——完成对局或点击上方标记胜负！",
+  prog_outcome_win: "胜利",
+  prog_outcome_loss: "失败",
+  prog_outcome_finished: "结束",
+  prog_delete: "🗑",
 });
 Object.assign(I18N["zh-TW"], {
   wake_lan: "此瀏覽器需要安全連線才能保持螢幕常亮。",
@@ -829,6 +1030,71 @@ Object.assign(I18N["zh-TW"], {
   mb_tome: "寶典",
   mb_hint_track: "正在以 60 FPS 追蹤全部 24 個寶箱，洗牌時請勿切換視窗。",
   mb_hint_ready: "優先開啟 ♥ 生命、★ 寶典與 500 金幣袋！已開啟的箱子會自動變暗。",
+  hc_title: "🎯 英雄砲彈",
+  hc_life_alert: "♥ 發現額外生命！",
+  hc_tome_alert: "★ 發現屬性書 +3",
+  hc_active: "60 FPS 提前量",
+  hc_best_combo: "最佳落點：{combo}連擊 (+{val}g)",
+  hc_best_life: "最佳落點：♥ 額外生命！",
+  hc_best_tome: "最佳落點：★ 屬性書 (+3 全屬性)",
+  hc_best_gold: "最佳落點：★ 金鴨 (+250g)",
+  hc_hint: "瞄準懸浮層上的提前量準星 (⊕)，自動計算飛行時間並避開紅鴨 (-100g)。",
+  rg_title: "🎪 滾球雜技",
+  rg_hurricane_now: "🌪️ 終極颶風！",
+  rg_hurricane_soon: "⚠️ {sec}秒後颶風",
+  rg_wind_now: "🌪️ 強風 ({sec}s)",
+  rg_life_spotted: "♥ 生命掉落中！",
+  rg_life_window: "🔥 生命窗口 (10–30s)",
+  rg_life_eta: "♥ {sec}s 後刷生命",
+  rg_dash_ready: "⚡ 衝刺就緒",
+  rg_dash_cd: "⏳ 衝刺 {sec}s",
+  rg_bombs: "💣 炸彈: {n}",
+  rg_hint: "終極颶風前保持居中！懸浮層會標記生命、屬性書、炸彈倒數計時與安全區域。",
+  uni_title: "🚲 獨輪車大賽",
+  uni_boost_ready: "⚡ 加速 (Q) 就緒！",
+  uni_boost_cd: "⏳ 加速 {sec}s",
+  uni_bananas: "🍌 香蕉皮: {n}",
+  uni_hint: "直道卡 CD 用加速 (Q, 5s)，避開香蕉皮（暈眩 1.5s）與撞牆（暈眩 1s）。",
+  bal_title: "🪢 走鋼絲",
+  bal_back_eta: "⚠️ {sec}s 後背後飛刀！",
+  bal_back_on: "🗡️ 雙面飛刀已開啟",
+  bal_life_spotted: "♥ 鋼絲刷出生命！",
+  bal_life_window: "🔥 生命窗口 (15–35s)",
+  bal_life_eta: "♥ {sec}s 後刷生命",
+  bal_shield_ready: "🛡️ 護盾 (W) 就緒",
+  bal_shield_cd: "⏳ 護盾 {sec}s",
+  bal_hint: "5 秒後背後開始飛刀！留好護盾 (W, 12s CD) 擋雙飛刀，保住 3 次機會 (+600g)！",
+  brawl_title: "⚔️ 馬戲團大亂鬥",
+  brawl_final: "🔥 衝刺 {sec}s — 全力輸出！",
+  brawl_clump: "⚔️ 中路抱團！傷害 = 全隊金幣",
+  brawl_hint: "所有金幣全隊共享（每 100 傷害 +20g）！別風箏、別開 BKB/無敵——四人中路抱團，開治療/吸血/刃甲猛打 AoE！",
+  dock_progress: "進度",
+  badge_col_new: "🏆 新收藏!",
+  prog_hunt_title: "🏆 收藏獵手模式",
+  prog_hunt_desc: "在商店、紀念品選擇與螢幕懸浮層中高亮並優先推薦未解鎖的紀念品和古物。",
+  prog_loading: "載入中...",
+  prog_on: "開啟",
+  prog_off: "關閉",
+  prog_sub_col: "🏆 收藏與成就",
+  prog_sub_hist: "📊 歷史戰績",
+  prog_heroes: "英雄通關",
+  prog_relics: "古物圖鑑",
+  prog_souvs: "紀念品",
+  prog_achs: "官方成就",
+  prog_active_run: "目前對局",
+  prog_btn_win: "✅ 標記勝利",
+  prog_btn_loss: "💀 標記失敗",
+  prog_runs: "總局數",
+  prog_winrate: "勝率",
+  prog_avg_time: "均時",
+  prog_top_heroes: "常用英雄",
+  prog_top_souvs: "高勝率紀念品",
+  prog_recent_runs: "近期對局",
+  prog_no_runs: "暫無戰績——完成對局或點擊上方標記勝負！",
+  prog_outcome_win: "勝利",
+  prog_outcome_loss: "失敗",
+  prog_outcome_finished: "結束",
+  prog_delete: "🗑",
 });
 
 Object.assign(I18N.en,{vision_missing:"Missing vision resource:"});
@@ -982,6 +1248,7 @@ function switchTab(tab) {
   document.querySelectorAll(".tab-panel").forEach((el) => el.classList.toggle("active", el.id === `tab-${tab}`));
   document.querySelectorAll(".dock-tab").forEach((el) => el.classList.toggle("active", el.dataset.tab === tab));
   if (tab === "cogs" && !state.metaTree) loadMetaTreeMobile();
+  if (tab === "progress") loadProgressData();
 }
 
 const dialogFocus=new Map();
@@ -1029,21 +1296,24 @@ function connectWS() {
   state.ws = ws;
 
   ws.onopen = () => {
+    if (state.ws !== ws) return;
     clearInterval(wsPingTimer);
     wsPingTimer = setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) {
+      if (state.ws === ws && ws.readyState === WebSocket.OPEN) {
         try { ws.send(JSON.stringify({ action: "ping" })); } catch {}
       }
     }, 20000);
   };
 
   ws.onclose = () => {
+    if (state.ws !== ws) return;
     clearInterval(wsPingTimer);
     clearTimeout(wsReconnectTimer);
     wsReconnectTimer = setTimeout(connectWS, 1500);
   };
 
   ws.onmessage = (evt) => {
+    if (state.ws !== ws) return;
     let msg;
     try { msg = JSON.parse(evt.data); } catch { return; }
     const { event, data } = msg;
@@ -1065,7 +1335,7 @@ function connectWS() {
       setScanning(true, label);
     } else if (event === "scan_result") {
       state.forceShowLastMatch = true;
-      applyEnvelope(data);
+      applyEnvelope(data, true);
       setScanning(false);
       switchTab("live");
       if (navigator.vibrate) {
@@ -1079,6 +1349,9 @@ function connectWS() {
       const prevLang = state.lastLang;
       state.settings = data.settings;
       state.hotkey = data.hotkey;
+      if (state.live && typeof state.settings?.live_watch === "boolean") {
+        state.live.enabled = state.settings.live_watch;
+      }
       const nextLang = curLang();
       if (prevLang && nextLang !== prevLang) {
         onLanguageChanged();
@@ -1098,6 +1371,24 @@ function connectWS() {
       if (!wasDone && data?.shuffle_done && navigator.vibrate) {
         try { navigator.vibrate([40, 30, 60]); } catch {}
       }
+    } else if (event === "sideshow_assist_update") {
+      const prevLife = (state.sideshowAssist?.cannon?.life_count || 0) > 0 || state.sideshowAssist?.globe?.life_window_state === 2 || state.sideshowAssist?.balance?.life_window_state === 2;
+      const prevHurr = !!state.sideshowAssist?.globe?.hurricane_now;
+      state.sideshowAssist = data;
+      renderLiveTab();
+      const nowLife = (data?.cannon?.life_count || 0) > 0 || data?.globe?.life_window_state === 2 || data?.balance?.life_window_state === 2;
+      const nowHurr = !!data?.globe?.hurricane_now;
+      if (((!prevLife && nowLife) || (!prevHurr && nowHurr)) && navigator.vibrate) {
+        try { navigator.vibrate([50, 35, 70]); } catch {}
+      }
+    } else if (event === "collection_updated") {
+      state.collection = data;
+      state.huntMode = !!data?.hunt_mode;
+      renderProgressTab();
+      renderLiveTab();
+    } else if (event === "history_updated") {
+      state.history = data;
+      renderProgressTab();
     }
   };
 }
@@ -1126,7 +1417,7 @@ function setScanning(flag, title = null) {
   }
 }
 
-function applyEnvelope(env) {
+function applyEnvelope(env, preservePreview = false) {
   if (!env) return;
   ++envelopeSeq;
   const prevHero = state.run?.hero_id;
@@ -1143,12 +1434,18 @@ function applyEnvelope(env) {
   }
   if (env.live) {
     state.live = env.live;
-    if (env.live.status === "in_game" || env.live.status === "in_exchange") {
+    if (!preservePreview && (env.live.status === "in_game" || env.live.status === "in_exchange")) {
       state.forceShowLastMatch = false;
     }
   }
   if (env.mystery_box !== undefined) {
     state.mysteryBox = env.mystery_box;
+  }
+  if (env.sideshow_assist !== undefined) {
+    state.sideshowAssist = env.sideshow_assist;
+  }
+  if (typeof env.hunt_mode === "boolean") {
+    state.huntMode = env.hunt_mode;
   }
   if (typeof env.scanning === "boolean") {
     setScanning(env.scanning);
@@ -1184,6 +1481,11 @@ async function bootstrap() {
     state.addresses = data.addresses || [];
     applyStaticI18n();
     if (seen===envelopeSeq) applyEnvelope(data);
+    else {
+      renderHeader();
+      renderLiveTab();
+      renderBuildTab();
+    }
     renderDifficulty();
     renderHeroGrid();
     renderAlliesGrid();
@@ -1191,6 +1493,7 @@ async function bootstrap() {
     renderQrBoxes();
     if (state.run?.hero_id && state.heroDetail) await loadHeroDetail(state.run.hero_id);
     loadMetaTreeMobile();
+    if (state.activeTab === "progress" || state.collection || state.history) loadProgressData();
   } catch (err) {
     if (version !== bootstrapSeq) return;
     showToast(t("err_load", { msg: err.message }), true);
@@ -1241,7 +1544,7 @@ function renderHeader() {
   const hero = state.heroes.find((h) => h.id === state.run?.hero_id);
   const lvl = state.skillAdvice?.hero_level_est;
 
-  if (live.paused || live.enabled === false) {
+  if (live.paused || live.enabled === false || state.settings?.live_watch === false) {
     pill.innerHTML = `<span class="live-dot paused"></span><span class="live-status-text">${esc(t("hdr_paused"))}</span>`;
   } else if (live.status === "in_game" && hero) {
     const lvlStr = lvl ? t("hdr_lvl", { lvl }) : "";
@@ -1278,7 +1581,8 @@ async function toggleLivePause() {
   try {
     const env = await api("/api/live/toggle", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     applyEnvelope(env);
-    showToast(env.live?.paused ? t("toast_live_paused") : t("toast_live_resumed"));
+    const inactive = env.live?.paused || env.live?.enabled === false || state.settings?.live_watch === false;
+    showToast(inactive ? t("toast_live_paused") : t("toast_live_resumed"));
   } catch (err) {
     showToast(err.message, true);
   }
@@ -1295,7 +1599,7 @@ async function askAiContext() {
       body: JSON.stringify({ user_note: "" }),
     });
     state.forceShowLastMatch = true;
-    applyEnvelope(data);
+    applyEnvelope(data, true);
     switchTab("live");
   } catch (err) {
     showToast(err.message, true);
@@ -1340,7 +1644,7 @@ function renderLiveTab() {
 
   // 2b. Dota 2 open, in menu / hero pick screen -> Draft & Pick Advisor + Strange Exchange Hint
   if (status === "in_menu" && !state.forceShowLastMatch) {
-    root.innerHTML = (state.mysteryBox?.active ? renderMysteryBoxHtml() : "") + renderMenuDraftHtml() + renderQuickMetaHintHtml();
+    root.innerHTML = (state.mysteryBox?.active ? renderMysteryBoxHtml() : "") + (state.sideshowAssist?.active ? renderSideshowAssistHtml() : "") + renderMenuDraftHtml() + renderQuickMetaHintHtml();
     return;
   }
 
@@ -1348,6 +1652,8 @@ function renderLiveTab() {
   const parts = [];
   if (state.mysteryBox?.active) {
     parts.push(renderMysteryBoxHtml());
+  } else if (state.sideshowAssist?.active) {
+    parts.push(renderSideshowAssistHtml());
   }
   const heroInfo = renderDraftBarHtml() + renderSkillCardHtml();
   if (scan?.screen_type === "shop") parts.push(renderActiveChoiceHtml(scan, heroInfo));
@@ -1425,6 +1731,145 @@ function renderMysteryBoxHtml() {
       ${gridHtml}
       <p class="helper-tiny" style="margin:8px 0 0">${esc(mb.shuffle_done ? t("mb_hint_ready") : t("mb_hint_track"))}</p>
     </div>`;
+}
+
+function renderSideshowAssistHtml() {
+  const sa = state.sideshowAssist;
+  if (!sa || !sa.active) return "";
+
+  if (sa.kind === "hero_cannonball" && sa.cannon) {
+    const c = sa.cannon;
+    const hasLife = (c.life_count || 0) > 0;
+    const hasTome = (c.tome_count || 0) > 0;
+    const badgeCls = hasLife ? "badge-crimson" : (hasTome ? "badge-sky" : "badge-gold");
+    const badgeLbl = hasLife ? t("hc_life_alert") : (hasTome ? t("hc_tome_alert") : t("hc_active"));
+    let bestLine = "";
+    if (c.has_best) {
+      if (c.best_kind === "life") bestLine = t("hc_best_life");
+      else if (c.best_kind === "tome") bestLine = t("hc_best_tome");
+      else if ((c.best_combo || 1) >= 2) bestLine = t("hc_best_combo", { combo: c.best_combo, val: c.best_value || 0 });
+      else bestLine = t("hc_best_gold");
+    }
+    return `
+      <div class="card ss-card ${hasLife ? "urgent" : ""}">
+        <div class="row-between" style="margin-bottom:8px">
+          <h2 class="card-title">${esc(t("hc_title"))}</h2>
+          <span class="badge ${badgeCls}">${esc(badgeLbl)}</span>
+        </div>
+        <div class="mb-counts">
+          <span class="badge badge-crimson">♥ ${c.life_count || 0}</span>
+          <span class="badge badge-sky">★ ${c.tome_count || 0}</span>
+          <span class="badge badge-gold">250g × ${c.golden_count || 0}</span>
+          <span class="badge badge-muted">🚫 ${c.red_count || 0}</span>
+        </div>
+        ${bestLine ? `<div class="ss-best">${esc(bestLine)}</div>` : ""}
+        <p class="helper-tiny" style="margin:8px 0 0">${esc(t("hc_hint"))}</p>
+      </div>`;
+  }
+
+  if (sa.kind === "rolling_globe" && sa.globe) {
+    const g = sa.globe;
+    const urgent = !!g.hurricane_now || g.life_window_state === 2;
+    let badgeCls = "badge-sky";
+    let badgeLbl = t("rg_life_window");
+    if (g.hurricane_now) {
+      badgeCls = "badge-crimson";
+      badgeLbl = t("rg_hurricane_now");
+    } else if (g.life_window_state === 2) {
+      badgeCls = "badge-crimson";
+      badgeLbl = t("rg_life_spotted");
+    } else if (g.hurricane_soon) {
+      badgeCls = "badge-gold";
+      badgeLbl = t("rg_hurricane_soon", { sec: Math.max(1, Math.ceil(55 - (sa.elapsed_sec || 0))) });
+    } else if (g.wind_active) {
+      badgeCls = "badge-emerald";
+      badgeLbl = t("rg_wind_now", { sec: Number(g.wind_left_sec || 0).toFixed(1) });
+    } else if (g.life_window_state === 0) {
+      badgeCls = "badge-sky";
+      badgeLbl = t("rg_life_eta", { sec: Math.max(1, Math.ceil(g.life_eta_sec || 0)) });
+    } else if (g.life_window_state === 1) {
+      badgeCls = "badge-crimson";
+      badgeLbl = t("rg_life_window");
+    } else {
+      badgeCls = "badge-muted";
+      badgeLbl = `${Math.round(sa.elapsed_sec || 0)}s / 60s`;
+    }
+    const dashLbl = g.dash_ready
+      ? t("rg_dash_ready")
+      : t("rg_dash_cd", { sec: Math.max(1, Math.ceil(g.dash_cd_sec || 0)) });
+    return `
+      <div class="card ss-card ${urgent ? "urgent" : ""}">
+        <div class="row-between" style="margin-bottom:8px">
+          <h2 class="card-title">${esc(t("rg_title"))}</h2>
+          <span class="badge ${badgeCls}">${esc(badgeLbl)}</span>
+        </div>
+        <div class="mb-counts">
+          <span class="badge ${g.dash_ready ? "badge-emerald" : "badge-muted"}">${esc(dashLbl)}</span>
+          <span class="badge badge-gold">${esc(t("rg_bombs", { n: g.bomb_count || 0 }))}</span>
+          ${(g.pickups || []).length ? `<span class="badge badge-sky">★ ${(g.pickups || []).length}</span>` : ""}
+        </div>
+        <p class="helper-tiny" style="margin:8px 0 0">${esc(t("rg_hint"))}</p>
+      </div>`;
+  }
+
+  if (sa.kind === "unicycle_derby" && sa.unicycle) {
+    const u = sa.unicycle;
+    const bLbl = u.boost_ready ? t("uni_boost_ready") : t("uni_boost_cd", { sec: Number(u.boost_cd_sec || 0).toFixed(1) });
+    return `
+      <div class="card ss-card">
+        <div class="row-between" style="margin-bottom:8px">
+          <h2 class="card-title">${esc(t("uni_title"))}</h2>
+          <span class="badge ${u.boost_ready ? "badge-emerald" : "badge-sky"}">${esc(bLbl)}</span>
+        </div>
+        <div class="mb-counts">
+          <span class="badge badge-gold">${esc(t("uni_bananas", { n: u.banana_count || 0 }))}</span>
+          <span class="badge badge-muted">${Math.ceil(u.remaining_sec || 0)}s</span>
+          ${(u.pickups || []).length ? `<span class="badge badge-crimson">♥/★ ${(u.pickups || []).length}</span>` : ""}
+        </div>
+        <p class="helper-tiny" style="margin:8px 0 0">${esc(t("uni_hint"))}</p>
+      </div>`;
+  }
+
+  if (sa.kind === "balance_act" && sa.balance) {
+    const b = sa.balance;
+    const urgent = !b.back_daggers_active || b.life_window_state === 2;
+    let badgeCls = "badge-sky";
+    let badgeLbl = t("bal_back_on");
+    if (b.life_window_state === 2) { badgeCls = "badge-crimson"; badgeLbl = t("bal_life_spotted"); }
+    else if (!b.back_daggers_active) { badgeCls = "badge-gold"; badgeLbl = t("bal_back_eta", { sec: Number(b.back_daggers_eta_sec || 0).toFixed(1) }); }
+    else if (b.life_window_state === 1) { badgeCls = "badge-crimson"; badgeLbl = t("bal_life_window"); }
+    else if (b.life_window_state === 0) { badgeCls = "badge-sky"; badgeLbl = t("bal_life_eta", { sec: Math.max(1, Math.ceil(b.life_eta_sec || 0)) }); }
+    const shLbl = b.shield_ready ? t("bal_shield_ready") : t("bal_shield_cd", { sec: Math.max(1, Math.ceil(b.shield_cd_sec || 0)) });
+    return `
+      <div class="card ss-card ${urgent ? "urgent" : ""}">
+        <div class="row-between" style="margin-bottom:8px">
+          <h2 class="card-title">${esc(t("bal_title"))}</h2>
+          <span class="badge ${badgeCls}">${esc(badgeLbl)}</span>
+        </div>
+        <div class="mb-counts">
+          <span class="badge ${b.shield_ready ? "badge-emerald" : "badge-muted"}">${esc(shLbl)}</span>
+          <span class="badge badge-muted">${Math.ceil(b.remaining_sec || 0)}s</span>
+          ${(b.pickups || []).length ? `<span class="badge badge-crimson">♥/★ ${(b.pickups || []).length}</span>` : ""}
+        </div>
+        <p class="helper-tiny" style="margin:8px 0 0">${esc(t("bal_hint"))}</p>
+      </div>`;
+  }
+
+  if (sa.kind === "big_top_brawl" && sa.brawl) {
+    const br = sa.brawl;
+    const badgeLbl = br.final_phase
+      ? t("brawl_final", { sec: Math.max(1, Math.ceil(br.remaining_sec || 0)) })
+      : t("brawl_clump");
+    return `
+      <div class="card ss-card ${br.final_phase ? "urgent" : ""}">
+        <div class="row-between" style="margin-bottom:8px">
+          <h2 class="card-title">${esc(t("brawl_title"))}</h2>
+          <span class="badge ${br.final_phase ? "badge-crimson" : "badge-gold"}">${esc(badgeLbl)}</span>
+        </div>
+        <div class="ss-best">${esc(t("brawl_hint"))}</div>
+      </div>`;
+  }
+  return "";
 }
 
 function showLastMatchPreview() {
@@ -1657,13 +2102,14 @@ function renderOfferCardHtml(o) {
   if (!o.price && (o.source === "limited_offer" || o.source === "shop_augment" || o.augment_tier))
     badges.push(`<span class="badge">${esc(t("price_unknown"))}</span>`);
   if (o.is_wishlist_direct) badges.push(`<span class="badge badge-gold">${esc(t("badge_wishlist"))}</span>`);
+  if (o.collection_new && state.huntMode) badges.push(`<span class="badge badge-crimson">${esc(t("badge_col_new"))}</span>`);
 
   const chainHtml = renderUpgradeChainHtml(o.upgrade_chain);
   const benefitLine = o.reason || o.benefit_short || "";
   const tapAttr = isItem ? `data-action="openItemSheet" data-value="${esc(o.matched_id)}"` : "";
 
   return `
-    <div class="offer-card v-${esc(o.verdict)}" ${tapAttr}>
+    <div class="offer-card v-${vKey}" ${tapAttr}>
       <div class="offer-top">
         <div class="offer-rank">#${esc(o.priority_rank)}</div>
         ${o.cdn_image ? `<img class="${isSouv ? "souv-thumb" : "item-thumb"}" src="${esc(o.cdn_image)}" alt="" data-image-fallback="hide" />` : ""}
@@ -1844,8 +2290,8 @@ async function openItemSheet(itemId, silent = false) {
   state.currentSheetItemId = itemId;
 
   if (!silent) {
-    openDialog("itemSheet");
     body.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:16px 0"><div class="spinner"></div><span>${esc(t("sheet_loading"))}</span></div>`;
+    openDialog("itemSheet");
   }
 
   try {
@@ -1913,6 +2359,9 @@ async function openItemSheet(itemId, silent = false) {
         </button>
       </div>
     `;
+    if (!silent && !backdrop.classList.contains("hidden") && !backdrop.contains(document.activeElement)) {
+      (backdrop.querySelector("button") || backdrop).focus();
+    }
   } catch (err) {
     if (request !== itemSeq || state.currentSheetItemId !== itemId) return;
     body.innerHTML = `<p class="helper-text">${esc(t("sheet_err", { msg: err.message }))}</p>`;
@@ -2406,7 +2855,16 @@ function renderSettings() {
   if (langEl) langEl.value = normLang(s.language || curLang());
   document.getElementById("setLiveWatch").checked = s.live_watch !== false;
   const freqEl = document.getElementById("setScanInterval");
-  if (freqEl) freqEl.value = String(Number(s.live_interval_sec || 1.0));
+  if (freqEl) {
+    const freqVal = String(Number(s.live_interval_sec || 1.0));
+    if (![...freqEl.options].some((o) => o.value === freqVal)) {
+      const opt = document.createElement("option");
+      opt.value = freqVal;
+      opt.textContent = `${freqVal}s`;
+      freqEl.append(opt);
+    }
+    freqEl.value = freqVal;
+  }
   document.getElementById("keyStatusLabel").textContent = s.openai_api_key_set
     ? t("key_set", { masked: "••••" })
     : t("key_not_set");
@@ -2425,7 +2883,7 @@ function renderSettings() {
   const hk = state.hotkey;
   const hkEl = document.getElementById("hotkeyStatusHint");
   if (hk && hkEl) {
-    hkEl.textContent = hk.active ? t("hk_active", { hk: hk.hotkey }) : hk.error || "";
+    hkEl.textContent = hk.active ? t("hk_active", { hk: hk.hotkey }) : (hk.pending ? "" : hk.error || "");
     hkEl.style.color = hk.active ? "var(--emerald)" : "var(--crimson)";
   }
   if (state.meta?.counts) {
@@ -2472,7 +2930,7 @@ async function uploadScanFile(file) {
     setScanning(true, t("scan_uploading"));
     const data = await api("/api/scan/upload", { method: "POST", body: fd });
     state.forceShowLastMatch = true;
-    applyEnvelope(data);
+    applyEnvelope(data, true);
     closeSettingsSheet();
     switchTab("live");
   } catch (err) {
@@ -2482,10 +2940,226 @@ async function uploadScanFile(file) {
   }
 }
 
+/* ---------- Collection Hunter & Run History Tab ---------- */
+async function loadProgressData() {
+  try {
+    const [col, hist] = await Promise.all([api("/api/collection"), api("/api/history")]);
+    state.collection = col;
+    state.huntMode = !!col?.hunt_mode;
+    state.history = hist;
+    renderProgressTab();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function toggleHuntModeMobile() {
+  const next = !state.huntMode;
+  const col = await api("/api/collection/hunt", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled: next }),
+  });
+  state.collection = col;
+  state.huntMode = !!col?.hunt_mode;
+  renderProgressTab();
+  renderLiveTab();
+}
+
+async function toggleCollectionItemMobile(id, category) {
+  if (!id || !category) return;
+  const col = await api("/api/collection/toggle", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ category, id }),
+  });
+  state.collection = col;
+  state.huntMode = !!col?.hunt_mode;
+  renderProgressTab();
+}
+
+function setProgressSubTab(sub) {
+  state.progressSubTab = sub === "history" ? "history" : "collection";
+  renderProgressTab();
+}
+
+function setCollectionCat(cat) {
+  state.collectionCat = cat || "achievements";
+  renderProgressTab();
+}
+
+async function markRunOutcomeMobile(id, outcome) {
+  const hist = await api("/api/history/mark", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: id || "current", outcome }),
+  });
+  state.history = hist;
+  const col = await api("/api/collection").catch(() => null);
+  if (col) { state.collection = col; state.huntMode = !!col.hunt_mode; }
+  renderProgressTab();
+}
+
+async function deleteRunMobile(id) {
+  if (!id) return;
+  const hist = await api("/api/history/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+  state.history = hist;
+  renderProgressTab();
+}
+
+function fmtDur(sec) {
+  const s = Math.max(0, Math.round(Number(sec || 0)));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
+
+function renderProgressTab() {
+  const root = document.getElementById("progressRoot");
+  if (!root) return;
+  const col = state.collection;
+  const hist = state.history;
+  const sub = state.progressSubTab;
+
+  const subTabsHtml = `
+    <div class="sub-tabs" style="margin-bottom:12px">
+      <button type="button" class="sub-tab ${sub === "collection" ? "active" : ""}" data-action="setProgressSubTab" data-value="collection">${esc(t("prog_sub_col"))}</button>
+      <button type="button" class="sub-tab ${sub === "history" ? "active" : ""}" data-action="setProgressSubTab" data-value="history">${esc(t("prog_sub_hist"))}</button>
+    </div>`;
+
+  if (sub === "collection") {
+    if (!col) {
+      root.innerHTML = subTabsHtml + `<div class="card"><p class="helper-text">${esc(t("prog_loading"))}</p></div>`;
+      return;
+    }
+    const sm = col.summary || {};
+    const bar = (lbl, done, tot) => {
+      const pct = tot > 0 ? Math.min(100, Math.round((done * 100) / tot)) : 0;
+      return `
+        <div class="prog-stat-box">
+          <div class="prog-stat-top"><span>${esc(lbl)}</span><span>${done}/${tot}</span></div>
+          <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+        </div>`;
+    };
+    const cat = state.collectionCat || "achievements";
+    const cats = [
+      ["achievements", t("prog_achs"), "achievement"],
+      ["heroes", t("prog_heroes"), "hero"],
+      ["relics", t("prog_relics"), "relic"],
+      ["souvenirs", t("prog_souvs"), "souvenir"],
+    ];
+    const activeCatMeta = cats.find((c) => c[0] === cat) || cats[0];
+    const items = col[activeCatMeta[0]] || [];
+    const listHtml = items.map((it) => `
+      <button type="button" class="col-row ${it.done ? "done" : ""}" data-action="toggleCollectionItemMobile" data-value="${esc(it.id)}" data-extra="${esc(activeCatMeta[2])}">
+        <div style="min-width:0;flex:1">
+          <div class="col-row-title">${esc(it.name || it.id)}</div>
+          ${it.desc ? `<div class="col-row-desc">${esc(it.desc)}</div>` : ""}
+        </div>
+        <span class="col-check">${it.done ? "✓" : ""}</span>
+      </button>`).join("");
+
+    root.innerHTML = `
+      ${subTabsHtml}
+      <div class="hunt-banner ${state.huntMode ? "active" : ""}">
+        <div style="min-width:0">
+          <div class="col-row-title">${esc(t("prog_hunt_title"))}</div>
+          <div class="col-row-desc">${esc(t("prog_hunt_desc"))}</div>
+        </div>
+        <button type="button" class="btn ${state.huntMode ? "btn-gold" : "btn-ghost"} btn-sm" data-action="toggleHuntModeMobile">${esc(t(state.huntMode ? "prog_on" : "prog_off"))}</button>
+      </div>
+      <div class="prog-bars">
+        ${bar(t("prog_achs"), sm.achievements_done || 0, sm.achievements_total || 28)}
+        ${bar(t("prog_heroes"), sm.heroes_done || 0, sm.heroes_total || 31)}
+        ${bar(t("prog_relics"), sm.relics_done || 0, sm.relics_total || 25)}
+        ${bar(t("prog_souvs"), sm.souvenirs_done || 0, sm.souvenirs_total || 186)}
+      </div>
+      <div class="card">
+        <div class="sub-tabs" style="margin-bottom:10px;flex-wrap:wrap">
+          ${cats.map(([k, lbl]) => `<button type="button" class="sub-tab ${cat === k ? "active" : ""}" data-action="setCollectionCat" data-value="${esc(k)}">${esc(lbl)}</button>`).join("")}
+        </div>
+        <div class="col-list">${listHtml}</div>
+      </div>`;
+    return;
+  }
+
+  // History & Winrate Analytics sub-tab
+  const an = hist?.analytics || {};
+  const activeRun = hist?.active_run || null;
+  const records = hist?.records || [];
+
+  const activeHtml = activeRun ? `
+    <div class="card" style="border-color:rgba(251,191,36,0.5)">
+      <div class="row-between" style="margin-bottom:6px">
+        <h2 class="card-title">${esc(t("prog_active_run"))}: ${esc(activeRun.hero_name || activeRun.hero_id)}</h2>
+        <span class="badge badge-gold">${esc(fmtDur(activeRun.duration_sec))}</span>
+      </div>
+      <div class="hist-actions">
+        <button type="button" class="btn btn-gold btn-sm" data-action="markRunOutcomeMobile" data-value="current" data-extra="win">${esc(t("prog_btn_win"))}</button>
+        <button type="button" class="btn btn-danger-ghost btn-sm" data-action="markRunOutcomeMobile" data-value="current" data-extra="loss">${esc(t("prog_btn_loss"))}</button>
+      </div>
+    </div>` : "";
+
+  const topHeroes = (an.top_heroes || []).slice(0, 5);
+  const topSouvs = (an.top_souvenirs || []).slice(0, 5);
+  const statsRow = (arr, title) => arr.length ? `
+    <div class="card">
+      <h2 class="card-title" style="margin-bottom:8px">${esc(title)}</h2>
+      <div class="col-list">
+        ${arr.map((x) => `
+          <div class="col-row" style="cursor:default">
+            <span class="col-row-title">${esc(x.name || x.id)}</span>
+            <span class="badge ${x.winrate_pct >= 50 ? "badge-emerald" : "badge-muted"}">${x.wins}W / ${x.runs} · ${x.winrate_pct}%</span>
+          </div>`).join("")}
+      </div>
+    </div>` : "";
+
+  const recHtml = records.length ? records.slice(0, 30).map((r) => {
+    const oCls = r.outcome === "win" ? "badge-emerald" : (r.outcome === "loss" ? "badge-crimson" : "badge-muted");
+    const oLbl = r.outcome === "win" ? t("prog_outcome_win") : (r.outcome === "loss" ? t("prog_outcome_loss") : t("prog_outcome_finished"));
+    return `
+      <div class="hist-run-card ${esc(r.outcome)}">
+        <div class="row-between">
+          <strong>${esc(r.hero_name || r.hero_id)} ${r.difficulty ? `· ${esc(r.difficulty)}` : ""}</strong>
+          <span class="badge ${oCls}">${esc(oLbl)}</span>
+        </div>
+        <div class="helper-tiny" style="margin-top:4px">
+          ⏱ ${esc(fmtDur(r.duration_sec))} · 💰 ${esc(r.peak_gold || 0)}g · 🏺 ${(r.relics || []).length} · 🎟 ${(r.souvenirs || []).length}
+        </div>
+        ${(r.souvenir_names || []).length ? `<div class="helper-tiny" style="margin-top:3px;color:var(--text-2)">${esc(r.souvenir_names.slice(0, 4).join(", "))}</div>` : ""}
+        <div class="hist-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-action="markRunOutcomeMobile" data-value="${esc(r.id)}" data-extra="win">${esc(t("prog_btn_win"))}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="markRunOutcomeMobile" data-value="${esc(r.id)}" data-extra="loss">${esc(t("prog_btn_loss"))}</button>
+          <button type="button" class="btn btn-danger-ghost btn-sm" data-action="deleteRunMobile" data-value="${esc(r.id)}">${esc(t("prog_delete"))}</button>
+        </div>
+      </div>`;
+  }).join("") : `<p class="helper-text">${esc(t("prog_no_runs"))}</p>`;
+
+  root.innerHTML = `
+    ${subTabsHtml}
+    ${activeHtml}
+    <div class="hist-kpi-grid">
+      <div class="hist-kpi"><div class="hist-kpi-val">${an.total_runs || 0}</div><div class="hist-kpi-lbl">${esc(t("prog_runs"))}</div></div>
+      <div class="hist-kpi"><div class="hist-kpi-val">${an.winrate_pct || 0}%</div><div class="hist-kpi-lbl">${esc(t("prog_winrate"))}</div></div>
+      <div class="hist-kpi"><div class="hist-kpi-val">${esc(fmtDur(an.avg_duration_sec || 0))}</div><div class="hist-kpi-lbl">${esc(t("prog_avg_time"))}</div></div>
+    </div>
+    ${statsRow(topHeroes, t("prog_top_heroes"))}
+    ${statsRow(topSouvs, t("prog_top_souvs"))}
+    <div class="card">
+      <h2 class="card-title" style="margin-bottom:8px">${esc(t("prog_recent_runs"))}</h2>
+      ${recHtml}
+    </div>`;
+}
+
 /* ---------- Event Listeners ---------- */
-const hudActions = {chooseStrategy,closeItemSheet,closeSettingsSheet,openItemSheet,resetMetaNodesMobile,selectAddr,
-  selectHero,setDifficulty,setMetaProfileMobile,showLastMatchPreview,switchTab,toggleAlly,toggleBanItem,toggleMetaNodeMobile,
-  toggleSkillAugmentBoost,toggleWishlistItem,toggleWishlistSouvenir};
+const hudActions = {chooseStrategy,closeItemSheet,closeSettingsSheet,deleteRunMobile,markRunOutcomeMobile,openItemSheet,
+  resetMetaNodesMobile,selectAddr,selectHero,setCollectionCat,setDifficulty,setMetaProfileMobile,setProgressSubTab,
+  showLastMatchPreview,switchTab,toggleAlly,toggleBanItem,toggleCollectionItemMobile,toggleHuntModeMobile,
+  toggleMetaNodeMobile,toggleSkillAugmentBoost,toggleWishlistItem,toggleWishlistSouvenir};
 document.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("click",event=>{
     const control=event.target.closest("[data-action]");
@@ -2563,14 +3237,18 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("btnResetRun").addEventListener("click", async () => {
     if (!confirm(t("confirm_reset_run"))) return;
-    const env = await api("/api/state/reset", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ keep_hero: false }),
-    });
-    state.forceShowLastMatch = false;
-    applyEnvelope(env);
-    showToast(t("toast_run_reset"));
+    try {
+      const env = await api("/api/state/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keep_hero: false }),
+      });
+      state.forceShowLastMatch = false;
+      applyEnvelope(env);
+      showToast(t("toast_run_reset"));
+    } catch (err) {
+      showToast(err.message, true);
+    }
   });
 
   document.getElementById("settingsForm").addEventListener("submit", async (e) => {
@@ -2595,6 +3273,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       state.settings = res.settings;
       state.hotkey = res.hotkey;
+      if (state.live && typeof state.settings?.live_watch === "boolean") {
+        state.live.enabled = state.settings.live_watch;
+      }
       if (nextLang !== prevLang) {
         await onLanguageChanged();
       } else {

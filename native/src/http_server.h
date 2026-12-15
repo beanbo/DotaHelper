@@ -9,7 +9,10 @@
 #include "capture.h"
 #include "net_client.h"
 #include "system_tools.h"
+#include "advisor.h"
 #include "mystery_box.h"
+#include "progress_store.h"
+#include "sideshow_assist.h"
 #include "video_recorder.h"
 #include "vision.h"
 
@@ -55,6 +58,21 @@ public:
     void SplitRecordingNow() { recorder_.RequestSplitNow(); }
     MysteryBoxState GetMysteryBoxState() const { return mystery_box_.GetState(); }
     void ClearMysteryBox() { mystery_box_.ForceClear(); }
+    SideshowAssistState GetSideshowAssistState() const { return sideshow_assist_.GetState(); }
+    void ClearSideshowAssist() { sideshow_assist_.ForceClear(); }
+    AdvisorOverlayState GetAdvisorOverlayState() const;
+    void ClearAdvisorOverlay();
+
+    json GetCollectionJson() const;
+    json GetCollectionSummaryJson() const;
+    bool GetHuntMode() const { return collection_store_.HuntMode(); }
+    json SetHuntMode(bool enabled);
+    json ToggleCollectionItem(const std::string& category, const std::string& id, bool& outOk);
+
+    json GetHistoryJson() const;
+    json GetHistorySummaryJson() const;
+    json MarkRunOutcome(const std::string& id, const std::string& outcome, bool& outOk);
+    json DeleteRunRecord(const std::string& id, bool& outOk);
 
   PortStatus GetPortStatusCached(bool forceRefresh = false);
   PortStatus PeekPortStatusCached() const {
@@ -90,6 +108,7 @@ private:
     Settings settings_;
     std::string registeredHotkey_;
     bool hotkeyActive_ = false;
+    bool hotkeyPending_ = false;
     int persisted_port_ = 8210;
     bool has_port_override_ = false;
 
@@ -99,8 +118,14 @@ private:
     LocalBitmapVision vision_;
     DotaVideoRecorder recorder_;
     MysteryBoxRunner mystery_box_;
+    SideshowAssistRunner sideshow_assist_;
+    std::atomic<double> last_assist_ws_sec_{-10.0};
     RunStateStore run_store_;
     MetaProgressStore meta_store_;
+    CollectionStore collection_store_;
+    RunHistoryStore history_store_;
+    mutable std::mutex advisorOvlMu_;
+    AdvisorOverlayState advisor_overlay_;
     std::atomic<bool> db_ready_{false};
 
     mutable std::mutex liveMu_;

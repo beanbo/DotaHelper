@@ -16,7 +16,6 @@ inline constexpr UINT WM_APP_REFRESH = WM_APP + 10;
 inline constexpr UINT WM_APP_SHOW    = WM_APP + 11;
 inline constexpr UINT WM_APP_QUIT    = WM_APP + 12;
 inline constexpr UINT WM_APP_TRAY    = WM_APP + 13;
-inline constexpr UINT WM_APP_TOAST   = WM_APP + 14;
 
 class DesktopAppWindow {
 public:
@@ -95,7 +94,10 @@ private:
     HWND edHotkey_ = nullptr;
     HFONT edFont_ = nullptr;
     HBRUSH edBgBrush_ = nullptr;
-    bool editPopulated_ = false;
+    RECT edRects_[3]{};
+    bool edVis_[3] = {false, false, false};
+    std::string syncedHotkey_;
+    bool mouseTracked_ = false;
 
     void ShowToast(const std::string& msg, double durSec = 2.8);
     void SyncLanguageUi();
@@ -104,6 +106,7 @@ private:
     void RemoveTray();
     void ShowTrayMenu();
     void CreateSettingsEdits();
+    void RebuildEditFont();
     void PositionSettingsEdits(float mainL, float mainW, float yOff);
     void HideSettingsEdits();
     void SyncEditsFromSettings();

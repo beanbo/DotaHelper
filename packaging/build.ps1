@@ -21,7 +21,8 @@ function Protect-ReleaseFile([string]$File) {
 Push-Location $root
 try {
     if (!$SkipCompile) {
-        & pwsh -NoProfile -File native/build.ps1 -Config Release
+        $psHost = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
+        & $psHost -NoProfile -File native/build.ps1 -Config Release
         if ($LASTEXITCODE) { throw 'Native build failed' }
     }
 

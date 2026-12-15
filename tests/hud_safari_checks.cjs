@@ -74,7 +74,10 @@ async function checkControls(page, width) {
         renderHeader();
         const controls = [wake, settings, ai].map(measure);
         const after = [controls[0].left, controls[1].left];
-        const tabsFit = [...document.querySelectorAll(".dock-tab")].every(tab => {
+        const dockTabs = [...document.querySelectorAll(".dock-tab")];
+        const tabTops = new Set(dockTabs.map(tab => Math.round(tab.getBoundingClientRect().top)));
+        const singleRow = dockTabs.length === 4 && tabTops.size === 1;
+        const tabsFit = dockTabs.every(tab => {
             const bounds = tab.getBoundingClientRect();
             const range = document.createRange();
             range.selectNodeContents(tab.querySelector("[data-i18n]"));
@@ -86,7 +89,7 @@ async function checkControls(page, width) {
         const busy = measure(ai);
         const busyIcon = ai.querySelector(".hud-icon").textContent;
         setScanning(false);
-        return { before, after, controls, tabsFit, busy, busyIcon, viewport: innerWidth };
+        return { before, after, controls, singleRow, tabsFit, busy, busyIcon, viewport: innerWidth };
     });
     assert.equal(layout.viewport, width);
     assert.deepEqual(layout.before, layout.after, "HUD counters shifted the top buttons");
@@ -95,6 +98,7 @@ async function checkControls(page, width) {
     }
     assert.equal(layout.busy.left, layout.controls[2].left);
     assert.equal(layout.busyIcon, "⏳");
+    assert(layout.singleRow, "all 4 dock tabs must fit on a single row");
     assert(layout.tabsFit, "a dock label overflowed its tab");
 }
 

@@ -23,11 +23,14 @@ inline std::string ToLowerAsciiSimple(std::string s) {
 }
 
 inline Lang ParseLang(const std::string& raw) {
-    std::string s = ToLowerAsciiSimple(raw);
+    size_t a = 0, b = raw.size();
+    while (a < b && (unsigned char)raw[a] <= ' ') a++;
+    while (b > a && (unsigned char)raw[b - 1] <= ' ') b--;
+    std::string s = ToLowerAsciiSimple(raw.substr(a, b - a));
     for (char& c : s) if (c == '_') c = '-';
     if (s == "ru" || s.rfind("ru-", 0) == 0 || s == "russian") return Lang::Ru;
-    if (s == "zh-tw" || s == "zh-hk" || s == "zh-mo" || s == "zh-hant" || s == "tchinese" || s == "zh-hant-tw") return Lang::ZhTw;
-    if (s == "zh" || s == "zh-cn" || s == "zh-sg" || s == "zh-hans" || s == "schinese" || s.rfind("zh-", 0) == 0) return Lang::ZhCn;
+    if (s == "zh-tw" || s == "zh-hk" || s == "zh-mo" || s == "zh-hant" || s.rfind("zh-hant-", 0) == 0 || s == "tchinese") return Lang::ZhTw;
+    if (s == "zh" || s == "zh-cn" || s == "zh-sg" || s == "zh-hans" || s.rfind("zh-hans-", 0) == 0 || s == "schinese" || s.rfind("zh-", 0) == 0) return Lang::ZhCn;
     return Lang::En;
 }
 
@@ -182,6 +185,30 @@ inline json PickRuleObj(const json& obj, const std::string& baseKey, Lang lang) 
     if (auto* o = tryKey(baseKey)) return *o;
     if (auto* o = tryKey(baseKey + "_ru")) return *o;
     return json::object();
+}
+
+inline json PickRuleArray(const json& obj, const std::string& baseKey, Lang lang) {
+    if (!obj.is_object()) return json::array();
+    auto tryKey = [&](const std::string& k) -> const json* {
+        auto it = obj.find(k);
+        if (it != obj.end() && it->is_array() && !it->empty()) return &(*it);
+        return nullptr;
+    };
+    if (lang == Lang::Ru) {
+        if (auto* a = tryKey(baseKey + "_ru")) return *a;
+        if (auto* a = tryKey(baseKey)) return *a;
+    } else {
+        if (auto* a = tryKey(baseKey + "_" + LangSuffix(lang))) return *a;
+        if (lang == Lang::ZhTw) {
+            if (auto* a = tryKey(baseKey + "_zh_cn")) return *a;
+        } else if (lang == Lang::ZhCn) {
+            if (auto* a = tryKey(baseKey + "_zh_tw")) return *a;
+        }
+    }
+    if (auto* a = tryKey(baseKey + "_en")) return *a;
+    if (auto* a = tryKey(baseKey)) return *a;
+    if (auto* a = tryKey(baseKey + "_ru")) return *a;
+    return json::array();
 }
 
 Lang DetectSystemLang();

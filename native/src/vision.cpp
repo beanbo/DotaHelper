@@ -258,7 +258,7 @@ std::vector<std::filesystem::path> SortedPngs(const std::filesystem::path& folde
     std::error_code ec;
     if (!std::filesystem::exists(folder, ec)) return pngs;
     for (const auto& de : std::filesystem::directory_iterator(folder, ec)) {
-        if (de.is_regular_file() && de.path().extension() == L".png") pngs.push_back(de.path());
+        if (de.is_regular_file(ec) && !ec && de.path().extension() == L".png") pngs.push_back(de.path());
     }
     std::sort(pngs.begin(), pngs.end());
     return pngs;
@@ -590,11 +590,16 @@ bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, int minDig
         const auto& c = merged[i];
         if (c.x < coinRight) continue;
         if (c.h >= 9 && c.h <= 19 && c.w >= 13 && c.w <= 24 && c.area >= 32) {
-            // Split 2 touching digits at the vertical projection valley near the center
-            int splitX = c.x + c.w / 2;
+            // Split 2 touching digits at the vertical projection valley while keeping both halves <= 12px wide.
+            int lo = c.x + std::max({3, c.w / 3, c.w - 12});
+            int hi = c.x + std::min({c.w - 4, (c.w * 2) / 3, 12});
+            if (lo > hi) {
+                lo = c.x + std::max(2, c.w - 12);
+                hi = c.x + std::min(c.w - 2, 12);
+            }
+            if (lo > hi) return false;
+            int splitX = (lo + hi) / 2;
             int bestColInk = 999;
-            int lo = c.x + std::max(3, c.w / 3);
-            int hi = c.x + std::min(c.w - 4, (c.w * 2) / 3);
             for (int x = lo; x <= hi; x++) {
                 int ink = 0;
                 for (int y = c.y; y < c.y + c.h; y++)
@@ -603,8 +608,9 @@ bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, int minDig
             }
             int lw = splitX - c.x;
             int rw = (c.x + c.w) - splitX;
-            if (lw >= 2 && lw <= 12) comps.push_back({c.x, c.y, lw, c.h, c.area / 2});
-            if (rw >= 2 && rw <= 12) comps.push_back({splitX, c.y, rw, c.h, c.area / 2});
+            if (lw < 2 || lw > 12 || rw < 2 || rw > 12) return false;
+            comps.push_back({c.x, c.y, lw, c.h, c.area / 2});
+            comps.push_back({splitX, c.y, rw, c.h, c.area / 2});
             continue;
         }
         bool okSize = (c.h >= 9 && c.h <= 19 &&
@@ -969,7 +975,7 @@ bool DetectStrangeExchange(const RgbaImage& rawImg, const GameDatabase& db, Loca
     ExchangeEval best;
     for (int m : modes) {
         ExchangeEval ev = EvalStrangeExchangeLayout(rawImg, m);
-        if (ev.score > best.score) best = ev;
+        if ((ev.detected && !best.detected) || (ev.detected == best.detected && ev.score > best.score)) best = ev;
     }
     if (!best.detected) return false;
 
@@ -1151,7 +1157,7 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
     if (std::filesystem::exists(evDir, ec)) {
         std::vector<std::filesystem::path> pngs;
         for (const auto& de : std::filesystem::directory_iterator(evDir, ec))
-            if (de.is_regular_file() && de.path().extension() == L".png") pngs.push_back(de.path());
+            if (de.is_regular_file(ec) && !ec && de.path().extension() == L".png") pngs.push_back(de.path());
         std::sort(pngs.begin(), pngs.end());
         std::vector<float> vf(evFull.dim), vi(evInner.dim);
         for (const auto& p : pngs) {
@@ -1561,7 +1567,93 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             }
         }
         det.sideshow_detected = (goldScorePx >= 12 && hasTopBanner) || (invMuted && hasTopBanner && mbSlotHits >= 12);
-        det.sideshow_mystery_box = det.sideshow_detected && (mbSlotHits >= 14);
+
+        // Identify Hero Cannonball («Геройский залп»), Rolling Globe («Катание на мяче»), and Mystery Shuffle («Игра в ящики»)
+        // across all 4 languages using the left "HOW TO SCORE" coin row count + muted inventory / empty W-E-R check:
+        //   - Hero Cannonball: UNIQUELY 4 coin rows (+40, +250, -100, +400).
+        //   - Rolling Globe:   2 coin rows (+30, +200) + muted inventory + empty W/E/R sockets (separates from Big Top Brawl!).
+        //   - Mystery Shuffle: 3 coin rows (+500, +150, +400) + 6x4 box/tile grid (prevents Rolling Globe yellow bomb flashes from false-matching!).
+        int coinRows = 0;
+        if (det.sideshow_detected && !rawImg.compacted_ultrawide && rawImg.h >= 240 && rawImg.w >= 320) {
+            int cx0 = std::clamp((int)(0.212f * rawImg.h), 0, rawImg.w);
+            int cx1 = std::clamp((int)(0.244f * rawImg.h), cx0, rawImg.w);
+            int cy0 = std::clamp((int)(0.248f * rawImg.h), 0, rawImg.h);
+            int cy1 = std::clamp((int)(0.372f * rawImg.h), cy0, rawImg.h);
+            bool inRow = false;
+            int minRowGold = std::max(2, rawImg.h / 200);
+            int lastGoldY = -1;
+            int maxGapPx = std::max(14, (int)(0.036f * rawImg.h));
+            for (int y = cy0; y < cy1; y++) {
+                // Stop once we pass the blank "SCORE" divider banner below "HOW TO SCORE"
+                if (coinRows > 0 && lastGoldY >= 0 && (y - lastGoldY) >= maxGapPx) break;
+                const uint8_t* row = rawImg.bgra.data() + (size_t)y * rawImg.w * 4;
+                int rowGold = 0;
+                for (int x = cx0; x < cx1; x++) {
+                    int H, S, V;
+                    BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                    if (H >= 15 && H <= 35 && S >= 115 && V >= 145) rowGold++;
+                }
+                if (rowGold >= minRowGold) {
+                    lastGoldY = y;
+                    if (!inRow) {
+                        inRow = true;
+                        coinRows++;
+                    }
+                } else {
+                    inRow = false;
+                }
+            }
+
+            if (coinRows == 4) {
+                det.sideshow_hero_cannonball = true;
+            } else if (coinRows == 2) {
+                // Separate Rolling Globe (muted inv + empty W/E/R sockets) from Big Top Brawl (active hero skills & inv!)
+                static const int kWerX[3] = {510, 560, 610};
+                float maxWerV = 0.0f;
+                for (int s = 0; s < 3; s++) {
+                    int ax = kWerX[s], ay = 684;
+                    float vSum = 0.0f;
+                    int vCnt = 0;
+                    for (int y = ay + 4; y < ay + 36; y += 2) {
+                        const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+                        for (int x = ax + 4; x < ax + 36; x += 2) {
+                            int H, S, V;
+                            BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+                            vSum += (float)V;
+                            vCnt++;
+                        }
+                    }
+                    if (vCnt > 0) maxWerV = std::max(maxWerV, vSum / (float)vCnt);
+                }
+                if (invMuted && maxWerV < 72.0f) {
+                    det.sideshow_rolling_globe = true;
+                } else {
+                    det.sideshow_big_top_brawl = true;
+                }
+            } else if (coinRows == 3 && mbSlotHits < 14) {
+                // Separate Unicycle Derby (bright red X/Stop icon on W-slot, ~18-19% red px) from Balance Act (Shield on W-slot)
+                int wRedPx = 0, wTot = 0;
+                for (int y = 688; y < 720; y += 2) {
+                    const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+                    for (int x = 514; x < 546; x += 2) {
+                        int H, S, V;
+                        BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+                        if ((H <= 10 || H >= 170) && S >= 130 && V >= 90) wRedPx++;
+                        wTot++;
+                    }
+                }
+                float wRedFrac = (wTot > 0) ? (float)wRedPx / (float)wTot : 0.0f;
+                if (wRedFrac >= 0.10f) {
+                    det.sideshow_unicycle = true;
+                } else if (invMuted) {
+                    det.sideshow_balance_act = true;
+                }
+            }
+        }
+        det.sideshow_mystery_box = det.sideshow_detected &&
+                                   !det.sideshow_hero_cannonball && !det.sideshow_rolling_globe &&
+                                   !det.sideshow_unicycle && !det.sideshow_balance_act && !det.sideshow_big_top_brawl &&
+                                   (mbSlotHits >= 14) && (coinRows == 0 || coinRows == 3);
     }
 
     // 1d. Ally-click protection: verify bottom Q/W/E/R ability icons belong to det.hero_id (not a clicked teammate!)
@@ -1781,6 +1873,8 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 if (iid.empty() || isc < 0.60f) continue;
                 DetectedAugmentSlot slot;
                 slot.item_id = iid;
+                slot.canon_x = ix + 18;
+                slot.canon_y = iy + 12;
                 for (int k = 0; k < 6; k++) {
                     int sx = (int)std::lround((float)ix + 60.0f + (float)k * 27.5f);
                     int sy = iy + 13;
@@ -1963,6 +2057,8 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             col.col_index = ci;
             col.target_id = tid;
             col.score = tsc;
+            col.header_x = colHeaderX;
+            col.base_x = colBaseX;
 
             // Detect .ItemLockButton.Locked (purple circle + white border/pin right above header icon)
             int pinPurp = 0, pinBright = 0;
@@ -2083,6 +2179,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                         compDet.observed_price = -1;  // Reject truncated thousands (e.g. 2250->250, 3300->300) or markup bleed (560->4560)
                     }
                 }
+                compDet.x = absX;
                 compDet.y = absY;
                 compDet.owned_dimmed = (goldPx < 10 && bright < 38.0f);
                 compDet.has_discount = (discPx > 30);
@@ -2109,6 +2206,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
         if (det.shop_columns.size() >= 2 && (totalShopComps >= 1 || (goldLavka >= 0.032f && !det.hero_id.empty()))) {
             det.screen_type = "shop";
             const int sdx = activeLayout.specialsDx;
+            det.shop_specials_dx = sdx;
             // Cross-check / recover gold from the clean dark-background Shop footer bar.
             // Never let a tooltip-truncated fewer-digit footer value overwrite a valid more-digit HUD gold reading!
             float shopGoldConf = 0.0f;
@@ -2128,6 +2226,8 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 scroll.target_id = identifyAugment(984 + sdx, 135);
                 scroll.effect = ReadShopEffect(img, shop_text_, scroll.target_id, 831 + sdx, 137);
                 scroll.price = ReadShopPrice(img, 866 + sdx, 174, 103, 87);
+                scroll.x = 918 + sdx;
+                scroll.y = 148;
                 if (scroll.price > 0 || !scroll.target_id.empty()) det.shop_augment = std::move(scroll);
             }
             // Limited Time Offers (supports both 1-LTO 44x32 items and lto_slot_1 .MultipleLimitedTimeOffers compact 35x25 items/28x28 augments + souvenirs!)
@@ -2194,6 +2294,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 offer.kind = pk.kind;
                 offer.id = pk.id;
                 offer.score = pk.score;
+                offer.x = 910 + sdx;
                 offer.y = pk.y;
                 if (pk.kind == "item") {
                     const TemplateBank& bank = (pk.iconH == 25) ? item_35_ : item_44_;
@@ -2286,6 +2387,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             }
             DetectedSouvenirCard c;
             c.slot_index = idx;
+            c.canon_x = cx + 20;
             c.has_curse = (redCurse > 110);
 
             // 1. Official Valve template match for cog_random / cog_random_rare / cog_random_legendary (52x52 + 62x62)
@@ -2450,6 +2552,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
 
                 DetectedEventCard ec;
                 ec.slot_index = (int)idx;
+                ec.canon_x = cx;
                 ec.icon_id = bestSc >= 0.54f ? bestId : "unknown";
                 ec.score = std::max(0.0f, bestSc);
                 ec.item_id = matchedItemId;

@@ -279,6 +279,9 @@ GameDatabase::ExpandResult GameDatabase::ExpandNeeded(const std::string& itemId,
             haveBest = true;
             bestRes = std::move(cand);
             bestInv = std::move(trialInv);
+        } else if (cand.remaining_cost == bestRes.remaining_cost) {
+            // Keep equal-cost alternative components (e.g. Apex, Trident, Vambrace, Treads) in watch_ids.
+            bestRes.watch_ids.insert(cand.watch_ids.begin(), cand.watch_ids.end());
         }
     }
 
@@ -513,7 +516,7 @@ json GameDatabase::GetStrategiesForHero(const std::string& heroId, Lang lang) co
             if (wish.size() < 2) continue;
             std::string aname = PickLoc(arch, "name", lang, arch.value("id", ""));
             std::string asum = PickLoc(arch, "summary", lang, "");
-            json aprio = PickLocArray(arch, "priorities", lang);
+            json aprio = PickRuleArray(arch, "priorities", lang);
             out.push_back({
                 {"id", arch.value("id", "")},
                 {"name", aname},
@@ -1011,6 +1014,8 @@ std::vector<std::string> MetaProgressStore::SetUnlocked(const std::vector<std::s
 }
 
 void MetaProgressStore::ChangeNode(const std::string& id, bool enabled, const GameDatabase& db) {
+    if (!db.Blessings().is_object() || !db.Blessings().contains("nodes") || !db.Blessings()["nodes"].is_object())
+        throw std::invalid_argument("Blessings database not loaded");
     const auto& nodes = db.Blessings().at("nodes");
     if (!nodes.contains(id)) throw std::invalid_argument("Unknown node");
     const auto& node = nodes.at(id);
@@ -1614,11 +1619,17 @@ json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, b
     std::lock_guard<std::mutex> lk(mu_);
     std::string detHero = (sr.contains("detected_hero_id") && sr["detected_hero_id"].is_string())
                               ? sr["detected_hero_id"].get<std::string>() : "";
-    json detAllies = sr.value("detected_ally_ids", json::array());
-    json detInv = sr.value("detected_inventory_ids", json::array());
-    json detSkills = sr.value("detected_skill_levels", json::array());
+    auto safeArray = [&](const char* key) -> json {
+        return (sr.contains(key) && sr[key].is_array()) ? sr[key] : json::array();
+    };
+    json detAllies = safeArray("detected_ally_ids");
+    json detInv = safeArray("detected_inventory_ids");
+    json detSkills = safeArray("detected_skill_levels");
+    std::vector<int> detSkillsVec;
+    for (const auto& x : detSkills)
+        if (x.is_number_integer()) detSkillsVec.push_back(x.get<int>());
     auto next = state_;
-    if (autoSync && (forceNewMatch || NewMatch(next, detHero, detSkills.get<std::vector<int>>(), detInv.size()))) {
+    if (autoSync && (forceNewMatch || NewMatch(next, detHero, detSkillsVec, detInv.size()))) {
         auto fresh = DefaultState();
         fresh["difficulty"] = next["difficulty"];
         fresh["scan_history"] = next["scan_history"];
@@ -1644,7 +1655,7 @@ json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, b
 
     if (autoSync) {
         if (!detInv.empty()) next["inventory"] = detInv;
-        json detSouvs = sr.value("detected_souvenir_ids", json::array());
+        json detSouvs = safeArray("detected_souvenir_ids");
         if (!detSouvs.empty()) {
             std::vector<std::string> merged;
             for (const auto& s : next["owned_souvenirs"])

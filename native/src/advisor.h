@@ -6,6 +6,36 @@
 
 namespace dh {
 
+class CollectionStore;
+
+enum class OverlayTone : uint8_t {
+    Gold = 0,     // ★ MUST_BUY / #1 БРАТЬ / ★ СЮДА
+    Green = 1,    // ✓ BUY / ▲ SKILL UP
+    Purple = 2,   // 📌 PIN / 🔄 REROLL
+    Pink = 3,     // ♥ LIFE! / 🏆 НОВОЕ!
+    Cyan = 4,     // ★ SCROLL / ★ AUGMENT
+    Red = 5,      // ✂ UNPIN / ✕ TRAP
+};
+
+struct OverlayHintBadge {
+    float canon_x = 0.0f;      // Badge center X in canonical 1280x788 space
+    float canon_y = 0.0f;      // Badge center Y in canonical 1280x788 space
+    float box_cx = 0.0f;       // Optional highlight frame center X (canonical)
+    float box_cy = 0.0f;       // Optional highlight frame center Y (canonical)
+    float box_w = 0.0f;        // Optional highlight frame width (0 = no frame)
+    float box_h = 0.0f;        // Optional highlight frame height
+    std::string label;         // Short localized UTF-8 pill text
+    OverlayTone tone = OverlayTone::Gold;
+    bool glow = false;
+};
+
+struct AdvisorOverlayState {
+    bool active = false;
+    std::string screen_type;
+    std::string banner;
+    std::vector<OverlayHintBadge> badges;
+};
+
 struct SkillContext {
     int difficulty = 1;
     std::vector<std::string> owned_souvenirs;
@@ -29,6 +59,11 @@ json BuildUpgradeChain(const GameDatabase& db, const std::string& startId,
 json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const json& runState,
                       const std::string& scanId, const std::string& captureSource = "dota2_live",
                       int capW = 1280, int capH = 788, bool hasSavedImage = false, Lang lang = Lang::En,
-                      const std::vector<std::string>& metaUnlocked = {}, const std::string& metaBuildType = "");
+                      const std::vector<std::string>& metaUnlocked = {}, const std::string& metaBuildType = "",
+                      const CollectionStore* collection = nullptr);
+
+AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& advice,
+                                        const GameDatabase& db, const CollectionStore* collection = nullptr,
+                                        Lang lang = Lang::En);
 
 }  // namespace dh

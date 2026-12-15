@@ -472,7 +472,7 @@ def _summarize_stats(
         v = _format_num_str(raw_v)
         label = _loc_one(primary_toks, fallback_toks, prefix + k)
         if label:
-            clean = label.strip()
+            clean = _clean_dota_html(label)
             for d_tok, nice in sorted_dollars:
                 if d_tok in clean:
                     clean = clean.replace(d_tok, nice)
@@ -480,9 +480,15 @@ def _summarize_stats(
             if clean.startswith("+%") or clean.startswith("%+"):
                 rest = _translate_stat_label(clean[2:].strip(), lang)
                 line = f"+{v}% {rest}"
+            elif clean.startswith("-%") or clean.startswith("%-"):
+                rest = _translate_stat_label(clean[2:].strip(), lang)
+                line = f"-{v}% {rest}"
             elif clean.startswith("+"):
                 rest = _translate_stat_label(clean[1:].strip(), lang)
                 line = f"+{v} {rest}"
+            elif clean.startswith("-"):
+                rest = _translate_stat_label(clean[1:].strip(), lang)
+                line = f"-{v} {rest}"
             elif clean.startswith("%"):
                 rest = _translate_stat_label(clean[1:].strip(), lang)
                 line = f"{rest} {v}%"

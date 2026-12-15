@@ -1,10 +1,6 @@
 #include "mystery_box.h"
 #include "capture.h"
 
-#include <d3d11.h>
-#include <dxgi1_2.h>
-#include <wrl/client.h>
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -12,8 +8,6 @@
 #include <numeric>
 
 namespace dh {
-
-using Microsoft::WRL::ComPtr;
 
 const char* MysteryRewardCode(MysteryReward r) {
     switch (r) {
@@ -158,252 +152,6 @@ bool ComputeHomographyFrom4Pts(const double src[4][2], const double dst[4][2], d
 inline uint8_t BgraLuma(const uint8_t* p) {
     return (uint8_t)((30 * (int)p[2] + 59 * (int)p[1] + 11 * (int)p[0]) / 100);
 }
-
-// Compact BGRA capturer for the 20s Mystery Box burst (DXGI GPU crop+scale primary, GDI StretchBlt fallback)
-class BurstBgraCapturer {
-public:
-    ~BurstBgraCapturer() { Reset(); }
-
-    bool Init(const RECT& clientRect, int dstW, int dstH) {
-        Reset();
-        dstW_ = dstW;
-        dstH_ = dstH;
-        if (InitDxgi(clientRect, dstW, dstH)) {
-            useDxgi_ = true;
-            return true;
-        }
-        useDxgi_ = false;
-        return InitGdi(dstW, dstH);
-    }
-
-    bool Grab(const RECT& clientRect, RgbaImage& out) {
-        if (useDxgi_) {
-            if (GrabDxgi(clientRect, out)) return true;
-            // Fallback cleanly to GDI on access lost / timeout
-            ResetDxgi();
-            useDxgi_ = false;
-            if (!InitGdi(dstW_, dstH_)) return false;
-        }
-        return GrabGdi(clientRect, out);
-    }
-
-    void Reset() {
-        ResetDxgi();
-        ResetGdi();
-        useDxgi_ = false;
-    }
-
-private:
-    bool InitDxgi(const RECT& clientRect, int dstW, int dstH) {
-        HMONITOR targetMon = MonitorFromRect(&clientRect, MONITOR_DEFAULTTONEAREST);
-        if (!targetMon) return false;
-        ComPtr<IDXGIFactory1> fac;
-        if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&fac)))) return false;
-
-        ComPtr<IDXGIAdapter1> adapter;
-        ComPtr<IDXGIOutput> output;
-        DXGI_OUTPUT_DESC desc{};
-        for (UINT ai = 0; fac->EnumAdapters1(ai, &adapter) != DXGI_ERROR_NOT_FOUND; ai++) {
-            ComPtr<IDXGIOutput> o;
-            for (UINT oi = 0; adapter->EnumOutputs(oi, &o) != DXGI_ERROR_NOT_FOUND; oi++) {
-                DXGI_OUTPUT_DESC d{};
-                if (SUCCEEDED(o->GetDesc(&d)) && d.Monitor == targetMon) {
-                    output = o;
-                    desc = d;
-                    break;
-                }
-                o.Reset();
-            }
-            if (output) break;
-            adapter.Reset();
-        }
-        if (!adapter || !output) return false;
-        monRect_ = desc.DesktopCoordinates;
-        monW_ = (int)(monRect_.right - monRect_.left);
-        monH_ = (int)(monRect_.bottom - monRect_.top);
-        if (monW_ < 64 || monH_ < 64) return false;
-
-        D3D_FEATURE_LEVEL fl = D3D_FEATURE_LEVEL_11_0;
-        if (FAILED(D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr,
-                                     D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
-                                     nullptr, 0, D3D11_SDK_VERSION, &dev_, &fl, &ctx_))) return false;
-        ComPtr<IDXGIOutput1> out1;
-        if (FAILED(output.As(&out1)) || FAILED(out1->DuplicateOutput(dev_.Get(), &dupl_))) return false;
-        if (FAILED(dev_.As(&vdev_)) || FAILED(ctx_.As(&vctx_))) return false;
-
-        D3D11_VIDEO_PROCESSOR_CONTENT_DESC cd{};
-        cd.InputFrameFormat = D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE;
-        cd.InputWidth = (UINT)monW_;
-        cd.InputHeight = (UINT)monH_;
-        cd.OutputWidth = (UINT)dstW;
-        cd.OutputHeight = (UINT)dstH;
-        cd.Usage = D3D11_VIDEO_USAGE_PLAYBACK_NORMAL;
-        if (FAILED(vdev_->CreateVideoProcessorEnumerator(&cd, &vpenum_))) return false;
-        if (FAILED(vdev_->CreateVideoProcessor(vpenum_.Get(), 0, &vp_))) return false;
-
-        D3D11_TEXTURE2D_DESC td{};
-        td.Width = (UINT)monW_;
-        td.Height = (UINT)monH_;
-        td.MipLevels = 1;
-        td.ArraySize = 1;
-        td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-        td.SampleDesc.Count = 1;
-        td.Usage = D3D11_USAGE_DEFAULT;
-        td.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
-        if (FAILED(dev_->CreateTexture2D(&td, nullptr, &deskCopy_))) return false;
-
-        D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC ivd{};
-        ivd.ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D;
-        if (FAILED(vdev_->CreateVideoProcessorInputView(deskCopy_.Get(), vpenum_.Get(), &ivd, &inView_))) return false;
-
-        D3D11_TEXTURE2D_DESC od = td;
-        od.Width = (UINT)dstW;
-        od.Height = (UINT)dstH;
-        od.BindFlags = D3D11_BIND_RENDER_TARGET;
-        if (FAILED(dev_->CreateTexture2D(&od, nullptr, &bgraGpu_))) return false;
-
-        D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC ovd{};
-        ovd.ViewDimension = D3D11_VPOV_DIMENSION_TEXTURE2D;
-        if (FAILED(vdev_->CreateVideoProcessorOutputView(bgraGpu_.Get(), vpenum_.Get(), &ovd, &outView_))) return false;
-
-        D3D11_TEXTURE2D_DESC sd = od;
-        sd.Usage = D3D11_USAGE_STAGING;
-        sd.BindFlags = 0;
-        sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-        if (FAILED(dev_->CreateTexture2D(&sd, nullptr, &staging_))) return false;
-
-        vctx_->VideoProcessorSetStreamAutoProcessingMode(vp_.Get(), 0, FALSE);
-        hasDxgiFrame_ = false;
-        return true;
-    }
-
-    bool GrabDxgi(const RECT& clientRect, RgbaImage& out) {
-        if (!dupl_) return false;
-        RECT srcRect{
-            std::clamp<LONG>(clientRect.left - monRect_.left, 0, monW_),
-            std::clamp<LONG>(clientRect.top - monRect_.top, 0, monH_),
-            std::clamp<LONG>(clientRect.right - monRect_.left, 0, monW_),
-            std::clamp<LONG>(clientRect.bottom - monRect_.top, 0, monH_),
-        };
-        if (srcRect.right - srcRect.left < 64 || srcRect.bottom - srcRect.top < 64) return false;
-
-        DXGI_OUTDUPL_FRAME_INFO fi{};
-        ComPtr<IDXGIResource> res;
-        HRESULT hr = dupl_->AcquireNextFrame(hasDxgiFrame_ ? 0 : 120, &fi, &res);
-        if (hr == DXGI_ERROR_WAIT_TIMEOUT) {
-            return hasDxgiFrame_ && !out.empty();
-        }
-        if (FAILED(hr)) return false;
-
-        ComPtr<ID3D11Texture2D> tex;
-        bool ok = SUCCEEDED(res.As(&tex));
-        if (ok) ctx_->CopyResource(deskCopy_.Get(), tex.Get());
-        res.Reset();
-        dupl_->ReleaseFrame();
-        if (!ok) return false;
-
-        RECT dstRect{0, 0, dstW_, dstH_};
-        vctx_->VideoProcessorSetStreamSourceRect(vp_.Get(), 0, TRUE, &srcRect);
-        vctx_->VideoProcessorSetStreamDestRect(vp_.Get(), 0, TRUE, &dstRect);
-        vctx_->VideoProcessorSetOutputTargetRect(vp_.Get(), TRUE, &dstRect);
-        D3D11_VIDEO_PROCESSOR_STREAM st{};
-        st.Enable = TRUE;
-        st.pInputSurface = inView_.Get();
-        if (FAILED(vctx_->VideoProcessorBlt(vp_.Get(), outView_.Get(), 0, 1, &st))) return false;
-
-        ctx_->CopyResource(staging_.Get(), bgraGpu_.Get());
-        D3D11_MAPPED_SUBRESOURCE map{};
-        if (FAILED(ctx_->Map(staging_.Get(), 0, D3D11_MAP_READ, 0, &map))) return false;
-        out.w = dstW_;
-        out.h = dstH_;
-        out.compacted_ultrawide = false;
-        out.bgra.resize((size_t)dstW_ * dstH_ * 4);
-        const uint8_t* sp = (const uint8_t*)map.pData;
-        for (int y = 0; y < dstH_; y++) {
-            memcpy(out.bgra.data() + (size_t)y * dstW_ * 4, sp + (size_t)y * map.RowPitch, (size_t)dstW_ * 4);
-        }
-        ctx_->Unmap(staging_.Get(), 0);
-        hasDxgiFrame_ = true;
-        return true;
-    }
-
-    void ResetDxgi() {
-        outView_.Reset(); inView_.Reset(); staging_.Reset(); bgraGpu_.Reset(); deskCopy_.Reset();
-        vp_.Reset(); vpenum_.Reset(); vctx_.Reset(); vdev_.Reset(); dupl_.Reset(); ctx_.Reset(); dev_.Reset();
-        hasDxgiFrame_ = false;
-    }
-
-    bool InitGdi(int dstW, int dstH) {
-        ResetGdi();
-        HDC hScr = GetDC(nullptr);
-        if (!hScr) return false;
-        hMem_ = CreateCompatibleDC(hScr);
-        if (!hMem_) { ReleaseDC(nullptr, hScr); return false; }
-        BITMAPINFO bmi{};
-        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-        bmi.bmiHeader.biWidth = dstW;
-        bmi.bmiHeader.biHeight = -dstH;
-        bmi.bmiHeader.biPlanes = 1;
-        bmi.bmiHeader.biBitCount = 32;
-        bmi.bmiHeader.biCompression = BI_RGB;
-        hBmp_ = CreateDIBSection(hScr, &bmi, DIB_RGB_COLORS, &bits_, nullptr, 0);
-        ReleaseDC(nullptr, hScr);
-        if (!hBmp_ || !bits_) { ResetGdi(); return false; }
-        oldObj_ = SelectObject(hMem_, hBmp_);
-        SetStretchBltMode(hMem_, HALFTONE);
-        SetBrushOrgEx(hMem_, 0, 0, nullptr);
-        return true;
-    }
-
-    bool GrabGdi(const RECT& clientRect, RgbaImage& out) {
-        if (!hMem_ || !bits_) return false;
-        int sw = (int)(clientRect.right - clientRect.left);
-        int sh = (int)(clientRect.bottom - clientRect.top);
-        HDC hScr = GetDC(nullptr);
-        if (!hScr) return false;
-        BOOL ok = (sw == dstW_ && sh == dstH_)
-                      ? BitBlt(hMem_, 0, 0, dstW_, dstH_, hScr, clientRect.left, clientRect.top, SRCCOPY)
-                      : StretchBlt(hMem_, 0, 0, dstW_, dstH_, hScr, clientRect.left, clientRect.top, sw, sh, SRCCOPY);
-        if (ok) GdiFlush();
-        ReleaseDC(nullptr, hScr);
-        if (!ok) return false;
-        out.w = dstW_;
-        out.h = dstH_;
-        out.compacted_ultrawide = false;
-        out.bgra.resize((size_t)dstW_ * dstH_ * 4);
-        memcpy(out.bgra.data(), bits_, out.bgra.size());
-        return true;
-    }
-
-    void ResetGdi() {
-        if (hMem_ && oldObj_) { SelectObject(hMem_, oldObj_); oldObj_ = nullptr; }
-        if (hBmp_) { DeleteObject(hBmp_); hBmp_ = nullptr; }
-        if (hMem_) { DeleteDC(hMem_); hMem_ = nullptr; }
-        bits_ = nullptr;
-    }
-
-    bool useDxgi_ = false;
-    bool hasDxgiFrame_ = false;
-    int dstW_ = 0, dstH_ = 0;
-    int monW_ = 0, monH_ = 0;
-    RECT monRect_{};
-
-    ComPtr<ID3D11Device> dev_;
-    ComPtr<ID3D11DeviceContext> ctx_;
-    ComPtr<IDXGIOutputDuplication> dupl_;
-    ComPtr<ID3D11VideoDevice> vdev_;
-    ComPtr<ID3D11VideoContext> vctx_;
-    ComPtr<ID3D11VideoProcessorEnumerator> vpenum_;
-    ComPtr<ID3D11VideoProcessor> vp_;
-    ComPtr<ID3D11Texture2D> deskCopy_, bgraGpu_, staging_;
-    ComPtr<ID3D11VideoProcessorInputView> inView_;
-    ComPtr<ID3D11VideoProcessorOutputView> outView_;
-
-    HDC hMem_ = nullptr;
-    HBITMAP hBmp_ = nullptr;
-    HGDIOBJ oldObj_ = nullptr;
-    void* bits_ = nullptr;
-};
 
 }  // namespace
 
@@ -905,6 +653,23 @@ bool MysteryBoxEngine::ProcessFrame(const RgbaImage& bgra, double timestampSec) 
     }
     const RgbaImage& work = *workPtr;
     if (!geomInit_ || geom_.workW != work.w || geom_.workH != work.h) {
+        if (geomInit_) {
+            // Window dimensions changed mid-session: drop mismatched-size tracking buffers to prevent OOB indexing.
+            stepLidMaps_.clear();
+            stepSlotDiffFromStart_.clear();
+            stepSlotPatches_.clear();
+            inStepMotion_ = false;
+            prevSmallLuma_.clear();
+            bgLumaHalf_.clear();
+            bgInit_ = false;
+            geomSnappedReveal_ = false;
+            geomSnappedBoxes_ = false;
+            for (auto& tp : revealPatches_) {
+                tp.w = 0;
+                tp.h = 0;
+                tp.rgbSamples.clear();
+            }
+        }
         InitGeometry(work.w, work.h);
     }
 
@@ -1018,10 +783,11 @@ bool MysteryBoxEngine::ProcessFrame(const RgbaImage& bgra, double timestampSec) 
                     int rx = std::max(8, (int)std::lround(26.0f * geom_.scale[i]));
                     int ryu = std::max(10, (int)std::lround(36.0f * geom_.scale[i]));
                     int ryd = std::max(6, (int)std::lround(14.0f * geom_.scale[i]));
-                    int x0 = std::max(0, cx - rx), x1 = std::min(work.w, cx + rx);
-                    int y0 = std::max(0, cy - ryu), y1 = std::min(work.h, cy + ryd);
-                    int pw = std::max(1, (x1 - x0 + 1) / 2);
-                    int ph = std::max(1, (y1 - y0 + 1) / 2);
+                    int x0 = std::clamp(cx - rx, 0, work.w), x1 = std::clamp(cx + rx, 0, work.w);
+                    int y0 = std::clamp(cy - ryu, 0, work.h), y1 = std::clamp(cy + ryd, 0, work.h);
+                    if (x1 - x0 < 2 || y1 - y0 < 2) continue;
+                    int pw = (x1 - x0 + 1) / 2;
+                    int ph = (y1 - y0 + 1) / 2;
                     auto& tp = revealPatches_[i];
                     if (tp.w == 0) { tp.w = pw; tp.h = ph; }
                     if (tp.w == pw && tp.h == ph) {
@@ -1185,10 +951,15 @@ void MysteryBoxRunner::Start() {
 }
 
 void MysteryBoxRunner::Stop() {
-    running_.store(false, std::memory_order_release);
-    active_burst_.store(false, std::memory_order_release);
+    std::thread toJoin;
+    {
+        std::lock_guard<std::mutex> lk(wakeMu_);
+        running_.store(false, std::memory_order_release);
+        active_burst_.store(false, std::memory_order_release);
+        toJoin = std::move(worker_);
+    }
     wakeCv_.notify_all();
-    if (worker_.joinable()) worker_.join();
+    if (toJoin.joinable()) toJoin.join();
 }
 
 void MysteryBoxRunner::SetEnabled(bool enabled) {
@@ -1199,10 +970,17 @@ void MysteryBoxRunner::SetEnabled(bool enabled) {
 }
 
 void MysteryBoxRunner::ForceClear() {
-    active_burst_.store(false, std::memory_order_release);
-    wakeCv_.notify_all();
-    MysteryBoxState empty;
-    PublishState(empty);
+    bool wasBurst = active_burst_.exchange(false, std::memory_order_acq_rel);
+    if (wasBurst) wakeCv_.notify_all();
+    bool wasActive = false;
+    {
+        std::lock_guard<std::mutex> lk(stateMu_);
+        wasActive = state_.active || state_.phase != MysteryPhase::Idle;
+    }
+    if (wasBurst || wasActive) {
+        MysteryBoxState empty;
+        PublishState(empty);
+    }
 }
 
 MysteryBoxState MysteryBoxRunner::GetState() const {
@@ -1219,11 +997,12 @@ void MysteryBoxRunner::PublishState(const MysteryBoxState& st) {
 }
 
 void MysteryBoxRunner::TriggerIfDetected() {
-    if (!running_.load(std::memory_order_acquire) || !enabled_.load(std::memory_order_acquire)) return;
+    if (!enabled_.load(std::memory_order_acquire)) return;
     last_trigger_sec_.store(MonotonicSec(), std::memory_order_release);
-    if (active_burst_.exchange(true, std::memory_order_acq_rel)) return;
 
     std::lock_guard<std::mutex> lk(wakeMu_);
+    if (!running_.load(std::memory_order_acquire)) return;
+    if (active_burst_.exchange(true, std::memory_order_acq_rel)) return;
     if (!worker_.joinable()) {
         worker_ = std::thread(&MysteryBoxRunner::WorkerLoop, this);
     }
