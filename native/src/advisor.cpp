@@ -1924,16 +1924,19 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                    }});
         };
 
-        // 1. +1 Life urgency
-        if (lives == 1 && det.shop_can_buy_life) {
+        // 1. +1 Life urgency (triggers on BOTH 0 extra lives [final life!] and 1 extra life!)
+        if ((lives == 0 || lives == 1) && det.shop_can_buy_life) {
             bool canAff = gold >= lifePrice;
+            const char* lifeReason = (lives == 0)
+                ? Tr(lang, "Последняя жизнь (0 запасных) — страховка забега приоритетнее всего!", "Final life (0 revives left) — securing your run is top priority!", "最后一条命（0 条备用）——保住这局通关比买装备更重要！", "最後一條命（0 條備用）——保住這局通關比買裝備更重要！")
+                : Tr(lang, "Осталась 1 жизнь — страховка забега приоритетнее всего.", "Only 1 life left — securing your run is top priority.", "仅剩 1 条命——保住这局通关比买装备更重要。", "僅剩 1 條命——保住這局通關比買裝備更重要！");
             scored.push_back({canAff ? 1000 : 55, {
                                                      {"name", Tr(lang, "+1 жизнь", "+1 Extra Life", "+1 条生命", "+1 條生命")},
                                                      {"kind", "other"},
                                                      {"verdict", canAff ? "MUST_BUY" : "CONSIDER"},
                                                      {"priority_rank", 1},
                                                      {"price", lifePrice},
-                                                     {"reason", Tr(lang, "Осталась 1 жизнь — страховка забега приоритетнее всего.", "Only 1 life left — securing your run is top priority.", "仅剩 1 条命——保住这局通关比买装备更重要。", "僅剩 1 條命——保住這局通關比買裝備更重要。")},
+                                                     {"reason", lifeReason},
                                                      {"builds_into", json::array()},
                                                      {"matched_id", nullptr},
                                                      {"cdn_image", nullptr},
@@ -2071,6 +2074,62 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                            {"is_wishlist_direct", false},
                                            {"builds_into_wishlist", json::array()},
                                        }});
+            } else if (limited.kind == "tool") {
+                std::string nm, rsn, ben;
+                int pts = 50;
+                if (limited.id == "evt_tool_cleanse") {
+                    nm = Tr(lang, "Очиститель примочек", "Augment Cleanser", "强化净化工具", "強化淨化器");
+                    pts = ownedLateCoreCnt >= 1 ? 64 : 38;
+                    rsn = Tr(lang,
+                             "Убирает красный дебафф (порчу) с выбранной примочки в предмете — бери, только если в кор-слоте уже мешает сильное проклятие.",
+                             "Removes the red Eldritch curse from a socketed Augment — only buy if a harsh curse is hurting your core item.",
+                             "清除已镶嵌强化的红色诅咒——仅当核心装上的负面诅咒影响严重时购买。",
+                             "清除已鑲嵌強化的紅色詛咒——僅當核心裝上的負面詛咒影響嚴重時購買。");
+                    ben = Tr(lang, "Снять порчу с примочки", "Cleanse Augment curse", "清除强化诅咒", "清除強化詛咒");
+                } else if (limited.id == "evt_tool_duplicate") {
+                    nm = Tr(lang, "Дубликатор примочки", "Augment Duplicator", "强化复制工具", "強化複製工具");
+                    pts = ownedLateCoreCnt >= 1 ? 88 : 58;
+                    rsn = Tr(lang,
+                             "Копирует лучшую Редкую/Легендарную примочку из твоего предмета — огромный скейлинг в мид/лейте!",
+                             "Duplicates your best Rare/Legendary socketed Augment — huge mid/late-game scaling!",
+                             "复制装备上最强的稀有/传奇强化——中后期巨额成长！",
+                             "複製裝備上最強的稀有/傳奇強化——中後期巨額成長！");
+                    ben = Tr(lang, "Копия лучшей примочки", "Copy best Augment", "复制最强强化", "複製最強強化");
+                } else if (limited.id == "evt_tool_upgrade") {
+                    nm = Tr(lang, "Повышение редкости примочки", "Augment Rarity Upgrader", "强化品质升级工具", "強化品質升級工具");
+                    pts = ownedLateCoreCnt >= 1 ? 80 : 52;
+                    rsn = Tr(lang,
+                             "Апает редкость выбранной примочки (до Редкой/Легендарной) — выгодно под ключевой скилл.",
+                             "Upgrades a socketed Augment's rarity (up to Rare/Legendary) — great on a core ability.",
+                             "提升已镶嵌强化的稀有度（最高传奇）——配合核心技能很赚。",
+                             "提升已鑲嵌強化的稀有度（最高傳奇）——配合核心技能很賺。");
+                    ben = Tr(lang, "Ап редкости примочки", "Upgrade Augment rarity", "提升强化品质", "提升強化品質");
+                } else if (limited.id == "evt_tool_extract") {
+                    nm = Tr(lang, "Экстрактор примочек", "Augment Extractor", "强化拆卸工具", "強化拆卸工具");
+                    pts = 46;
+                    rsn = Tr(lang,
+                             "Вытаскивает ценную примочку из временного слота, чтобы переставить в финальный кор.",
+                             "Extracts a valuable Augment from a temporary slot to move onto an endgame item.",
+                             "从过渡装中拆出强力强化，转移到毕业装上。",
+                             "從過渡裝中拆出強力強化，轉移到畢業裝上。");
+                    ben = Tr(lang, "Перенос примочки", "Move Augment", "拆卸转移", "拆卸轉移");
+                } else {
+                    nm = Tr(lang, "Инструмент примочек", "Augment Tool", "强化工具", "強化工具");
+                    rsn = Tr(lang, "Ограниченное предложение лавки — бери только если прямо сейчас нужен для твоих примочек.", "Limited shop tool — buy only if you need it for your current Augments.", "商店限时强化工具——仅在当前需要调整强化时购买。", "商店限時強化工具——僅在目前需要調整強化時購買。");
+                    ben = nm;
+                }
+                scored.push_back({pts, {
+                    {"name", nm}, {"kind", "tool"}, {"source", "limited_offer"},
+                    {"verdict", pts >= 82 ? "MUST_BUY" : (pts >= 62 ? "BUY" : (pts >= 40 ? "CONSIDER" : "SKIP"))},
+                    {"priority_rank", 1},
+                    {"price", limited.price > 0 ? json(limited.price) : json(nullptr)},
+                    {"reason", rsn},
+                    {"builds_into", json::array()}, {"upgrade_chain", json::array()},
+                    {"benefit_short", ben},
+                    {"matched_id", limited.id},
+                    {"cdn_image", "/icons/events/" + limited.id + ".png"},
+                    {"is_wishlist_direct", false}, {"builds_into_wishlist", json::array()},
+                }});
             } else {
                 scoreItem(limited.id, "item", true, nullptr, "", 0, 99, false, true, -1, limited.price);
             }
@@ -2164,6 +2223,29 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             if (a.second["price"] != b.second["price"]) return a.second["price"] < b.second["price"];
             return a.second.value("col_index", -1) < b.second.value("col_index", -1);
         });
+        std::map<std::pair<int, std::string>, int> colNeedCount;
+        std::unordered_map<std::string, int> invCopyCount;
+        for (const auto& iid : inventory) ++invCopyCount[iid];
+        for (const auto& cm : colMetas) {
+            std::unordered_map<std::string, int> missById;
+            for (const auto& cid : cm.missing_comp_ids) ++missById[cid];
+            for (const auto& [cid, cnt] : missById) {
+                int cap = cnt;
+                if (cnt >= 2 && invCopyCount[cid] > 0) {
+                    // Guard against synthetic/un-dimmed rows when 1 copy is already in inventory
+                    bool anyDimmed = false;
+                    for (const auto& col : det.shop_columns) {
+                        if (col.col_index != cm.col_index) continue;
+                        for (const auto& c : col.components)
+                            if (c.item_id == cid && c.owned_dimmed) anyDimmed = true;
+                    }
+                    if (!anyDimmed) cap = std::max(1, cnt - invCopyCount[cid]);
+                }
+                colNeedCount[{cm.col_index, cid}] = cap;
+            }
+        }
+        std::unordered_map<std::string, int> primaryColForId;
+        std::map<std::pair<int, std::string>, int> seenColIdCount;
         std::vector<json> buyable, considerable;
         std::map<std::pair<int, std::string>, int> boughtInColumn;
         int spendNow = 0;
@@ -2172,7 +2254,22 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             // Six *inventory* slots are not a limit on the number of offers.
             auto obj = std::move(candidate.second);
             std::string id = obj["matched_id"].is_string() ? obj["matched_id"].get<std::string>() : "";
-            if (!id.empty() && !seenIds.insert(id).second) continue;
+            int colIdx = obj.value("col_index", -1);
+            if (!id.empty()) {
+                auto pit = primaryColForId.find(id);
+                if (pit == primaryColForId.end()) {
+                    primaryColForId[id] = colIdx;
+                    seenColIdCount[{colIdx, id}] = 1;
+                    seenIds.insert(id);
+                } else {
+                    int needInCol = (colIdx >= 0 && colIdx == pit->second) ? colNeedCount[{colIdx, id}] : 1;
+                    if (colIdx >= 0 && colIdx == pit->second && seenColIdCount[{colIdx, id}] < needInCol) {
+                        ++seenColIdCount[{colIdx, id}];
+                    } else {
+                        continue;
+                    }
+                }
+            }
             auto verdict = obj.value("verdict", "");
             if (verdict == "MUST_BUY" || verdict == "BUY") {
                 if (eligible(obj) && gold >= 0 && spendNow + obj["price"].get<int>() <= gold) {
@@ -2185,7 +2282,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 }
             }
             if (obj["verdict"] == "CONSIDER") {
-                if (checkPrice.empty() && obj["price"].is_null()) checkPrice = obj.value("name", "");
+                if (checkPrice.empty() && obj["price"].is_null() && (gold < 0 || gold >= 300)) checkPrice = obj.value("name", "");
                 considerable.push_back(obj);
             }
             obj["priority_rank"] = offers.size() + 1;
@@ -2486,7 +2583,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 if (!dshort.empty() && rsns.size() < 2) rsns.push_back(dshort);
                 scored.push_back({pts, {
                     {"name", sName}, {"kind", "souvenir"}, {"verdict", "BUY"},
-                    {"priority_rank", 1}, {"price", nullptr}, {"reason", JoinComma(rsns, 2)},
+                    {"priority_rank", 1}, {"price", nullptr}, {"has_curse", card.has_curse}, {"reason", JoinComma(rsns, 2)},
                     {"builds_into", json::array()}, {"upgrade_chain", json::array()},
                     {"benefit_short", !btag.empty() ? btag : dshort},
                     {"matched_id", card.souvenir_id},
@@ -2514,68 +2611,110 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         }
     } else if (det.screen_type == "augment_choice") {
         std::vector<std::pair<int, json>> scored;
-        std::unordered_set<std::string> seen;
-        for (const auto& iid : inventory) {
-            if (seen.count(iid) || !db.FindItem(iid)) continue;
-            seen.insert(iid);
+        const bool isBooster = (det.augment_pending_id == "evt_support_all" || det.augment_pending_id == "evt_support_adjacent");
+        auto scoreAugmentCandidate = [&](const std::string& iid, int filledSocks, int emptySocks, bool hasSocketInfo) {
+            if (!db.FindItem(iid)) return;
             const auto& it = *db.FindItem(iid);
             std::string itName = PickLoc(it, "name", lang, iid);
             std::vector<std::string> upgs;
             if (tbWatch.contains(iid))
                 for (const auto& t : tbWatch[iid]) if (t.get<std::string>() != iid) upgs.push_back(db.ItemName(t.get<std::string>(), lang));
+            int totalSocks = filledSocks + emptySocks;
+            std::string sockTag = (hasSocketInfo && totalSocks > 0)
+                                      ? (" (" + std::to_string(filledSocks) + "/" + std::to_string(totalSocks) + ")")
+                                      : "";
             int pts = 55;
             std::string verdict = "BUY";
-            std::string rsn = Tr(lang,
-                                 "Хороший слот, но проверь, не планируешь ли продавать позже.",
-                                 "Decent slot, just make sure you won't sell it later.",
-                                 "不错的装备位，注意确认后期不会卖掉它。",
-                                 "不錯的裝備位，注意確認後期不會賣掉它。");
-            if (it.value("is_antique", false) || targetSet.count(iid)) {
-                pts = 110; verdict = "MUST_BUY";
-                rsn = Tr(lang,
-                         "Постоянный финальный слот — примочка останется с тобой до конца забега.",
-                         "Permanent endgame slot — the Augment stays with you all run.",
-                         "常驻毕业格——强化将伴随你直到通关。",
-                         "常駐畢業格——強化將伴隨你直到通關。");
-            } else if (!upgs.empty()) {
-                pts = 95; verdict = "MUST_BUY";
-                rsn = std::string(Tr(lang, "При улучшении в ", "Augment transfers when upgrading into ", "合成升级为 ", "合成升級為 ")) +
-                      JoinComma(upgs, 2) + Tr(lang, " примочка сохранится!", "!", " 时强化会完整保留！", " 時強化會完整保留！");
-            } else if (db.temp_filler_items.count(iid)) {
-                pts = -20; verdict = "SKIP";
-                rsn = Tr(lang,
-                         "Временный предмет — при продаже примочка пропадёт.",
-                         "Temporary filler item — selling it destroys the Augment.",
-                         "过渡装——出售后强化会一起消失。",
-                         "過渡裝——出售後強化會一起消失。");
-            }
+            std::string rsn;
+            std::string ben;
             json ch = BuildUpgradeChain(db, iid, targetIds, 4, lang);
+            if (hasSocketInfo && totalSocks > 0 && emptySocks <= 0) {
+                pts = -100;
+                verdict = "SKIP";
+                rsn = std::string(Tr(lang, "Все ячейки уже заняты", "All sockets are already filled", "所有镶孔已满", "所有鑲孔已滿")) +
+                      sockTag + Tr(lang, " — вставить примочку сюда нельзя.", " — cannot socket here.", "——无法再镶嵌。", "——無法再鑲嵌。");
+                ben = std::string(Tr(lang, "Ячейки заняты", "Sockets full", "镶孔已满", "鑲孔已滿")) + sockTag;
+            } else {
+                if (it.value("is_antique", false) || targetSet.count(iid)) {
+                    pts = 110; verdict = "MUST_BUY";
+                    rsn = Tr(lang,
+                             "Постоянный финальный слот — примочка останется с тобой до конца забега.",
+                             "Permanent endgame slot — the Augment stays with you all run.",
+                             "常驻毕业格——强化将伴随你直到通关。",
+                             "常駐畢業格——強化將伴隨你直到通關。");
+                } else if (!upgs.empty()) {
+                    pts = 95; verdict = "MUST_BUY";
+                    rsn = std::string(Tr(lang, "При улучшении в ", "Augment transfers when upgrading into ", "合成升级为 ", "合成升級為 ")) +
+                          JoinComma(upgs, 2) + Tr(lang, " примочка сохранится!", "!", " 时强化会完整保留！", " 時強化會完整保留！");
+                } else if (db.temp_filler_items.count(iid)) {
+                    pts = -20; verdict = "SKIP";
+                    rsn = Tr(lang,
+                             "Временный предмет — при продаже примочка пропадёт.",
+                             "Temporary filler item — selling it destroys the Augment.",
+                             "过渡装——出售后强化会一起消失。",
+                             "過渡裝——出售後強化會一起消失。");
+                } else {
+                    rsn = Tr(lang,
+                             "Хороший слот, но проверь, не планируешь ли продавать позже.",
+                             "Decent slot, just make sure you won't sell it later.",
+                             "不错的装备位，注意确认后期不会卖掉它。",
+                             "不錯的裝備位，注意確認後期不會賣掉它。");
+                }
+                if (hasSocketInfo && isBooster && filledSocks > 0 && pts > 0) {
+                    pts += 28 * filledSocks;
+                    rsn = std::string(Tr(lang, "🔥 Усилитель примочек (+25%): в этом слоте уже ", "🔥 Augment Booster (+25%): already holds ", "🔥 强化增幅器（+25%）：该装备已镶嵌 ", "🔥 強化增幅器（+25%）：該裝備已鑲嵌 ")) +
+                          std::to_string(filledSocks) + Tr(lang, " прим. — усилит их разом! ", " augment(s) — amplifies them all! ", " 颗强化——一次性全部增幅！", " 顆強化——一次性全部增幅！") + rsn;
+                } else if (hasSocketInfo && emptySocks > 0 && pts > 0) {
+                    pts += std::min(emptySocks, 4) * 3;
+                }
+                ben = (ch.size() > 1
+                           ? std::string(Tr(lang, "Сохранится при апе", "Transfers on upgrade", "升级保留强化", "升級保留強化"))
+                           : (pts >= 100
+                                  ? std::string(Tr(lang, "Постоянный слот", "Permanent slot", "毕业格", "畢業格"))
+                                  : std::string(Tr(lang, "Временный предмет", "Temporary item", "过渡装", "過渡裝")))) + sockTag;
+            }
             scored.push_back({pts, {
-                {"name", itName}, {"kind", "item"}, {"verdict", verdict},
+                {"name", itName + sockTag}, {"kind", "item"}, {"verdict", verdict},
                 {"priority_rank", 1}, {"price", it.value("total_cost", 0)}, {"reason", rsn},
                 {"builds_into", upgs}, {"upgrade_chain", ch},
-                {"benefit_short", ch.size() > 1
-                                      ? Tr(lang, "Примочка сохранится при апе", "Transfers on upgrade", "升级保留强化", "升級保留強化")
-                                      : (pts >= 100
-                                             ? Tr(lang, "Постоянный слот", "Permanent slot", "毕业格", "畢業格")
-                                             : Tr(lang, "Временный предмет", "Temporary item", "过渡装", "過渡裝"))},
+                {"benefit_short", ben},
                 {"matched_id", iid}, {"cdn_image", it.contains("cdn_image") ? it["cdn_image"] : json(nullptr)},
                 {"is_wishlist_direct", false}, {"builds_into_wishlist", upgs},
+                {"filled_sockets", hasSocketInfo ? json(filledSocks) : json(nullptr)},
+                {"empty_sockets", hasSocketInfo ? json(emptySocks) : json(nullptr)},
             }});
+        };
+        if (!det.augment_slots.empty()) {
+            for (const auto& sl : det.augment_slots) {
+                scoreAugmentCandidate(sl.item_id, sl.filled_sockets, sl.empty_sockets, true);
+            }
+        } else {
+            std::unordered_set<std::string> seen;
+            for (const auto& iid : inventory) {
+                if (seen.count(iid)) continue;
+                seen.insert(iid);
+                scoreAugmentCandidate(iid, 0, 0, false);
+            }
         }
         std::sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-        for (size_t i = 0; i < scored.size() && i < 5; i++) {
+        for (size_t i = 0; i < scored.size() && i < 6; i++) {
             auto obj = scored[i].second;
             obj["priority_rank"] = (int)(i + 1);
             offers.push_back(std::move(obj));
         }
         actionMode = "SOCKET_AUGMENT";
-        if (!offers.empty()) {
+        if (!offers.empty() && offers[0].value("verdict", "") != "SKIP") {
             topPick = offers[0]["name"];
-            headline = std::string(Tr(lang, "Вставь примочку в ", "Socket Augment into ", "将强化镶嵌到 ", "將強化鑲嵌到 ")) + offers[0].value("name", "");
+            headline = (isBooster
+                            ? std::string(Tr(lang, "Вставь Усилитель в ", "Socket Booster into ", "将增幅器镶嵌到 ", "將增幅器鑲嵌到 "))
+                            : std::string(Tr(lang, "Вставь примочку в ", "Socket Augment into ", "将强化镶嵌到 ", "將強化鑲嵌到 "))) +
+                       offers[0].value("name", "");
             summary = offers[0].value("reason", "");
             nextSteps.push_back(std::string(Tr(lang, "Нажми на пустую ячейку в ", "Click an empty socket on ", "点击 ", "點擊 ")) +
                                 offers[0].value("name", "") + Tr(lang, ".", ".", " 的空镶孔。", " 的空鑲孔。"));
+        } else if (!offers.empty()) {
+            headline = Tr(lang, "Нет свободных постоянных слотов под примочку", "No open permanent sockets available", "暂无可用的毕业装空镶孔", "暫無可用的畢業裝空鑲孔");
+            summary = offers[0].value("reason", "");
         } else {
             headline = Tr(lang, "Вставь примочку в постоянный предмет", "Socket Augment into a permanent item", "将强化镶嵌到毕业装备上", "將強化鑲嵌到畢業裝備上");
             summary = Tr(lang, "Избегай вставки во временные предметы вроде Bracer.", "Avoid socketing temporary items like Bracer.", "避免镶嵌到护腕等前期过渡装上。", "避免鑲嵌到護腕等前期過渡裝上。");
@@ -2670,7 +2809,8 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     ben = Tr(lang, "Без дебаффа", "No debuff", "无负面效果", "無負面效果");
                 } else if (iconSet.count("evt_support_all") || iconSet.count("evt_extra_charge")) {
                     bool lowG = (gold >= 0 && gold < 1500);
-                    pts = (lowG || lives == 1) ? 90 : 45;
+                    bool tightForLife = (lives <= 1 && gold >= 0 && gold < 2000);
+                    pts = (lowG || tightForLife) ? 90 : 45;
                     nm = Tr(lang, "Уйти (сохранить золото)", "Leave (Save Gold)", "离开（留钱）", "離開（留錢）");
                     rsn = lowG ? Tr(lang, "Золота немного — лучше потратить его в лавке.", "Gold is tight — save it for the shop.", "金钱不多——留着进商店更划算。", "金錢不多——留著進商店更划算。")
                                : Tr(lang, "Уходи, если не хочешь тратить 1000–2000g.", "Leave if you don't want to spend 1000–2000g.", "若不想花 1000–2000g 可直接离开。", "若不想花 1000–2000g 可直接離開。");
@@ -2684,24 +2824,24 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             } else if (eid == "evt_grow") {
                 pts = 130;
                 nm = Tr(lang, "Рост (+25% макс. HP)", "Grow (+25% Max HP)", "变大 (+25% 最大生命)", "變大 (+25% 最大生命)");
-                rsn = Tr(lang, "IMBA для PvE: +25% макс. HP всего за –25 MS — бери не думая!", "OP in PvE: +25% Max HP for just -25 MS — instant snap-pick!", "PvE 神级奖励：仅扣 25 移速换 +25% 最大生命——无脑必拿！", "PvE 神級獎勵：僅扣 25 移速換 +25% 最大生命——無腦必拿！");
-                ben = Tr(lang, "+25% макс. HP", "+25% Max HP", "+25% 最大生命", "+25% 最大生命");
+                rsn = Tr(lang, "IMBA для PvE: +25% макс. HP всего за –15 MS — бери не думая!", "OP in PvE: +25% Max HP for just -15 MS — instant snap-pick!", "PvE 神级奖励：仅扣 15 移速换 +25% 最大生命——无脑必拿！", "PvE 神級獎勵：僅扣 15 移速換 +25% 最大生命——無腦必拿！");
+                ben = Tr(lang, "+25% макс. HP, –15 MS", "+25% Max HP, -15 MS", "+25% 最大生命, -15 移速", "+25% 最大生命, -15 移速");
             } else if (eid == "evt_shrink") {
-                pts = -20;
-                nm = Tr(lang, "Сушка (–15% HP)", "Shrink (-15% Max HP)", "缩小 (-15% 最大生命)", "縮小 (-15% 最大生命)");
-                rsn = Tr(lang, "Терять 15% макс. HP в PvE очень опасно — пропускай.", "Losing 15% Max HP in PvE is lethal — skip it.", "PvE 中失去 15% 最大生命非常致命——跳过。", "PvE 中失去 15% 最大生命非常致命——跳過。");
-                ben = Tr(lang, "–15% макс. HP", "-15% Max HP", "-15% 最大生命", "-15% 最大生命");
+                pts = -15;
+                nm = Tr(lang, "Сушка (+65 MS / –10% HP)", "Shrink (+65 MS / -10% Max HP)", "缩小 (+65 移速 / -10% 最大生命)", "縮小 (+65 移速 / -10% 最大生命)");
+                rsn = Tr(lang, "Терять 10% макс. HP в PvE опасно — пропускай ради HP или золота.", "Losing 10% Max HP in PvE is risky — skip for HP or gold.", "PvE 中失去 10% 最大生命风险很高——跳过拿生命或金钱。", "PvE 中失去 10% 最大生命風險很高——跳過拿生命或金錢。");
+                ben = Tr(lang, "+65 MS, –10% макс. HP", "+65 MS, -10% Max HP", "+65 移速, -10% 最大生命", "+65 移速, -10% 最大生命");
             } else if (eid == "evt_cdr") {
-                pts = isCaster ? 95 : 62;
+                pts = isCaster ? 98 : 68;
                 nm = Tr(lang, "Быстрые перезарядки (–9% КД)", "Fast Cooldowns (-9% CDR)", "快速冷却 (-9% 冷却)", "快速冷卻 (-9% 冷卻)");
-                rsn = isCaster ? Tr(lang, "–9% КД отлично сидит на кастере.", "-9% cooldown reduction is huge on casters.", "-9% 冷却缩减非常适合法师。", "-9% 冷卻縮減非常適合法師。")
-                               : Tr(lang, "–45 радиуса режет АоЕ — на милишнике 500g надёжнее.", "-45 AoE hurts melee — 500g is safer here.", "-45 范围影响近战清怪——拿 500g 更稳。", "-45 範圍影響近戰清怪——拿 500g 更穩。");
-                ben = Tr(lang, "–9% КД, –45 AoE", "-9% CDR, -45 AoE", "-9% 冷却, -45 范围", "-9% 冷卻, -45 範圍");
+                rsn = isCaster ? Tr(lang, "–9% КД за –30 AoE отлично сидит на кастере.", "-9% cooldown reduction for -30 AoE is great on casters.", "-9% 冷却仅扣 30 范围，非常适合法师。", "-9% 冷卻僅扣 30 範圍，非常適合法師。")
+                               : Tr(lang, "–30 радиуса режет АоЕ — на милишнике 500g надёжнее.", "-30 AoE still hurts melee — 500g is safer here.", "-30 范围影响近战清怪——拿 500g 更稳。", "-30 範圍影響近戰清怪——拿 500g 更穩。");
+                ben = Tr(lang, "–9% КД, –30 AoE", "-9% CDR, -30 AoE", "-9% 冷却, -30 范围", "-9% 冷卻, -30 範圍");
             } else if (eid == "evt_aoe") {
-                pts = 42;
-                nm = Tr(lang, "Большие радиусы (+60 AoE)", "Bigger AoE (+60 AoE)", "扩大范围 (+60 范围)", "擴大範圍 (+60 範圍)");
-                rsn = Tr(lang, "Штраф +11% к КД слишком болезненный — лучше 500g или –9% КД.", "+11% cooldown penalty hurts too much — prefer 500g or -9% CDR.", "+11% 冷却惩罚太伤——宁拿 500g 或 -9% 冷却。", "+11% 冷卻懲罰太傷——寧拿 500g 或 -9% 冷卻。");
-                ben = Tr(lang, "+60 AoE, +11% КД", "+60 AoE, +11% CD", "+60 范围, +11% 冷却", "+60 範圍, +11% 冷卻");
+                pts = 52;
+                nm = Tr(lang, "Большие радиусы (+65 AoE)", "Bigger AoE (+65 AoE)", "扩大范围 (+65 范围)", "擴大範圍 (+65 範圍)");
+                rsn = Tr(lang, "Штраф +8% к КД всё ещё болезненный — чаще лучше 500g или –9% КД.", "+8% cooldown penalty still hurts — usually prefer 500g or -9% CDR.", "+8% 冷却惩罚依然较伤——通常优先 500g 或 -9% 冷却。", "+8% 冷卻懲罰依然較傷——通常優先 500g 或 -9% 冷卻。");
+                ben = Tr(lang, "+65 AoE, +8% КД", "+65 AoE, +8% CD", "+65 范围, +8% 冷却", "+65 範圍, +8% 冷卻");
             } else if (eid == "evt_extra_charge") {
                 bool cb = (gold < 0 || gold >= 2400);
                 pts = cb ? 68 : 20;
@@ -2711,7 +2851,8 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 ben = Tr(lang, "+1 заряд (2000g)", "+1 Charge (2000g)", "+1 充能 (2000g)", "+1 充能 (2000g)");
             } else if (eid == "evt_support_all") {
                 bool cb = (gold < 0 || gold >= 1500);
-                pts = (cb && lives != 1) ? 98 : 35;
+                bool safeLives = (lives != 0 && lives != 1) || (gold >= 2000);
+                pts = (cb && safeLives) ? 98 : 35;
                 nm = Tr(lang, "Усилитель примочек (1000g)", "Augment Booster (1000g)", "全强化增幅器 (1000g)", "全強化增幅器 (1000g)");
                 rsn = cb ? Tr(lang, "Стакай лучшие примочки в ОДИН слот и вставляй Усилитель — бафнет их все разом!", "Stack your best Augments in ONE item and socket Booster — amplifies all of them at once!", "把最强强化集中镶到同一件装备再插增幅器——一次性全部翻倍增强！", "把最強強化集中鑲到同一件裝備再插增幅器——一次性全部加倍增強！")
                          : Tr(lang, "Сначала обеспечь базу и жизни.", "Secure core items and lives first.", "先确保基础装备和生命数。", "先確保基礎裝備與生命數。");
@@ -2854,10 +2995,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 rsn = Tr(lang, "Ограничивает HP и забирает жизнь — жми «Уйти»!", "Caps your HP and takes a life — hit Leave!", "限制血量还扣命——立刻离开！", "限制血量還扣命——立刻離開！");
                 ben = Tr(lang, "Мусор", "Skip", "陷阱", "陷阱");
             } else if (eid == "evt_fill_slots") {
-                pts = 95;
+                pts = 85;
                 nm = Tr(lang, "Заполнить ячейки (Проносчик)", "Fill Sockets (Shifty)", "填满镶孔（老滑头）", "填滿鑲孔（小滑）");
-                rsn = Tr(lang, "Отдай второстепенный слот — через 3 зала вернёт со всеми примочками!", "Hand over a secondary slot — returns in 3 rooms with every socket filled!", "交出一件副装备——3 关后全部镶满强化返还！", "交出一件副裝備——3 關後全部鑲滿強化返還！");
-                ben = Tr(lang, "Все ячейки за 3 зала", "Full sockets in 3 rooms", "3 关后满孔返还", "3 關後滿孔返還");
+                rsn = Tr(lang, "Отдай второстепенный слот — через 2 зала вернёт со всеми примочками (поздно в забеге может не окупиться).", "Hand over a secondary slot — returns in 2 rooms with every socket filled (risky late in the run).", "交出一件副装备——2 关后全部镶满强化返还（后期慎用）。", "交出一件副裝備——2 關後全部鑲滿強化返還（後期慎用）。");
+                ben = Tr(lang, "Все ячейки за 2 зала", "Full sockets in 2 rooms", "2 关后满孔返还", "2 關後滿孔返還");
             } else if (eid == "evt_convert_augments") {
                 pts = 80;
                 nm = Tr(lang, "Наладить примочки (Ковщик)", "Tune Augments (Smitty)", "调整强化（老铁）", "轉化強化（小鐵）");
@@ -2910,6 +3051,11 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 nm = Tr(lang, "Экстрактор примочек", "Augment Extractor", "强化拆卸工具", "強化拆卸工具");
                 rsn = Tr(lang, "Достанет ценную примочку из временного слота, чтобы переставить в кор.", "Extracts a valuable Augment from a temporary slot to move onto a core item.", "从过渡装中拆出强力强化，移到毕业装上。", "從過渡裝中拆出強力強化，移到畢業裝上。");
                 ben = Tr(lang, "Перенос примочки", "Move Augment", "拆卸转移", "拆卸轉移");
+            } else if (eid == "evt_tool_cleanse") {
+                pts = 74;
+                nm = Tr(lang, "Очиститель примочек", "Augment Cleanser", "强化净化工具", "強化淨化器");
+                rsn = Tr(lang, "Снимает красный дебафф (порчу) с выбранной примочки в предмете — полезно, если прокнуло жёсткое проклятие в кор-слоте.", "Removes the red Eldritch curse from a socketed Augment — great if a harsh curse hit a core slot.", "清除已镶嵌强化的红色诅咒——若核心装中了强力负面词条非常实用。", "清除已鑲嵌強化的紅色詛咒——若核心裝中了強力負面詞條非常實用。");
+                ben = Tr(lang, "Снять порчу с примочки", "Cleanse Augment curse", "清除强化诅咒", "清除強化詛咒");
             } else if (eid == "evt_support_adjacent") {
                 pts = 84;
                 nm = Tr(lang, "Усилитель соседних примочек", "Adjacent Augment Booster", "相邻强化增幅器", "相鄰強化增幅器");
@@ -3058,6 +3204,31 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                        "🔘 最終關流程：先買完商店道具，再把書/神杖交給拉比克，全隊 4 人同時站上 4 個按鈕即可開啟阿哈利姆傳送門（解鎖 2 個隱藏成就）！"));
             }
         }
+    } else if (det.screen_type == "hero_select") {
+        actionMode = "PREGAME_PLAN";
+        std::vector<std::string> allyNames;
+        for (const auto& a : det.ally_ids) allyNames.push_back(db.HeroName(a, lang));
+        headline = std::string(Tr(lang, "🎯 Стратегия: ", "🎯 Strategy: ", "🎯 战前策略：", "🎯 戰前策略：")) + heroName;
+        summary = allyNames.empty()
+                      ? Tr(lang, "Герой определён на экране выбора — целевой билд уже готов к 1-му залу.",
+                           "Hero detected on Strategy screen — your target build is ready before Room 1.",
+                           "已在选人界面识别英雄——第 1 关目标出装已就绪。",
+                           "已在選角畫面識別英雄——第 1 關目標出裝已就緒。")
+                      : (std::string(Tr(lang, "Состав команды: ", "Team draft: ", "队伍阵容：", "隊伍陣容：")) +
+                         JoinComma(allyNames) + ". " +
+                         draftAnalysis.value("summary", ""));
+        nextSteps.push_back(Tr(lang, "Сверь целевые 6 слотов и приоритет сувениров до старта 1-го зала.",
+                               "Review your 6 target slots and souvenir priority before Room 1 starts.",
+                               "开局前查看你的 6 件目标神装和纪念品优先级。",
+                               "開局前查看你的 6 件目標神裝與紀念品優先順序。"));
+    } else if (det.screen_type == "sideshow") {
+        actionMode = "SIDESHOW";
+        headline = det.sideshow_mystery_box
+                       ? Tr(lang, "🎪 Игра в ящики — трекинг активен", "🎪 Mystery Shuffle — Tracker Active", "🎪 神秘箱子——追踪运行中", "🎪 神秘箱子——追蹤執行中")
+                       : Tr(lang, "🎪 Сайдшоу — мини-игра", "🎪 Sideshow Minigame", "🎪 嘉年华小游戏", "🎪 嘉年華小遊戲");
+        summary = det.sideshow_mystery_box
+                      ? Tr(lang, "Следим за перемешиванием 24 ящиков в 60 FPS — карта 6×4 обновится автоматически.", "Tracking all 24 shuffling boxes at 60 FPS — the 6×4 map updates automatically.", "正在以 60 FPS 追踪 24 个箱子——6×4 地图将自动更新。", "正在以 60 FPS 追蹤 24 個箱子——6×4 地圖將自動更新。")
+                      : Tr(lang, "Синхронизация инвентаря приостановлена на время мини-игры.", "Inventory sync is paused during the Sideshow minigame.", "小游戏期间已暂停物品栏同步。", "小遊戲期間已暫停物品欄同步。");
     } else if (det.screen_type == "strange_exchange") {
         actionMode = "META_UPGRADE";
         int cnt = (int)det.detected_unlocked_nodes.size();

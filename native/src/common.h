@@ -46,6 +46,9 @@ struct Settings {
     double live_interval_sec = 1.0;
     bool start_minimized = false;
     bool auto_check_updates = true;
+    bool dev_record_dota_video = false;
+    bool mystery_box_tracker = true;
+    bool mystery_box_overlay = true;
 
     Lang LangEnum() const { return ParseLang(language); }
     static Settings Load();
@@ -65,6 +68,7 @@ std::filesystem::path GoldDigitsPath();
 std::filesystem::path SplashyStatsPath();
 std::filesystem::path IconsDir();
 std::filesystem::path ScansDir();
+std::filesystem::path RecordingsDir();
 std::filesystem::path SettingsPath();
 std::filesystem::path RunStatePath();
 std::filesystem::path MetaProgressPath();

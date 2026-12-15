@@ -69,6 +69,34 @@ bool OpenUrlBrowser(const std::string& url) {
     return reinterpret_cast<INT_PTR>(result) > 32;
 }
 
+bool OpenShellPath(const std::filesystem::path& path) {
+    auto result = ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    return reinterpret_cast<INT_PTR>(result) > 32;
+}
+
+std::string FormatDurationMmSs(double sec) {
+    int total = std::max(0, (int)std::floor(sec));
+    int h = total / 3600;
+    int m = (total % 3600) / 60;
+    int s = total % 60;
+    char buf[32];
+    if (h > 0) snprintf(buf, sizeof(buf), "%d:%02d:%02d", h, m, s);
+    else snprintf(buf, sizeof(buf), "%02d:%02d", m, s);
+    return buf;
+}
+
+std::string FormatBytesHuman(uint64_t bytes, Lang lang) {
+    char buf[48];
+    const double gb = (double)bytes / (1024.0 * 1024.0 * 1024.0);
+    const double mb = (double)bytes / (1024.0 * 1024.0);
+    if (gb >= 1.0) {
+        snprintf(buf, sizeof(buf), "%.2f %s", gb, Tr(lang, "ГБ", "GB", "GB", "GB"));
+    } else {
+        snprintf(buf, sizeof(buf), "%.1f %s", mb, Tr(lang, "МБ", "MB", "MB", "MB"));
+    }
+    return buf;
+}
+
 std::string GetEditUtf8(HWND ed) {
     if (!ed) return {};
     int len = GetWindowTextLengthW(ed);
@@ -147,6 +175,7 @@ DesktopAppWindow::DesktopAppWindow(AppCore& core) : core_(core) {
 }
 
 DesktopAppWindow::~DesktopAppWindow() {
+    box_overlay_.Destroy();
     FinishWorkers();
     RemoveTray();
     if (hwnd_) UnregisterHotKey(hwnd_, kHotkeyId);
@@ -247,6 +276,7 @@ bool DesktopAppWindow::Create(HINSTANCE hInst, bool startMinimized, bool benchMo
     SetupTray();
     CreateSettingsEdits();
     RegisterGlobalHotkey();
+    box_overlay_.Init(hInst_);
     SetTimer(hwnd_, kTelemetryTimerId, 2000, nullptr);
     return true;
 }
@@ -292,6 +322,7 @@ void DesktopAppWindow::ShowAndRaise() {
 
 void DesktopAppWindow::QuitCleanly() {
     quitting_ = true;
+    box_overlay_.Destroy();
     FinishWorkers();
     core_.Stop();
     if (hwnd_) DestroyWindow(hwnd_);
@@ -517,7 +548,8 @@ void DesktopAppWindow::Paint() {
 
     if (activeTab_ == TAB_PHONE) PaintTabPhone(cx, cy, cw);
     else if (activeTab_ == TAB_COGS) PaintTabCogs(cx, cy, cw);
-    else PaintTabUpdates(cx, cy, cw);
+    else if (activeTab_ == TAB_UPDATES) PaintTabUpdates(cx, cy, cw);
+    else PaintTabDev(cx, cy, cw);
 
     // Subtle scrollbar computed from the freshly measured contentHeight_ (accurate on frame 1!)
     float maxScroll = std::max(0.0f, pad + contentHeight_[activeTab_] - mainH);
@@ -659,13 +691,18 @@ void DesktopAppWindow::PaintSidebar(float H) {
     canvas_.FillRect(0, kHeaderH, kSidebarW, H, 0x0e131d);
     canvas_.Line(kSidebarW, kHeaderH, kSidebarW, H, 1.0f, kBorder);
 
-    struct NavItem { TabId id; const char* label; std::string badge; };
+    struct NavItem { TabId id; const char* label; std::string badge; uint32_t badgeBg; uint32_t badgeFg; };
     int unl = cachedMetaTree_.is_object() ? cachedMetaTree_.value("unlocked_count", 0) : 0;
     int tot = cachedMetaTree_.is_object() ? cachedMetaTree_.value("total_nodes", 64) : 64;
-    NavItem items[3] = {
-        {TAB_PHONE,   Tr(lang, "📱 Телефон и Сеть", "📱 Phone & Network", "📱 手机与网络", "📱 手機與網路"), ""},
-        {TAB_COGS,    Tr(lang, "⚙️ Шестерёнки",     "⚙️ Cogs Tree",       "⚙️ 奇特交换",   "⚙️ 奇異交換"),   std::to_string(unl) + "/" + std::to_string(tot)},
-        {TAB_UPDATES, Tr(lang, "🔄 Обновления и ИИ","🔄 Updates & AI",    "🔄 更新与 AI",  "🔄 更新與 AI"),  ""},
+    auto rec = core_.GetRecorderStatus();
+    std::string devBadge = rec.recording ? "REC" : (rec.enabled ? "ON" : "");
+    uint32_t devBadgeBg = rec.recording ? kRedDark : kGreenDark;
+    uint32_t devBadgeFg = rec.recording ? kRed : kGreen;
+    NavItem items[4] = {
+        {TAB_PHONE,   Tr(lang, "📱 Телефон и Сеть", "📱 Phone & Network", "📱 手机与网络", "📱 手機與網路"), "", kSurface2, kGoldBright},
+        {TAB_COGS,    Tr(lang, "⚙️ Шестерёнки",     "⚙️ Cogs Tree",       "⚙️ 奇特交换",   "⚙️ 奇異交換"),   std::to_string(unl) + "/" + std::to_string(tot), kSurface2, kGoldBright},
+        {TAB_UPDATES, Tr(lang, "🔄 Обновления и ИИ","🔄 Updates & AI",    "🔄 更新与 AI",  "🔄 更新與 AI"),  "", kSurface2, kGoldBright},
+        {TAB_DEV,     Tr(lang, "🛠️ Разработчику",   "🛠️ Developer",       "🛠️ 开发者",     "🛠️ 開發者"),     devBadge, devBadgeBg, devBadgeFg},
     };
 
     float y = kHeaderH + 14.0f;
@@ -682,13 +719,14 @@ void DesktopAppWindow::PaintSidebar(float H) {
         canvas_.DrawTextUtf8(it.label, 18.0f, y + 10.0f, kSidebarW - (it.badge.empty() ? 32.0f : 72.0f), 20.0f, 12.5f,
                              active ? kGoldBright : kText, active);
         if (!it.badge.empty()) {
-            canvas_.FillRoundRect(kSidebarW - 56.0f, y + 9.0f, kSidebarW - 18.0f, y + 29.0f, 8.0f, kSurface2);
-            canvas_.DrawTextUtf8(it.badge, kSidebarW - 56.0f, y + 11.5f, 38.0f, 16.0f, 10.5f, kGoldBright, true, UiCanvas::Align::Center);
+            canvas_.FillRoundRect(kSidebarW - 56.0f, y + 9.0f, kSidebarW - 18.0f, y + 29.0f, 8.0f, it.badgeBg);
+            canvas_.DrawTextUtf8(it.badge, kSidebarW - 56.0f, y + 11.5f, 38.0f, 16.0f, 10.5f, it.badgeFg, true, UiCanvas::Align::Center);
         }
         TabId tid = it.id;
         AddHit(10.0f, y, kSidebarW - 10.0f, y + 38.0f, hid, [this, tid]() {
             activeTab_ = tid;
             hoveredTooltip_.clear();
+            if (tid == TAB_DEV) lastRecordingsRefresh_ = -10.0;
             InvalidateRect(hwnd_, nullptr, FALSE);
         });
         y += 46.0f;
@@ -951,7 +989,7 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     y += freqH + 14.0f;
 
     // Row 3: System Toggles
-    float togH = 166.0f;
+    float togH = 224.0f;
     canvas_.FillRoundRect(x, y, x + w, y + togH, 12.0f, kSurface);
     canvas_.StrokeRoundRect(x, y, x + w, y + togH, 12.0f, 1.0f, kBorder);
     canvas_.DrawTextUtf8(Tr(lang, "⚙️ Поведение приложения", "⚙️ App Behavior", "⚙️ 应用行为设置", "⚙️ 應用程式行為設定"),
@@ -959,13 +997,29 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
 
     bool autoStart = GetAutostart();
     struct TogRow { const char* id; const char* title; bool val; std::function<void()> click; };
-    TogRow rows[4] = {
+    TogRow rows[6] = {
         {"tog_live", Tr(lang, "Автоскан Dota 2 в реальном времени (ждёт запуска игры в фоне)", "Real-time Dota 2 auto-scan (waits for game in background)", "实时自动扫描 Dota 2（后台等待游戏启动）", "即時自動掃描 Dota 2（背景等待遊戲啟動）"), set.live_watch, [this, set]() {
             core_.UpdateSettings({{"live_watch", !set.live_watch}});
             Lang l = core_.GetLang();
             ShowToast(!set.live_watch
                           ? Tr(l, "Автоскан включён", "Auto-scan enabled", "已开启自动扫描", "已開啟自動掃描")
                           : Tr(l, "Автоскан выключен", "Auto-scan disabled", "已关闭自动扫描", "已關閉自動掃描"));
+        }},
+        {"tog_mb", Tr(lang, "🎪 Трекер «Игры в ящики» (60 FPS слежение · карта 6×4 в Live HUD)", "🎪 Mystery Shuffle Tracker (60 FPS tracking · 6×4 map on HUD)", "🎪 神秘宝箱追踪器（60 FPS 追踪 · 手机端 6×4 地图）", "🎪 神秘寶箱追蹤器（60 FPS 追蹤 · 手機端 6×4 地圖）"), set.mystery_box_tracker, [this, set]() {
+            bool next = !set.mystery_box_tracker;
+            core_.UpdateSettings({{"mystery_box_tracker", next}});
+            Lang l = core_.GetLang();
+            ShowToast(next
+                          ? Tr(l, "🎪 Трекер «Игры в ящики» включён", "🎪 Mystery Shuffle tracker enabled", "🎪 已开启神秘宝箱追踪", "🎪 已開啟神秘寶箱追蹤")
+                          : Tr(l, "Трекер «Игры в ящики» выключен", "Mystery Shuffle tracker disabled", "已关闭神秘宝箱追踪", "已關閉神秘寶箱追蹤"));
+        }},
+        {"tog_mb_ovl", Tr(lang, "✨ Оверлей карты ящиков поверх Dota 2 (клик сквозь метки)", "✨ Mystery Shuffle on-screen overlay over Dota 2 (click-through)", "✨ 在 Dota 2 画面上方显示宝箱悬浮标记（鼠标穿透）", "✨ 在 Dota 2 畫面上方顯示寶箱懸浮標記（滑鼠穿透）"), set.mystery_box_overlay, [this, set]() {
+            bool next = !set.mystery_box_overlay;
+            core_.UpdateSettings({{"mystery_box_overlay", next}});
+            Lang l = core_.GetLang();
+            ShowToast(next
+                          ? Tr(l, "✨ Оверлей поверх Dota 2 включён", "✨ On-screen overlay enabled", "✨ 已开启屏幕悬浮标记", "✨ 已開啟螢幕懸浮標記")
+                          : Tr(l, "Оверлей поверх Dota 2 выключен (карта останется на телефоне)", "On-screen overlay disabled (map still shows on phone)", "已关闭屏幕悬浮标记（手机端仍显示）", "已關閉螢幕懸浮標記（手機端仍顯示）"));
         }},
         {"tog_as", Tr(lang, "Запускать вместе с Windows (автозагрузка в системный трей)", "Start with Windows (launch minimized to system tray)", "随 Windows 开机自启（最小化至系统托盘）", "隨 Windows 開機自動啟動（最小化至系統匣）"), autoStart, [this, autoStart]() {
             bool en = SetAutostart(!autoStart);
@@ -983,7 +1037,7 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     };
 
     float ty = y + 42.0f;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 6; i++) {
         bool hov = (hoveredId_ == rows[i].id);
         if (hov) canvas_.FillRoundRect(x + 10.0f, ty - 2.0f, x + w - 10.0f, ty + 26.0f, 7.0f, kSurface2);
         canvas_.DrawTextUtf8(rows[i].title, x + 18.0f, ty + 4.0f, w - 84.0f, 20.0f, 12.5f, kText);
@@ -1629,6 +1683,280 @@ void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {
     contentHeight_[TAB_UPDATES] = (y + aiH) - startY + 24.0f;
 }
 
+void DesktopAppWindow::PaintTabDev(float x, float y, float w) {
+    Lang lang = core_.GetLang();
+    float startY = y;
+    auto set = core_.GetSettings();
+    auto rec = core_.GetRecorderStatus();
+
+    double nowSec = MonotonicSec();
+    if (nowSec - lastRecordingsRefresh_ > 2.5) {
+        cachedRecordings_ = DotaVideoRecorder::ListRecordings(6);
+        lastRecordingsRefresh_ = nowSec;
+    }
+
+    // --- Card 1: Developer Toggles (expandable list of pill switches) ---
+    struct DevToggle {
+        const char* id;
+        const char* title;
+        const char* desc;
+        bool val;
+        std::function<void()> click;
+    };
+    std::vector<DevToggle> toggles = {
+        {
+            "dev_tog_rec",
+            Tr(lang,
+               "🎥 Запись видео сразу при открытии Dota 2",
+               "🎥 Auto-record video when Dota 2 opens",
+               "🎥 打开 Dota 2 时自动录制视频",
+               "🎥 開啟 Dota 2 時自動錄製影片"),
+            Tr(lang,
+               "H.264 MP4 · 60 FPS · 720p (1720×720 на 21:9) · ~8 Мбит/с · BT.709 · авто-лимит 10 ГБ · без захвата Пуска/панели задач.",
+               "H.264 MP4 · 60 FPS · 720p (1720×720 on 21:9) · ~8 Mbps · BT.709 · 10 GB auto-cap · skips Start Menu/Alt-Tab.",
+               "H.264 MP4 · 60 FPS · 720p（21:9 为 1720×720）· 约 8 Mbps · BT.709 · 10 GB 自动清理 · 切屏防隐私泄露。",
+               "H.264 MP4 · 60 FPS · 720p（21:9 為 1720×720）· 約 8 Mbps · BT.709 · 10 GB 自動清理 · 切屏防隱私洩漏。"),
+            set.dev_record_dota_video,
+            [this, set]() {
+                bool next = !set.dev_record_dota_video;
+                core_.UpdateSettings({{"dev_record_dota_video", next}});
+                lastRecordingsRefresh_ = -10.0;
+                Lang l = core_.GetLang();
+                ShowToast(next
+                              ? Tr(l, "🎥 Автозапись Dota 2 включена (60 FPS MP4)", "🎥 Auto Dota 2 recording enabled (60 FPS MP4)", "🎥 已开启 Dota 2 自动录像（60 FPS MP4）", "🎥 已開啟 Dota 2 自動錄影（60 FPS MP4）")
+                              : Tr(l, "⏹️ Запись видео остановлена", "⏹️ Video recording stopped", "⏹️ 已停止视频录制", "⏹️ 已停止影片錄製"));
+            },
+        },
+    };
+
+    float descW = std::max(140.0f, w - 88.0f);
+    std::vector<float> descHeights(toggles.size(), 18.0f);
+    std::vector<float> rowHeights(toggles.size(), 56.0f);
+    float totalRowsH = 0.0f;
+    for (size_t i = 0; i < toggles.size(); i++) {
+        descHeights[i] = canvas_.MeasureTextHeightUtf8(toggles[i].desc, descW, 11.0f);
+        rowHeights[i] = std::max(54.0f, 26.0f + descHeights[i] + 12.0f);
+        totalRowsH += rowHeights[i];
+    }
+
+    float togCardH = 48.0f + totalRowsH + 6.0f;
+    canvas_.FillRoundRect(x, y, x + w, y + togCardH, 12.0f, kSurface);
+    canvas_.StrokeRoundRect(x, y, x + w, y + togCardH, 12.0f, 1.0f, rec.recording ? kRed : (rec.enabled ? kGold : kBorder), rec.recording ? 0.8f : 1.0f);
+    canvas_.DrawTextUtf8(Tr(lang,
+                            "🛠️ Инструменты разработчика",
+                            "🛠️ Developer Options",
+                            "🛠️ 开发者选项",
+                            "🛠️ 開發者選項"),
+                         x + 16.0f, y + 13.0f, w - 32.0f, 22.0f, 14.5f, kText, true);
+
+    float ty = y + 44.0f;
+    for (size_t i = 0; i < toggles.size(); i++) {
+        const auto& t = toggles[i];
+        float rh = rowHeights[i];
+        bool hov = (hoveredId_ == t.id);
+        if (hov) canvas_.FillRoundRect(x + 10.0f, ty - 2.0f, x + w - 10.0f, ty + rh - 6.0f, 8.0f, kSurface2);
+        canvas_.DrawTextUtf8(t.title, x + 18.0f, ty + 3.0f, descW, 20.0f, 13.0f, kText, true);
+        canvas_.DrawTextUtf8(t.desc, x + 18.0f, ty + 24.0f, descW, descHeights[i] + 4.0f, 11.0f, kText2, false, UiCanvas::Align::Left, true);
+
+        // Native pill switch
+        float sx = x + w - 58.0f, sy = ty + (rh - 26.0f) * 0.5f;
+        canvas_.FillRoundRect(sx, sy, sx + 40.0f, sy + 20.0f, 10.0f, t.val ? kGreen : 0x2a3548);
+        canvas_.FillCircle(t.val ? (sx + 30.0f) : (sx + 10.0f), sy + 10.0f, 7.5f, 0xffffff);
+        AddHit(x + 10.0f, ty - 2.0f, x + w - 10.0f, ty + rh - 6.0f, t.id, t.click);
+        ty += rh;
+    }
+
+    y += togCardH + 14.0f;
+
+    // --- Card 2: Live Video Recorder Status & Controls ---
+    std::string statusHead;
+    std::string statusSub;
+    uint32_t stBg = kSurface2;
+    uint32_t stBorder = kBorder;
+    uint32_t stDot = kMuted;
+
+    if (!rec.error.empty()) {
+        stBg = kRedDark;
+        stBorder = kRed;
+        stDot = kRed;
+        statusHead = Tr(lang, "⚠️ Ошибка записи видео", "⚠️ Video recording error", "⚠️ 视频录制出错", "⚠️ 影片錄製發生錯誤");
+        statusSub = rec.error;
+    } else if (rec.recording && rec.paused_obscured) {
+        stBg = kGoldDark;
+        stBorder = kGold;
+        stDot = kGold;
+        statusHead = std::string(Tr(lang, "⏸️ Пауза записи (Dota 2 перекрыта или свёрнута) · ", "⏸️ Recording paused (Dota 2 obscured or minimized) · ", "⏸️ 录制已暂停（Dota 2 被遮挡或最小化）· ", "⏸️ 錄製已暫停（Dota 2 被遮擋或最小化）· ")) +
+                     FormatDurationMmSs(rec.duration_sec);
+        statusSub = std::string(Tr(lang, "Файл: ", "File: ", "文件：", "檔案：")) + rec.current_file +
+                    Tr(lang, " · Возобновится автоматически при возврате в игру (финализация через 45 сек).",
+                       " · Resumes automatically when returning to Dota 2 (finalizes after 45s).",
+                       " · 返回游戏后自动继续（45 秒后自动保存分段）。",
+                       " · 返回遊戲後自動繼續（45 秒後自動儲存分段）。");
+    } else if (rec.recording) {
+        stBg = kRedDark;
+        stBorder = kRed;
+        stDot = kRed;
+        char headBuf[192];
+        snprintf(headBuf, sizeof(headBuf),
+                 Tr(lang, "ИДЁТ ЗАПИСЬ · %s · %.1f FPS · %dx%d · %s",
+                    "RECORDING · %s · %.1f FPS · %dx%d · %s",
+                    "正在录制 · %s · %.1f FPS · %dx%d · %s",
+                    "正在錄製 · %s · %.1f FPS · %dx%d · %s"),
+                 FormatDurationMmSs(rec.duration_sec).c_str(), rec.actual_fps, rec.width, rec.height,
+                 FormatBytesHuman(rec.bytes_written, lang).c_str());
+        statusHead = headBuf;
+        statusSub = std::string(Tr(lang, "Файл: ", "File: ", "文件：", "檔案：")) + rec.current_file +
+                    " · " + rec.capture_backend + " · " + (rec.hw_encoder ? "HW H.264" : "SW H.264") +
+                    " · " + std::to_string(rec.frames_written) + Tr(lang, " кадров", " frames", " 帧", " 幀");
+    } else if (rec.enabled) {
+        stBg = kSkyDark;
+        stBorder = kSky;
+        stDot = kSky;
+        if (rec.dota_detected && rec.paused_obscured) {
+            statusHead = Tr(lang, "⏳ Dota 2 открыта, ждём выхода окна на передний план...", "⏳ Dota 2 detected — waiting for unobscured window...", "⏳ 已检测到 Dota 2，等待窗口可见...", "⏳ 已偵測到 Dota 2，等待視窗可見...");
+        } else {
+            statusHead = Tr(lang, "⏳ Ожидание запуска Dota 2 — запись начнётся автоматически", "⏳ Waiting for Dota 2 — recording starts automatically", "⏳ 等待启动 Dota 2——打开后将自动开始录制", "⏳ 等待啟動 Dota 2——開啟後將自動開始錄製");
+        }
+        statusSub = !rec.last_saved_file.empty()
+                        ? (std::string(Tr(lang, "Последняя запись сохранена: ", "Last saved clip: ", "上次已保存录像：", "上次已儲存錄影：")) + rec.last_saved_file)
+                        : Tr(lang,
+                             "0% нагрузки в ожидании · запись не захватывает чужие окна при Alt-Tab · авто-сегменты по 20 мин.",
+                             "0% idle CPU · skips frames if Alt-Tabbed for privacy · auto-splits every 20 min.",
+                             "等待时零负载 · 切屏自动暂停保护隐私 · 每 20 分钟自动分段。",
+                             "等待時零負載 · 切換視窗自動暫停保護隱私 · 每 20 分鐘自動分段。");
+    } else {
+        statusHead = Tr(lang, "Запись видео выключена", "Video recording is off", "视频录制已关闭", "影片錄製已關閉");
+        statusSub = !rec.last_saved_file.empty()
+                        ? (std::string(Tr(lang, "Последняя сохранённая запись: ", "Last saved recording: ", "上次保存的录像：", "上次儲存的錄影：")) + rec.last_saved_file)
+                        : Tr(lang,
+                             "Включи ползунок выше, чтобы автоматически писать геймплей Dota 2 в 60 FPS MP4 для анализа.",
+                             "Enable the switch above to automatically record Dota 2 gameplay in 60 FPS MP4 for analysis.",
+                             "开启上方开关，即可在打开 Dota 2 时自动录制 60 FPS MP4 供分析使用。",
+                             "開啟上方開關，即可在開啟 Dota 2 時自動錄製 60 FPS MP4 供分析使用。");
+    }
+
+    float subH = canvas_.MeasureTextHeightUtf8(statusSub, w - 68.0f, 11.5f);
+    float boxH = std::max(64.0f, 36.0f + subH + 12.0f);
+    float recCardH = 44.0f + boxH + 56.0f + 24.0f;
+    canvas_.FillRoundRect(x, y, x + w, y + recCardH, 12.0f, kSurface);
+    canvas_.StrokeRoundRect(x, y, x + w, y + recCardH, 12.0f, 1.0f, kBorder);
+    canvas_.DrawTextUtf8(Tr(lang, "🎥 Состояние видеозаписи", "🎥 Recording Status", "🎥 录制状态", "🎥 錄製狀態"),
+                         x + 16.0f, y + 13.0f, w - 32.0f, 22.0f, 14.0f, kText, true);
+
+    float sbY = y + 42.0f;
+    canvas_.FillRoundRect(x + 16.0f, sbY, x + w - 16.0f, sbY + boxH, 10.0f, stBg);
+    canvas_.StrokeRoundRect(x + 16.0f, sbY, x + w - 16.0f, sbY + boxH, 10.0f, 1.2f, stBorder);
+    canvas_.FillCircle(x + 32.0f, sbY + 21.0f, 5.0f, stDot);
+    canvas_.DrawTextUtf8(statusHead, x + 44.0f, sbY + 12.0f, w - 72.0f, 20.0f, 13.0f, kText, true);
+    canvas_.DrawTextUtf8(statusSub, x + 28.0f, sbY + 36.0f, w - 60.0f, subH + 4.0f, 11.5f, kText2, false, UiCanvas::Align::Left, true);
+
+    // Action buttons row
+    float btnY = sbY + boxH + 12.0f;
+    float bx = x + 16.0f;
+    auto recDir = RecordingsDir();
+
+    float openBtnW = 204.0f;
+    canvas_.FillRoundRect(bx, btnY, bx + openBtnW, btnY + 32.0f, 8.0f, hoveredId_ == "dev_open_dir" ? kGoldBright : kGold);
+    canvas_.DrawTextUtf8(Tr(lang, "📂 Открыть папку записей", "📂 Open Recordings Folder", "📂 打开录像文件夹", "📂 開啟錄影資料夾"),
+                         bx, btnY + 7.5f, openBtnW, 18.0f, 12.0f, 0x0b0e14, true, UiCanvas::Align::Center);
+    AddHit(bx, btnY, bx + openBtnW, btnY + 32.0f, "dev_open_dir", [this, recDir]() {
+        std::error_code ec;
+        std::filesystem::create_directories(recDir, ec);
+        if (!OpenShellPath(recDir)) {
+            Lang l = core_.GetLang();
+            ShowToast(Tr(l, "Не удалось открыть папку записей", "Could not open recordings folder", "无法打开录像文件夹", "無法開啟錄影資料夾"));
+        }
+    });
+    bx += openBtnW + 10.0f;
+
+    float copyBtnW = 152.0f;
+    canvas_.FillRoundRect(bx, btnY, bx + copyBtnW, btnY + 32.0f, 8.0f, hoveredId_ == "dev_copy_dir" ? kSurfaceHov : kSurface2);
+    canvas_.StrokeRoundRect(bx, btnY, bx + copyBtnW, btnY + 32.0f, 8.0f, 1.0f, kBorder);
+    canvas_.DrawTextUtf8(Tr(lang, "📋 Копировать путь", "📋 Copy Path", "📋 复制路径", "📋 複製路徑"),
+                         bx, btnY + 7.5f, copyBtnW, 18.0f, 12.0f, kText, true, UiCanvas::Align::Center);
+    AddHit(bx, btnY, bx + copyBtnW, btnY + 32.0f, "dev_copy_dir", [this, recDir]() {
+        std::string p = WideToUtf8(recDir.wstring());
+        CopyUtf8ToClipboard(hwnd_, p);
+        Lang l = core_.GetLang();
+        ShowToast(std::string(Tr(l, "Путь скопирован: ", "Path copied: ", "已复制路径：", "已複製路徑：")) + p);
+    });
+    bx += copyBtnW + 10.0f;
+
+    if (rec.recording) {
+        float splitBtnW = std::min(190.0f, std::max(120.0f, x + w - 16.0f - bx));
+        canvas_.FillRoundRect(bx, btnY, bx + splitBtnW, btnY + 32.0f, 8.0f, hoveredId_ == "dev_split" ? kSurfaceHov : kSurface2);
+        canvas_.StrokeRoundRect(bx, btnY, bx + splitBtnW, btnY + 32.0f, 8.0f, 1.0f, kGold);
+        canvas_.DrawTextUtf8(Tr(lang, "✂️ Сохранить сегмент", "✂️ Save Segment Now", "✂️ 立即保存当前分段", "✂️ 立即儲存目前分段"),
+                             bx, btnY + 7.5f, splitBtnW, 18.0f, 12.0f, kGoldBright, true, UiCanvas::Align::Center);
+        AddHit(bx, btnY, bx + splitBtnW, btnY + 32.0f, "dev_split", [this]() {
+            core_.SplitRecordingNow();
+            lastRecordingsRefresh_ = -10.0;
+            Lang l = core_.GetLang();
+            ShowToast(Tr(l, "✂️ Текущий фрагмент сохранён, продолжаем запись", "✂️ Current clip saved, continuing new segment", "✂️ 当前分段已保存，继续录制新分段", "✂️ 目前分段已儲存，繼續錄製新分段"));
+        });
+    }
+
+    std::string dirLine = std::string(Tr(lang, "Папка: ", "Folder: ", "目录：", "資料夾：")) + WideToUtf8(recDir.wstring());
+    canvas_.DrawTextUtf8(dirLine, x + 16.0f, btnY + 40.0f, w - 32.0f, 16.0f, 10.5f, kMuted);
+
+    y += recCardH + 14.0f;
+
+    // --- Card 3: Recent Recordings ---
+    float recListH = cachedRecordings_.empty() ? 78.0f : (48.0f + (float)cachedRecordings_.size() * 34.0f + 10.0f);
+    canvas_.FillRoundRect(x, y, x + w, y + recListH, 12.0f, kSurface);
+    canvas_.StrokeRoundRect(x, y, x + w, y + recListH, 12.0f, 1.0f, kBorder);
+    canvas_.DrawTextUtf8(Tr(lang, "🎬 Последние записи (.mp4)", "🎬 Recent Recordings (.mp4)", "🎬 最近录像 (.mp4)", "🎬 最近錄影 (.mp4)"),
+                         x + 16.0f, y + 13.0f, w - 120.0f, 20.0f, 14.0f, kText, true);
+
+    float rfW = 92.0f;
+    float rfX = x + w - 16.0f - rfW;
+    canvas_.FillRoundRect(rfX, y + 10.0f, rfX + rfW, y + 32.0f, 7.0f, hoveredId_ == "dev_ref_rec" ? kSurfaceHov : kSurface2);
+    canvas_.StrokeRoundRect(rfX, y + 10.0f, rfX + rfW, y + 32.0f, 7.0f, 1.0f, kBorder);
+    canvas_.DrawTextUtf8(Tr(lang, "🔄 Обновить", "🔄 Refresh", "🔄 刷新", "🔄 重新整理"),
+                         rfX, y + 13.5f, rfW, 16.0f, 11.0f, kText2, true, UiCanvas::Align::Center);
+    AddHit(rfX, y + 10.0f, rfX + rfW, y + 32.0f, "dev_ref_rec", [this]() {
+        cachedRecordings_ = DotaVideoRecorder::ListRecordings(6);
+        lastRecordingsRefresh_ = MonotonicSec();
+    });
+
+    if (cachedRecordings_.empty()) {
+        canvas_.DrawTextUtf8(Tr(lang,
+                                "Записей пока нет. Как только Dota 2 откроется с включённым ползунком, здесь появятся .mp4 файлы.",
+                                "No recordings yet. Once Dota 2 opens with the toggle enabled, .mp4 clips will appear here.",
+                                "暂无录像。开启开关并打开 Dota 2 后，.mp4 录像将显示在这里。",
+                                "尚無錄影。開啟開關並開啟 Dota 2 後，.mp4 錄影將顯示在這裡。"),
+                             x + 16.0f, y + 44.0f, w - 32.0f, 22.0f, 11.5f, kText2);
+    } else {
+        float ry = y + 44.0f;
+        for (size_t i = 0; i < cachedRecordings_.size(); i++) {
+            const auto& entry = cachedRecordings_[i];
+            std::string hid = "dev_clip_" + std::to_string(i);
+            bool hov = (hoveredId_ == hid);
+            bool isLiveClip = (rec.recording && rec.current_file == entry.filename);
+            if (hov) canvas_.FillRoundRect(x + 10.0f, ry, x + w - 10.0f, ry + 30.0f, 7.0f, kSurface2);
+            canvas_.DrawTextUtf8((isLiveClip ? "🔴 " : "▶ ") + entry.filename,
+                                 x + 18.0f, ry + 6.0f, w - 140.0f, 18.0f, 12.0f, isLiveClip ? kRed : kText, isLiveClip, UiCanvas::Align::Left, false, true);
+            canvas_.DrawTextUtf8(FormatBytesHuman(entry.size_bytes, lang),
+                                 x + w - 118.0f, ry + 6.5f, 100.0f, 18.0f, 11.5f, kText2, false, UiCanvas::Align::Right, false, true);
+            auto clipPath = entry.full_path;
+            AddHit(x + 10.0f, ry, x + w - 10.0f, ry + 30.0f, hid, [this, clipPath, isLiveClip]() {
+                if (isLiveClip) {
+                    Lang l = core_.GetLang();
+                    ShowToast(Tr(l, "Файл ещё записывается — нажми «Сохранить сегмент» или останови запись",
+                                 "Clip is still recording — click Save Segment or stop recording first",
+                                 "该文件正在录制中，请先点击「立即保存当前分段」或停止录制",
+                                 "該檔案正在錄製中，請先點擊「立即儲存目前分段」或停止錄製"));
+                    return;
+                }
+                OpenShellPath(clipPath);
+            });
+            ry += 34.0f;
+        }
+    }
+
+    contentHeight_[TAB_DEV] = (y + recListH) - startY + 24.0f;
+}
+
 // --- Win32 Message Loop ---
 
 int DesktopAppWindow::RunMessageLoop() {
@@ -1770,6 +2098,10 @@ LRESULT DesktopAppWindow::WndProc(UINT msg, WPARAM wp, LPARAM lp) {
             if (!visionError.empty() && visionError != lastVisionError_) ShowToast("Vision: " + visionError, 10);
             lastVisionError_ = visionError;
             lastMetaRefresh_ = 0.0;
+            {
+                auto setNow = core_.GetSettings();
+                box_overlay_.Update(core_.GetMysteryBoxState(), setNow.mystery_box_overlay, setNow.LangEnum());
+            }
             if (IsWindowVisible(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
             return 0;
         }

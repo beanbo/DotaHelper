@@ -5,6 +5,7 @@
 #include "http_server.h"
 #include "hud_access.h"
 #include "ui_canvas.h"
+#include "video_recorder.h"
 #include <algorithm>
 #include <atomic>
 #include <fstream>
@@ -324,6 +325,61 @@ struct AppCoreTest {
               std::any_of(mixedShop.limited_offers.begin(), mixedShop.limited_offers.end(),
                   [&](const auto& o) {return o.kind == "souvenir" && o.id == glove && o.price < 0;}),
               "shop: a second limited slot can be a souvenir with no visible price");
+        // Synthetic 4-column shop (shop_slot_1) with purple wood + footer gold (no 3-col goldLavka tab)
+        // and two compact 35x25 MultipleLimitedTimeOffers (lto_slot_1) in shifted SpecialsSection (+110px).
+        auto shop4 = blank();
+        for (int y = 66; y < 647; ++y)
+            for (int x = 17; x < 1144; ++x) {
+                auto p = &shop4.bgra[4 * (y * shop4.w + x)];
+                p[0] = 51;
+                p[1] = 34;
+                p[2] = 44;
+            }
+        for (int y = 636; y < 658; ++y)
+            for (int x = 460; x < 540; ++x) {
+                auto p = &shop4.bgra[4 * (y * shop4.w + x)];
+                p[0] = 25;
+                p[1] = 195;
+                p[2] = 240;
+            }
+        auto pasteShop4 = [&](std::string id, int x, int y, int w, int h) { paste(shop4, icons / "items" / (id + ".png"), x, y, w, h); };
+        pasteShop4("item_moon_shard", 113, 134, 56, 41);
+        pasteShop4("item_power_treads", 334, 134, 56, 41);
+        pasteShop4("item_yasha", 554, 134, 56, 41);
+        pasteShop4("item_sange", 774, 134, 56, 41);
+        pasteShop4("item_hyperstone", 51, 220, 44, 32);
+        pasteShop4("item_robe", 271, 238, 44, 32);
+        pasteShop4("item_blade_of_alacrity", 492, 225, 44, 32);
+        pasteShop4("item_ogre_axe", 712, 230, 44, 32);
+        pasteShop4("item_soul_ring", 940, 260, 35, 25);
+        pasteShop4("item_pipe", 940, 338, 35, 25);
+        auto hit4 = core.vision_.Analyze(shop4, db);
+        std::set<std::string> targets4, comps4, lto4;
+        for (const auto& c : hit4.shop_columns) {
+            targets4.insert(c.target_id);
+            for (const auto& p : c.components) comps4.insert(p.item_id);
+        }
+        for (const auto& l : hit4.limited_offers) lto4.insert(l.id);
+        std::cout << "shop4 cols=" << hit4.shop_columns.size() << " targets=" << json(targets4)
+                  << " comps=" << json(comps4) << " lto=" << json(lto4) << '\n';
+        check(hit4.screen_type == "shop" && hit4.shop_columns.size() == 4 &&
+              targets4.contains("item_moon_shard") && targets4.contains("item_power_treads") &&
+              targets4.contains("item_yasha") && targets4.contains("item_sange") &&
+              comps4.contains("item_hyperstone") && comps4.contains("item_robe") &&
+              comps4.contains("item_blade_of_alacrity") && comps4.contains("item_ogre_axe") &&
+              lto4.contains("item_soul_ring") && lto4.contains("item_pipe"),
+              "shop: 4-column shop_slot_1 layout and compact 35x25 MultipleLimitedTimeOffers");
+        // Verify 4-heart HUD lives detection (max_life_1)
+        auto lives4 = blank();
+        paste(lives4, icons / "heroes/legion_commander.png", 119, 6, 68, 38);
+        for (int y = 48; y < 57; ++y)
+            for (int x = 128; x < 176; ++x) {
+                auto p = &lives4.bgra[4 * (y * lives4.w + x)];
+                p[0] = 30;
+                p[1] = 35;
+                p[2] = 220;
+            }
+        check(core.vision_.Analyze(lives4, db).lives == 4, "hud: 4 lives (max_life_1) detected");
         auto file = icons / "heroes/axe.png", hidden = file;
         hidden += L".fixture";
         fs::rename(file, hidden);
@@ -358,11 +414,48 @@ struct AppCoreTest {
                     check(special.is_object() && special["source"] == "limited_offer" &&
                           special["price"] == expected && hit.shop_augment.price == (jaw ? 990 : 495),
                           "shop: recorded souvenir and standalone prices survive ranking");
-                    if (jaw)
+                    if (jaw) {
                         check(hit.shop_augment.effect.value("stat", "") == "hp_regen" &&
                               offer(scan, "item_blade_of_alacrity").value("augment_id", "").ends_with("shield_duration") &&
                               offer(scan, "item_hyperstone").value("augment_id", "").ends_with("shard_barrier_per_captain"),
                               "shop: two augments on one ability distinguished by label");
+                        // Construct an exact pixel-accurate 4-column shop from real Dota 2 scan abd79d6080b9:
+                        // shift cols 0..2 left by 110px, duplicate col 1 (Sange) into col 3, shift Specials right by 110px.
+                        auto canon = CanonicalizeTo1280x788(frame);
+                        auto real4 = canon;
+                        auto copyBand = [&](int srcX, int dstX, int w, int y0, int y1) {
+                            for (int y = y0; y < y1; ++y)
+                                memcpy(&real4.bgra[4 * (y * real4.w + dstX)],
+                                       &canon.bgra[4 * (y * canon.w + srcX)], (size_t)w * 4);
+                        };
+                        copyBand(141, 31, 660, 75, 622);   // Cols 0, 1, 2 shifted -110px
+                        copyBand(361, 691, 220, 75, 622);  // Col 3 (Sange)
+                        copyBand(810, 920, 226, 75, 622);  // SpecialsSection shifted +110px
+                        auto hitReal4 = core.vision_.Analyze(real4, db);
+                        auto scanReal4 = BuildLocalAdvice(hitReal4, db, RunStateStore::DefaultState(), "shop4");
+                        auto jawReal4 = offer(scanReal4, "item_dark_carnival_relic_jaw_of_the_vile");
+                        std::cout << "real4 screen=" << hitReal4.screen_type << " cols=" << hitReal4.shop_columns.size()
+                                  << " scroll=" << hitReal4.shop_augment.price << " jaw=" << jawReal4.value("price", -1)
+                                  << " life=" << hitReal4.shop_life_price << " lives=" << hitReal4.lives
+                                  << " gold=" << hitReal4.gold << '\n';
+                        check(hitReal4.screen_type == "shop" && hitReal4.shop_columns.size() == 4 &&
+                              hitReal4.shop_columns[0].target_id == "item_yasha" &&
+                              hitReal4.shop_columns[1].target_id == "item_sange" &&
+                              hitReal4.shop_columns[2].target_id == "item_assault" &&
+                              hitReal4.shop_columns[3].target_id == "item_sange" &&
+                              hitReal4.shop_augment.price == 990 &&
+                              hitReal4.shop_augment.effect.value("stat", "") == "hp_regen" &&
+                              jawReal4.is_object() && jawReal4["price"] == 2808 &&
+                              hitReal4.shop_life_price == 595 && hitReal4.lives == 2 &&
+                              hitReal4.gold == 3827 &&
+                              offer(scanReal4, "item_blade_of_alacrity").value("augment_id", "").ends_with("shield_duration") &&
+                              offer(scanReal4, "item_hyperstone").value("augment_id", "").ends_with("shard_barrier_per_captain"),
+                              "shop: real-pixel 4-column layout preserves all 4 columns, prices, scroll, LTO and lives");
+                    }
+                }
+                if (f.path().stem() == L"e5e960ca36b1") {
+                    check(hit.screen_type == "shop" && hit.shop_columns.size() >= 2,
+                          "shop: tooltip covering left ShopTab still detects shop");
                 }
                 if (f.path().stem() == L"b8d1aecfaf28") {
                     auto scan = BuildLocalAdvice(hit, db, RunStateStore::DefaultState(), "shop");
@@ -647,6 +740,143 @@ struct AppCoreTest {
             task.join();
         auto stats = GetResourceStats();
         check(stats.cpu_pct >= 0 && stats.cpu_pct <= 100, "R51 concurrent telemetry");
+
+        // Developer video recorder checks: sizing, BT.709 BGRA->NV12, and end-to-end 60fps H.264 MP4 encoding
+        int rw = 0, rh = 0;
+        ComputeRecordSize(1920, 1080, rw, rh);
+        check(rw == 1280 && rh == 720, "dev recorder maps 1080p to 1280x720");
+        ComputeRecordSize(2560, 1440, rw, rh);
+        check(rw == 1280 && rh == 720, "dev recorder maps 1440p to 1280x720");
+        ComputeRecordSize(3440, 1440, rw, rh);
+        check(rw == 1720 && rh == 720 && (rw & 1) == 0 && (rh & 1) == 0, "dev recorder keeps 720p crisp height on 21:9 ultrawide");
+        ComputeRecordSize(3840, 1080, rw, rh);
+        check(rw == 1920 && rh == 540 && (rw & 1) == 0 && (rh & 1) == 0, "dev recorder caps super-ultrawide width at 1920px");
+        ComputeRecordSize(960, 540, rw, rh);
+        check(rw == 960 && rh == 540, "dev recorder never upscales smaller windows");
+        ComputeRecordSize(1024, 768, rw, rh);
+        check(rw == 960 && rh == 720, "dev recorder caps 4:3 height at 720p");
+
+        // Verify blank loading-screen immunity & lives==0 final-life urgency
+        {
+            auto emptyHit = core.vision_.Analyze(blank(), db);
+            check(emptyHit.owned_souvenir_ids.empty() && emptyHit.screen_type == "other",
+                  "blank loading screen produces zero false souvenir or modal detections");
+            LocalDetection zeroLifeDet;
+            zeroLifeDet.screen_type = "shop";
+            zeroLifeDet.hero_id = "axe";
+            zeroLifeDet.gold = 950;
+            zeroLifeDet.lives = 0;
+            zeroLifeDet.shop_can_buy_life = true;
+            zeroLifeDet.shop_life_price = 800;
+            auto zeroLifeScan = BuildLocalAdvice(zeroLifeDet, db, RunStateStore::DefaultState(), "life0");
+            bool lifeMustBuy = false;
+            for (const auto& o : zeroLifeScan.value("offers", json::array())) {
+                if (o.value("name", "").find("+1") != std::string::npos && o.value("verdict", "") == "MUST_BUY") lifeMustBuy = true;
+            }
+            check(lifeMustBuy, "advisor treats 0 remaining lives as MUST_BUY urgency");
+        }
+
+        // Mystery Box engine sanity check (+ optional full 60 FPS real MP4 verification when DH_MYSTERY_BOX_MP4 is set)
+        {
+            MysteryBoxEngine mb;
+            auto initSt = mb.GetState();
+            auto initJson = initSt.ToJson();
+            check(!initSt.active && initJson["cells"].size() == 24 && initJson["phase"] == "idle",
+                  "MysteryBoxEngine initial state & JSON schema valid");
+
+            wchar_t mp4Env[1024]{};
+            if (GetEnvironmentVariableW(L"DH_MYSTERY_BOX_MP4", mp4Env, 1024) > 0) {
+                std::wstring cmd = L"ffmpeg -v error -i \"" + std::wstring(mp4Env) + L"\" -f rawvideo -pix_fmt bgra -";
+                FILE* pipe = _wpopen(cmd.c_str(), L"rb");
+                if (!pipe) throw std::runtime_error("Failed to open ffmpeg pipe for DH_MYSTERY_BOX_MP4");
+                const int fw = 1280, fh = 536;
+                RgbaImage fr;
+                fr.w = fw;
+                fr.h = fh;
+                fr.bgra.resize((size_t)fw * fh * 4);
+                int fidx = 0;
+                while (fread(fr.bgra.data(), 1, fr.bgra.size(), pipe) == fr.bgra.size()) {
+                    mb.ProcessFrame(fr, fidx / 60.0);
+                    fidx++;
+                }
+                _pclose(pipe);
+                auto finalSt = mb.GetState();
+                std::cout << "MysteryBox C++20 replay: frames=" << fidx << " phase=" << MysteryPhaseCode(finalSt.phase)
+                          << " steps=" << finalSt.shuffle_step << " ready=" << finalSt.shuffle_done << "\n";
+                static const MysteryReward kExpected[24] = {
+                    MysteryReward::Small150, MysteryReward::Big500,   MysteryReward::Life,     MysteryReward::Small150, MysteryReward::Big500,   MysteryReward::Small150,
+                    MysteryReward::Small150, MysteryReward::Big500,   MysteryReward::Big500,   MysteryReward::Tome,     MysteryReward::Tome,     MysteryReward::Big500,
+                    MysteryReward::Small150, MysteryReward::Big500,   MysteryReward::Small150, MysteryReward::Tome,     MysteryReward::Big500,   MysteryReward::Tome,
+                    MysteryReward::Big500,   MysteryReward::Big500,   MysteryReward::Big500,   MysteryReward::Small150, MysteryReward::Big500,   MysteryReward::Big500,
+                };
+                int exactMatches = 0;
+                for (int r = 0; r < 4; r++) {
+                    std::cout << "  Row " << r << ":";
+                    for (int c = 0; c < 6; c++) {
+                        int idx = r * 6 + c;
+                        const auto& cell = finalSt.cells[idx];
+                        if (cell.reward == kExpected[idx]) exactMatches++;
+                        std::cout << " " << MysteryRewardCode(cell.reward);
+                    }
+                    std::cout << "\n";
+                }
+                std::cout << "MysteryBox C++20 exact ground-truth match: " << exactMatches << "/24\n";
+                check(finalSt.map_ready && finalSt.shuffle_done && finalSt.shuffle_step == 7 && exactMatches == 24,
+                      "MysteryBoxEngine achieves 24/24 (100%) on real 60fps recording");
+            }
+        }
+
+        {
+            std::vector<uint8_t> grayBgra(4 * 4 * 4, 128);
+            std::vector<uint8_t> nv12(4 * 4 * 3 / 2, 0);
+            ConvertBgraToNv12(grayBgra.data(), 4 * 4, 4, 4, nv12.data());
+            bool neutralOk = true;
+            for (int i = 0; i < 16; i++) if (nv12[i] < 120 || nv12[i] > 132) neutralOk = false;
+            for (int i = 16; i < 24; i++) if (nv12[i] != 128) neutralOk = false;
+            check(neutralOk, "dev recorder BT.709 BGRA->NV12 preserves exact neutral gray");
+        }
+        {
+            auto mp4Path = RecordingsDir() / "test_dev_rec.mp4";
+            std::error_code ec;
+            fs::remove(mp4Path, ec);
+            Mp4Writer mw;
+            bool hw = false;
+            std::string err;
+            bool opened = mw.Open(mp4Path, 1280, 720, 60, ComputeRecordBitrate(1280, 720, 60), hw, err);
+            check(opened, ("dev recorder Mp4Writer opens (" + (hw ? std::string("HW") : std::string("SW")) + ")").c_str());
+            std::vector<uint8_t> frameBgra((size_t)1280 * 720 * 4, 0);
+            std::vector<uint8_t> frameNv12((size_t)1280 * 720 * 3 / 2, 0);
+            constexpr int64_t kDur = 10000000 / 60;
+            for (int f = 0; f < 60; f++) {
+                // Dark swamp background with a moving bright golden box
+                for (size_t p = 0; p < frameBgra.size(); p += 4) {
+                    frameBgra[p + 0] = 18;
+                    frameBgra[p + 1] = 28;
+                    frameBgra[p + 2] = 16;
+                    frameBgra[p + 3] = 255;
+                }
+                int bx = 100 + f * 12;
+                int by = 260;
+                for (int yy = by; yy < by + 64; yy++) {
+                    for (int xx = bx; xx < bx + 64; xx++) {
+                        size_t off = ((size_t)yy * 1280 + xx) * 4;
+                        frameBgra[off + 0] = 74;
+                        frameBgra[off + 1] = 165;
+                        frameBgra[off + 2] = 212;
+                    }
+                }
+                ConvertBgraToNv12(frameBgra.data(), 1280 * 4, 1280, 720, frameNv12.data());
+                if (!mw.WriteNv12Frame(frameNv12.data(), 1280, 720, (int64_t)f * kDur, kDur))
+                    throw std::runtime_error("WriteNv12Frame failed at frame " + std::to_string(f));
+            }
+            check(mw.Finalize(), "dev recorder Mp4Writer finalizes cleanly");
+            std::vector<uint8_t> mp4Bytes;
+            check(ReadFileBytes(mp4Path, mp4Bytes) && mp4Bytes.size() > 1024, "dev recorder produces non-empty MP4");
+            std::string rawView((const char*)mp4Bytes.data(), mp4Bytes.size());
+            check(rawView.find("ftyp") != std::string::npos && rawView.find("moov") != std::string::npos,
+                  "dev recorder MP4 contains valid ftyp and moov atoms");
+            fs::remove(mp4Path, ec);
+        }
     }
 };
 }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(DotaHelper VERSION 2.3.6 LANGUAGES C CXX RC)
+project(DotaHelper VERSION 2.4.0 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,6 +20,9 @@ add_executable(DotaHelper WIN32
     src/util.cpp
     src/db.cpp
     src/capture.cpp
+    src/video_recorder.cpp
+    src/mystery_box.cpp
+    src/box_overlay.cpp
     src/vision.cpp
     src/shop_price.cpp
     src/advisor.cpp
@@ -77,6 +80,10 @@ target_link_options(DotaHelper PRIVATE
     /DELAYLOAD:iphlpapi.dll
     /DELAYLOAD:bcrypt.dll
     /DELAYLOAD:uxtheme.dll
+    /DELAYLOAD:d3d11.dll
+    /DELAYLOAD:dxgi.dll
+    /DELAYLOAD:mfplat.dll
+    /DELAYLOAD:mfreadwrite.dll
     /INCREMENTAL:NO
     $<$<CONFIG:Release>:/LTCG /OPT:REF /OPT:ICF> ${DH_SEC_L}
 )
@@ -84,12 +91,13 @@ target_link_options(DotaHelper PRIVATE
 target_link_libraries(DotaHelper PRIVATE
     user32 gdi32 dwmapi dwrite ole32 oleaut32 shell32 imm32
     windowscodecs advapi32 winhttp ws2_32 iphlpapi bcrypt psapi uxtheme wintrust crypt32 delayimp
+    d3d11 dxgi mfplat mfreadwrite mfuuid
 )
 
 option(DH_BUILD_CHECKS "Build native regression checks" OFF)
 if(DH_BUILD_CHECKS)
     add_executable(DotaHelperChecks tests/review_checks.cpp src/util.cpp src/db.cpp src/vision.cpp src/shop_price.cpp
-        src/capture.cpp src/advisor.cpp src/http_server.cpp src/hud_access.cpp src/ui_canvas.cpp
+        src/capture.cpp src/video_recorder.cpp src/mystery_box.cpp src/advisor.cpp src/http_server.cpp src/hud_access.cpp src/ui_canvas.cpp
         $<TARGET_OBJECTS:dh_cold>)
     target_include_directories(DotaHelperChecks PRIVATE src third_party third_party/qrcodegen)
     target_compile_definitions(DotaHelperChecks PRIVATE $<TARGET_PROPERTY:DotaHelper,COMPILE_DEFINITIONS>)

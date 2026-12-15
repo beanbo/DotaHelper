@@ -47,7 +47,9 @@ struct Span {
 };
 bool colored(const uint8_t* p, bool red) {
     int b = p[0], g = p[1], r = p[2];
-    return r > 125 && r - b > 53 && (red ? (r - g > 45 && g < 155) : (g > 113 && g - b > 40 && r - g < 85));
+    return red
+        ? (r > 108 && r - b > 40 && r - g > 36 && g < 155)
+        : (r > 125 && r - b > 53 && g > 113 && g - b > 40 && r - g < 85);
 }
 const uint8_t* pixel(const RgbaImage& img, int x, int y) { return img.bgra.data() + 4 * ((size_t)y * img.w + x); }
 // Antialiasing can join adjacent digits after normalizing a wide capture. Anchor
@@ -106,33 +108,51 @@ int readJoinedPrice(const RgbaImage& img, int x0, int y0, int w, int h) {
     }
     if (!cx) return -1;
 
-    // The triangular markup indicator sits low. A real thousands digit also
-    // has ink near its top. Never turn an ambiguous leading digit into change.
+    // Adaptive top-ink threshold calibrated to the 3 trailing digits so dim 4:2:0 red digits
+    // (peak ~170-185) aren't dropped at 149 while dark purple background (<85) is still rejected.
+    int bodyPeak = 0;
+    for (int y = cy; y < std::min(img.h, cy + 9); ++y)
+        for (int x = std::max(x0, cx - 26); x < std::min(img.w, cx - 2); ++x)
+            bodyPeak = std::max(bodyPeak, (int)pixel(img, x, y)[2]);
+    const int inkThr = std::clamp((int)std::lround(bodyPeak * 0.62), 108, 150);
+
     auto topInk = [&](int offset) {
         int peak = 0;
-        for (int y = cy; y < cy + 4; ++y)
-            for (int x = std::max(x0, cx - offset - 1); x < cx - offset + 7; ++x)
+        for (int y = cy; y < std::min(img.h, cy + 4); ++y)
+            for (int x = std::max(x0, cx - offset - 1); x < std::min(img.w, cx - offset + 7); ++x)
                 peak = std::max(peak, (int)pixel(img, x, y)[2]);
         return peak;
     };
-    if (topInk(39) > 150) return -1;
-    const bool thousands = topInk(32) > 150;
-    if (thousands && cx < x0 + 33) return -1;
+    if (topInk(39) > inkThr) return -1;
+    const bool thousands = topInk(32) > inkThr || topInk(30) > inkThr;
+    if (thousands && cx < x0 + 31) return -1;
     constexpr int offsets[] = {9, 16, 23, 32};
     int amount = 0;
-    for (int pos = thousands ? 3 : 2; pos >= 0; --pos) {
+    int onesSeen = 0;
+    for (int pos = 0; pos <= (thousands ? 3 : 2); ++pos) {
+        // Match right-to-left so narrow '1' digits tighten the x-offset for digits to their left!
+        int baseOff = offsets[pos] - onesSeen * 2;
+        if (pos == 3 && onesSeen > 0) baseOff = std::max(28, baseOff);
         std::array<float, 10> scores{};
+        int dxLo = (pos == 3) ? -2 : -1;
+        int dxHi = (pos == 3) ? 2 : 1;
         for (int dy = 0; dy <= 2; ++dy)
-            for (int dx = -1; dx <= 1; ++dx)
-                for (int d = 0; d < 10; ++d)
-                    scores[d] = std::max(scores[d], glyphMatch<7, 9>(img, cx - offsets[pos] + dx, cy + dy, 2, priceDigits[d]));
+            for (int dx = dxLo; dx <= dxHi; ++dx)
+                for (int d = 0; d < 10; ++d) {
+                    int gx = cx - baseOff + dx;
+                    if (gx < x0 || gx + 7 > img.w || cy + dy + 9 > img.h) continue;
+                    scores[d] = std::max(scores[d], glyphMatch<7, 9>(img, gx, cy + dy, 2, priceDigits[d]));
+                }
         auto winner = std::max_element(scores.begin(), scores.end());
         int digit = (int)(winner - scores.begin());
         float score = *winner;
         *winner = 0;
-        if (score < .73f || score - *std::max_element(scores.begin(), scores.end()) < .04f || (!amount && !digit))
+        if (score < .73f || score - *std::max_element(scores.begin(), scores.end()) < .04f)
             return -1;
-        amount = 10 * amount + digit;
+        if (pos == (thousands ? 3 : 2) && digit == 0) return -1;
+        static constexpr int pow10[] = {1, 10, 100, 1000};
+        amount += digit * pow10[pos];
+        if (digit == 1) onesSeen++;
     }
     return amount;
 }
@@ -174,7 +194,8 @@ int digitAt(const RgbaImage& img, Span column, int top, int bottom, bool red) {
     int digit = (int)(best - scores.begin());
     double score = *best;
     *best = 0;
-    return score >= 0.89 && score - *std::max_element(scores.begin(), scores.end()) >= 0.045 ? digit : -1;
+    const double minScore = red ? 0.84 : 0.89;
+    return score >= minScore && score - *std::max_element(scores.begin(), scores.end()) >= 0.045 ? digit : -1;
 }
 }
 int ReadShopPrice(const RgbaImage& img, int x0, int y0, int width, int height) {
@@ -195,12 +216,22 @@ int ReadShopPrice(const RgbaImage& img, int x0, int y0, int width, int height) {
         top = std::max(y0, top - 2);
         bottom = std::min(y0 + height, bottom + 3);
         for (bool red : {false, true}) {
-            auto cols = spans(img, std::max(x0, coin->first - 47), top, coin->first, bottom, red);
+            auto cols = spans(img, std::max(x0, coin->first - 50), top, coin->first, bottom, red);
             int right = coin->first, amount = 0, factor = 1, mostSignificant = -1;
             for (auto col = cols.rbegin(); col != cols.rend(); ++col) {
-                if (right - col->last > 8) break;
+                int maxGap = (factor == 1000) ? 11 : 8;  // Russian thousands space is wider than inter-digit gap
+                if (right - col->last > maxGap) break;
+                // Guard against the low-sitting red markup triangle (▲) being misread as a leading '4' (e.g. 560 -> 4560)
+                if (factor >= 1000) {
+                    int topHits = 0;
+                    for (int y = top; y < std::min(bottom, top + 4); ++y)
+                        for (int x = col->first; x <= col->last; ++x)
+                            if (colored(pixel(img, x, y), red)) topHits++;
+                    if (topHits == 0) break;
+                }
                 int digit = digitAt(img, *col, top, bottom, red);
                 if (digit < 0 || factor > 10000) {
+                    if (factor == 1000) break;  // Ignore non-digit markup arrow to the left of a clean 3-digit price
                     mostSignificant = -1;
                     break;
                 }
@@ -208,6 +239,14 @@ int ReadShopPrice(const RgbaImage& img, int x0, int y0, int width, int height) {
                 factor *= 10;
                 right = col->first;
                 mostSignificant = digit;
+            }
+            // If we read a 3-digit suffix (e.g. 300 / 440), check whether an unread thousands digit exists just left of it!
+            if (factor == 1000 && mostSignificant > 0) {
+                int leftTopInk = 0;
+                for (int y = top; y < std::min(bottom, top + 4); ++y)
+                    for (int x = std::max(x0, right - 12); x < std::max(x0, right - 3); ++x)
+                        if (colored(pixel(img, x, y), red)) leftTopInk++;
+                if (leftTopInk >= 3) mostSignificant = -1;  // Refuse to truncate a 4-digit price into 3 digits!
             }
             if (factor >= 100 && mostSignificant > 0) return amount;
         }

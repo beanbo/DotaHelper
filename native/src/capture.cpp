@@ -2,14 +2,22 @@
 #include <dwmapi.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 
 namespace dh {
 
-static HWND GameWindow() {
+static std::atomic<HWND> g_ignoredOverlayHwnd{nullptr};
+
+void SetIgnoredOverlayWindow(HWND hwnd) {
+    g_ignoredOverlayHwnd.store(hwnd, std::memory_order_release);
+}
+
+static HWND GameWindowRaw(bool allowIconic) {
     HWND hwnd = FindWindowW(L"SDL_app", L"Dota 2");
     if (!hwnd) hwnd = FindWindowW(nullptr, L"Dota 2");
-    if (!hwnd || IsIconic(hwnd) || !IsWindowVisible(hwnd)) return nullptr;
+    if (!hwnd || !IsWindowVisible(hwnd)) return nullptr;
+    if (!allowIconic && IsIconic(hwnd)) return nullptr;
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
@@ -19,6 +27,62 @@ static HWND GameWindow() {
     bool found = QueryFullProcessImageNameW(process, 0, file, &size) && _wcsicmp(std::filesystem::path(file).filename().c_str(), L"dota2.exe") == 0;
     CloseHandle(process);
     return found ? hwnd : nullptr;
+}
+
+static HWND GameWindow() {
+    return GameWindowRaw(false);
+}
+
+static bool IsAreaUnobscuredAbove(HWND game, const RECT& area) {
+    HWND ignored = g_ignoredOverlayHwnd.load(std::memory_order_acquire);
+    for (HWND w = GetWindow(game, GW_HWNDPREV); w; w = GetWindow(w, GW_HWNDPREV)) {
+        if (ignored && w == ignored) continue;
+        RECT bounds{}, overlap{};
+        if (!IsWindowVisible(w) || IsIconic(w)) continue;
+        DWORD cloaked = 0;
+        DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+        if (cloaked) continue;
+        if (!GetWindowRect(w, &bounds)) continue;
+        if (bounds.right - bounds.left <= 1 || bounds.bottom - bounds.top <= 1) continue;
+        LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
+        if (ex & WS_EX_LAYERED) {
+            BYTE alpha = 255;
+            DWORD flags = 0;
+            if (GetLayeredWindowAttributes(w, nullptr, &alpha, &flags) && (flags & LWA_ALPHA) && alpha == 0) continue;
+        }
+        if (IntersectRect(&overlap, &area, &bounds)) return false;
+    }
+    return true;
+}
+
+bool InspectDotaWindow(DotaWindowInfo& out) {
+    out = {};
+    HWND hwnd = GameWindowRaw(true);
+    if (!hwnd) return false;
+    out.hwnd = hwnd;
+    out.iconic = IsIconic(hwnd) != FALSE;
+    out.foreground = (GetForegroundWindow() == hwnd);
+    if (out.iconic) return true;
+
+    RECT rc{};
+    if (!GetClientRect(hwnd, &rc)) return true;
+    MapWindowPoints(hwnd, nullptr, (POINT*)&rc, 2);
+
+    int vLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
+    int vTop = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    int vRight = vLeft + GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    int vBottom = vTop + GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    RECT area{
+        std::max<int>(vLeft, rc.left),
+        std::max<int>(vTop, rc.top),
+        std::min<int>(vRight, rc.right),
+        std::min<int>(vBottom, rc.bottom),
+    };
+    if (area.right - area.left < 320 || area.bottom - area.top < 240) return true;
+
+    out.client_rect = area;
+    out.unobscured = IsAreaUnobscuredAbove(hwnd, area);
+    return true;
 }
 
 bool FindDotaRect(RECT& outRect) {
@@ -137,15 +201,7 @@ bool CaptureDotaFrame(RgbaImage& outImg, bool smartCrop) {
     HWND game = GameWindow();
     RECT area{l, t, r, b};
     auto unobscured = [&] {
-        if (!game || GetForegroundWindow() != game) return false;
-        for (HWND w = GetWindow(game, GW_HWNDPREV); w; w = GetWindow(w, GW_HWNDPREV)) {
-            RECT bounds{}, overlap{};
-            if (!IsWindowVisible(w) || IsIconic(w)) continue;
-            DWORD cloaked = 0;
-            DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-            if (!cloaked && GetWindowRect(w, &bounds) && IntersectRect(&overlap, &area, &bounds)) return false;
-        }
-        return true;
+        return game && GetForegroundWindow() == game && IsAreaUnobscuredAbove(game, area);
     };
     if (!unobscured() || !GrabDesktopRect(l, t, r - l, b - t, raw) || !unobscured()) return false;
     outImg = smartCrop ? CompactUltrawideDota(raw) : std::move(raw);

@@ -176,10 +176,14 @@ void AppCore::SetHotkeyStatus(const std::string& spec, bool active) {
 void AppCore::UpdateSettings(const json& patch) {
     Settings s;
     bool langChanged = false;
+    bool recChanged = false;
+    bool mbTrackerChanged = false;
     {
         std::lock_guard<std::mutex> lk(settingsMu_);
         Settings next = settings_;
         std::string prevLang = next.language;
+        bool prevRec = next.dev_record_dota_video;
+        bool prevMbTracker = next.mystery_box_tracker;
         if (patch.contains("openai_api_key") && patch["openai_api_key"].is_string()) {
             std::string k = patch["openai_api_key"].get<std::string>();
             if (k == "__CLEAR__" || !Trim(k).empty()) {
@@ -208,10 +212,15 @@ void AppCore::UpdateSettings(const json& patch) {
         sb("live_watch", next.live_watch);
         sb("start_minimized", next.start_minimized);
         sb("auto_check_updates", next.auto_check_updates);
+        sb("dev_record_dota_video", next.dev_record_dota_video);
+        sb("mystery_box_tracker", next.mystery_box_tracker);
+        sb("mystery_box_overlay", next.mystery_box_overlay);
         if (patch.contains("live_interval_sec") && patch["live_interval_sec"].is_number())
             next.live_interval_sec = std::clamp(patch["live_interval_sec"].get<double>(), 0.5, 5.0);
         next.language = LangCode(ParseLang(next.language));
         langChanged = (next.language != prevLang);
+        recChanged = (next.dev_record_dota_video != prevRec);
+        mbTrackerChanged = (next.mystery_box_tracker != prevMbTracker);
         if (has_port_override_) {
             Settings toSave = next;
             toSave.port = persisted_port_;
@@ -221,6 +230,12 @@ void AppCore::UpdateSettings(const json& patch) {
         }
         settings_ = std::move(next);
         s = settings_;
+    }
+    if (recChanged) {
+        recorder_.SetEnabled(s.dev_record_dota_video);
+    }
+    if (mbTrackerChanged) {
+        mystery_box_.SetEnabled(s.mystery_box_tracker);
     }
     if (langChanged) {
         {
@@ -401,6 +416,14 @@ void AppCore::Start(int portOverride) {
         }
     }
     running_.store(true);
+    recorder_.on_status_changed = [this]() { NotifyUi(); };
+    recorder_.Start(GetSettings().dev_record_dota_video);
+    mystery_box_.on_state_changed = [this](const MysteryBoxState& st) {
+        BroadcastWs("mystery_box_update", st.ToJson());
+        NotifyUi();
+    };
+    mystery_box_.SetEnabled(GetSettings().mystery_box_tracker);
+    mystery_box_.Start();
 
     // Initialize Winsock2 and bind listener immediately on a background thread so UI first-frame is NEVER blocked!
     init_thread_ = std::thread(&AppCore::InitWorker, this);
@@ -474,6 +497,8 @@ void AppCore::WaitForQuit() {
 
 void AppCore::Stop() {
     if (!running_.exchange(false)) return;
+    mystery_box_.Stop();
+    recorder_.Stop();
     if (init_thread_.joinable()) init_thread_.join();
     if (accept_thread_.joinable()) accept_thread_.join();
     if (listening_.exchange(false)) closesocket((SOCKET)listen_sock_);
@@ -565,6 +590,7 @@ json AppCore::StateEnvelope() const {
             {"skill_advice", nullptr},
             {"live", {{"status", GetDotaStatus()}, {"enabled", GetSettings().live_watch}, {"paused", live_paused_.load()},
                       {"interval_sec", GetSettings().live_interval_sec}, {"has_frame", false}}},
+            {"mystery_box", mystery_box_.GetState().ToJson()},
             {"scanning", scanning_.load()},
         };
     }
@@ -665,6 +691,7 @@ json AppCore::StateEnvelope() const {
         {"draft_analysis", draftInfo},
         {"skill_advice", skillInfo},
         {"live", {{"status", dstat}, {"enabled", set.live_watch}, {"paused", live_paused_.load()}, {"resource_error", vision_.ResourceError()}, {"interval_sec", set.live_interval_sec}, {"has_frame", hasFrame}, {"has_unspent_points", exUnspent}}},
+        {"mystery_box", mystery_box_.GetState().ToJson()},
         {"scanning", scanning_.load()},
     };
 }
@@ -687,6 +714,10 @@ std::string AppCore::ModalSignature(const LocalDetection& det) const {
     }
     for (const auto& s : det.souvenir_cards) ss << s.kind << ":" << s.souvenir_id << ":" << s.has_curse << ";";
     for (const auto& e : det.event_cards) ss << e.icon_id << ":" << e.stat_gain << "-" << e.stat_loss << ":" << e.item_id << ";";
+    if (!det.augment_pending_id.empty() || !det.augment_slots.empty()) {
+        ss << "AUG|" << det.augment_pending_id << "|";
+        for (const auto& sl : det.augment_slots) ss << sl.item_id << ":" << sl.filled_sockets << "/" << sl.empty_sockets << ",";
+    }
     return ss.str();
 }
 
@@ -725,7 +756,8 @@ void AppCore::RunLiveTick() {
     if (!scanLk.owns_lock()) return;
 
     RgbaImage frame;
-    if (!CaptureDotaFrame(frame, set.smart_crop)) {
+    if (!CaptureDotaFrame(frame, false)) {
+        if (!IsDotaRunning()) mystery_box_.ForceClear();
         bool changed = false;
         {
             std::lock_guard<std::mutex> lk(liveMu_);
@@ -758,6 +790,27 @@ void AppCore::RunLiveTick() {
 void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
     auto det = vision_.Analyze(frame, db_, true);
     // Repeated observations still advance temporal confirmation.
+
+    // Trigger or dismiss the 60 FPS Mystery Shuffle ("Игра в ящики") tracker immediately
+    if (det.sideshow_mystery_box) {
+        non_sideshow_ticks_ = 0;
+        if (set.mystery_box_tracker) mystery_box_.TriggerIfDetected();
+    } else if (det.sideshow_detected) {
+        non_sideshow_ticks_ = 0;
+    } else {
+        auto mb = mystery_box_.GetState();
+        if (mb.active) {
+            bool leftArenaNow = (det.screen_type == "shop" || det.screen_type == "souvenir_choice" ||
+                                 det.screen_type == "augment_choice" || det.screen_type == "event_choice" ||
+                                 det.strange_exchange_detected);
+            if (leftArenaNow || (++non_sideshow_ticks_ >= 4 && (mb.shuffle_done || mb.phase == MysteryPhase::WaitingReveal))) {
+                non_sideshow_ticks_ = 0;
+                mystery_box_.ForceClear();
+            }
+        } else {
+            non_sideshow_ticks_ = 0;
+        }
+    }
 
     // Debounce owned souvenirs during active combat
     std::set<std::string> rawSouvs(det.owned_souvenir_ids.begin(), det.owned_souvenir_ids.end());
@@ -847,7 +900,18 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
     // Auto-reset stale previous-match souvenirs/build when entering a fresh match from menu/exchange!
     if (!det.strange_exchange_detected) {
         auto st = run_store_.Snapshot();
-        bool enteringFreshMatch = RunStateStore::NewMatch(st, det.hero_id, det.skill_levels, det.inventory_ids.size());
+        if (det.inspecting_ally || det.screen_type == "sideshow") {
+            // Preserve the player's own scepter/shard/skill-ready flags when bottom HUD belongs to an ally or is hidden
+            det.has_scepter = st.value("has_scepter", false);
+            det.has_shard = st.value("has_shard", false);
+            det.skill_point_ready = st.value("skill_point_ready", false);
+        }
+        bool pregameReset = (det.screen_type == "hero_select" &&
+                             (!st.value("inventory", json::array()).empty() ||
+                              !st.value("owned_souvenirs", json::array()).empty() ||
+                              !st.value("skill_levels", json::array()).empty()));
+        bool enteringFreshMatch = !det.inspecting_ally &&
+                                  (pregameReset || RunStateStore::NewMatch(st, det.hero_id, det.skill_levels, det.inventory_ids.size()));
         auto res = BuildLocalAdvice(det, db_, st, "live" + std::to_string(tickNo), "dota2_live", 1280, 788, false, set.LangEnum(),
                                     meta_store_.GetUnlocked(), meta_store_.GetSelectedBuildType());
         run_store_.RecordScan(res, set.auto_sync_inventory, true, preserveAi, enteringFreshMatch);
@@ -960,28 +1024,31 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
     json outEnv = nullptr;
     try {
         CaptureFrame cap;
+        RgbaImage visionImg;
         if (uploadedBytes && !uploadedBytes->empty()) {
-            if (!DecodeImageMemory(uploadedBytes->data(), uploadedBytes->size(), cap.img, false)) {
+            if (!DecodeImageMemory(uploadedBytes->data(), uploadedBytes->size(), visionImg, false)) {
                 outErr = Tr(lang, "Не удалось декодировать загруженное изображение.", "Failed to decode uploaded image.", "无法解码上传的图片。", "無法解碼上傳的圖片。");
                 scanning_.store(false);
                 BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
                 return nullptr;
             }
-            if (set.smart_crop) cap.img = CompactUltrawideDota(cap.img);
+            cap.img = set.smart_crop ? CompactUltrawideDota(visionImg) : visionImg;
             cap.source = "uploaded_image";
         } else {
-            if (!capture_(set.capture_mode, set.smart_crop, cap)) {
+            if (!capture_(set.capture_mode, false, cap)) {
                 outErr = Tr(lang, "Не удалось снять скриншот экрана Windows.", "Failed to capture Windows screen.", "无法截取 Windows 屏幕画面。", "無法擷取 Windows 螢幕畫面。");
                 scanning_.store(false);
                 BroadcastWs("scan_error", {{"scan_id", scanId}, {"error", outErr}});
                 return nullptr;
             }
+            visionImg = cap.img;
+            if (set.smart_crop) cap.img = CompactUltrawideDota(cap.img);
         }
 
         std::vector<uint8_t> jpegBytes;
         bool saved = SaveScanJpeg(cap.img, scanId, jpegBytes);
         if (!saved) throw std::runtime_error("Could not save screenshot");
-        auto det = vision_.Analyze(cap.img, db_, false);
+        auto det = vision_.Analyze(visionImg, db_, false);
         json metaPayload = nullptr;
         if (det.strange_exchange_detected) {
             metaPayload = SetMetaUnlocked(det.detected_unlocked_nodes);

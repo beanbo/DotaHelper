@@ -1033,3 +1033,76 @@ html, body {
 
 button.hero-tile, button.strat-card { font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
 .hero-tile-name, .strat-card { display: block; }
+
+/* ---------- Mystery Shuffle (6x4 Box Map) ---------- */
+.mb-card {
+  border-color: rgba(56, 189, 248, 0.5);
+  background: linear-gradient(180deg, rgba(16, 37, 54, 0.55) 0%, var(--surface) 100%);
+}
+.mb-card.ready {
+  border-color: rgba(52, 211, 153, 0.65);
+  background: linear-gradient(180deg, rgba(11, 41, 30, 0.6) 0%, var(--surface) 100%);
+}
+.mb-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.mb-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.mb-cell {
+  aspect-ratio: 1.12 / 1;
+  min-height: 46px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+.mb-cell .mb-ico { font-size: 14.5px; line-height: 1.1; }
+.mb-cell .mb-lbl { font-size: 9.5px; letter-spacing: 0.03em; line-height: 1; opacity: 0.95; }
+.mb-cell.r-life {
+  background: rgba(107, 15, 38, 0.92);
+  border-color: #ff4d7d;
+  color: #fff;
+  box-shadow: 0 0 12px rgba(255, 77, 125, 0.45);
+}
+.mb-cell.r-tome {
+  background: rgba(12, 49, 82, 0.92);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+}
+.mb-cell.r-big {
+  background: rgba(56, 39, 10, 0.9);
+  border-color: #fbbf24;
+  color: #fef3c7;
+}
+.mb-cell.r-small {
+  background: rgba(21, 28, 41, 0.85);
+  border-color: rgba(100, 116, 139, 0.45);
+  color: var(--text-3);
+}
+.mb-cell.r-wait {
+  background: var(--surface-2);
+  border-style: dashed;
+  color: var(--text-3);
+}
+.mb-cell.opened {
+  opacity: 0.32;
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text-3);
+  box-shadow: none;
+}

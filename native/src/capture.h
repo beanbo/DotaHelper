@@ -9,8 +9,18 @@ struct CaptureFrame {
     std::string source;  // "dota2_window" | "primary_monitor" | "uploaded_image"
 };
 
+struct DotaWindowInfo {
+    HWND hwnd = nullptr;
+    RECT client_rect{};      // screen coords clamped to virtual screen
+    bool iconic = false;
+    bool foreground = false;
+    bool unobscured = false; // visible, non-iconic, no other visible non-cloaked window overlaps client_rect
+};
+
 bool FindDotaRect(RECT& outRect);
+bool InspectDotaWindow(DotaWindowInfo& out);
 bool IsDotaRunning();
+void SetIgnoredOverlayWindow(HWND hwnd);
 RgbaImage CompactUltrawideDota(const RgbaImage& src);
 
 // Windows capture of the foreground game region; manual game capture targets the game window.

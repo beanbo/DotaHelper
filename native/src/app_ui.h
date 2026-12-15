@@ -1,5 +1,6 @@
 #pragma once
 
+#include "box_overlay.h"
 #include "common.h"
 #include "http_server.h"
 #include "ui_canvas.h"
@@ -33,7 +34,7 @@ public:
     void RegisterGlobalHotkey();
 
 private:
-    enum TabId { TAB_PHONE = 0, TAB_COGS = 1, TAB_UPDATES = 2 };
+    enum TabId { TAB_PHONE = 0, TAB_COGS = 1, TAB_UPDATES = 2, TAB_DEV = 3, TAB_COUNT = 4 };
 
     struct HitRegion {
         float l, t, r, b;
@@ -61,9 +62,10 @@ private:
     double bootStartSec_ = 0.0;
 
     UiCanvas canvas_;
+    BoxOverlayWindow box_overlay_;
     TabId activeTab_ = TAB_PHONE;
-    float scrollY_[3] = {0.0f, 0.0f, 0.0f};
-    float contentHeight_[3] = {600.0f, 600.0f, 600.0f};
+    float scrollY_[TAB_COUNT] = {0.0f, 0.0f, 0.0f, 0.0f};
+    float contentHeight_[TAB_COUNT] = {600.0f, 600.0f, 600.0f, 600.0f};
     std::vector<HitRegion> hits_;
     std::string hoveredId_;
     std::string hoveredTooltip_;
@@ -76,6 +78,8 @@ private:
     json cachedMetaTree_ = json::object();
     double lastMetaRefresh_ = -10.0;
     bool heroPickerOpen_ = false;
+    std::vector<RecordingEntry> cachedRecordings_;
+    double lastRecordingsRefresh_ = -10.0;
 
     // Live toast notification
     std::string toastMsg_;
@@ -110,6 +114,7 @@ private:
     void PaintTabPhone(float x, float y, float w);
     void PaintTabCogs(float x, float y, float w);
     void PaintTabUpdates(float x, float y, float w);
+    void PaintTabDev(float x, float y, float w);
 
     void AddHit(float l, float t, float r, float b, const std::string& id, std::function<void()> fn, const std::string& tip = "");
     void ToggleCogNode(const std::string& nodeId);

@@ -117,6 +117,15 @@ void BuildMaskIndices(int w, int h, const std::string& mode, std::vector<int>& o
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
                 if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r2) outIdx.push_back(y * w + x);
+    } else if (mode == "circle_cd") {
+        // Outer ring of 30x30 souvenir icon — masks center cooldown timer text!
+        float cx = (w - 1) * 0.5f, cy = (h - 1) * 0.5f;
+        float rIn2 = 7.2f * 7.2f, rOut2 = (std::min(w, h) * 0.45f) * (std::min(w, h) * 0.45f);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                float d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                if (d2 >= rIn2 && d2 <= rOut2) outIdx.push_back(y * w + x);
+            }
     } else if (mode == "inv") {
         // Ignore top 9px keybind badges, bottom-left mana/gem corner, and bottom-right stack/charge corner
         for (int y = 0; y < h; y++)
@@ -126,6 +135,90 @@ void BuildMaskIndices(int w, int h, const std::string& mode, std::vector<int>& o
                 if (y >= 22 && x >= 33) continue;
                 outIdx.push_back(y * w + x);
             }
+    } else if (mode == "inv_cd") {
+        // Cooldown-resilient inventory mask: excludes center cooldown countdown digits (x=13..30, y=10..23)
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                if (y < 8) continue;
+                if (y >= 21 && x < 15) continue;
+                if (y >= 22 && x >= 34) continue;
+                if (x >= 13 && x <= 30 && y >= 10 && y <= 23) continue;
+                outIdx.push_back(y * w + x);
+            }
+    } else if (mode == "dead_hero") {
+        // Outer portrait mask for dead hero slot 0 (excludes center white respawn countdown timer!)
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                if (x >= 18 && x <= 49 && y >= 6 && y <= 33) continue;
+                outIdx.push_back(y * w + x);
+            }
+    }
+}
+
+void AppendGrayBankEntry(const RgbaImage& decoded, const std::string& stem, TemplateBank& bank, std::vector<float>& tmp) {
+    RgbaImage rz = ResizeBgra(decoded, bank.w, bank.h);
+    const int nPix = bank.mask_indices.empty() ? (bank.w * bank.h) : (int)bank.mask_indices.size();
+    for (int k = 0; k < nPix; k++) {
+        int i = bank.mask_indices.empty() ? k : bank.mask_indices[k];
+        const uint8_t* p = rz.bgra.data() + (size_t)i * 4;
+        tmp[k] = 0.11f * (float)p[0] + 0.59f * (float)p[1] + 0.30f * (float)p[2];
+    }
+    if (!NormalizeZeroMean(tmp.data(), bank.dim)) return;
+    bank.ids.push_back(stem);
+    bank.mat.insert(bank.mat.end(), tmp.begin(), tmp.begin() + bank.dim);
+}
+
+void MatchGrayPatch(const RgbaImage& img, int x, int y, const TemplateBank& bank,
+                    int pad, int step, std::string& bestId, float& bestScore) {
+    bestId.clear();
+    bestScore = -1.0f;
+    if (bank.ids.empty() || bank.dim <= 0) return;
+    const int nPix = bank.dim;
+    std::vector<float> q(nPix);
+    int y0 = std::max(0, y - pad), y1 = std::min(img.h - bank.h, y + pad);
+    int x0 = std::max(0, x - pad), x1 = std::min(img.w - bank.w, x + pad);
+    for (int yy = y0; yy <= y1; yy += step) {
+        for (int xx = x0; xx <= x1; xx += step) {
+            double sum = 0.0;
+            for (int k = 0; k < nPix; k++) {
+                int idx = bank.mask_indices.empty() ? k : bank.mask_indices[k];
+                int py = yy + idx / bank.w, px = xx + idx % bank.w;
+                const uint8_t* p = img.bgra.data() + ((size_t)py * img.w + px) * 4;
+                float lum = 0.11f * (float)p[0] + 0.59f * (float)p[1] + 0.30f * (float)p[2];
+                q[k] = lum;
+                sum += lum;
+            }
+            float mean = (float)(sum / nPix);
+            double norm2 = 0.0;
+            for (int k = 0; k < nPix; k++) {
+                q[k] -= mean;
+                norm2 += (double)q[k] * q[k];
+            }
+            if (norm2 / (double)nPix < 64.0) continue;
+            float inv = 1.0f / (float)std::sqrt(norm2);
+            for (int k = 0; k < nPix; k++) q[k] *= inv;
+            for (size_t i = 0; i < bank.ids.size(); i++) {
+                float sc = DotProd(bank.mat.data() + i * bank.dim, q.data(), bank.dim);
+                if (sc > bestScore) {
+                    bestScore = sc;
+                    bestId = bank.ids[i];
+                }
+            }
+        }
+    }
+}
+
+void DisambiguateSouvenirForHero(std::string& sid, const std::string& heroId) {
+    if (sid.empty() || heroId.empty()) return;
+    // Exact duplicate-icon souvenir pairs in Dota 2 VPK (100% separated by hero pool!)
+    if (sid == "item_dark_carnival_relic_dezun_charm" && heroId != "dazzle") {
+        sid = "item_dark_carnival_relic_shadow_wave";
+    } else if (sid == "item_dark_carnival_relic_shadow_wave" && heroId == "dazzle") {
+        sid = "item_dark_carnival_relic_dezun_charm";
+    } else if (sid == "item_dark_carnival_relic_bombastic_ordnance" && heroId != "techies") {
+        sid = "item_dark_carnival_relic_proximity_mine";
+    } else if (sid == "item_dark_carnival_relic_proximity_mine" && heroId == "techies") {
+        sid = "item_dark_carnival_relic_bombastic_ordnance";
     }
 }
 
@@ -208,6 +301,16 @@ void MatchPatchXY(const RgbaImage& img, int x, int y, const TemplateBank& bank,
                     q[k * 3 + 2] = (float)px[2];
                 }
             }
+            // Reject flat/blank gradient patches (e.g. dark teal loading screens) before zero-mean normalization!
+            float sumQ = 0.0f, sumQ2 = 0.0f;
+            for (int k = 0; k < bank.dim; k++) {
+                float v = q[k];
+                sumQ += v;
+                sumQ2 += v * v;
+            }
+            float meanQ = sumQ / (float)bank.dim;
+            float varQ = sumQ2 / (float)bank.dim - meanQ * meanQ;
+            if (varQ < 64.0f) continue;  // stddev < 8.0 -> uniform background, never a real icon!
             if (!NormalizeZeroMean(q.data(), bank.dim)) continue;
             for (int t = 0; t < nTpl; t++) {
                 float sc = DotProd(bank.mat.data() + (size_t)t * bank.dim, q.data(), bank.dim);
@@ -231,9 +334,13 @@ void MatchPatch(const RgbaImage& img, int x, int y, const TemplateBank& bank,
 // ignoring the gear, small price arrows, the gold frame and the next card.
 ShopAugment ReadAugmentBands(const RgbaImage& img, int x0, int y0, int end) {
     int rows[5]{};
-    for (int y = y0; y < end; ++y) {
+    int yStart = std::max(0, y0);
+    int yEnd = std::min(img.h, end);
+    int xStart = std::max(0, x0 + 5);
+    int xEnd = std::min(img.w, x0 + 139);
+    for (int y = yStart; y < yEnd; ++y) {
         int pixels[5]{};
-        for (int x = x0 + 5; x < x0 + 139; ++x) {
+        for (int x = xStart; x < xEnd; ++x) {
             const auto* p = img.bgra.data() + 4 * ((size_t)y * img.w + x);
             int h, s, v;
             BgrToHsv(p[0], p[1], p[2], h, s, v);
@@ -368,7 +475,7 @@ void ReadSkillPips(const RgbaImage& img, std::vector<int>& levels, bool& ready) 
         for (int x = 458; x < 652; x++) {
             int H, S, V;
             BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
-            if (H >= 16 && H <= 34 && S > 140 && V > 175) goldUpPx++;
+            if (H >= 16 && H <= 34 && S > 85 && V > 155) goldUpPx++;
         }
     }
     ready = (goldUpPx >= 95 && sumLvl < 18);
@@ -406,7 +513,7 @@ bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, int minDig
 
     std::vector<int> vis((size_t)mw * mh, 0);
     struct Comp { int x, y, w, h, area; };
-    std::vector<Comp> rawComps;
+    std::vector<Comp> allComps;
     int coinRight = minDigitX;
 
     for (int sy = 0; sy < mh; sy++) {
@@ -431,21 +538,79 @@ bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, int minDig
                 }
             }
             int cw = maxx - minx + 1, ch = maxy - miny + 1;
-            // Wide gold blob on the left half is the stacked-coins icon — exclude anything at/left of it!
-            if (cw >= 13 && cw <= 28 && ch >= 8 && ch <= 18 && minx < mw / 2) {
-                coinRight = std::max(coinRight, maxx + 2);
-                continue;
+            if (cw >= 2 && cw <= 28 && ch >= 2 && ch <= 20 && area >= 4) {
+                allComps.push_back({minx, miny, cw, ch, area});
             }
-            bool okSize = (ch >= 9 && ch <= 19 &&
-                           ((cw >= 3 && cw <= 12 && area >= 16) ||
-                            (cw == 2 && ch >= 10 && area >= 12)));  // allow thin '1' digit!
-            if (okSize) rawComps.push_back({minx, miny, cw, ch, area});
         }
     }
 
+    // 1. Merge vertically split thin-stroke fragments (e.g. '2', '7', '8' broken across thin strokes on upscaled video)
+    std::sort(allComps.begin(), allComps.end(), [](const Comp& a, const Comp& b) { return a.x < b.x; });
+    std::vector<Comp> merged;
+    for (const auto& c : allComps) {
+        bool combined = false;
+        for (auto& m : merged) {
+            int ox0 = std::max(m.x, c.x), ox1 = std::min(m.x + m.w, c.x + c.w);
+            int nx0 = std::min(m.x, c.x), nx1 = std::max(m.x + m.w, c.x + c.w);
+            int ny0 = std::min(m.y, c.y), ny1 = std::max(m.y + m.h, c.y + c.h);
+            if (ox1 >= ox0 - 1 && (nx1 - nx0) <= 12 && (ny1 - ny0) <= 19 &&
+                (m.h < 10 || c.h < 10)) {
+                m.x = nx0; m.y = ny0; m.w = nx1 - nx0; m.h = ny1 - ny0; m.area += c.area;
+                combined = true;
+                break;
+            }
+        }
+        if (!combined) merged.push_back(c);
+    }
+
+    // 2. Identify the stacked-coins icon ONLY as the leftmost wide/short blob on the left half (never discard touching digits!)
+    std::sort(merged.begin(), merged.end(), [](const Comp& a, const Comp& b) { return a.x < b.x; });
+    int coinIdx = -1;
+    for (int i = 0; i < (int)merged.size(); i++) {
+        const auto& c = merged[i];
+        if (c.x >= mw / 2) break;
+        if (c.w >= 13 && c.w <= 28 && c.h >= 7 && c.h <= 18) {
+            // Stacked coins icon is either wider than tall (w >= h + 2) OR separated from the next blob by a gap >= 4px
+            // OR literally the leftmost blob when there are still blobs to its right.
+            bool hasRightNeighbor = (i + 1 < (int)merged.size());
+            int gapRight = hasRightNeighbor ? (merged[i + 1].x - (c.x + c.w)) : 0;
+            bool looksLikeCoin = (c.w >= c.h + 2) || (gapRight >= 4 && c.w >= 14) || (c.w >= 19);
+            if (looksLikeCoin) {
+                coinIdx = i;
+                coinRight = std::max(coinRight, c.x + c.w + 1);
+                break;  // Only ONE coin icon exists — never discard subsequent touching leading digits!
+            }
+        }
+    }
+
+    // 3. Collect digit components right of coinRight, splitting any wide touching 2-digit blob (cw=13..24) at its valley!
     std::vector<Comp> comps;
-    for (const auto& c : rawComps) {
-        if (c.x >= coinRight) comps.push_back(c);
+    for (int i = 0; i < (int)merged.size(); i++) {
+        if (i == coinIdx) continue;
+        const auto& c = merged[i];
+        if (c.x < coinRight) continue;
+        if (c.h >= 9 && c.h <= 19 && c.w >= 13 && c.w <= 24 && c.area >= 32) {
+            // Split 2 touching digits at the vertical projection valley near the center
+            int splitX = c.x + c.w / 2;
+            int bestColInk = 999;
+            int lo = c.x + std::max(3, c.w / 3);
+            int hi = c.x + std::min(c.w - 4, (c.w * 2) / 3);
+            for (int x = lo; x <= hi; x++) {
+                int ink = 0;
+                for (int y = c.y; y < c.y + c.h; y++)
+                    if (mask[(size_t)y * mw + x]) ink++;
+                if (ink < bestColInk) { bestColInk = ink; splitX = x; }
+            }
+            int lw = splitX - c.x;
+            int rw = (c.x + c.w) - splitX;
+            if (lw >= 2 && lw <= 12) comps.push_back({c.x, c.y, lw, c.h, c.area / 2});
+            if (rw >= 2 && rw <= 12) comps.push_back({splitX, c.y, rw, c.h, c.area / 2});
+            continue;
+        }
+        bool okSize = (c.h >= 9 && c.h <= 19 &&
+                       ((c.w >= 3 && c.w <= 12 && c.area >= 16) ||
+                        (c.w == 2 && c.h >= 10 && c.area >= 12)));
+        if (okSize) comps.push_back(c);
     }
     if (comps.empty() || comps.size() > 5) return false;
 
@@ -507,8 +672,9 @@ bool DecodeGoldMask(const std::vector<uint8_t>& mask, int mw, int mh, int minDig
 }
 
 int ReadGoldBox(const RgbaImage& img, int x0, int y0, int mw, int mh, int minDigitX,
-                const std::vector<float>& atlas, float& outConf) {
+                const std::vector<float>& atlas, float& outConf, int* outDigits = nullptr) {
     outConf = 0.0f;
+    if (outDigits) *outDigits = 0;
     if (atlas.size() < 10 * 192 || x0 < 0 || y0 < 0 || x0 + mw > img.w || y0 + mh > img.h) return -1;
     std::vector<uint8_t> m1((size_t)mw * mh, 0), m2((size_t)mw * mh, 0);
     for (int y = 0; y < mh; y++) {
@@ -529,65 +695,83 @@ int ReadGoldBox(const RgbaImage& img, int x0, int y0, int mw, int mh, int minDig
     bool ok1 = DecodeGoldMask(m1, mw, mh, minDigitX, atlas, v1, n1, c1);
     bool ok2 = DecodeGoldMask(m2, mw, mh, minDigitX, atlas, v2, n2, c2);
     if (!ok1) {
-        if (ok2) { outConf = c2; return v2; }
+        if (ok2) { outConf = c2; if (outDigits) *outDigits = n2; return v2; }
         return -1;
     }
-    if (!ok2) { outConf = c1; return v1; }
-    // Only let loose/shimmer mask m2 add a digit if its confidence is genuinely high (guards against hover/coin blobs!)
-    // When digit counts match, prefer m2 whenever its confidence is strong (preserves thin strokes on '4'/'2'/'8').
-    if ((n2 == n1 + 1 && c2 >= 0.72f && c2 >= c1 - 0.02f) || (n2 == n1 && c2 >= 0.72f && c2 >= c1 - 0.03f)) {
+    if (!ok2) { outConf = c1; if (outDigits) *outDigits = n1; return v1; }
+    // Prefer m2 when it recovers a thin-stroke digit (e.g. '2'/'7'/'8') with strong confidence
+    if ((n2 == n1 + 1 && c2 >= 0.66f && c2 >= c1 - 0.04f) || (n2 == n1 && c2 >= 0.70f && c2 >= c1 - 0.03f)) {
         outConf = c2;
+        if (outDigits) *outDigits = n2;
         return v2;
     }
     outConf = c1;
+    if (outDigits) *outDigits = n1;
     return v1;
 }
 
-int ReadGold(const RgbaImage& img, const std::vector<float>& atlas, float& outConf) {
-    return ReadGoldBox(img, 1198, 748, 76, 34, 9, atlas, outConf);
+int ReadGold(const RgbaImage& img, const std::vector<float>& atlas, float& outConf, int* outDigits = nullptr) {
+    return ReadGoldBox(img, 1198, 748, 76, 34, 9, atlas, outConf, outDigits);
 }
 
-int ReadShopFooterGold(const RgbaImage& img, const std::vector<float>& atlas, float& outConf) {
-    // Bottom-center Shop footer gold counter ([coins] 905) on clean dark slate background, never obscured by clicking bottom-right Shop button!
-    return ReadGoldBox(img, 445, 628, 95, 36, 26, atlas, outConf);
+int ReadShopFooterGold(const RgbaImage& img, const std::vector<float>& atlas, float& outConf, int dx = 0, int* outDigits = nullptr) {
+    // Widened left (412+dx, w=128, minDigitX=0) so "Заменить товары: БЕСПЛАТНО (2)" shifting gold left never chops leading digits!
+    return ReadGoldBox(img, 412 + dx, 628, 128, 36, 0, atlas, outConf, outDigits);
 }
 
 int DetectHudLives(const RgbaImage& img) {
-    int filled = 0;
-    static const int kA[3] = {10, 26, 42};
-    for (int i = 0; i < 3; i++) {
-        int cnt = 0;
-        for (int y = 46; y < 59; y++) {
-            const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
-            for (int x = 120 + kA[i]; x < 120 + kA[i] + 18; x++) {
-                int H, S, V;
-                BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
-                if ((H <= 12 || H >= 168) && S > 90 && V > 80) cnt++;
-            }
+    // Translation-invariant heart pixel count under hero portrait: handles 0, 1, 2, 3, and 4-heart (max_life_1) layouts!
+    int tot = 0, emptyHeartPx = 0;
+    int x1 = std::min(img.w, 186);
+    int y1 = std::min(img.h, 59);
+    for (int y = 46; y < y1; y++) {
+        const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+        for (int x = 122; x < x1; x++) {
+            uint8_t b = row[x * 4 + 0], g = row[x * 4 + 1], r = row[x * 4 + 2];
+            int H, S, V;
+            BgrToHsv(b, g, r, H, S, V);
+            if ((H <= 12 || H >= 168) && S > 90 && V > 80) tot++;
+            else if (r >= 24 && r <= 120 && (int)r >= (int)b + 6 && V >= 24 && V <= 125) emptyHeartPx++;
         }
-        if (cnt >= 65) filled++;
     }
-    return (filled >= 1 && filled <= 3) ? filled : -1;
+    if (tot < 75) {
+        // Distinguish 0 extra lives (dark brown empty heart outlines present!) from blank/unknown (-1).
+        return (emptyHeartPx >= 70) ? 0 : -1;
+    }
+    return std::clamp((int)std::lround((tot - 43.0) / 98.0), 1, 4);
 }
 
-void DetectShopLives(const RgbaImage& img, int& outLives, bool& canBuy) {
+void DetectShopLives(const RgbaImage& img, int specialsDx, int shopLifePrice, int& outLives, bool& canBuy) {
     outLives = -1;
     canBuy = false;
     int redPx = 0;
-    for (int y = 565; y < 612; y++) {
+    int x0 = std::max(0, 835 + specialsDx);
+    int x1 = std::min(img.w, 985 + specialsDx);
+    int y1 = std::min(img.h, 612);
+    for (int y = 565; y < y1; y++) {
         const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
-        for (int x = 845; x < 950; x++) {
+        for (int x = x0; x < x1; x++) {
             int H, S, V;
             BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
             if ((H <= 12 || H >= 168) && S > 90 && V > 90) redPx++;
         }
     }
-    if (redPx < 80) return;
-    outLives = std::clamp((int)std::lround(redPx / 210.0), 1, 3);
-    canBuy = (outLives < 3);
+    if (redPx < 80) {
+        if (shopLifePrice > 0) {
+            outLives = 0;
+            canBuy = true;
+        }
+        return;
+    }
+    outLives = std::clamp((int)std::lround(redPx / 210.0), 1, 4);
+    canBuy = (outLives < 3 || (outLives == 3 && shopLifePrice > 0));
 }
 
 void PatchStats(const RgbaImage& img, int x0, int y0, int x1, int y1, float& meanOut, float& stdOut, uint8_t& maxOut) {
+    x0 = std::clamp(x0, 0, img.w);
+    x1 = std::clamp(x1, 0, img.w);
+    y0 = std::clamp(y0, 0, img.h);
+    y1 = std::clamp(y1, 0, img.h);
     double sum = 0.0, sum2 = 0.0;
     uint8_t mx = 0;
     int cnt = 0;
@@ -727,13 +911,13 @@ ExchangeEval EvalStrangeExchangeLayout(const RgbaImage& img, int mode) {
             goldFlags[c] = isGold;
         }
 
-        // Linear branch chain count (resilient to 1-2 tooltip-occluded interior nodes)
+        // Linear branch chain count (resilient to up to 4 tooltip-occluded interior nodes on 21:9!)
         int lastG = -1;
         for (int c = 0; c < 8; c++) if (goldFlags[c]) lastG = c;
         if (lastG >= 0) {
             int gCnt = 0;
             for (int c = 0; c <= lastG; c++) if (goldFlags[c]) gCnt++;
-            if (gCnt >= std::max(1, lastG + 1 - 2)) {
+            if (gCnt >= std::max(1, lastG + 1 - 4)) {
                 ev.counts[r] = lastG + 1;
             } else {
                 int k = 0;
@@ -878,26 +1062,34 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
     static const std::unordered_set<std::string> kIgnoreInv = {"item_stonework_pendant", "item_dc_unknown_antique"};
     static const std::unordered_set<std::string> kEmpty;
 
-    TemplateBank itemInv, item44, item56, hero68, hero52, souv40, souv30, evFull, evInner;
-    TemplateBank evLeave40, evItem56;
-    TemplateBank randAug52, randAug62, randAug38;
+    TemplateBank itemInv, itemInvCd, item35, item44, item56, hero68, hero52, heroDead68, souv40, souv30, souv30Cd, evFull, evInner;
+    TemplateBank evLeave40, evItem56, shopTools35, shopTools44;
+    TemplateBank randAug52, randAug62, randAug38, randAug28;
     TemplateBank itemAugs, souvenirAugs;
     std::unordered_map<std::string, TemplateBank> abilityAugs;
     ShopTextBank shopText = LoadShopText(dir.parent_path() / "shop_affixes.json");
     InitBankMeta(itemAugs, 38, 38, "cog");
     InitBankMeta(souvenirAugs, 24, 24, "circle");
     InitBankMeta(itemInv, 44, 32, "inv");
+    InitBankMeta(itemInvCd, 44, 32, "inv_cd");
+    InitBankMeta(item35, 35, 25, "full");
     InitBankMeta(item44, 44, 32, "full");
     InitBankMeta(item56, 56, 41, "full");
     InitBankMeta(hero68, 68, 38, "full");
     InitBankMeta(hero52, 52, 29, "full");
+    InitBankMeta(heroDead68, 68, 38, "dead_hero");
+    heroDead68.dim = (int)heroDead68.mask_indices.size();  // 1-channel luminance
     InitBankMeta(souv40, 40, 40, "circle");
     InitBankMeta(souv30, 30, 30, "circle");
+    InitBankMeta(souv30Cd, 30, 30, "circle_cd");
+    InitBankMeta(shopTools35, 35, 25, "full");
+    InitBankMeta(shopTools44, 44, 32, "full");
     InitBankMeta(evLeave40, 40, 40, "full");
     InitBankMeta(evItem56, 56, 41, "full");
     InitBankMeta(randAug52, 52, 52, "full");
     InitBankMeta(randAug62, 62, 62, "full");
     InitBankMeta(randAug38, 38, 38, "full");
+    InitBankMeta(randAug28, 28, 28, "full");
 
     std::vector<float> tmp(14000);
     if (db) {
@@ -924,15 +1116,22 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
         RgbaImage im;
         if (!DecodeImageFile(p, im, false)) continue;
         AppendBankEntry(im, stem, itemInv, tmp);
+        AppendBankEntry(im, stem, itemInvCd, tmp);
+        AppendBankEntry(im, stem, item35, tmp);
         AppendBankEntry(im, stem, item44, tmp);
         AppendBankEntry(im, stem, item56, tmp);
     }
+    std::set<std::string> baseHeroFiles;
     for (const auto& p : SortedPngs(dir / "heroes")) {
         std::string stem = WideToUtf8(p.stem().wstring());
+        auto sep = stem.find("__");
+        std::string heroId = (sep == std::string::npos) ? stem : stem.substr(0, sep);
         RgbaImage im;
         if (!DecodeImageFile(p, im, false)) continue;
-        AppendBankEntry(im, stem, hero68, tmp);
-        AppendBankEntry(im, stem, hero52, tmp);
+        if (sep == std::string::npos) baseHeroFiles.insert(heroId);
+        AppendBankEntry(im, heroId, hero68, tmp);
+        AppendBankEntry(im, heroId, hero52, tmp);
+        AppendGrayBankEntry(im, heroId, heroDead68, tmp);
     }
     for (const auto& p : SortedPngs(dir / "souvenirs")) {
         std::string stem = WideToUtf8(p.stem().wstring());
@@ -940,6 +1139,7 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
         if (!DecodeImageFile(p, im, false)) continue;
         AppendBankEntry(im, stem, souv40, tmp);
         AppendBankEntry(im, stem, souv30, tmp);
+        AppendBankEntry(im, stem, souv30Cd, tmp);
         AppendBankEntry(im, stem, souvenirAugs, tmp);
     }
 
@@ -977,6 +1177,10 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
             if (im.w > (int)(im.h * 1.15f)) {
                 // Rectangular 88x64 item icon (precious_egg, unwavering_condition, socket tools, tome)
                 AppendBankEntry(im, stem, evItem56, tmp);
+                if (stem.rfind("evt_tool_", 0) == 0) {
+                    AppendBankEntry(im, stem, shopTools35, tmp);
+                    AppendBankEntry(im, stem, shopTools44, tmp);
+                }
             }
             RgbaImage rz = ResizeBgra(im, 52, 52);
             for (int i = 0; i < 52 * 52; i++) {
@@ -1002,6 +1206,7 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
                 AppendBankEntry(im, stem, randAug52, tmp);
                 AppendBankEntry(im, stem, randAug62, tmp);
                 AppendBankEntry(im, stem, randAug38, tmp);
+                AppendBankEntry(im, stem, randAug28, tmp);
             }
         }
     }
@@ -1030,12 +1235,18 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
     {
         std::lock_guard<std::mutex> lk(bankMu_);
         item_inv_ = std::move(itemInv);
+        item_inv_cd_ = std::move(itemInvCd);
+        item_35_ = std::move(item35);
         item_44_ = std::move(item44);
         item_56_ = std::move(item56);
         hero_68_ = std::move(hero68);
         hero_52_ = std::move(hero52);
+        hero_dead_68_ = std::move(heroDead68);
         souv_40_ = std::move(souv40);
         souv_30_ = std::move(souv30);
+        souv_30_cd_ = std::move(souv30Cd);
+        shop_tools_35_ = std::move(shopTools35);
+        shop_tools_44_ = std::move(shopTools44);
         ability_augments_ = std::move(abilityAugs);
         shop_text_ = std::move(shopText);
         item_augments_ = std::move(itemAugs);
@@ -1047,6 +1258,7 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
         rand_aug_52_ = std::move(randAug52);
         rand_aug_62_ = std::move(randAug62);
         rand_aug_38_ = std::move(randAug38);
+        rand_aug_28_ = std::move(randAug28);
         item_44_norm_ = std::move(norm44);
         gold_atlas_ = std::move(goldAtlas);
         splashy_atlas_ = std::move(splashyAtlas);
@@ -1060,7 +1272,10 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
         };
         if (db && db->loaded) {
             checkBank(db->Items(), item_44_, "items");
-            checkBank(db->Heroes(), hero_68_, "heroes");
+            for (const auto& entry : db->Heroes().items()) {
+                if (!baseHeroFiles.contains(entry.key()) && missing.empty())
+                    missing = "heroes/" + entry.key() + ".png";
+            }
             checkBank(db->Souvenirs(), souv_40_, "souvenirs");
         } else
             missing = "dark_carnival_db.json";
@@ -1102,8 +1317,6 @@ void LocalBitmapVision::ResetFrameCache() {
     last_frame_hash_ = 0;
 }
 
-RgbaImage CanonicalizeTo1280x788(const RgbaImage& rawImg);
-
 LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDatabase& db, bool allowFrameSkip) {
     double t0 = MonotonicSec();
     LocalDetection det;
@@ -1125,15 +1338,122 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
     // 1. Hero (top-left slot 0) + Allies (slots 1..3)
     int bx = 0, by = 0;
     MatchPatch(img, 119, 6, hero_68_, 6, 2, det.hero_id, det.hero_score, bx, by);
-    if (det.hero_score < 0.62f) det.hero_id.clear();
+    if (det.hero_score < 0.62f) {
+        det.hero_id.clear();
+        // Death recovery: dead hero portrait turns grayscale with a white respawn timer in the center!
+        float pMn = 0, pSd = 0; uint8_t pMx = 0;
+        PatchStats(img, 119, 6, 187, 44, pMn, pSd, pMx);
+        if (pSd >= 16.0f && pMx >= 60) {
+            float satSum = 0.0f; int satCnt = 0;
+            for (int py = 8; py < 42; py += 2) {
+                const uint8_t* rp = img.bgra.data() + (size_t)py * img.w * 4;
+                for (int px = 121; px < 185; px += 2) {
+                    int H, S, V;
+                    BgrToHsv(rp[px * 4 + 0], rp[px * 4 + 1], rp[px * 4 + 2], H, S, V);
+                    satSum += (float)S; satCnt++;
+                }
+            }
+            if (satCnt > 0 && (satSum / (float)satCnt) < 38.0f) {
+                std::string deadId; float deadSc = -1.0f;
+                MatchGrayPatch(img, 119, 6, hero_dead_68_, 6, 2, deadId, deadSc);
+                if (!deadId.empty() && deadSc >= 0.68f) {
+                    det.hero_id = deadId;
+                    det.hero_score = deadSc;
+                }
+            }
+        }
+    }
 
-    // 1b. When NOT in an active match (menu / pre-game), check Strange Exchange 8x8 screen (<1 ms!)
+    // 1b. When NOT in an active match (menu / pre-game), check Strange Exchange 8x8 screen & Strategy Hero Select (<1 ms!)
     if (det.hero_id.empty() && DetectStrangeExchange(rawImg, db, det)) {
         det.screen_type = "strange_exchange";
         det.needs_ai_fallback = false;
         det.elapsed_ms = (MonotonicSec() - t0) * 1000.0;
         remember();
         return det;
+    }
+
+    if (det.hero_id.empty() && !rawImg.compacted_ultrawide && rawImg.h >= 360 && rawImg.w >= 640) {
+        // Pre-game Strategy / Hero Select screen (Hor+ left-anchored HP/Mana bars + 4 ability icons + 4 top-left hero portraits!)
+        const float s = (float)rawImg.h / 788.0f;
+        int hpHit = 0, hpTot = 0, mpHit = 0, mpTot = 0;
+        int bx0 = std::clamp((int)std::lround(72.0f * s), 0, rawImg.w);
+        int bx1 = std::clamp((int)std::lround(260.0f * s), bx0, rawImg.w);
+        for (int y = std::clamp((int)std::lround(378.0f * s), 0, rawImg.h); y < std::clamp((int)std::lround(394.0f * s), 0, rawImg.h); y += 2) {
+            const uint8_t* rp = rawImg.bgra.data() + (size_t)y * rawImg.w * 4;
+            for (int x = bx0; x < bx1; x += 4) {
+                int H, S, V; BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+                if (H >= 40 && H <= 76 && S >= 75 && V >= 75) hpHit++;
+                hpTot++;
+            }
+        }
+        for (int y = std::clamp((int)std::lround(402.0f * s), 0, rawImg.h); y < std::clamp((int)std::lround(418.0f * s), 0, rawImg.h); y += 2) {
+            const uint8_t* rp = rawImg.bgra.data() + (size_t)y * rawImg.w * 4;
+            for (int x = bx0; x < bx1; x += 4) {
+                int H, S, V; BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+                if (H >= 96 && H <= 122 && S >= 85 && V >= 80) mpHit++;
+                mpTot++;
+            }
+        }
+        if (hpTot > 0 && mpTot > 0 && (float)hpHit / hpTot >= 0.48f && (float)mpHit / mpTot >= 0.48f) {
+            // Identify local hero from the 4 Q/W/E/R ability icons right above the HP bar (y ~ 346c, size ~ 34c)!
+            static const float kStratAbX[4] = {132.0f, 170.0f, 208.0f, 246.0f};
+            std::unordered_map<std::string, int> votes;
+            std::unordered_map<std::string, float> scoreSum;
+            for (int k = 0; k < 4; k++) {
+                int ax0 = std::clamp((int)std::lround((kStratAbX[k] - 4.0f) * s), 0, rawImg.w - 8);
+                int ay0 = std::clamp((int)std::lround(341.0f * s), 0, rawImg.h - 8);
+                int aw = std::max(10, (int)std::lround(42.0f * s));
+                if (ax0 + aw > rawImg.w || ay0 + aw > rawImg.h) continue;
+                RgbaImage crop; crop.w = aw; crop.h = aw; crop.bgra.resize((size_t)aw * aw * 4);
+                for (int r = 0; r < aw; r++)
+                    memcpy(crop.bgra.data() + (size_t)r * aw * 4, rawImg.bgra.data() + ((size_t)(ay0 + r) * rawImg.w + ax0) * 4, (size_t)aw * 4);
+                RgbaImage sm = ResizeBgra(crop, 30, 30);
+                std::string bestHid; float bestAsc = -1.0f;
+                for (const auto& [hid, bank] : ability_augments_) {
+                    std::string aid; float asc = -1.0f; int ox = 0, oy = 0;
+                    MatchPatch(sm, 3, 3, bank, 3, 1, aid, asc, ox, oy);
+                    if (asc > bestAsc) { bestAsc = asc; bestHid = hid; }
+                }
+                if (!bestHid.empty() && bestAsc >= 0.72f) {
+                    votes[bestHid]++;
+                    scoreSum[bestHid] += bestAsc;
+                }
+            }
+            std::string pickedHero; int bestV = 0; float bestS = 0.0f;
+            for (const auto& [hid, v] : votes) {
+                if (v > bestV || (v == bestV && scoreSum[hid] > bestS)) {
+                    bestV = v; bestS = scoreSum[hid]; pickedHero = hid;
+                }
+            }
+            if (bestV >= 2 && !pickedHero.empty()) {
+                det.hero_id = pickedHero;
+                det.hero_score = bestS / (float)bestV;
+                det.screen_type = "hero_select";
+                // Detect up to 3 allies from top-left 4 strategy portraits!
+                static const float kStratPortX[4] = {86.0f, 176.0f, 268.0f, 358.0f};
+                for (int p = 0; p < 4; p++) {
+                    int px0 = std::clamp((int)std::lround((kStratPortX[p] - 3.0f) * s), 0, rawImg.w - 8);
+                    int py0 = std::clamp((int)std::lround(2.0f * s), 0, rawImg.h - 8);
+                    int pw = std::max(16, (int)std::lround(88.0f * s));
+                    int ph = std::max(10, (int)std::lround(50.0f * s));
+                    if (px0 + pw > rawImg.w || py0 + ph > rawImg.h) continue;
+                    RgbaImage crop; crop.w = pw; crop.h = ph; crop.bgra.resize((size_t)pw * ph * 4);
+                    for (int r = 0; r < ph; r++)
+                        memcpy(crop.bgra.data() + (size_t)r * pw * 4, rawImg.bgra.data() + ((size_t)(py0 + r) * rawImg.w + px0) * 4, (size_t)pw * 4);
+                    RgbaImage sm = ResizeBgra(crop, 74, 44);
+                    std::string aid; float asc = -1.0f; int ox = 0, oy = 0;
+                    MatchPatch(sm, 3, 3, hero_68_, 3, 1, aid, asc, ox, oy);
+                    if (!aid.empty() && asc >= 0.50f && aid != det.hero_id &&
+                        std::find(det.ally_ids.begin(), det.ally_ids.end(), aid) == det.ally_ids.end()) {
+                        det.ally_ids.push_back(aid);
+                    }
+                }
+                det.elapsed_ms = (MonotonicSec() - t0) * 1000.0;
+                remember();
+                return det;
+            }
+        }
     }
 
     if (!det.hero_id.empty()) {
@@ -1149,56 +1469,238 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
         }
     }
 
-    // 2. HUD Gold, 6-slot Inventory, Owned Souvenirs, Skill Pips
-    float hudGoldConf = 0.0f;
-    det.gold = ReadGold(img, gold_atlas_, hudGoldConf);
-
-    for (int row = 0; row < 2; row++) {
-        for (int col = 0; col < 3; col++) {
-            int x = 692 + col * 48, y = 689 + row * 38;
-            float mn = 0, sd = 0;
-            uint8_t mx = 0;
-            PatchStats(img, x + 4, y + 8, x + 40, y + 30, mn, sd, mx);
-            if (sd < 24.0f && mx < 130) continue;
-            std::string iid;
-            float sc = 0.0f;
-            MatchPatch(img, x, y, item_inv_, 4, 2, iid, sc, bx, by);
-            if (!iid.empty() && sc >= 0.64f) det.inventory_ids.push_back(iid);
-        }
-    }
-
-    {
-        struct Hit { float sc; int px; std::string sid; };
-        std::vector<Hit> hits;
-        for (int x = 946; x <= 1124; x += 4) {
-            float mn = 0, sd = 0; uint8_t mx = 0;
-            PatchStats(img, x, 738, x + 30, 768, mn, sd, mx);
-            if (sd < 32.0f || mn < 28.0f) continue;
-            std::string sid; float sc = 0.0f;
-            MatchPatch(img, x, 740, souv_30_, 3, 2, sid, sc, bx, by);
-            if (!sid.empty() && sc >= 0.84f) hits.push_back({sc, bx, sid});
-        }
-        std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.sc > b.sc; });
-        std::vector<std::pair<int, std::string>> peaks;
-        for (const auto& h : hits) {
-            bool isFar = true;
-            for (const auto& pk : peaks) if (std::abs(h.px - pk.first) < 28) { isFar = false; break; }
-            if (isFar) { peaks.push_back({h.px, h.sid}); if (peaks.size() >= 6) break; }
-        }
-        std::sort(peaks.begin(), peaks.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-        for (const auto& [_, sid] : peaks) {
-            if (std::find(det.owned_souvenir_ids.begin(), det.owned_souvenir_ids.end(), sid) == det.owned_souvenir_ids.end())
-                det.owned_souvenir_ids.push_back(sid);
-        }
-    }
-
+    // 1c. Sideshow & Mystery Box detection (works on BOTH raw uncompacted 16:9/21:9 AND compacted frames!)
+    //     When Sideshow is active, muted inventory behind iron bars must NOT corrupt run_state,
+    //     and Mystery Shuffle triggers our dedicated 60 FPS tracker!
     if (!det.hero_id.empty()) {
-        ReadSkillPips(img, det.skill_levels, det.skill_point_ready);
-        DetectHudAghs(img, det.has_scepter, det.has_shard);
-        for (const auto& iid : det.inventory_ids) {
-            if (iid == "item_ultimate_scepter" || iid == "item_ultimate_scepter_2") det.has_scepter = true;
-            if (iid == "item_aghanims_shard") det.has_shard = true;
+        // Signal A: Left Sideshow scoreboard panel (raw uncompacted frames: Hor+ x=[0.02..0.24]*H, y=[0.11..0.54]*H)
+        int goldScorePx = 0;
+        if (!rawImg.compacted_ultrawide && rawImg.h >= 240 && rawImg.w >= 320) {
+            int gx0 = std::clamp((int)(0.180f * rawImg.h), 0, rawImg.w);
+            int gx1 = std::clamp((int)(0.238f * rawImg.h), 0, rawImg.w);
+            int gy0 = std::clamp((int)(0.225f * rawImg.h), 0, rawImg.h);
+            int gy1 = std::clamp((int)(0.355f * rawImg.h), 0, rawImg.h);
+            for (int y = gy0; y < gy1; y++) {
+                const uint8_t* row = rawImg.bgra.data() + (size_t)y * rawImg.w * 4;
+                for (int x = gx0; x < gx1; x++) {
+                    int H, S, V;
+                    BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                    if (H >= 15 && H <= 36 && S >= 95 && V >= 140) goldScorePx++;
+                }
+            }
         }
+        // Signal B: Canonical muted inventory (desaturated gray behind iron bars) + top-center dark maroon Sideshow banner
+        float maxInvSat = 0.0f;
+        int invContrastSlots = 0;
+        for (int row = 0; row < 2; row++) {
+            for (int col = 0; col < 3; col++) {
+                int sx = 692 + col * 48, sy = 689 + row * 38;
+                float mn = 0, sd = 0; uint8_t mx = 0;
+                PatchStats(img, sx + 6, sy + 6, sx + 40, sy + 32, mn, sd, mx);
+                if (sd >= 16.0f && mx >= 50) {
+                    invContrastSlots++;
+                    float sSum = 0.0f; int sCnt = 0;
+                    for (int y = sy + 6; y < sy + 32; y += 2) {
+                        const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+                        for (int x = sx + 6; x < sx + 40; x += 2) {
+                            int H, S, V;
+                            BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+                            sSum += (float)S; sCnt++;
+                        }
+                    }
+                    if (sCnt > 0) maxInvSat = std::max(maxInvSat, sSum / (float)sCnt);
+                }
+            }
+        }
+        // Top-center Sideshow/Backstage maroon ribbon (x=518..648, y=6..40 around canonical center 583.5)
+        int bannerDark = 0, bannerGoldRim = 0, bannerTot = 0;
+        for (int y = 6; y < 38; y += 2) {
+            const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+            for (int x = 524; x < 644; x += 2) {
+                int H, S, V;
+                BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+                if (V <= 52) bannerDark++;
+                if (H >= 12 && H <= 36 && S >= 50 && V >= 100) bannerGoldRim++;
+                bannerTot++;
+            }
+        }
+        bool hasTopBanner = (bannerTot > 0 && (float)bannerDark / bannerTot >= 0.48f && bannerGoldRim >= 10);
+        bool invMuted = (invContrastSlots >= 2 && maxInvSat < 82.0f);
+
+        // Mystery Box 6x4 arena check (works on 16:9/16:10/21:9, raw or compacted!):
+        // Probe the 24 canonical Hor+ grid slots for either warm sand reveal tiles OR warm golden box lids on dark swamp floor!
+        int mbSlotHits = 0;
+        if (hasTopBanner && (goldScorePx >= 12 || invMuted)) {
+            static constexpr float kRowY[4] = {0.1213f, 0.2313f, 0.3694f, 0.5485f};
+            static constexpr float kRowDx[4] = {0.1552f, 0.1746f, 0.1970f, 0.2265f};
+            static constexpr float kTileDy[4] = {0.060f, 0.071f, 0.084f, 0.097f};
+            constexpr float kCx = 583.53f;
+            for (int r = 0; r < 4; r++) {
+                int ly = (int)std::lround(kRowY[r] * 788.0f);
+                int ty = (int)std::lround((kRowY[r] + kTileDy[r]) * 788.0f);
+                float dx = kRowDx[r] * 788.0f;
+                for (int c = 0; c < 6; c++) {
+                    int px = (int)std::lround(kCx + (c - 2.5f) * dx);
+                    int warmLid = 0, warmTile = 0;
+                    for (int y = std::max(0, ly - 10); y < std::min(img.h, ly + 10); y += 2) {
+                        const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+                        for (int x = std::max(0, px - 14); x < std::min(img.w, px + 14); x += 2) {
+                            uint8_t b = rp[x * 4 + 0], g = rp[x * 4 + 1], rd = rp[x * 4 + 2];
+                            if (rd > 95 && g > 80 && (int)rd - (int)b > 18 && (int)g - (int)b > 10 && (int)rd - (int)g < 45) warmLid++;
+                        }
+                    }
+                    for (int y = std::max(0, ty - 14); y < std::min(img.h, ty + 14); y += 2) {
+                        const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+                        for (int x = std::max(0, px - 16); x < std::min(img.w, px + 16); x += 2) {
+                            uint8_t b = rp[x * 4 + 0], g = rp[x * 4 + 1], rd = rp[x * 4 + 2];
+                            if (rd > 100 && g > 88 && (int)rd - (int)b > 22 && (int)g - (int)b > 14) warmTile++;
+                        }
+                    }
+                    if (warmLid >= 18 || warmTile >= 16) mbSlotHits++;
+                }
+            }
+        }
+        det.sideshow_detected = (goldScorePx >= 12 && hasTopBanner) || (invMuted && hasTopBanner && mbSlotHits >= 12);
+        det.sideshow_mystery_box = det.sideshow_detected && (mbSlotHits >= 14);
+    }
+
+    // 1d. Ally-click protection: verify bottom Q/W/E/R ability icons belong to det.hero_id (not a clicked teammate!)
+    if (!det.hero_id.empty() && !det.sideshow_detected && ability_augments_.count(det.hero_id)) {
+        static const int kAbilityX[4] = {460, 510, 560, 610};
+        int activeSlots = 0;
+        float ownBest = -1.0f, otherBest = -1.0f;
+        for (int s = 0; s < 4; s++) {
+            int ax = kAbilityX[s], ay = 684;
+            float mn = 0, sd = 0; uint8_t mx = 0;
+            PatchStats(img, ax + 4, ay + 4, ax + 38, ay + 38, mn, sd, mx);
+            if (sd < 20.0f || mx < 70) continue;
+            activeSlots++;
+            RgbaImage crop;
+            crop.w = 42; crop.h = 42;
+            crop.bgra.resize(42 * 42 * 4);
+            for (int r = 0; r < 42; r++) {
+                memcpy(crop.bgra.data() + (size_t)r * 42 * 4,
+                       img.bgra.data() + ((size_t)(ay + r) * img.w + ax) * 4, 42 * 4);
+            }
+            RgbaImage small = ResizeBgra(crop, 24, 24);
+            for (const auto& [hid, bank] : ability_augments_) {
+                std::string aid; float asc = -1.0f; int ox = 0, oy = 0;
+                MatchPatch(small, 0, 0, bank, 0, 1, aid, asc, ox, oy);
+                if (hid == det.hero_id) ownBest = std::max(ownBest, asc);
+                else otherBest = std::max(otherBest, asc);
+            }
+        }
+        if (activeSlots >= 2 && otherBest >= 0.72f && otherBest > ownBest + 0.12f) {
+            det.inspecting_ally = true;
+        }
+    }
+
+    // 2. HUD Gold, 6-slot Inventory, Owned Souvenirs, Skill Pips (only read player bottom HUD when not inspecting an ally/sideshow!)
+    float hudGoldConf = 0.0f;
+    int hudGoldDigits = 0;
+    if (!det.hero_id.empty()) {
+        det.gold = ReadGold(img, gold_atlas_, hudGoldConf, &hudGoldDigits);
+    }
+
+    if (!det.inspecting_ally && !det.sideshow_detected) {
+        if (!det.hero_id.empty()) {
+            for (int row = 0; row < 2; row++) {
+                for (int col = 0; col < 3; col++) {
+                    int x = 692 + col * 48, y = 689 + row * 38;
+                    float mn = 0, sd = 0;
+                    uint8_t mx = 0;
+                    PatchStats(img, x + 4, y + 8, x + 40, y + 30, mn, sd, mx);
+                    if (sd < 24.0f && mx < 130) continue;
+                    std::string iid;
+                    float sc = 0.0f;
+                    MatchPatch(img, x, y, item_inv_, 4, 2, iid, sc, bx, by);
+                    auto isValidEgg = [&](const std::string& cand) {
+                        if (cand != "item_precious_egg") return true;
+                        int warmGold = 0;
+                        for (int py = y + 4; py < y + 28; py += 2) {
+                            const uint8_t* rp = img.bgra.data() + (size_t)py * img.w * 4;
+                            for (int px = x + 6; px < x + 38; px += 2) {
+                                int H, S, V;
+                                BgrToHsv(rp[px * 4 + 0], rp[px * 4 + 1], rp[px * 4 + 2], H, S, V);
+                                if (H >= 14 && H <= 36 && S >= 95 && V >= 120) warmGold++;
+                            }
+                        }
+                        return warmGold >= 18;
+                    };
+                    bool accepted = (!iid.empty() && sc >= 0.64f && isValidEgg(iid));
+                    if (!accepted && !item_inv_cd_.ids.empty()) {
+                        // Cooldown-digit fallback: mask out center CD countdown digits & darken overlay!
+                        int cdBright = 0;
+                        for (int py = y + 10; py <= y + 23; py += 2) {
+                            const uint8_t* rp = img.bgra.data() + (size_t)py * img.w * 4;
+                            for (int px = x + 13; px <= x + 30; px += 2) {
+                                int H, S, V; BgrToHsv(rp[px * 4 + 0], rp[px * 4 + 1], rp[px * 4 + 2], H, S, V);
+                                if (V >= 175 && S <= 55) cdBright++;
+                            }
+                        }
+                        if (cdBright >= 4 || mn < 84.0f) {
+                            std::string cdId; float cdSc = 0.0f;
+                            MatchPatch(img, x, y, item_inv_cd_, 3, 2, cdId, cdSc, bx, by);
+                            if (!cdId.empty() && cdSc >= 0.72f && isValidEgg(cdId)) {
+                                iid = cdId;
+                                accepted = true;
+                            }
+                        }
+                    }
+                    if (accepted) det.inventory_ids.push_back(iid);
+                }
+            }
+        }
+
+        {
+            const float souvThr = det.hero_id.empty() ? 0.84f : 0.80f;
+            struct Hit { float sc; int px; std::string sid; };
+            std::vector<Hit> hits;
+            for (int x = 946; x <= 1124; x += 4) {
+                float mn = 0, sd = 0; uint8_t mx = 0;
+                PatchStats(img, x, 738, x + 30, 768, mn, sd, mx);
+                if (sd < 28.0f || mn < 20.0f) continue;
+                std::string sid; float sc = 0.0f;
+                if (sd >= 32.0f && mn >= 28.0f) {
+                    MatchPatch(img, x, 740, souv_30_, 3, 2, sid, sc, bx, by);
+                }
+                if (!sid.empty() && sc >= souvThr) {
+                    DisambiguateSouvenirForHero(sid, det.hero_id);
+                    hits.push_back({sc, bx, sid});
+                } else if (!det.hero_id.empty() && !souv_30_cd_.ids.empty()) {
+                    // Cooldown-resilient outer-ring souvenir match (recovers Bronze Legion Emblem etc. while on CD!)
+                    std::string csid; float csc = 0.0f;
+                    MatchPatch(img, x, 740, souv_30_cd_, 3, 2, csid, csc, bx, by);
+                    if (!csid.empty() && csc >= 0.84f) {
+                        DisambiguateSouvenirForHero(csid, det.hero_id);
+                        hits.push_back({csc - 0.03f, bx, csid});
+                    }
+                }
+            }
+            std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.sc > b.sc; });
+            std::vector<std::pair<int, std::string>> peaks;
+            for (const auto& h : hits) {
+                bool isFar = true;
+                for (const auto& pk : peaks) if (std::abs(h.px - pk.first) < 28) { isFar = false; break; }
+                if (isFar) { peaks.push_back({h.px, h.sid}); if (peaks.size() >= 6) break; }
+            }
+            std::sort(peaks.begin(), peaks.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            for (const auto& [_, sid] : peaks) {
+                if (std::find(det.owned_souvenir_ids.begin(), det.owned_souvenir_ids.end(), sid) == det.owned_souvenir_ids.end())
+                    det.owned_souvenir_ids.push_back(sid);
+            }
+        }
+
+        if (!det.hero_id.empty()) {
+            ReadSkillPips(img, det.skill_levels, det.skill_point_ready);
+            DetectHudAghs(img, det.has_scepter, det.has_shard);
+            for (const auto& iid : det.inventory_ids) {
+                if (iid == "item_ultimate_scepter" || iid == "item_ultimate_scepter_2") det.has_scepter = true;
+                if (iid == "item_aghanims_shard") det.has_shard = true;
+            }
+        }
+    }
+    if (!det.hero_id.empty()) {
         det.lives = DetectHudLives(img);
     }
 
@@ -1217,42 +1719,245 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
         return (float)hit / (float)tot;
     };
 
+    auto regionFracStep = [&](int x0, int y0, int x1, int y1, int step, auto pred) -> float {
+        int hit = 0, tot = 0;
+        x0 = std::clamp(x0, 0, img.w);
+        x1 = std::clamp(x1, 0, img.w);
+        y0 = std::clamp(y0, 0, img.h);
+        y1 = std::clamp(y1, 0, img.h);
+        for (int y = y0; y < y1; y += step) {
+            const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
+            for (int x = x0; x < x1; x += step) {
+                int H, S, V;
+                BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
+                if (pred(H, S, V)) hit++;
+                tot++;
+            }
+        }
+        return tot > 0 ? (float)hit / (float)tot : 0.0f;
+    };
+
     float goldLavka = regionFrac(62, 140, 112, 400, [](int H, int S, int V) { return H >= 12 && H <= 32 && S >= 80 && V >= 120; });
+    float shopWood = regionFracStep(140, 75, 1020, 620, 4,
+        [](int H, int S, int V) { return H >= 120 && H <= 155 && S >= 20 && S <= 130 && V >= 22 && V <= 85; });
+    float shopFooterGold = regionFrac(445, 628, 610, 666,
+        [](int H, int S, int V) { return H >= 14 && H <= 38 && S >= 65 && V >= 140; });
     auto isGreenCard = [](int H, int S, int V) { return H >= 65 && H <= 105 && S >= 40 && V >= 35 && V <= 140; };
     float greenCard = std::max(regionFrac(620, 360, 760, 480, isGreenCard),
                                regionFrac(620, 445, 760, 510, isGreenCard));
     float leftGreen = regionFrac(380, 360, 480, 480, isGreenCard);
-    float sockSlate = regionFrac(550, 515, 900, 545, [](int H, int S, int V) { return H >= 105 && H <= 130 && V >= 30 && V <= 95; });
 
-    det.screen_type = !det.hero_id.empty() ? "gameplay" : "other";
+    // Structural Augment Socketing Modal detector (works BOTH standalone AND on top of an open Shop, 0% combat FP!):
+    // Real modal has: (1) uniform dark-navy header flanks at y=494..522, x=560..690 & 890..1010,
+    //                 (2) predominantly near-black uniform item-grid background at y=528..658, x=560..1010,
+    //                 (3) crisp dark row right above bottom border y=656..661.
+    bool augmentModalOpen = false;
+    if (!det.hero_id.empty() && !det.sideshow_detected) {
+        auto isAugNavy = [](int H, int S, int V) { return H >= 104 && H <= 134 && S >= 24 && S <= 140 && V >= 30 && V <= 86; };
+        float hdrL = regionFracStep(560, 494, 690, 522, 2, isAugNavy);
+        float hdrR = regionFracStep(890, 494, 1010, 522, 2, isAugNavy);
+        float gridDark = regionFracStep(560, 528, 1010, 658, 4, [](int, int, int V) { return V <= 44; });
+        float botRowDark = regionFracStep(560, 624, 1010, 658, 3, [](int, int, int V) { return V <= 38; });
+        if (hdrL >= 0.62f && hdrR >= 0.62f && gridDark >= 0.52f && botRowDark >= 0.72f) {
+            augmentModalOpen = true;
+        }
+    }
 
-    // Allow greenCard up to 0.55 on shop screens because Column 3 can contain 2 large green ("ОБЫЧНАЯ") augment cards!
-    if (goldLavka >= 0.032f && greenCard < 0.55f) {
+    det.screen_type = det.sideshow_detected ? "sideshow" : (!det.hero_id.empty() ? "gameplay" : "other");
+
+    if (augmentModalOpen) {
+        det.screen_type = "augment_choice";
+        // Read the 3x3 socket-picker grid (6 active inventory slots + 3 backpack slots, with exact filled vs empty sockets!)
+        static const int kAugColX[3] = {550, 773, 996};
+        static const int kAugRowY[3] = {532, 578, 624};
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                int ix = kAugColX[c], iy = kAugRowY[r];
+                float mn = 0, sd = 0; uint8_t mx = 0;
+                PatchStats(img, ix, iy, ix + 35, iy + 25, mn, sd, mx);
+                if (sd < 18.0f || mx < 65) continue;
+                std::string iid; float isc = 0.0f; int ox = 0, oy = 0;
+                MatchPatchXY(img, ix, iy, item_35_, 5, 5, 1, iid, isc, ox, oy);
+                if (iid.empty() || isc < 0.60f) continue;
+                DetectedAugmentSlot slot;
+                slot.item_id = iid;
+                for (int k = 0; k < 6; k++) {
+                    int sx = (int)std::lround((float)ix + 60.0f + (float)k * 27.5f);
+                    int sy = iy + 13;
+                    if (sx + 11 >= img.w || sy + 11 >= img.h) break;
+                    int satColorPx = 0, rimPx = 0, coreSum = 0, coreCnt = 0;
+                    for (int dy = -10; dy <= 10; dy++) {
+                        const uint8_t* rp = img.bgra.data() + (size_t)(sy + dy) * img.w * 4;
+                        for (int dx = -10; dx <= 10; dx++) {
+                            int d2 = dx * dx + dy * dy;
+                            if (d2 > 110) continue;
+                            int H, S, V;
+                            BgrToHsv(rp[(sx + dx) * 4 + 0], rp[(sx + dx) * 4 + 1], rp[(sx + dx) * 4 + 2], H, S, V);
+                            if (S >= 75 && V >= 75) satColorPx++;
+                            if (std::abs(dx) <= 3 && std::abs(dy) <= 3) { coreSum += V; coreCnt++; }
+                            else if (d2 >= 56 && d2 <= 110 && V >= 32 && S <= 65) rimPx++;
+                        }
+                    }
+                    float coreMean = coreCnt > 0 ? (float)coreSum / (float)coreCnt : 99.0f;
+                    if (satColorPx >= 40 && coreMean >= 45.0f) {
+                        slot.filled_sockets++;
+                    } else if (coreMean <= 21.0f && rimPx >= 8) {
+                        slot.empty_sockets++;
+                    }
+                }
+                det.augment_slots.push_back(std::move(slot));
+            }
+        }
+        // Also detect whether the pending augment above the header is an Augment Booster (+25% support_all / support_adjacent)!
+        if (!item_augments_.ids.empty()) {
+            std::string pid; float psc = 0.0f; int ox = 0, oy = 0;
+            MatchPatchXY(img, 916, 426, item_augments_, 12, 10, 2, pid, psc, ox, oy);
+            if (!pid.empty() && psc >= 0.64f) det.augment_pending_id = pid;
+        }
+    }
+
+    // Detect both 3-column shops (#ShopTab at x=62..112) and 4-column shops (shop_slot_1 shifts #ShopTab off-left,
+    // leaving the #2C2233 wood frame + center footer coin/gold invariant) as well as tooltip-occluded #ShopTab.
+    // Do NOT let item hover tooltips (greenCard) hijack an open Shop!
+    bool shopCandidate = !augmentModalOpen && !det.sideshow_detected &&
+                         (goldLavka >= 0.032f || (shopWood >= 0.28f && shopFooterGold >= 0.018f));
+    if (shopCandidate && leftGreen < 0.65f) {
         auto identifyAugment = [&](int cx, int cy) -> std::string {
-            // Only the inner artwork is invariant across gear colors and curse overlays.
+            // Compare ALL 3 banks (ability, item, equipped souvenirs) and take the highest-scoring match so
+            // souvenir augments derived from hero skill icons (e.g. Bronze Legion Emblem) aren't misattributed!
+            std::string bestId;
+            float bestSc = 0.0f;
             std::string id;
-            float score;
-            int x, y;
+            float score = -1.0f;
+            int x = 0, y = 0;
             if (auto h = ability_augments_.find(det.hero_id); h != ability_augments_.end()) {
                 MatchPatch(img, cx - 12, cy - 12, h->second, 4, 1, id, score, x, y);
-                if (score >= .72f) return id;
+                if (score >= .72f && score > bestSc) { bestSc = score; bestId = id; }
             }
             MatchPatch(img, cx - 19, cy - 19, item_augments_, 4, 1, id, score, x, y);
-            if (score >= .74f) return id;
+            if (score >= .74f && score > bestSc) { bestSc = score; bestId = id; }
             if (!det.owned_souvenir_ids.empty()) {
                 MatchPatch(img, cx - 12, cy - 12, souvenir_augments_, 3, 1, id, score, x, y);
-                if (score >= .74f && std::find(det.owned_souvenir_ids.begin(), det.owned_souvenir_ids.end(), id)
-                        != det.owned_souvenir_ids.end()) return id;
+                DisambiguateSouvenirForHero(id, det.hero_id);
+                if (score >= .74f && score > bestSc &&
+                    std::find(det.owned_souvenir_ids.begin(), det.owned_souvenir_ids.end(), id) != det.owned_souvenir_ids.end()) {
+                    bestSc = score; bestId = id;
+                }
             }
-            return {};
+            return bestId;
         };
-        static const int kColHeaderX[3] = {223, 444, 664};
-        static const int kColBaseX[3] = {160, 381, 603};
-        for (int ci = 0; ci < 3; ci++) {
-            std::string tid;
-            float tsc = 0.0f;
-            MatchPatch(img, kColHeaderX[ci], 134, item_56_, 8, 2, tid, tsc, bx, by);
-            if (tid.empty() || tsc < 0.68f) continue;
+
+        // Exact Valve Panorama CSS geometry for DOTADarkCarnivalShop (stride = 302px @ 1080p = 220.35px @ 788p).
+        // Each extra item column expands the centered shop by +302px, shifting columns left by 110px and Specials right by 110px.
+        // AspectRatio16x10 sets x: -20px instead of -54px (+25px canonical shift).
+        struct ShopLayout {
+            int nCols = 0;
+            int headerX[5]{};
+            int baseX[5]{};
+            int specialsDx = 0;
+            int footerDx = 0;
+        };
+        static const ShopLayout kStdLayouts[2] = {
+            {3, {223, 444, 664, 0, 0}, {160, 381, 602, 0, 0}, 0, 0},
+            {4, {113, 334, 554, 774, 0}, {51, 271, 492, 712, 0}, 110, 0},
+        };
+        static const ShopLayout k1610Layouts[2] = {
+            {4, {138, 359, 579, 799, 0}, {76, 296, 516, 737, 0}, 135, 25},
+            {3, {248, 469, 689, 0, 0}, {185, 406, 627, 0, 0}, 25, 25},
+        };
+
+        auto layoutHeaderContrast = [&](const ShopLayout& lay) -> float {
+            float sum = 0.0f;
+            for (int ci = 0; ci < lay.nCols; ci++) {
+                float mn = 0, sd = 0; uint8_t mx = 0;
+                PatchStats(img, lay.headerX[ci], 134, lay.headerX[ci] + 56, 175, mn, sd, mx);
+                sum += sd;
+            }
+            return lay.nCols > 0 ? sum / (float)lay.nCols : 0.0f;
+        };
+
+        struct HeaderHit { int ci; int headerX; int baseX; std::string tid; float tsc; };
+        auto probeLayout = [&](const ShopLayout& lay, std::vector<HeaderHit>& outHits, float minScore = 0.68f) {
+            outHits.clear();
+            for (int ci = 0; ci < lay.nCols; ci++) {
+                float mn = 0, sd = 0; uint8_t mx = 0;
+                PatchStats(img, lay.headerX[ci] - 8, 126, lay.headerX[ci] + 64, 183, mn, sd, mx);
+                if (sd < 14.0f && mx < 90) continue;
+                std::string tid;
+                float tsc = 0.0f;
+                MatchPatch(img, lay.headerX[ci], 134, item_56_, 8, 2, tid, tsc, bx, by);
+                if (!tid.empty() && tsc >= minScore) {
+                    outHits.push_back({ci, lay.headerX[ci], lay.baseX[ci], std::move(tid), tsc});
+                }
+            }
+        };
+
+        ShopLayout activeLayout = kStdLayouts[0];
+        std::vector<HeaderHit> headerHits;
+
+        // Order standard 3-col vs 4-col by fast header-box contrast so the active layout matches on the first pass!
+        int order[2] = {0, 1};
+        if (layoutHeaderContrast(kStdLayouts[1]) > layoutHeaderContrast(kStdLayouts[0])) {
+            order[0] = 1;
+            order[1] = 0;
+        }
+        for (int idx : order) {
+            std::vector<HeaderHit> cand;
+            probeLayout(kStdLayouts[idx], cand, 0.68f);
+            if (cand.size() >= 2) {
+                activeLayout = kStdLayouts[idx];
+                // Once layout is confirmed by >=2 crisp headers, re-probe with 0.62f to recover affordable-glow columns!
+                if ((int)cand.size() < activeLayout.nCols) probeLayout(activeLayout, cand, 0.62f);
+                headerHits = std::move(cand);
+                break;
+            }
+        }
+        // Fallback for native 16:10 screens (.AspectRatio16x10 shifts the entire shop +25px right)
+        if (headerHits.size() < 2) {
+            int o1610[2] = {0, 1};
+            if (layoutHeaderContrast(k1610Layouts[1]) > layoutHeaderContrast(k1610Layouts[0])) {
+                o1610[0] = 1;
+                o1610[1] = 0;
+            }
+            for (int idx : o1610) {
+                if (layoutHeaderContrast(k1610Layouts[idx]) < 18.0f) continue;
+                std::vector<HeaderHit> cand;
+                probeLayout(k1610Layouts[idx], cand);
+                if (cand.size() >= 2) {
+                    activeLayout = k1610Layouts[idx];
+                    headerHits = std::move(cand);
+                    break;
+                }
+            }
+        }
+        // Check for 5-column shop (shop_slot_1 + Temperance tarot): middle 3 columns align with 3-col layout,
+        // while column 4 sits at headerX[2] + 221 and Specials shifts +220px right.
+        if (activeLayout.nCols == 3 && headerHits.size() >= 2) {
+            int col4Hx = activeLayout.headerX[2] + 221;
+            int col4Bx = activeLayout.baseX[2] + 220;
+            if (col4Hx + 56 + 8 <= img.w) {
+                float mn = 0, sd = 0; uint8_t mx = 0;
+                PatchStats(img, col4Hx, 134, col4Hx + 56, 175, mn, sd, mx);
+                if (sd >= 24.0f) {
+                    std::string tid;
+                    float tsc = 0.0f;
+                    MatchPatch(img, col4Hx, 134, item_56_, 8, 2, tid, tsc, bx, by);
+                    if (!tid.empty() && tsc >= 0.72f) {
+                        for (auto& h : headerHits) h.ci += 1;
+                        headerHits.push_back({4, col4Hx, col4Bx, std::move(tid), tsc});
+                        activeLayout.nCols = 5;
+                        activeLayout.specialsDx += 220;
+                    }
+                }
+            }
+        }
+
+        for (const auto& hh : headerHits) {
+            int ci = hh.ci;
+            int colHeaderX = hh.headerX;
+            int colBaseX = hh.baseX;
+            const std::string& tid = hh.tid;
+            float tsc = hh.tsc;
 
             DetectedShopColumn col;
             col.col_index = ci;
@@ -1263,7 +1968,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             int pinPurp = 0, pinBright = 0;
             for (int y = 106; y < 126; y++) {
                 const uint8_t* row = img.bgra.data() + (size_t)y * img.w * 4;
-                for (int x = kColHeaderX[ci] + 14; x < std::min(img.w, kColHeaderX[ci] + 42); x++) {
+                for (int x = std::max(0, colHeaderX + 14); x < std::min(img.w, colHeaderX + 42); x++) {
                     int H, S, V;
                     BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
                     if (H >= 115 && H <= 150 && S >= 55 && V >= 105) pinPurp++;
@@ -1285,7 +1990,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
 
             struct CompHit { int y; std::string cid; float sc; int x; };
             std::vector<CompHit> rawHits;
-            int rx0 = kColBaseX[ci] - 14, rx1 = kColBaseX[ci] + 58;
+            int rx0 = std::max(0, colBaseX - 14), rx1 = std::min(img.w, colBaseX + 58);
             const int dim44 = 44 * 32 * 3;
             std::vector<float> patchVec(dim44);
             for (const auto& cid : candIds) {
@@ -1371,6 +2076,13 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 compDet.item_id = rawHits[idx].cid;
                 compDet.score = rawHits[idx].sc;
                 compDet.observed_price = ReadShopPrice(img, absX + 45, absY + 12, 111, 25);
+                if (compDet.observed_price > 0) {
+                    const auto* itemDef = db.FindItem(compDet.item_id);
+                    int baseCost = itemDef ? itemDef->value("total_cost", 0) : 0;
+                    if (baseCost >= 400 && (compDet.observed_price < baseCost / 3 || compDet.observed_price > baseCost * 2)) {
+                        compDet.observed_price = -1;  // Reject truncated thousands (e.g. 2250->250, 3300->300) or markup bleed (560->4560)
+                    }
+                }
                 compDet.y = absY;
                 compDet.owned_dimmed = (goldPx < 10 && bright < 38.0f);
                 compDet.has_discount = (discPx > 30);
@@ -1392,114 +2104,171 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             det.shop_columns.push_back(std::move(col));
         }
 
-        if (det.shop_columns.size() >= 2) {
+        int totalShopComps = 0;
+        for (const auto& c : det.shop_columns) totalShopComps += (int)c.components.size();
+        if (det.shop_columns.size() >= 2 && (totalShopComps >= 1 || (goldLavka >= 0.032f && !det.hero_id.empty()))) {
             det.screen_type = "shop";
-            // Cross-check / recover gold from the clean dark-background Shop footer bar (never obscured when clicking the bottom-right Shop button!)
+            const int sdx = activeLayout.specialsDx;
+            // Cross-check / recover gold from the clean dark-background Shop footer bar.
+            // Never let a tooltip-truncated fewer-digit footer value overwrite a valid more-digit HUD gold reading!
             float shopGoldConf = 0.0f;
-            int shopGold = ReadShopFooterGold(img, gold_atlas_, shopGoldConf);
+            int shopGoldDigits = 0;
+            int shopGold = ReadShopFooterGold(img, gold_atlas_, shopGoldConf, activeLayout.footerDx, &shopGoldDigits);
             if (shopGold >= 0 && shopGoldConf >= 0.60f) {
-                if (det.gold < 0 || (shopGold != det.gold && shopGoldConf >= hudGoldConf - 0.06f)) {
+                bool safeReplace = (det.gold < 0) ||
+                                   (shopGoldDigits >= hudGoldDigits && shopGoldConf >= hudGoldConf - 0.04f) ||
+                                   (hudGoldConf < 0.62f && shopGoldConf >= 0.72f);
+                if (safeReplace && shopGold != det.gold) {
                     det.gold = shopGold;
                 }
             }
             // The standalone scroll has its own currency line ABOVE the LTO header.
-            auto scroll = ReadAugmentBands(img, 823, 116, 225);
+            auto scroll = ReadAugmentBands(img, 823 + sdx, 116, 225);
             if (!scroll.tier.empty()) {
-                scroll.target_id = identifyAugment(984, 135);
-                scroll.effect = ReadShopEffect(img, shop_text_, scroll.target_id, 831, 137);
-                scroll.price = ReadShopPrice(img, 866, 174, 103, 87);
+                scroll.target_id = identifyAugment(984 + sdx, 135);
+                scroll.effect = ReadShopEffect(img, shop_text_, scroll.target_id, 831 + sdx, 137);
+                scroll.price = ReadShopPrice(img, 866 + sdx, 174, 103, 87);
                 if (scroll.price > 0 || !scroll.target_id.empty()) det.shop_augment = std::move(scroll);
             }
-            // LTO item or souvenir (single-pass sweep without redundant overlapping dy!)
-            for (int top = 237; top <= 460; top += 50) {
-                LimitedOffer offer;
+            // Limited Time Offers (supports both 1-LTO 44x32 items and lto_slot_1 .MultipleLimitedTimeOffers compact 35x25 items/28x28 augments + souvenirs!)
+            struct LtoCand {
+                int x = 0, y = 0, iconH = 32;
+                std::string id, kind;
+                float score = 0.0f;
+            };
+            std::vector<LtoCand> ltoRaw;
+            const int ltoX = 830 + sdx;
+            for (int y = 235; y <= 505; y += 3) {
                 float ltoMn = 0, ltoSd = 0;
                 uint8_t ltoMx = 0;
-                PatchStats(img, 822, top, 882, top + 100, ltoMn, ltoSd, ltoMx);
-                if (ltoSd >= 18.0f && ltoMx >= 80) {
-                    std::string bestLto;
-                    float bestSc = 0.0f;
-                    int lx = 830, ly = top + 31;
-                    for (int y = top - 2; y <= top + 72; y += 3) {
-                        std::string iid;
-                        float sc = 0.0f;
-                        int px = 0, py = 0;
-                        MatchPatchXY(img, 830, y, item_44_, 4, 0, 2, iid, sc, px, py);
-                        if (sc > bestSc) {
-                            bestSc = sc;
-                            bestLto = iid;
-                            lx = px;
-                            ly = py;
-                        }
-                    }
-                    if (!bestLto.empty() && bestSc >= 0.72f) {
-                        MatchPatch(img, lx, ly, item_44_, 2, 1, offer.id, offer.score, bx, by);
-                        offer.kind = "item";
-                        offer.y = by;
-                    } else {
-                        std::string bestS;
-                        float bestSsc = 0.0f;
-                        int sx = 832, sy = top + 16;
-                        for (int y = top - 2; y <= top + 72; y += 3) {
-                            std::string sid;
-                            float sc = 0.0f;
-                            int px = 0, py = 0;
-                            MatchPatchXY(img, 832, y, souv_30_, 6, 0, 2, sid, sc, px, py);
-                            if (sc > bestSsc) {
-                                bestSsc = sc;
-                                bestS = sid;
-                                sx = px;
-                                sy = py;
-                            }
-                        }
-                        if (!bestS.empty() && bestSsc >= 0.72f) {
-                            MatchPatch(img, sx, sy, souv_30_, 2, 1, offer.id, offer.score, bx, by);
-                            offer.kind = "souvenir";
-                            offer.y = by;
-                        } else if (!rand_aug_38_.ids.empty()) {
-                            std::string bestA;
-                            float bestAsc = 0.0f;
-                            for (int y = top - 2; y <= top + 72; y += 4) {
-                                std::string aid;
-                                float sc = 0.0f;
-                                int px = 0, py = 0;
-                                MatchPatchXY(img, 830, y, rand_aug_38_, 6, 0, 2, aid, sc, px, py);
-                                if (sc > bestAsc) {
-                                    bestAsc = sc;
-                                    bestA = aid;
-                                    offer.y = py;
-                                }
-                            }
-                            if (!bestA.empty() && bestAsc >= 0.72f) {
-                                offer.id = bestA;
-                                offer.score = bestAsc;
-                                offer.kind = "augment";
-                            }
-                        }
-                    }
+                PatchStats(img, ltoX - 8, y, ltoX + 52, y + 36, ltoMn, ltoSd, ltoMx);
+                if (ltoSd < 18.0f || ltoMx < 80) continue;
+
+                LtoCand best;
+                std::string id;
+                float sc = 0.0f;
+                int px = 0, py = 0;
+
+                MatchPatchXY(img, ltoX, y, item_44_, 4, 0, 2, id, sc, px, py);
+                if (!id.empty() && sc >= 0.72f && sc > best.score) best = {px, py, 32, id, "item", sc};
+
+                if (best.score < 0.80f && !item_35_.ids.empty()) {
+                    MatchPatchXY(img, ltoX, y, item_35_, 4, 0, 2, id, sc, px, py);
+                    if (!id.empty() && sc >= 0.74f && sc > best.score) best = {px, py, 25, id, "item", sc};
                 }
-                if (!offer.id.empty()) {
-                    offer.price = ReadShopPrice(img, 865, offer.y + 33, 102, 27);
-                    // Dropping the leading digit can make an unaffordable
-                    // souvenir look cheap. Never substitute its list price.
-                    if (offer.kind == "souvenir" && offer.price > 0) {
-                        const auto* s = db.FindSouvenir(offer.id);
-                        int base = s ? s->value("base_cost", 0) : 0;
-                        if (base > 0 && (offer.price < base / 3 || offer.price > 2 * base)) offer.price = -1;
-                    }
-                    auto same = std::find_if(det.limited_offers.begin(), det.limited_offers.end(), [&](const auto& other) { return std::abs(other.y - offer.y) < 34; });
-                    if (same == det.limited_offers.end())
-                        det.limited_offers.push_back(std::move(offer));
-                    else if (offer.score > same->score)
-                        *same = std::move(offer);
+                MatchPatchXY(img, ltoX + 2, y, souv_30_, 6, 0, 2, id, sc, px, py);
+                if (!id.empty() && sc >= 0.72f && sc > best.score) best = {px, py, 30, id, "souvenir", sc};
+
+                if (best.score < 0.78f && !souvenir_augments_.ids.empty()) {
+                    MatchPatchXY(img, ltoX + 4, y + 2, souvenir_augments_, 6, 0, 2, id, sc, px, py);
+                    if (!id.empty() && sc >= 0.74f && sc > best.score) best = {px, py, 24, id, "souvenir", sc};
                 }
+
+                if (!rand_aug_38_.ids.empty()) {
+                    MatchPatchXY(img, ltoX, y, rand_aug_38_, 6, 0, 2, id, sc, px, py);
+                    if (!id.empty() && sc >= 0.72f && sc > best.score) best = {px, py, 38, id, "augment", sc};
+                }
+                if (best.score < 0.80f && !rand_aug_28_.ids.empty()) {
+                    MatchPatchXY(img, ltoX, y, rand_aug_28_, 6, 0, 2, id, sc, px, py);
+                    if (!id.empty() && sc >= 0.74f && sc > best.score) best = {px, py, 28, id, "augment", sc};
+                }
+                if (best.score < 0.80f && !shop_tools_35_.ids.empty()) {
+                    MatchPatchXY(img, ltoX, y, shop_tools_35_, 4, 0, 2, id, sc, px, py);
+                    if (!id.empty() && sc >= 0.72f && sc > best.score) best = {px, py, 25, id, "tool", sc};
+                }
+                if (best.score < 0.80f && !shop_tools_44_.ids.empty()) {
+                    MatchPatchXY(img, ltoX, y, shop_tools_44_, 4, 0, 2, id, sc, px, py);
+                    if (!id.empty() && sc >= 0.72f && sc > best.score) best = {px, py, 32, id, "tool", sc};
+                }
+                if (!best.id.empty()) ltoRaw.push_back(std::move(best));
             }
+            std::sort(ltoRaw.begin(), ltoRaw.end(), [](const LtoCand& a, const LtoCand& b) { return a.score > b.score; });
+            std::vector<LtoCand> ltoPeaks;
+            for (const auto& c : ltoRaw) {
+                if (std::none_of(ltoPeaks.begin(), ltoPeaks.end(), [&](const LtoCand& p) { return std::abs(p.y - c.y) < 42; }))
+                    ltoPeaks.push_back(c);
+            }
+            std::sort(ltoPeaks.begin(), ltoPeaks.end(), [](const LtoCand& a, const LtoCand& b) { return a.y < b.y; });
+            for (const auto& pk : ltoPeaks) {
+                LimitedOffer offer;
+                offer.kind = pk.kind;
+                offer.id = pk.id;
+                offer.score = pk.score;
+                offer.y = pk.y;
+                if (pk.kind == "item") {
+                    const TemplateBank& bank = (pk.iconH == 25) ? item_35_ : item_44_;
+                    MatchPatch(img, pk.x, pk.y, bank, 2, 1, offer.id, offer.score, bx, by);
+                    offer.y = by;
+                } else if (pk.kind == "souvenir") {
+                    const TemplateBank& bank = (pk.iconH == 24) ? souvenir_augments_ : souv_30_;
+                    MatchPatch(img, pk.x, pk.y, bank, 2, 1, offer.id, offer.score, bx, by);
+                    DisambiguateSouvenirForHero(offer.id, det.hero_id);
+                    offer.y = by;
+                } else if (pk.kind == "augment") {
+                    const TemplateBank& bank = (pk.iconH == 28) ? rand_aug_28_ : rand_aug_38_;
+                    MatchPatch(img, pk.x, pk.y, bank, 2, 1, offer.id, offer.score, bx, by);
+                    offer.y = by;
+                } else if (pk.kind == "tool") {
+                    const TemplateBank& bank = (pk.iconH == 25) ? shop_tools_35_ : shop_tools_44_;
+                    MatchPatch(img, pk.x, pk.y, bank, 2, 1, offer.id, offer.score, bx, by);
+                    offer.y = by;
+                }
+                // Skip already-purchased (dimmed/sold-out) Limited Time Offers!
+                {
+                    float dMn = 0, dSd = 0; uint8_t dMx = 0;
+                    PatchStats(img, bx + 4, offer.y + 4, bx + std::max(16, pk.iconH - 2), offer.y + std::max(16, pk.iconH - 2), dMn, dSd, dMx);
+                    if (dMn < 36.0f && dMx < 120) continue;
+                }
+                int priceY = offer.y + (pk.iconH <= 28 ? 26 : 33);
+                int priceH = (pk.iconH <= 28 ? 30 : 27);
+                offer.price = ReadShopPrice(img, 865 + sdx, priceY, 102, priceH);
+                // Sanity-check LTO prices against base_cost so dropped thousands (e.g. 5440->440) never look cheap!
+                if (offer.kind == "souvenir" && offer.price > 0) {
+                    const auto* s = db.FindSouvenir(offer.id);
+                    int base = s ? s->value("base_cost", 0) : 0;
+                    if (base > 0 && (offer.price < base / 3 || offer.price > 2 * base)) offer.price = -1;
+                } else if (offer.kind == "item" && offer.price > 0) {
+                    const auto* itDef = db.FindItem(offer.id);
+                    int base = itDef ? itDef->value("total_cost", 0) : 0;
+                    if (base >= 400 && (offer.price < base / 3 || offer.price > 2 * base)) offer.price = -1;
+                }
+                det.limited_offers.push_back(std::move(offer));
+            }
+            det.shop_life_price = ReadShopPrice(img, 870 + sdx, 596, 90, 22);
             int slv = -1;
-            DetectShopLives(img, slv, det.shop_can_buy_life);
-            det.shop_life_price = ReadShopPrice(img, 870, 596, 90, 22);
-            if (slv >= 0) det.lives = slv;
+            DetectShopLives(img, sdx, det.shop_life_price, slv, det.shop_can_buy_life);
+            if (det.lives < 0 && slv >= 0) {
+                det.lives = slv;
+            } else if (det.lives >= 0) {
+                // Trust unobstructed top-left HUD lives (never let an occluded shop panel downgrade 4/4 -> 1!)
+                det.shop_can_buy_life = (det.lives < 3 || (det.lives == 3 && det.shop_life_price > 0));
+            }
+        } else {
+            det.shop_columns.clear();
         }
-    } else if (greenCard >= 0.50f) {
+    }
+    if (det.screen_type != "shop" && det.screen_type != "augment_choice" && !det.sideshow_detected && !det.hero_id.empty()) {
+      if (greenCard >= 0.50f) {
+        // Verify dark modal container backdrop below cards (y=516..534) & sharp card bottom border (y=506..516)
+        // Kills 92%+ of combat grass / swamp / boss / duck pond / loading screen false positives!
+        float cardBelowDark = regionFracStep(520, 516, 880, 534, 3, [](int, int, int V) { return V < 52; });
+        float cardEdgeJump = 0.0f;
+        {
+            float sumJump = 0.0f; int cntJump = 0;
+            for (int x = 520; x < 880; x += 4) {
+                float lo = 255.0f, hi = 0.0f;
+                for (int y = 506; y < 516; y++) {
+                    const uint8_t* p = img.bgra.data() + ((size_t)y * img.w + x) * 4;
+                    float lum = ((float)p[0] + p[1] + p[2]) / 3.0f;
+                    lo = std::min(lo, lum);
+                    hi = std::max(hi, lum);
+                }
+                sumJump += (hi - lo);
+                cntJump++;
+            }
+            if (cntJump > 0) cardEdgeJump = sumJump / (float)cntJump;
+        }
+        if (cardBelowDark >= 0.52f && cardEdgeJump >= 18.0f) {
         // Test souvenir cards first, including all three random augment cog icons.
         static const int kSouvX[3] = {453, 682, 912};
         std::vector<DetectedSouvenirCard> cards;
@@ -1512,12 +2281,12 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 for (int x = cx - 55; x < cx + 95; x++) {
                     int H, S, V;
                     BgrToHsv(row[x * 4 + 0], row[x * 4 + 1], row[x * 4 + 2], H, S, V);
-                    if ((H <= 10 || H >= 170) && S > 95 && V > 65) redCurse++;
+                    if ((H <= 10 || H >= 170) && S > 90 && V > 55) redCurse++;
                 }
             }
             DetectedSouvenirCard c;
             c.slot_index = idx;
-            c.has_curse = (redCurse > 900);
+            c.has_curse = (redCurse > 110);
 
             // 1. Official Valve template match for cog_random / cog_random_rare / cog_random_legendary (52x52 + 62x62)
             std::string bestAugId;
@@ -1567,6 +2336,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                     std::string sid; float sc = 0.0f;
                     MatchPatch(img, cx, 238, souv_40_, 12, 2, sid, sc, bx, by);
                     if (!sid.empty() && sc >= 0.65f) {
+                        DisambiguateSouvenirForHero(sid, det.hero_id);
                         c.kind = "souvenir"; c.souvenir_id = sid; c.score = sc;
                         knownCnt++;
                         if (sc >= 0.78f) highConf++;
@@ -1581,7 +2351,7 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
         if (leftGreen >= 0.65f && knownCnt >= 2 && highConf >= 2) {
             det.screen_type = "souvenir_choice";
             det.souvenir_cards = std::move(cards);
-        } else {
+        } else if (cardBelowDark >= 0.72f && cardEdgeJump >= 32.0f) {
             det.screen_type = "event_choice";
             // Dynamically detect ALL green card spans BELOW the description text (y=445..510 is always clean green wood!)
             // Handles 1, 2, 3, or 4 NPC cards accurately on 16:9 & 21:9 even with 5-line descriptions (Яйкин, Смышлик)!
@@ -1642,7 +2412,8 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                             for (size_t t = 0; t < event_full_.ids.size(); t++) {
                                 float s1 = DotProd(event_full_.mat.data() + t * event_full_.dim, vf.data(), event_full_.dim);
                                 float s2 = DotProd(event_inner_.mat.data() + t * event_inner_.dim, vi.data(), event_inner_.dim);
-                                float sc = 0.5f * (s1 + s2);
+                                // Weight inner distinguishing glyph 70% over shared outer copper cog frame 30% (fixes Tubby evt_shrink vs evt_spell_amp!)
+                                float sc = 0.30f * s1 + 0.70f * s2;
                                 if (sc > bestSc) { bestSc = sc; bestId = event_full_.ids[t]; }
                             }
                         }
@@ -1692,11 +2463,17 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
                 if (ec.icon_id != "unknown") recEv++;
                 det.event_cards.push_back(std::move(ec));
             }
-            det.needs_ai_fallback = (recEv == 0);
+            if (recEv == 0 && cardEdgeJump < 52.0f) {
+                det.screen_type = "gameplay";
+                det.event_cards.clear();
+                det.needs_ai_fallback = false;
+            } else {
+                det.needs_ai_fallback = (recEv == 0);
+            }
         }
-    } else if (sockSlate >= 0.18f && !det.hero_id.empty()) {
-        det.screen_type = "augment_choice";
-    } else if (det.hero_id.empty()) {
+        }
+      }
+    } else if (det.hero_id.empty() && det.screen_type != "shop") {
         det.screen_type = "other";
         det.needs_ai_fallback = true;
     }

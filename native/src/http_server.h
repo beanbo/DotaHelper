@@ -9,6 +9,8 @@
 #include "capture.h"
 #include "net_client.h"
 #include "system_tools.h"
+#include "mystery_box.h"
+#include "video_recorder.h"
 #include "vision.h"
 
 #include <atomic>
@@ -47,8 +49,12 @@ public:
   void ToggleLivePause();
   int WsClientCount() const;
   std::string VisionError() const { return vision_.ResourceError(); }
-  bool IsListening() const { return listening_.load(); }
-  bool IsDbReady() const { return db_ready_.load(); }
+    bool IsListening() const { return listening_.load(); }
+    bool IsDbReady() const { return db_ready_.load(); }
+    RecorderStatus GetRecorderStatus() const { return recorder_.GetStatus(); }
+    void SplitRecordingNow() { recorder_.RequestSplitNow(); }
+    MysteryBoxState GetMysteryBoxState() const { return mystery_box_.GetState(); }
+    void ClearMysteryBox() { mystery_box_.ForceClear(); }
 
   PortStatus GetPortStatusCached(bool forceRefresh = false);
   PortStatus PeekPortStatusCached() const {
@@ -91,6 +97,8 @@ private:
     std::function<decltype(CaptureScreen)> capture_ = CaptureScreen;
     GameDatabase db_;
     LocalBitmapVision vision_;
+    DotaVideoRecorder recorder_;
+    MysteryBoxRunner mystery_box_;
     RunStateStore run_store_;
     MetaProgressStore meta_store_;
     std::atomic<bool> db_ready_{false};
@@ -106,6 +114,7 @@ private:
     std::string ai_pinned_sig_;
     std::set<std::string> prev_live_souvs_;
     int live_tick_count_ = 0;
+    int non_sideshow_ticks_ = 0;
 
     std::atomic<bool> live_paused_{false};
     std::atomic<bool> scanning_{false};

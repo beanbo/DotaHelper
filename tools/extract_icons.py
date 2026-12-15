@@ -298,6 +298,7 @@ EVENT_VTEX_ICONS: dict[str, str] = {
     "evt_tool_upgrade": "panorama/images/items/dark_carnival_game_mode/dark_carnival_socket_tool_upgrade_png.vtex_c",
     "evt_tool_extract": "panorama/images/items/dark_carnival_game_mode/dark_carnival_socket_tool_extract_png.vtex_c",
     "evt_tool_duplicate": "panorama/images/items/dark_carnival_game_mode/dark_carnival_socket_tool_duplicate_png.vtex_c",
+    "evt_tool_cleanse": "panorama/images/items/dark_carnival_game_mode/dark_carnival_socket_tool_cleanse_png.vtex_c",
     "evt_souvenir_upgrader": "panorama/images/items/dark_carnival_game_mode/dark_carnival_souvenir_upgrader_png.vtex_c",
     "evt_tome_aghanim": "panorama/images/items/dark_carnival_game_mode/dark_carnival_tome_of_aghanim_png.vtex_c",
     "evt_scroll_aghanim": "panorama/images/items/dark_carnival_game_mode/dark_carnival_scroll_of_aghanim_png.vtex_c",
@@ -730,6 +731,14 @@ def extract_all_icons(
             jobs_by_vpk.setdefault(vp, []).append((out_icons / "heroes" / f"{hid}.png", f"/icons/heroes/{hid}.png", "heroes", hid))
         else:
             missing.append(f"hero:{hid}")
+        # Also extract official Arcana, Persona, and Carnival alternate portraits (e.g. Axe Unleashed, CM Wolf, Lina Arcana)
+        for suffix in ("alt", "alt1", "alt2", "persona1", "persona2", "carnival"):
+            alt_key = f"panorama/images/heroes/npc_dota_hero_{hid}_{suffix}_png.vtex_c"
+            if alt_key in vpk_idx:
+                alt_vp = vpk_idx[alt_key]
+                jobs_by_vpk.setdefault(alt_vp, []).append(
+                    (out_icons / "heroes" / f"{hid}__{suffix}.png", f"/icons/heroes/{hid}__{suffix}.png", "heroes_alt", hid)
+                )
 
         for group in ("abilities", "augment_abilities"):
             for idx_ab, ab in enumerate(hobj.get(group, [])):
@@ -765,7 +774,7 @@ def extract_all_icons(
 
     # Read all required VTEX files from VPK in a single pass!
     raw_map = read_vpk_files(str(vpk_path), jobs_by_vpk.keys())
-    counts = {"heroes": 0, "items": 0, "souvenirs": 0, "abilities": 0}
+    counts = {"heroes": 0, "heroes_alt": 0, "items": 0, "souvenirs": 0, "abilities": 0}
     decode_errors: list[str] = []
 
     for vp, targets in jobs_by_vpk.items():
@@ -783,7 +792,7 @@ def extract_all_icons(
             if cat == "abilities":
                 hid, group, idx_s = eid.split(":")
                 db["heroes"][hid][group][int(idx_s)]["cdn_image"] = web_url
-            else:
+            elif cat != "heroes_alt":
                 db[cat][eid]["cdn_image"] = web_url
             counts[cat] += 1
 

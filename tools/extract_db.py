@@ -59,7 +59,15 @@ def _extract_ability_values(entry: dict[str, Any]) -> dict[str, str]:
                 for k, v in block.items():
                     if k != "var_type" and isinstance(v, str):
                         vals[k.lower()] = v.strip()
-    for direct_key in ("AbilityCooldown", "AbilityManaCost", "AbilityCastRange", "AbilityDuration"):
+    for direct_key in (
+        "AbilityCooldown",
+        "AbilityManaCost",
+        "AbilityCastRange",
+        "AbilityDuration",
+        "AbilityHealthCost",
+        "AbilityCharges",
+        "AbilityChargeRestoreTime",
+    ):
         if direct_key in entry and isinstance(entry[direct_key], str):
             vals[direct_key.lower()] = entry[direct_key].strip()
     return vals
@@ -681,7 +689,21 @@ def write_database(dota_path: str, output_path: Path, *, shop_atlas: Path | None
         (addon_npc / "npc_items_souvenir_affixes.txt").read_text(encoding="utf-8-sig")
     ).get("DOTAAbilities", {})
 
-    # Merge items (custom overrides base)
+    # Merge items (custom and ability overrides refine base items)
+    def _merge_item_entry(dst: dict[str, Any], src: dict[str, Any]) -> None:
+        for fk, fv in src.items():
+            if fk == "AbilityValues" and isinstance(fv, dict) and isinstance(dst.get("AbilityValues"), dict):
+                av = dict(dst["AbilityValues"])
+                av.update(fv)
+                dst["AbilityValues"] = av
+            else:
+                dst[fk] = fv
+
+    override_items_kv: dict[str, Any] = {}
+    override_ab_path = addon_npc / "npc_abilities_override.txt"
+    if override_ab_path.exists():
+        override_items_kv = parse_kv1(override_ab_path.read_text(encoding="utf-8-sig")).get("DOTAAbilities", {})
+
     merged_items_kv: dict[str, dict[str, Any]] = {}
     for k, v in base_items_kv.items():
         if isinstance(v, dict) and k != "Version":
@@ -691,9 +713,28 @@ def write_database(dota_path: str, output_path: Path, *, shop_atlas: Path | None
         if isinstance(v, dict) and k != "Version":
             custom_item_ids.add(k)
             if k in merged_items_kv:
-                merged_items_kv[k].update(v)
+                _merge_item_entry(merged_items_kv[k], v)
             else:
                 merged_items_kv[k] = dict(v)
+    _OVERRIDE_SAFE_KEYS = {
+        "AbilityValues",
+        "AbilityCooldown",
+        "AbilityManaCost",
+        "AbilityCastRange",
+        "AbilityDuration",
+        "AbilityChannelTime",
+        "AbilityHealthCost",
+        "AbilityCharges",
+        "AbilityChargeRestoreTime",
+    }
+    for k, v in override_items_kv.items():
+        if isinstance(v, dict) and k.startswith("item_") and k in merged_items_kv:
+            filtered_ov = {fk: fv for fk, fv in v.items() if fk in _OVERRIDE_SAFE_KEYS}
+            if "ItemCost" in v and _parse_int(merged_items_kv[k].get("ItemCost", 0)) == 0:
+                if str(merged_items_kv[k].get("ItemPurchasable", "1")) != "0":
+                    filtered_ov["ItemCost"] = v["ItemCost"]
+            if filtered_ov:
+                _merge_item_entry(merged_items_kv[k], filtered_ov)
 
     # Track hero pools per item & per souvenir
     antique_ids: set[str] = set()

@@ -1,8 +1,8 @@
 {
   "meta": {
     "schema_version": 1,
-    "extracted_at": "2026-12-12T21:40:24.493174+00:00",
-    "steam_build_id": "27331355",
+    "extracted_at": "2026-12-15T07:23:26.681624+00:00",
+    "steam_build_id": "27397758",
     "splashy": {
       "plunge": {
         "gain": 30,
@@ -4695,7 +4695,7 @@
             {
               "ability": "kez_shodo_sai",
               "stat": "sai_proc_vuln_chance",
-              "values": "3 4 5 6"
+              "values": "3 5 7 9"
             }
           ]
         },
@@ -4973,7 +4973,7 @@
             {
               "ability": "kunkka_admirals_rum",
               "stat": "ghostship_absorb",
-              "values": "6 9 12 15"
+              "values": "3 5 7 9"
             },
             {
               "ability": "kunkka_admirals_rum",
@@ -5359,7 +5359,6 @@
         "item_dark_carnival_relic_bone_guard",
         "item_dark_carnival_relic_curiosity",
         "item_dark_carnival_relic_bristleback",
-        "item_dark_carnival_relic_death_ward",
         "item_dark_carnival_relic_sun_beam",
         "item_dark_carnival_relic_unicycle"
       ],
@@ -6804,7 +6803,6 @@
         "item_dark_carnival_relic_admirals_cutlass",
         "item_dark_carnival_relic_jaw_of_the_vile",
         "item_dark_carnival_relic_nishai_totem",
-        "item_dark_carnival_relic_froglings",
         "item_dark_carnival_relic_proximity_mine",
         "item_dark_carnival_relic_deploy_turrets",
         "item_dark_carnival_relic_wisp_spirits",
@@ -13295,7 +13293,7 @@
       },
       "builds_into": [],
       "heroes_pool": [],
-      "description_ru": "[Активное: Endurance] Увеличивает союзникам вокруг скорость атаки на 50 и скорость передвижения на 15%. Действует 6 сек. В первые 1.5 сек. союзников нельзя замедлить.\n\nРадиус: 1200\n\n[Пассивное: Swiftness Aura] Увеличивает скорость передвижения союзников вокруг на 15, а их восстановление здоровья — на 2.5.\n\nРадиус: 1200\nБонусы к скорости передвижения от нескольких пар ботинок не складываются.",
+      "description_ru": "[Активное: Endurance] Увеличивает союзникам вокруг скорость атаки на 50 и скорость передвижения на 15%. Действует 6 сек. В первые 1.5 сек. союзников нельзя замедлить.\n\nРадиус: 1200. Ускорение от нескольких эффектов Endurance складывается, если их применили разные герои.\n\n[Пассивное: Swiftness Aura] Увеличивает скорость передвижения союзников вокруг на 15, а их восстановление здоровья — на 2.5.\n\nРадиус: 1200\nБонусы к скорости передвижения от нескольких пар ботинок не складываются.",
       "description_en": "[Active: Endurance] Gives +50 attack speed and +15% movement speed to nearby allies for 6 seconds. For the first 1.5 seconds allies are immune to slows.\n\n Radius: 1200 \n\n[Passive: Swiftness Aura] Grants 15 movement speed and 2.5 health regeneration to allies. \n\nRadius: 1200\nMovement speed bonuses from multiple pairs of boots do not stack.\n\nMultiple instances of Endurance can stack between Boots of Bearing owned by different heroes.",
       "description_zh_cn": "[主动：坚韧] 为周围友军提供+50攻速加成和+15%移动速度加成，持续6秒。而且最初1.5秒友军不受减速效果影响。\n\n作用范围：1200\n\n[被动：迅捷光环] 为周围友军提供15移动速度和2.5点/秒生命恢复。\n\n作用范围：1200\n多个鞋类物品提供的移动速度加成不叠加。\n\n不同英雄拥有的宽容之靴施加的坚韧可以叠加。",
       "description_zh_tw": "[主動：堅韌] 給予附近隊友 +50 攻擊速度和 +15% 移動速度，持續 6 秒。前 1.5 秒使隊友對緩速免疫。\n\n 範圍：1200 \n\n[被動：迅捷靈氣] 提升附近隊友 15 移動速度和 2.5 生命恢復。\n\n範圍：1200\n多雙靴子的移速加成效果不會疊加。",
@@ -13574,27 +13572,27 @@
       "description_zh_tw": "",
       "stats": [
         "+50 Дальность атаки_melee",
-        "+8 Урон",
+        "+10 Урон",
         "+4 Броня"
       ],
       "stats_ru": [
         "+50 Дальность атаки_melee",
-        "+8 Урон",
+        "+10 Урон",
         "+4 Броня"
       ],
       "stats_en": [
         "+50 Attack Range_melee",
-        "+8 Damage",
+        "+10 Damage",
         "+4 Armor"
       ],
       "stats_zh_cn": [
         "+50 攻击距离_melee",
-        "+8 攻击力",
+        "+10 攻击力",
         "+4 护甲"
       ],
       "stats_zh_tw": [
         "+50 攻擊距離_melee",
-        "+8 攻擊力",
+        "+10 攻擊力",
         "+4 護甲"
       ],
       "cdn_image": "/icons/items/item_broom_handle.png"
@@ -14119,10 +14117,10 @@
         "item_dc_arcanists_armor"
       ],
       "heroes_pool": [],
-      "description_ru": "[Пассивное: Hallowed] Каждые %AbilityChargeRestoreTime% сек. владелец получает один заряд этой способности, а его скорость передвижения на 5 сек. увеличивается на 15%. Максимум зарядов: %AbilityCharges%.\n\nКогда владелец получает урон от подконтрольного игроку существа или Рошана, все заряды расходуются, и на 5 сек. даётся барьер от всех типов урона, имеющий 120 здоровья за заряд (максимум — 360).",
-      "description_en": "[Passive: Hallowed] Gain a charge every %AbilityChargeRestoreTime%s, up to a maximum of %AbilityCharges% charges. Upon gaining a charge, your movement speed is increased by 15% for 5s.\n\nWhenever you take damage, consume all charges to gain an all damage barrier for 5s that absorbs 120 damage per charge (360 max).",
-      "description_zh_cn": "[被动：神圣化] 每%AbilityChargeRestoreTime%秒获得一点能量，最多为%AbilityCharges%点。获得一点能量时，移动速度提升15%，持续5秒。\n\n只要受到伤害，所有能量都会被消耗，并获得全伤害护盾，持续5秒，每点能量可以吸收120点伤害（最高为360点）。",
-      "description_zh_tw": "[被動：神聖化] 每 %AbilityChargeRestoreTime% 秒獲得一點能量，最多可達 %AbilityCharges% 點。每次獲得能量時，移動速度提升 15%，持續 5 秒。\n\n每當受到玩家控制來源或羅煞造成的傷害時，消耗所有能量並獲得一個全傷害護盾，持續 5 秒，每點能量可吸收 120 傷害（最多 360）。",
+      "description_ru": "[Пассивное: Hallowed] Каждые 4 сек. владелец получает один заряд этой способности, а его скорость передвижения на 5 сек. увеличивается на 15%. Максимум зарядов: 3.\n\nКогда владелец получает урон, все заряды расходуются, и ему на 5 сек. даётся барьер от всех типов урона, имеющий 120 здоровья за заряд (максимум — 360).",
+      "description_en": "[Passive: Hallowed] Gain a charge every 4s, up to a maximum of 3 charges. Upon gaining a charge, your movement speed is increased by 15% for 5s.\n\nWhenever you take damage, consume all charges to gain an all damage barrier for 5s that absorbs 120 damage per charge (360 max).",
+      "description_zh_cn": "[被动：神圣化] 每4秒获得一点能量，最多为3点。获得一点能量时，移动速度提升15%，持续5秒。\n\n只要受到伤害，所有能量都会被消耗，并获得全伤害护盾，持续5秒，每点能量可以吸收120点伤害（最高为360点）。",
+      "description_zh_tw": "[被動：神聖化] 每 4 秒獲得一點能量，最多可達 3 點。每次獲得能量時，移動速度提升 15%，持續 5 秒。\n\n每當受到玩家控制來源或羅煞造成的傷害時，消耗所有能量並獲得一個全傷害護盾，持續 5 秒，每點能量可吸收 120 傷害（最多 360）。",
       "stats": [
         "+12% Сопротивление магии",
         "+5 Ко всем атрибутам",
@@ -14718,7 +14716,7 @@
       "name_ru": "Apex",
       "name_en": "Apex",
       "name_zh_cn": "极",
-      "name_zh_tw": "极",
+      "name_zh_tw": "至尊",
       "cost": 7800,
       "total_cost": 7800,
       "is_antique": true,
@@ -14775,7 +14773,7 @@
         "void_spirit",
         "windrunner"
       ],
-      "description_ru": "[Активно: Смена атрибута] Переключает активный атрибут между силой, ловкостью и интеллектом. Apex даёт +15 к выбранному атрибуту и +10 к двум другим.\n\nСила: +175 к здоровью и +3 к регенерации здоровья.\nЛовкость: +6 к броне и +20 к скорости атаки.\nИнтеллект: +10% к макс. мане и +3 к регенерации маны.\n\n[Пассивно: Apex] Даёт +75 к основному атрибуту (универсальным героям — +40 ко всем атрибутам).",
+      "description_ru": "[Активное: Switch Attribute] Меняет атрибут предмета между силой, ловкостью и интеллектом. Владелец получает +15 к выбранному атрибуту и +10 к двум остальным. Также даёт бонусы, зависящие от выбранного атрибута:\n\nСила: +175 к здоровью и +3 к его восстановлению.\nЛовкость: +6 к броне и +20 к скорости атаки.\nИнтеллект: +10% к мане и +3 к её восстановлению.\n\n[Пассивное: Apex] Даёт +75 к основному атрибуту владельца. Универсальным героям даётся +40 ко всем атрибутам.",
       "description_en": "[Active: Switch Attributes] Activate to switch the active attribute between Strength, Agility, and Intelligence. Apex provides +15 of the selected attribute and +10 of the other two attributes. The starting attribute matches the item it was built with.\n\nStrength: +175 Health and +3 Health Regeneration.\nAgility: +6 Armor and +20 Attack Speed.\nIntelligence: +10% Max Mana and +3 Mana Regeneration.\n\n[Passive: Apex] Grants +75 to your primary attribute. Universal heroes instead gain +40 to all attributes.",
       "description_zh_cn": "[主动：切换属性] 激活后可在力量、敏捷和智力之间切换当前生效的属性。极提供+15点选定属性，并提供+10点其他两种属性。\n\n力量：+175点生命，+3点/秒生命恢复。\n敏捷：+6点护甲，+20攻击速度。\n智力：+10%最大魔法值，+3点/秒魔法恢复。\n\n[被动：极] 提供+75点主属性。全才英雄则是获得+40点全属性。",
       "description_zh_tw": "[主动：切换属性] 激活后可在力量、敏捷和智力之间切换当前生效的属性。极提供+15点选定属性，并提供+10点其他两种属性。\n\n力量：+175点生命，+3点/秒生命恢复。\n敏捷：+6点护甲，+20攻击速度。\n智力：+10%最大魔法值，+3点/秒魔法恢复。\n\n[被动：极] 提供+75点主属性。全才英雄则是获得+40点全属性。",
@@ -14836,7 +14834,7 @@
       "name_ru": "Arcanist's Armor",
       "name_en": "Arcanist's Armor",
       "name_zh_cn": "秘术师铠甲",
-      "name_zh_tw": "秘术师铠甲",
+      "name_zh_tw": "奧術師護甲",
       "cost": 8250,
       "total_cost": 8250,
       "is_antique": true,
@@ -14870,7 +14868,7 @@
         "spirit_breaker",
         "techies"
       ],
-      "description_ru": "[Активно: Мега-щит] Накладывает на ближайших союзников барьер на 425 чистого урона, который возвращает 25% полученного урона атакующему. Длительность: 8 сек. Радиус: 1200.\n\n[Пассивно: Аура щита] Даёт ближайшим союзникам +5 к броне и +10% к сопротивлению магии (радиус 1200).\n\n[Пассивно: Consecrated] При получении урона расходует все заряды и даёт барьер по 120 урона за заряд на 5 сек. Заряды восстанавливаются по одному раз в 4 сек. после получения урона (до 3), давая +15% скорости передвижения на 5 сек.",
+      "description_ru": "[Активное: Mega Shield] Даёт всем окружающим союзникам барьер, впитывающий до 425 чистого урона и отражающий 25% от получаемого урона обратно в обидчиков. Длительность: 8.0 сек.\n\nРадиус: 1200\n\n[Пассивное: Shield] Даёт всем окружающим союзникам +5 к броне и +10% к сопротивлению магии.\n\nРадиус: 1200\n\n[Пассивное: Consecrated] Каждые 4 сек. владелец получает складывающийся эффект, отчего его скорость передвижения на 5 сек. увеличивается на 15%. Максимум эффектов: %max_stacks%. Когда владелец получает урон, все заряды расходуются, и владелец на 5 сек. получает барьер от всех типов урона, имеющий 120 здоровья за эффект.",
       "description_en": "[Active: Mega Shield] Grants nearby allied units a barrier that absorbs 425 pure damage and reflects 25% of damage taken back to the attacker. Lasts 8.0 seconds.\n\nRadius: 1200\n\n[Passive: Shield] Grants nearby allies +5 armor and +10% magic resistance.\n\nRadius: 1200\n\n[Passive: Consecrated] When you take damage, consumes all stacks to grant a barrier that absorbs 120 damage per stack for 5 seconds. Stacks restore one at a time every 4 seconds after you last took damage, up to 3. Each restored stack grants 15% movement speed for 5 seconds.",
       "description_zh_cn": "[主动：巨盾] 使附近友方单位获得一个护盾，可以吸收425点纯粹伤害，并且25%所受伤害反弹给攻击者。持续8.0秒。\n\n作用范围：1200\n\n[被动：盾护] 使附近友军获得+5 护甲和+10% 魔法抗性。作用范围：1200\n\n[被动：神圣化] 只要受到伤害，所有叠加层数都会被消耗，并获得全伤害护盾，持续5秒，每层叠加可以吸收120点伤害。叠加层数自上次受到伤害算起，每4秒叠加层数获得一层，最高为3层。每层恢复的叠加效果提供15%移动速度，持续5秒。",
       "description_zh_tw": "[主动：巨盾] 使附近友方单位获得一个护盾，可以吸收425点纯粹伤害，并且25%所受伤害反弹给攻击者。持续8.0秒。\n\n作用范围：1200\n\n[被动：盾护] 使附近友军获得+5 护甲和+10% 魔法抗性。作用范围：1200\n\n[被动：神圣化] 只要受到伤害，所有叠加层数都会被消耗，并获得全伤害护盾，持续5秒，每层叠加可以吸收120点伤害。叠加层数自上次受到伤害算起，每4秒叠加层数获得一层，最高为3层。每层恢复的叠加效果提供15%移动速度，持续5秒。",
@@ -15117,7 +15115,7 @@
         "techies",
         "void_spirit"
       ],
-      "description_ru": "[Активно: Выброс энергии] Поражает выбранного врага мощным сгустком магической энергии.\n\nУрон: 900\n\n[Пассивно: Нечестивая мощь] Убийство капитана с помощью Energy Burst навсегда усиливает Devil's Will. Каждый уровень увеличивает урон на 100, а бонус к дальности применения — на 30, но для его получения нужно убить на 1 капитана больше, чем для предыдущего.\n\nУровень: 1\n Убийств капитанов до следующего уровня: 1",
+      "description_ru": "[Активное: Energy Burst] Выпускает мощный всплеск энергии, наносящий 900 магического урона выбранному вражескому существу.\n\n[Пассивное: Profane Power] Если капитан умрёт в течение 3 сек. после того, как на него применили этот предмет, то урон от Energy Burst увеличится на 100, а бонус к дальности заклинаний — на 30. Каждое улучшение требует больше убитых капитанов, чем предыдущее. Прирост числа капитанов за улучшение: 1.\n\nТекущий уровень: 1\nКапитанов до след. уровня: 1",
       "description_en": "[Active: Energy Burst] Emits a powerful burst of magical damage upon a targeted enemy unit.\n\nDamage: 900\n\n[Passive: Profane Power] Each Captain that dies within 3 seconds of being hit by Energy Burst permanently increases the power of Devil's Will. Each level increases damage by 100 and cast range bonus by 30, but takes 1 more Captain kill than the last to improve.\n\nLevel: 1\n Captain Kills to Next Level: 1",
       "description_zh_cn": "[主动：能量爆发] 对敌方目标单位释放一股强大的魔法伤害爆发能量。\n\n伤害：900\n\n[被动：亵渎之力] 能量爆发击中队长后3秒内阵亡会永久提升魔鬼意志的威力。每级会提升100点伤害和30施法距离加成，但每次升级需要击杀的队长比上一次增加1个。\n\n等级：1\n升级需击杀队长：1",
       "description_zh_tw": "[主动：能量爆发] 对敌方目标单位释放一股强大的魔法伤害爆发能量。\n\n伤害：900\n\n[被动：亵渎之力] 能量爆发击中队长后3秒内阵亡会永久提升魔鬼意志的威力。每级会提升100点伤害和30施法距离加成，但每次升级需要击杀的队长比上一次增加1个。\n\n等级：1\n升级需击杀队长：1",
@@ -15961,10 +15959,10 @@
         "void_spirit",
         "windrunner"
       ],
-      "description_ru": "[Пассивно: Превращение] Следующая атака превращает цель в зверушку на 1.5 секунды. Если эта атака поражает сразу нескольких врагов благодаря заклинанию или дополнительным атакам, все они превращаются в зверушек. Враги, на которых не действуют эффекты контроля, вместо этого получают 200 магического урона.\n\n[Пассивно: Губитель магов] Атаки поджигают врагов, нанося им по 35 магического урона в секунду в течение 3 секунд.",
+      "description_ru": "[Пассивное: Hex] Следующая атака владельца проклянёт цель на 1.5 сек. Если атака с этим эффектом поразит сразу несколько целей (например, из-за способности или предмета), проклятие сработает на всех врагов. Враги, которых нельзя вывести из строя, вместо проклятия получают 200 дополнительного магического урона.\n\n[Пассивное: Mage Slayer] Атаки поджигают врагов, отчего в следующие 3 сек. они получают 35 магического урона и 35 физического урона каждую секунду, а также в течение 3 сек. наносят на 40% меньше урона заклинаниями.",
       "description_en": "[Passive: Hex] Your next attack hexes its target for 1.5 seconds. If that attack strikes multiple enemies at once, from a spell or from multiple attacks, every enemy struck is hexed. Enemies that cannot be disabled take 200 magical damage instead.\n\n[Passive: Mage Slayer] Attacks burn enemies for 35 magical damage per second for 3 seconds. Attacks also deal 35 physical damage per second and cause enemies to deal 40% less spell damage for 3 seconds.",
-      "description_zh_cn": "[被动：妖术] 下一次攻击会使目标受到妖术作用，持续1.5秒。如果该攻击同时命中多个敌人（来自技能或多重攻击），每个被击中的敌人都会受到妖术作用。无法被控制的敌人则会受到200点魔法伤害。\n\n[被动：法师克星] 攻击会灼烧敌人，每秒造成35点魔法伤害，持续3秒。",
-      "description_zh_tw": "[被动：妖术] 下一次攻击会使目标受到妖术作用，持续1.5秒。如果该攻击同时命中多个敌人（来自技能或多重攻击），每个被击中的敌人都会受到妖术作用。无法被控制的敌人则会受到200点魔法伤害。\n\n[被动：法师克星] 攻击会灼烧敌人，每秒造成35点魔法伤害，持续3秒。",
+      "description_zh_cn": "[被动：妖术] 下一次攻击会使目标受到妖术作用，持续1.5秒。如果该攻击同时命中多个敌人（来自技能或多重攻击），每个被击中的敌人都会受到妖术作用。无法被控制的敌人则会受到200点魔法伤害。\n\n[被动：法师克星] 攻击会灼烧敌人，每秒造成35点魔法伤害，持续3秒。攻击还会造成每秒35点物理伤害，使敌人造成的技能伤害降低40%，持续3秒。",
+      "description_zh_tw": "[被动：妖术] 下一次攻击会使目标受到妖术作用，持续1.5秒。如果该攻击同时命中多个敌人（来自技能或多重攻击），每个被击中的敌人都会受到妖术作用。无法被控制的敌人则会受到200点魔法伤害。\n\n[被动：法师克星] 攻击会灼烧敌人，每秒造成35点魔法伤害，持续3秒。攻击还会造成每秒35点物理伤害，使敌人造成的技能伤害降低40%，持续3秒。",
       "stats": [
         "+200 Здоровье",
         "+18% Сопротивление магии",
@@ -16686,7 +16684,7 @@
         "spirit_breaker",
         "venomancer"
       ],
-      "description_ru": "[Активно: Истинное пламя] На 7 сек. даёт ближайшим союзным героям и постройкам 100% шанс заблокировать 70 + 2% от вашего макс. здоровья от каждой атаки. Также вспыхивает пламенем, нанося врагам вокруг 200 + 10% от вашего макс. здоровья маг. урона (радиус 1200).\n\n[Пассивно: Горение] Поджигает врагов в радиусе 650 на 75 маг. урона/сек (иллюзии — 35/сек).\n\n[Пассивно: Блок урона] 60% шанс заблокировать 75 урона от атак (ближний бой) или 50 (дальний бой). Аура даёт союзникам +2 к броне (радиус 1200).",
+      "description_ru": "[Активное: True Flame] На 7 сек. даёт героям и постройкам в радиусе 1200 поблизости шанс в 100% заблокировать урон от каждой атаки в размере 70 + 2.0% от максимального здоровья владельца. Также выпускает пламя, наносящее всем врагам в том же радиусе магический урон, равный 200 + 10% от максимального здоровья владельца.\n\n[Пассивное: Burn] Обжигает врагов в радиусе 650 от владельца, нанося 75 магического урона в секунду. На иллюзиях наносит 35 магического урона в секунду.\n\n[Пассивное: Damage Block] С вероятностью в 60% блокирует 75 урона, если владелец сражается в ближнем бою, или 50 урона, если в дальнем.\n\n[Пассивное: Buckler Aura] Увеличивает броню союзных существ, управляемых игроками, на 2.\n\nРадиус: 1200",
       "description_en": "[Active: True Flame] For 7 seconds, grant nearby allied heroes and buildings a 100% chance to block damage equal to 70 plus 2.0% of your max health from each incoming attack. The robe also erupts in flame, dealing 200 plus 10% of your max health as magical damage to nearby enemies.\n\nRadius: 1200\n\n[Passive: Burn] Scorches nearby enemies for 75 magical damage per second. Illusions deal 35 magical damage per second.\n\nRadius: 650\n\n[Passive: Damage Block] Grants a 60% chance to block 75 damage from incoming attacks on melee heroes, and 50 damage on ranged.\n\n[Passive: Buckler Aura] Grants 2 armor to allied player units.\n\nRadius: 1200",
       "description_zh_cn": "[主动：三昧真火] 7秒内，使附近友方英雄和建筑每次受到攻击时拥有100%几率格挡相当于70 + 2.0%佩戴者最大生命值的伤害。长袍还会爆出火焰，对附近敌人造成200 + 10%佩戴者最大生命值的魔法伤害。\n\n作用范围：1200\n\n[被动：辉耀烧灼] 烧灼附近敌人，每秒造成75点魔法伤害。幻象每秒造成35点魔法伤害。\n\n作用范围：650\n\n[被动：伤害格挡] 每次受到攻击（近战/远程英雄）都有60%几率格挡75/50点伤害。\n\n[被动：玄冥光环] 使友方玩家单位获得2点护甲。\n\n作用范围：1200",
       "description_zh_tw": "[主动：三昧真火] 7秒内，使附近友方英雄和建筑每次受到攻击时拥有100%几率格挡相当于70 + 2.0%佩戴者最大生命值的伤害。长袍还会爆出火焰，对附近敌人造成200 + 10%佩戴者最大生命值的魔法伤害。\n\n作用范围：1200\n\n[被动：辉耀烧灼] 烧灼附近敌人，每秒造成75点魔法伤害。幻象每秒造成35点魔法伤害。\n\n作用范围：650\n\n[被动：伤害格挡] 每次受到攻击（近战/远程英雄）都有60%几率格挡75/50点伤害。\n\n[被动：玄冥光环] 使友方玩家单位获得2点护甲。\n\n作用范围：1200",
@@ -16742,7 +16740,7 @@
       "name_ru": "Vindicator's Axe",
       "name_en": "Vindicator's Axe",
       "name_zh_cn": "正义之斧",
-      "name_zh_tw": "正义之斧",
+      "name_zh_tw": "捍衛者之斧",
       "cost": 6250,
       "total_cost": 6250,
       "is_antique": true,
@@ -16777,7 +16775,7 @@
         "void_spirit",
         "windrunner"
       ],
-      "description_ru": "[Активно: Берсерк] Даёт +100 к скорости атаки, +6%/12% к скорости передвижения (дальний/ближний бой) и +15%/30% к сопротивлению замедлениям на 6 сек., но накладывает на владельца безмолвие.\n\n[Пассивно: Возмездие] Даёт +30 к урону, пока на вас действует безмолвие, и +20 к броне, пока вы оглушены.\n\n[Пассивно: Вампиризм] Исцеляет владельца на процент от нанесённого физического урона.",
+      "description_ru": "[Активное: Berserk] Даёт владельцу +100 к скорости атаки, +6%/12% к скорости передвижения (в дальнем/ближнем бою) и +15%/30% к сопротивлению замедлениям (в дальнем/ближнем бою), но накладывает безмолвие. Действует 6.0 сек.\n\n[Пассивное: Vengeance] Увеличивает урон владельца на 30, если он обезмолвлен. Увеличивает броню владельца на 20, если он оглушён.\n\n[Пассивное: Lifesteal] Излечивает владельца на долю от физического урона, который наносят его атаки.",
       "description_en": "[Active: Berserk] Gives 100 attack speed, 6% / 12% movement speed (ranged/melee), and 15% / 30% slow resistance (ranged/melee), but silences you. Lasts 6.0 seconds.\n\n[Passive: Vengeance] Provides 30 damage if equipped hero is Silenced and 20 armor if equipped hero is Stunned.\n\n[Passive: Lifesteal] Heals the attacker for a percentage of physical damage dealt.",
       "description_zh_cn": "[主动：狂热] 攻击速度提升100，移动速度提升6%/12%（远程/近战），减速抗性提升15%/30%（远程/近战），但是被沉默。持续6.0秒。\n\n[被动：复仇] 装备者被沉默时提供30点攻击力。装备者被眩晕时提供20点护甲。\n\n[被动：吸血] 攻击者每次攻击都将根据造成伤害的一定百分比回复生命值。",
       "description_zh_tw": "[主动：狂热] 攻击速度提升100，移动速度提升6%/12%（远程/近战），减速抗性提升15%/30%（远程/近战），但是被沉默。持续6.0秒。\n\n[被动：复仇] 装备者被沉默时提供30点攻击力。装备者被眩晕时提供20点护甲。\n\n[被动：吸血] 攻击者每次攻击都将根据造成伤害的一定百分比回复生命值。",
@@ -17959,7 +17957,7 @@
         "venomancer",
         "void_spirit"
       ],
-      "description_ru": "[Активное: Mend] Восстанавливает 325 здоровья и 200 маны всем союзникам вокруг, а также снимает с владельца большинство отрицательных эффектов.\n\nРадиус: 1200\nТип развеивания: нормальное\n\n[Пассивное: Guardian Aura] Увеличивает союзникам восстановление здоровья на 2.5, а восстановление маны — на 1.5.\n\nРадиус: 1200 \nБонусы к скорости передвижения от нескольких пар ботинок не складываются.",
+      "description_ru": "[Активное: Mend] Восстанавливает 325 здоровья и 200 маны всем союзникам вокруг, а также снимает с владельца большинство отрицательных эффектов. Лечение от нескольких эффектов Mend складывается, если их применили разные герои.\n\nРадиус: 1200\nТип развеивания: нормальное\n\n[Пассивное: Guardian Aura] Увеличивает союзникам восстановление здоровья на 2.5, а восстановление маны — на 1.5.\n\nРадиус: 1200 \nБонусы к скорости передвижения от нескольких пар ботинок не складываются.",
       "description_en": "[Active: Mend] Restores 325 health and 200 mana to nearby allies, and removes most negative effects from the caster.\n\nRadius: 1200\nDispel Type: Basic Dispel\n\n[Passive: Guardian Aura] Grants 2.5 health regeneration and 1.5 mana regeneration to allied units.\n\nRadius: 1200 \nMovement speed bonuses from multiple pairs of boots do not stack.\n\nMend heals from Guardian Greaves owned by different heroes can stack.",
       "description_zh_cn": "[主动：修复] 使周围友军回复325点生命和200点魔法，并移除施法者身上大部分的负面效果。\n\n作用范围：1200\n驱散类型：弱驱散\n\n[被动：卫士光环] 为周围友军提供2.5点/秒生命恢复和1.5点/秒魔法恢复。\n\n作用范围：1200\n多个鞋类物品提供的移动速度加成不叠加。\n\n不同英雄拥有的卫士胫甲施加的修复治疗可以叠加。",
       "description_zh_tw": "[主動：康復] 為附近友方恢復 325 生命及 200 魔力，並移除施效者身上絕大多數的減幅效果。\n\n施效範圍：1200\n驅散類型：基本\n\n[被動：守護者靈氣] 提升友方單位 2.5 生命恢復和 1.5 魔力恢復。\n\n施效範圍：1200 \n多雙靴子的移速加成效果不會疊加。",
@@ -18068,9 +18066,9 @@
         "venomancer",
         "void_spirit"
       ],
-      "description_ru": "[Активное: Eternal Chains] Накладывает оцепенение на всех врагов в выбранной области радиусом 2.0. Длительность: 400 сек",
-      "description_en": "[Active: Eternal Chains] Roots all enemies in the target area for 2.0s.\n\nRadius: 400\n\nDeals %active_damage% magic damage to the targets and all units the chains pass through.",
-      "description_zh_cn": "[主动：永恒锁链] 缠绕目标区域内所有敌人，持续2.0秒。\n\n作用范围：400",
+      "description_ru": "[Активное: Eternal Chains] Накладывает оцепенение на всех врагов в выбранной области радиусом 2.0. Длительность: 400 сек.\n\nНаносит 200 магического урона всем врагам в области применения и на пути снаряда к ней.",
+      "description_en": "[Active: Eternal Chains] Roots all enemies in the target area for 2.0s.\n\nRadius: 400\n\nDeals 200 magic damage to the targets and all units the chains pass through.",
+      "description_zh_cn": "[主动：永恒锁链] 缠绕目标区域内的所有敌人，持续2.0秒。\n\n作用范围：400\n\n对目标以及锁链经过的所有单位造成200点魔法伤害。",
       "description_zh_tw": "[主動：無盡鎖鍊] 纏繞目標範圍內所有敵人，持續 2.0 秒。\n\n範圍：400",
       "stats": [
         "+450 Здоровье",
@@ -18492,10 +18490,10 @@
       },
       "builds_into": [],
       "heroes_pool": [],
-      "description_ru": "[Активное: Energy Charge] Применяет на союзника эффект, который на 4.0 сек. увеличивает получаемое им лечение на 15% и мгновенно восстанавливает ему 17 здоровья и 15 маны за каждый заряд.\n\nПолучает один заряд каждые %AbilityChargeRestoreTime% сек. и каждый раз, когда видимый враг в радиусе 1200 использует способность.\n\n[Пассивное: Holy Blessing] Все лечащие заклинания владельца восстанавливают на 10% больше здоровья.",
-      "description_en": "[Active: Energy Charge] Target an allied unit to increase their incoming Heal Amplification by 15% for 4.0s and instantly restore 17 health and 15 mana per charge stored. \n\nAutomatically gains a charge every %AbilityChargeRestoreTime% seconds and whenever a visible enemy within 1200 range uses an ability.\n\n[Passive: Holy Blessing] Amplifies heals you provide by 10%.",
-      "description_zh_cn": "[主动：充能] 使友方单位目标受到的治疗增强提升15%，持续4.0秒，并且立刻根据能量点数回复相应的生命和魔法，每点能量恢复17点生命和15点魔法。\n\n每%AbilityChargeRestoreTime%秒自动获得一点能量，每当附近1200范围内有可见敌人施放技能也会获得一点。\n\n[被动：神圣福佑] 自身提供的治疗效果提升10%。",
-      "description_zh_tw": "[主動：充能] 依照累積的能量點數，為一名友方單位提升 15% 接收的治療強化，持續 4.0 秒，並瞬間恢復 17 生命和 15 魔力。\n\n能量每 %AbilityChargeRestoreTime% 秒以及每當 1200 距離內的可見敵人使用技能時，自動獲得一點。\n\n[被動：神聖祝福] 自身提供的治療增強 10%。",
+      "description_ru": "[Активное: Energy Charge] Применяет на союзника эффект, который на 4.0 сек. увеличивает получаемое им лечение на 15% и мгновенно восстанавливает ему 17 здоровья и 15 маны за каждый заряд.\n\nПолучает один заряд каждые 10 сек. и каждый раз, когда видимый враг в радиусе 1200 использует способность.\n\n[Пассивное: Holy Blessing] Все лечащие заклинания владельца восстанавливают на 10% больше здоровья.",
+      "description_en": "[Active: Energy Charge] Target an allied unit to increase their incoming Heal Amplification by 15% for 4.0s and instantly restore 17 health and 15 mana per charge stored. \n\nAutomatically gains a charge every 10 seconds and whenever a visible enemy within 1200 range uses an ability.\n\n[Passive: Holy Blessing] Amplifies heals you provide by 10%.",
+      "description_zh_cn": "[主动：充能] 使友方单位目标受到的治疗增强提升15%，持续4.0秒，并且立刻根据能量点数回复相应的生命和魔法，每点能量恢复17点生命和15点魔法。\n\n每10秒自动获得一点能量，每当附近1200范围内有可见敌人施放技能也会获得一点。\n\n[被动：神圣福佑] 自身提供的治疗效果提升10%。",
+      "description_zh_tw": "[主動：充能] 依照累積的能量點數，為一名友方單位提升 15% 接收的治療強化，持續 4.0 秒，並瞬間恢復 17 生命和 15 魔力。\n\n能量每 10 秒以及每當 1200 距離內的可見敵人使用技能時，自動獲得一點。\n\n[被動：神聖祝福] 自身提供的治療增強 10%。",
       "stats": [
         "+7 Ко всем атрибутам",
         "ПЕРЕЗАРЯДКА: 13"
@@ -18633,10 +18631,10 @@
         "venomancer",
         "windrunner"
       ],
-      "description_ru": "[Пассивное: Miasma] Атаки отравляют врагов, каждую секунду нанося им магический урон в размере 2.5% от их максимального здоровья на протяжении 3 сек.\n\n[Пассивное: Polycephaly] С вероятностью в 30% каждая атака дальнего боя может поразить ещё до 3 целей в радиусе атаки + 150. Дополнительные цели должны находиться в 120-градусном конусе перед владельцем, получают 20 базового урона + 75% урона от атак, и на них не срабатывают эффекты атаки, кроме Miasma. Основная цель получает 20 базового урона + 100% урона от атак.",
-      "description_en": "[Passive: Miasma] Attacks poison enemies, dealing 2.5% of the target's Max HP as Magical Damage per second for 3 seconds.\n\n[Passive: Polycephaly] Ranged attacks have a 30% chance to fire additional projectiles at up to 3 nearby enemies with 150 extra range and within a 120 degree angle in front of the attacker. The additional projectiles deal 20 + 75% damage of a normal attack and do not trigger on hit effects except for Miasma. The primary attack deals 20 + 100% damage of a normal attack.",
-      "description_zh_cn": "[被动：瘴毒] 攻击会使目标中毒，每秒造成目标2.5%最大生命值的魔法伤害，持续3秒。\n\n[被动：多头一体] 远程攻击有30%的概率向非原攻击目标的前方120度角内、攻击距离+150距离内的最多3个附近敌人发射额外弹道。额外弹道造成20 + 75%普通攻击伤害，并且不会触发瘴毒除外的击中效果。主攻击造成20 + 100%普通攻击伤害。",
-      "description_zh_tw": "[被動：瘴氣] 攻擊會令敵人中毒，造成相當於目標最大生命 2.5% 的每秒魔法傷害，持續 3 秒。\n\n[被動：多頭一體] 遠程攻擊有 30% 機率向攻擊者前方 120 扇形角度內且在攻擊距離 + 150 範圍內的目標發射額外 3 個投射物。這些額外攻擊造成原攻擊 75% + 20 的傷害，且不會觸發瘴氣以外的擊中效果。主要攻擊造成原攻擊 100% + 20 的傷害。",
+      "description_ru": "[Пассивное: Miasma] Атаки отравляют врагов, каждую секунду нанося им магический урон в размере 0% от их максимального здоровья на протяжении 3 сек.\n\n[Пассивное: Polycephaly] С вероятностью в 30% каждая атака дальнего боя может поразить ещё до 3 целей в радиусе атаки + 150. Дополнительные цели должны находиться в 120-градусном конусе перед владельцем, получают 20 базового урона + 75% урона от атак, и на них не срабатывают эффекты атаки, кроме Miasma. Основная цель получает 20 базового урона + 100% урона от атак.",
+      "description_en": "[Passive: Miasma] Attacks poison enemies, dealing 0% of the target's Max HP as Magical Damage per second for 3 seconds.\n\n[Passive: Polycephaly] Ranged attacks have a 30% chance to fire additional projectiles at up to 3 nearby enemies with 150 extra range and within a 120 degree angle in front of the attacker. The additional projectiles deal 20 + 75% damage of a normal attack and do not trigger on hit effects except for Miasma. The primary attack deals 20 + 100% damage of a normal attack.",
+      "description_zh_cn": "[被动：瘴毒] 攻击会使目标中毒，每秒造成目标0%最大生命值的魔法伤害，持续3秒。\n\n[被动：多头一体] 远程攻击有30%的概率向非原攻击目标的前方120度角内、攻击距离+150距离内的最多3个附近敌人发射额外弹道。额外弹道造成20 + 75%普通攻击伤害，并且不会触发瘴毒除外的击中效果。主攻击造成20 + 100%普通攻击伤害。",
+      "description_zh_tw": "[被動：瘴氣] 攻擊會令敵人中毒，造成相當於目標最大生命 0% 的每秒魔法傷害，持續 3 秒。\n\n[被動：多頭一體] 遠程攻擊有 30% 機率向攻擊者前方 120 扇形角度內且在攻擊距離 + 150 範圍內的目標發射額外 3 個投射物。這些額外攻擊造成原攻擊 75% + 20 的傷害，且不會觸發瘴氣以外的擊中效果。主要攻擊造成原攻擊 100% + 20 的傷害。",
       "stats": [
         "+15 Сила",
         "+30 Ловкость",
@@ -19512,7 +19510,7 @@
         "item_guardian_greaves"
       ],
       "heroes_pool": [],
-      "description_ru": "[Активное: Restore] Восстанавливает 250 здоровья всем союзникам в радиусе 1200.\n\n[Пассивное: Mekansm Aura] Увеличивает восстановление здоровья на 2.5 всем союзникам в радиусе 1200.",
+      "description_ru": "[Активное: Restore] Восстанавливает 250 здоровья всем союзникам в радиусе 1200. Лечение от нескольких эффектов Restore складывается, если их применили разные герои.\n\n[Пассивное: Mekansm Aura] Увеличивает восстановление здоровья на 2.5 всем союзникам в радиусе 1200.",
       "description_en": "[Active: Restore] Restores 250 health to allied units in a 1200 radius.\n\n[Passive: Mekansm Aura] Grants 2.5 health regeneration to allied units in a 1200 radius.\n\nRestore heals from Mekansms owned by different heroes can stack.",
       "description_zh_cn": "[主动：回复] 为1200范围内友方单位回复250点生命值。\n\n[被动：梅肯斯姆光环] 提升1200范围内友方单位2.5点/秒生命恢复。\n\n不同英雄拥有的梅肯斯姆施加的回复治疗可以叠加。",
       "description_zh_tw": "[主動：恢復] 恢復附近 1200 範圍內友方單位 250 生命。\n\n[被動：梅肯斯姆靈氣] 賦予附近 1200 範圍內的友方單位 2.5 每秒生命恢復。",
@@ -19557,10 +19555,10 @@
         "item_starforge"
       ],
       "heroes_pool": [],
-      "description_ru": "[Активное: Meteor Hammer] ПРЕРЫВАЕМАЯ — в течение 2 сек. призывает метеорит, который через .5 сек. бьёт по области радиусом 400. Удар наносит врагам 150 урона и оглушает их на 0.75 сек., а также на 6 сек. поджигает их, отчего они получают ещё 60 урона каждую секунду.\n\nДействует на постройки, но наносит им 75% урона.\n\nПодожжённые враги, не являющиеся постройками, также замедляются на 15%.",
-      "description_en": "[Active: Meteor Hammer] CHANNELED - After a 2s channel, summons a meteor after .5s that strikes a 400 AoE, stunning enemies for 0.75s and dealing 150 impact damage. Continues to deal 60 damage per second for 6s.\n\nNon-building units are also slowed by 15% for 6s.\n\nDeals 75% damage to buildings.",
-      "description_zh_cn": "[主动：陨星锤] 持续施法 - 经过2秒持续施法，.5秒后召唤一颗流星，打击400范围内敌人，造成0.75秒眩晕和150点冲击伤害。持续造成60点每秒伤害，持续6秒。\n\n非建筑单位还会被减速15%，持续6秒。\n\n对建筑造成75%伤害。",
-      "description_zh_tw": "[主動：隕星鎚] 持續施法 - 施法 2 秒之後再 .5 秒時就會在 400 範圍大的目標區域內砸下一顆隕石，首先造成 0.75 秒的暈眩效果和 150 撞擊傷害。接著持續造成 6 秒的 60 每秒傷害。\n\n非建築單位還會被緩速 15%，持續 6 秒。\n\n對建築造成 75% 傷害。",
+      "description_ru": "[Активное: Meteor Hammer] ПРЕРЫВАЕМАЯ — в течение 1 сек. призывает метеорит, который через .5 сек. бьёт по области радиусом 400. Удар наносит врагам 150 урона и оглушает их на 0.75 сек., а также на 6 сек. поджигает их, отчего они получают ещё 60 урона каждую секунду.\n\nДействует на постройки, но наносит им 75% урона.\n\nПодожжённые враги, не являющиеся постройками, также замедляются на 15%.",
+      "description_en": "[Active: Meteor Hammer] CHANNELED - After a 1s channel, summons a meteor after .5s that strikes a 400 AoE, stunning enemies for 0.75s and dealing 150 impact damage. Continues to deal 60 damage per second for 6s.\n\nNon-building units are also slowed by 15% for 6s.\n\nDeals 75% damage to buildings.",
+      "description_zh_cn": "[主动：陨星锤] 持续施法 - 经过1秒持续施法，.5秒后召唤一颗流星，打击400范围内敌人，造成0.75秒眩晕和150点冲击伤害。持续造成60点每秒伤害，持续6秒。\n\n非建筑单位还会被减速15%，持续6秒。\n\n对建筑造成75%伤害。",
+      "description_zh_tw": "[主動：隕星鎚] 持續施法 - 施法 1 秒之後再 .5 秒時就會在 400 範圍大的目標區域內砸下一顆隕石，首先造成 0.75 秒的暈眩效果和 150 撞擊傷害。接著持續造成 6 秒的 60 每秒傷害。\n\n非建築單位還會被緩速 15%，持續 6 秒。\n\n對建築造成 75% 傷害。",
       "stats": [
         "+6 Сила",
         "+6 Ловкость",
@@ -19900,24 +19898,24 @@
       "description_zh_cn": "[主动：召唤死灵] 召唤一个死灵战士和死灵射手为你作战，持续60秒。\n\n[战士：] 每次攻击燃烧魔法，并且对将其击杀的单位造成魔法伤害。3级时获得真实视域。\n生命值：800 1200 1600\n攻击力：25 45 65\n法力损毁伤害：30 40 50\n遗愿伤害：600 700 800\n\n[射手：] 拥有提升移动速度与攻击速度的被动光环。3级时拥有主动施放的净化技能。\n生命值：800 1200 1600\n攻击力：37 57 75\n光环移动速度：5 7 9\n光环作用范围：1200",
       "description_zh_tw": "[主動：召喚死靈] 召喚一名死靈戰士和一名死靈射手為你作戰 60 秒。\n\n[死靈戰士：] 每擊都有魔力燃燒效果，且會無差別對擊殺者造成魔法傷害。3 級死靈戰士具有真實視野。\n生命：800 1200 1600\n普攻傷害：25 45 65\n破魔傷害：30 40 50\n遺願傷害：600 700 800\n\n[死靈射手：] 具提升移速和攻速的被動靈氣。3 級死靈射手具有淨化技能。\n生命：800 1200 1600\n普攻傷害：37 57 75\n靈氣提升移速：5 7 9\n靈氣施效範圍：1200",
       "stats": [
-        "+6 12 18 Сила",
-        "+15 20 25 Интеллект"
+        "+8 14 20 Сила",
+        "+16 22 28 Интеллект"
       ],
       "stats_ru": [
-        "+6 12 18 Сила",
-        "+15 20 25 Интеллект"
+        "+8 14 20 Сила",
+        "+16 22 28 Интеллект"
       ],
       "stats_en": [
-        "+6 12 18 Strength",
-        "+15 20 25 Intelligence"
+        "+8 14 20 Strength",
+        "+16 22 28 Intelligence"
       ],
       "stats_zh_cn": [
-        "+6 12 18 力量",
-        "+15 20 25 智力"
+        "+8 14 20 力量",
+        "+16 22 28 智力"
       ],
       "stats_zh_tw": [
-        "+6 12 18 力量",
-        "+15 20 25 智力"
+        "+8 14 20 力量",
+        "+16 22 28 智力"
       ],
       "cdn_image": "/icons/items/item_necronomicon.png"
     },
@@ -19950,24 +19948,24 @@
       "description_zh_cn": "[主动：召唤死灵] 召唤一个死灵战士和死灵射手为你作战，持续60秒。\n\n[战士：] 每次攻击燃烧魔法，并且对将其击杀的单位造成魔法伤害。3级时获得真实视域。\n生命值：800 1200 1600\n攻击力：25 45 65\n法力损毁伤害：30 40 50\n遗愿伤害：600 700 800\n\n[射手：] 拥有提升移动速度与攻击速度的被动光环。3级时拥有主动施放的净化技能。\n生命值：800 1200 1600\n攻击力：37 57 75\n光环移动速度：5 7 9\n光环作用范围：1200",
       "description_zh_tw": "[主動：召喚死靈] 召喚一名死靈戰士和一名死靈射手為你作戰 60 秒。\n\n[死靈戰士：] 每擊都有魔力燃燒效果，且會無差別對擊殺者造成魔法傷害。3 級死靈戰士具有真實視野。\n生命：800 1200 1600\n普攻傷害：25 45 65\n破魔傷害：30 40 50\n遺願傷害：600 700 800\n\n[死靈射手：] 具提升移速和攻速的被動靈氣。3 級死靈射手具有淨化技能。\n生命：800 1200 1600\n普攻傷害：37 57 75\n靈氣提升移速：5 7 9\n靈氣施效範圍：1200",
       "stats": [
-        "+6 12 18 Сила",
-        "+15 20 25 Интеллект"
+        "+8 14 20 Сила",
+        "+16 22 28 Интеллект"
       ],
       "stats_ru": [
-        "+6 12 18 Сила",
-        "+15 20 25 Интеллект"
+        "+8 14 20 Сила",
+        "+16 22 28 Интеллект"
       ],
       "stats_en": [
-        "+6 12 18 Strength",
-        "+15 20 25 Intelligence"
+        "+8 14 20 Strength",
+        "+16 22 28 Intelligence"
       ],
       "stats_zh_cn": [
-        "+6 12 18 力量",
-        "+15 20 25 智力"
+        "+8 14 20 力量",
+        "+16 22 28 智力"
       ],
       "stats_zh_tw": [
-        "+6 12 18 力量",
-        "+15 20 25 智力"
+        "+8 14 20 力量",
+        "+16 22 28 智力"
       ],
       "cdn_image": "/icons/items/item_necronomicon_2.png"
     },
@@ -20000,24 +19998,24 @@
       "description_zh_cn": "[主动：召唤死灵] 召唤一个死灵战士和死灵射手为你作战，持续60秒。\n\n[战士：] 每次攻击燃烧魔法，并且对将其击杀的单位造成魔法伤害。3级时获得真实视域。\n生命值：800 1200 1600\n攻击力：25 45 65\n法力损毁伤害：30 40 50\n遗愿伤害：600 700 800\n\n[射手：] 拥有提升移动速度与攻击速度的被动光环。3级时拥有主动施放的净化技能。\n生命值：800 1200 1600\n攻击力：37 57 75\n光环移动速度：5 7 9\n光环作用范围：1200",
       "description_zh_tw": "[主動：召喚死靈] 召喚一名死靈戰士和一名死靈射手為你作戰 60 秒。\n\n[死靈戰士：] 每擊都有魔力燃燒效果，且會無差別對擊殺者造成魔法傷害。3 級死靈戰士具有真實視野。\n生命：800 1200 1600\n普攻傷害：25 45 65\n破魔傷害：30 40 50\n遺願傷害：600 700 800\n\n[死靈射手：] 具提升移速和攻速的被動靈氣。3 級死靈射手具有淨化技能。\n生命：800 1200 1600\n普攻傷害：37 57 75\n靈氣提升移速：5 7 9\n靈氣施效範圍：1200",
       "stats": [
-        "+6 12 18 Сила",
-        "+15 20 25 Интеллект"
+        "+8 14 20 Сила",
+        "+16 22 28 Интеллект"
       ],
       "stats_ru": [
-        "+6 12 18 Сила",
-        "+15 20 25 Интеллект"
+        "+8 14 20 Сила",
+        "+16 22 28 Интеллект"
       ],
       "stats_en": [
-        "+6 12 18 Strength",
-        "+15 20 25 Intelligence"
+        "+8 14 20 Strength",
+        "+16 22 28 Intelligence"
       ],
       "stats_zh_cn": [
-        "+6 12 18 力量",
-        "+15 20 25 智力"
+        "+8 14 20 力量",
+        "+16 22 28 智力"
       ],
       "stats_zh_tw": [
-        "+6 12 18 力量",
-        "+15 20 25 智力"
+        "+8 14 20 力量",
+        "+16 22 28 智力"
       ],
       "cdn_image": "/icons/items/item_necronomicon_3.png"
     },
@@ -20060,7 +20058,7 @@
         "venomancer",
         "void_spirit"
       ],
-      "description_ru": "[Активно: Greater Demonic Summoning] Призывает 2 демонических воинов и 2 демонических лучников на 65 секунд. Воин сжигает ману при каждой атаке и наносит магический урон убившему его врагу. Лучник может применить базовое развеивание с замедлением и обладает пассивной аурой, увеличивающей скорость передвижения.",
+      "description_ru": "[Активное: Greater Demonic Summoning] Призывает на 65 сек. подконтрольных вам воинов и лучников. Число воинов: 2. Число лучников: 2.\n\n[Воин:] Каждой атакой сжигает ману цели. Нанесёт магический урон тому, кто его убьёт.\nЗдоровье: 1600\nУрон от атак: 134\nСжигание маны: 50\nУрон за убийство: 800\n\n[Лучник:] Имеет ауру, увеличивающую скорость передвижения союзников, и активную способность, замедляющую врага и применяющую на него нормальное развеивание.\nЗдоровье: 1300\nУрон: 131\nДоп. скорость передвижения: 9\nРадиус ауры: 1200",
       "description_en": "[Active: Greater Demonic Summoning] Summons 2 Warriors and 2 Archers to fight for you for 65 seconds.\n\n[Warrior:] Burns mana every hit, and deals magical damage to whoever kills it.\nHealth: 1600\nDamage: 134\nMana Break Damage: 50\nLast Will Damage: 800\n\n[Archer:] Has a basic dispel ability with a slow and a passive movement speed aura.\nHealth: 1300\nDamage: 131\nAura Move Speed: 9\nAura Radius: 1200",
       "description_zh_cn": "[主动：召唤大恶魔] 召唤2个死灵战士和2个死灵射手为你作战，持续65秒。\n\n[战士：] 每次攻击燃烧魔法，并且对将其击杀的单位造成魔法伤害。\n生命值：1600\n攻击力：134\n法力损毁伤害：50\n遗愿伤害：800\n\n[射手：] 拥有一个带减速效果的弱驱散技能，以及提升移动速度的被动光环。\n生命值：1300\n攻击力：131\n光环移动速度：9\n光环作用范围：1200",
       "description_zh_tw": "[主动：召唤大恶魔] 召唤2个死灵战士和2个死灵射手为你作战，持续65秒。\n\n[战士：] 每次攻击燃烧魔法，并且对将其击杀的单位造成魔法伤害。\n生命值：1600\n攻击力：134\n法力损毁伤害：50\n遗愿伤害：800\n\n[射手：] 拥有一个带减速效果的弱驱散技能，以及提升移动速度的被动光环。\n生命值：1300\n攻击力：131\n光环移动速度：9\n光环作用范围：1200",
@@ -20663,7 +20661,7 @@
         "item_solar_crest"
       ],
       "heroes_pool": [],
-      "description_ru": "[Активное: Protect] При применении на союзника даёт ему барьер, поглощающий 250 физического урона. Длительность: 7 сек.",
+      "description_ru": "[Активное: Protect] При применении на союзника даёт ему барьер, поглощающий 250 физического урона. Длительность: 7 сек.Барьеры от нескольких эффектов Protect складываются, если они применены разными героями. Также складывается с барьером от Solar Crest.",
       "description_en": "[Active: Protect] When cast on an ally, grants them a physical damage barrier that absorbs 250 damage. Duration: 7s.\n\nMultiple instances of the barrier can stack between Pavises and Solar Crests owned by different heroes.",
       "description_zh_cn": "[主动：保护] 对友军施放后施加可以吸收250点物理伤害的护盾 。持续时间：7秒。\n\n不同英雄拥有的长盾和炎阳纹章施加的护盾可以叠加。",
       "description_zh_tw": "[主動：保護] 對友方單位施放時，給予對方可吸收 250 傷害的物理傷害護盾。持續時間：7 秒。",
@@ -21217,7 +21215,7 @@
       "recipe": null,
       "builds_into": [],
       "heroes_pool": [],
-      "description_ru": "[Пассивное: Conjuration Aura] Союзники в радиусе 900 от владельца восстанавливают на 5 маны больше маны, а перезарядка их заклинаний уменьшается на 10%.",
+      "description_ru": "[Пассивное: Conjuration Aura] Увеличивает восстановление маны на 5 и уменьшает перезарядку заклинаний на 10%. Действует на владельца и всех союзников в радусе 900 от него.",
       "description_en": "[Passive: Conjuration Aura] Allies gain 5 bonus mana regen and 10% cooldown reduction in a 900 radius.",
       "description_zh_cn": "[被动：祈灵光环] 900范围内友军获得5点/秒魔法恢复加成和10%冷却时间减少。",
       "description_zh_tw": "[被動：魔喚靈氣] 為周遭 900 範圍內的友方單位提供額外 5 魔力恢復和 10% 冷卻減免效果。",
@@ -21332,7 +21330,7 @@
         "item_dc_vermillion_robe"
       ],
       "heroes_pool": [],
-      "description_ru": "[Переключаемое: Burn] Если включена, каждую секунду наносит наносит противникам вокруг 60 магического урона. На иллюзиях наносит 35 магического урона в секунду.\n\nРадиус: 650",
+      "description_ru": "[Переключаемое: Burn] Если включена, каждую секунду наносит наносит противникам вокруг 60 магического урона. На иллюзиях наносит 35 магического урона в секунду.\n\nРадиус: 650\n\nУрон от нескольких эффектов Burn складывается, если они применяются разными героями.",
       "description_en": "[Toggle: Burn] When active, scorches enemies for 60 magical damage per second. Illusions deal 35 magical damage per second.\n\nRadius: 650\n\nMultiple instances of Burn can stack between Radiances owned by different heroes.",
       "description_zh_cn": "[开关：辉耀灼烧] 开启后，辉耀灼烧每秒对敌军造成60点魔法伤害。幻象每秒造成35点魔法伤害。\n\n作用范围：650\n\n不同英雄拥有的辉耀施加的辉耀灼烧可以叠加。",
       "description_zh_tw": "[切換：炙耀靈氣] 開啟時對附近敵人每秒造成 60 魔法傷害。幻象單位每秒造成 35 魔法傷害。\n\n施效範圍：650",
@@ -21953,9 +21951,9 @@
         "item_gungir"
       ],
       "heroes_pool": [],
-      "description_ru": "[Активное: Cripple] На 2.0 сек. накладывает на цель оцепенение.",
-      "description_en": "[Active: Cripple] Roots the target for 2.0 seconds.\n\nDeals %active_damage% magic damage to the target and all units the projectile passes through.",
-      "description_zh_cn": "[主动：致残] 缠绕目标，持续2.0秒。",
+      "description_ru": "[Активное: Cripple] На 2.0 сек. накладывает на цель оцепенение.\n\nНаносит 100 магического урона жертве и всем врагам на пути снаряда к ней.",
+      "description_en": "[Active: Cripple] Roots the target for 2.0 seconds.\n\nDeals 100 magic damage to the target and all units the projectile passes through.",
+      "description_zh_cn": "[主动：致残] 缠绕目标2.0秒。\n\n对目标和弹道穿过的所有单位造成100点魔法伤害。",
       "description_zh_tw": "[主動：束縛咒] 纏繞目標單位 2.0 秒，令其於期間無法移動。",
       "stats": [
         "+15 Интеллект",
@@ -22673,7 +22671,7 @@
         "venomancer",
         "void_spirit"
       ],
-      "description_ru": "[Активное: Aqueous Rush] Увеличивает скорость передвижения на %sprint_bonus_ms%. Действует 4.0 сек.",
+      "description_ru": "[Активное: Aqueous Rush] Даёт +30/15 к скорости передвижения и +30/15% к сопротивлению замедлениям для героев ближнего/дальнего боя, а также +110 к скорости атаки, возможность проходить сквозь существ и ускорение поворота. Действует 4.0 сек.",
       "description_en": "[Active: Aqueous Rush] Phase through units and gain 30% bonus movement speed, 110 attack speed and 30% slow resistance for 4.0 seconds. Ranged heroes gain 15% bonus movement speed and 15% slow resistance instead.",
       "description_zh_cn": "[主动：水行冲锋] 相位状态穿过单位，获得30%移动速度加成，110攻击速度和30%减速抗性，持续4.0秒。远程英雄则是获得15%移动速度加成和15%减速抗性。",
       "description_zh_tw": "[主動：水性衝刺] 移動速度提升 %sprint_bonus_ms%，持續 4.0 秒。",
@@ -22785,7 +22783,7 @@
         "item_dc_trickster_cloak"
       ],
       "heroes_pool": [],
-      "description_ru": "[Активное: Shine] Даёт выбранному союзнику физический барьер на 350 здоровья, +5 к броне, +60 к скорости атаки и +15% к скорости передвижения.\n\nПри применении на себя даёт полный барьер и 50% от остальных бонусов.\n\nДлительность: 7 сек.",
+      "description_ru": "[Активное: Shine] Даёт выбранному союзнику физический барьер на 350 здоровья, +5 к броне, +60 к скорости атаки и +15% к скорости передвижения.\n\nПри применении на себя даёт полный барьер и 50% от остальных бонусов. Длительность: 7 сек.\n\nБонусы от нескольких эффектов Shine складываются, если они применены разными героями. Барьеры от Solar Crest и Pavise также складываются.",
       "description_en": "[Active: Shine] When cast on an ally, grants them 5 armor, 60 attack speed, 15% movement speed and a 350 physical damage barrier. \n\nBonus armor, movement and attack speed have 50% effectiveness when cast on self. \n\nDuration: 7\n\nMultiple instances of Shine can stack between Solar Crests owned by different heroes, and the barrier can also stack with barriers from Pavises.",
       "description_zh_cn": "[主动：日耀] 对友军施放可以提供5点护甲，60攻击速度，15%移动速度和350点生命的物理伤害护盾。\n\n对自身施放时护甲、移动速度和攻击速度加成为50%效果。\n\n持续时间：7\n\n不同英雄拥有的炎阳纹章施加的日耀效果可以叠加，与长盾施加的护盾也能叠加。",
       "description_zh_tw": "[主動：照耀] 對隊友施放時，給予對方 5 護甲、60 攻擊速度、 15% 移動速度和一個厚度為 350 的物理傷害護盾。\n\n對自身施放時，額外護甲、移速或攻速效力為 50% 。\n\n持續時間：7 秒",
@@ -22898,10 +22896,10 @@
       },
       "builds_into": [],
       "heroes_pool": [],
-      "description_ru": "[Активное: Sacrifice] Отнимает %AbilityHealthCost% здоровья, временно пополняя запас маны на 170. Действует 10 сек.\n\nГерой получит дополнительную ману, даже если она не умещается в её максимальный запас.",
-      "description_en": "[Active: Sacrifice] Consume %AbilityHealthCost% health to temporarily gain 170 mana. Lasts 10 seconds.\n\nIf the mana gained cannot fit in your mana pool, it creates a buffer of mana that will be used before your mana pool.",
-      "description_zh_cn": "[主动：献身] 消耗%AbilityHealthCost%点生命值来暂时获取170点魔法值。持续10秒。\n\n如果获得魔法后超过了自身的魔法上限，多出来的魔法会加入上限，并优先被使用。",
-      "description_zh_tw": "[主動：犧牲] 消耗自身 %AbilityHealthCost% 生命來暫時獲得 170 魔力 10 秒。\n\n若獲得的魔力值超出了角色的魔力上限，則超出的魔力並不會蒸發而是會被暫時儲存為額外的魔力來源。",
+      "description_ru": "[Активное: Sacrifice] Отнимает 170 здоровья, временно пополняя запас маны на 170. Действует 10 сек.\n\nГерой получит дополнительную ману, даже если она не умещается в её максимальный запас.",
+      "description_en": "[Active: Sacrifice] Consume 170 health to temporarily gain 170 mana. Lasts 10 seconds.\n\nIf the mana gained cannot fit in your mana pool, it creates a buffer of mana that will be used before your mana pool.",
+      "description_zh_cn": "[主动：献身] 消耗170点生命值来暂时获取170点魔法值。持续10秒。\n\n如果获得魔法后超过了自身的魔法上限，多出来的魔法会加入上限，并优先被使用。",
+      "description_zh_tw": "[主動：犧牲] 消耗自身 170 生命來暫時獲得 170 魔力 10 秒。\n\n若獲得的魔力值超出了角色的魔力上限，則超出的魔力並不會蒸發而是會被暫時儲存為額外的魔力來源。",
       "stats": [
         "+6 Сила",
         "+2 Броня"
@@ -23205,10 +23203,10 @@
         "void_spirit",
         "windrunner"
       ],
-      "description_ru": "[Активное: Meteor Hammer] ПРЕРЫВАЕМАЯ — в течение 2 сек. призывает метеорит, который через .5 сек. бьёт по области радиусом 400. Удар наносит врагам 150 урона и оглушает их на 0.75 сек., а также на 6 сек. поджигает их, отчего они получают ещё 60 урона каждую секунду.\n\nДействует на постройки, но наносит им 75% урона.\n\nВрагам, не являющиеся постройками, удар наносит дополнительный урон в размере 15.0% от их максимального здоровья, а поджог замедляет их на 15%.\n\n[Пассивное: Celestial Flare] По окончании наложенного владельцем эффекта, выводящего врагов из строя, жертвы загораются на 3.0 сек., отчего получают 60 урона каждую секунду и передвигаются на 15% медленнее.\nЭтот эффект активируется как от способностей, так и от предметов, и складывается с горением от заклинания Meteor Hammer.",
-      "description_en": "[Active: Meteor Hammer] CHANNELED - After a 2s channel, summons a meteor after .5s that strikes a 400 AoE, stunning enemies for 0.75s and dealing 150 impact damage. Continues to deal 60 damage per second for 6s.\n\nNon-building units are slowed by 15% for 6s.\n\nDeals 75% damage to buildings.\n\n[Passive: Celestial Flare] After any of your disables ends on an enemy unit, they burn for 60 damage a second and move 15% slower for 3.0s.\nCelestial Flare can trigger from any of your abilities or items.\nCelestial Flare stacks with Meteor Hammer's Burn.",
-      "description_zh_cn": "[主动：陨星锤] 持续施法 - 经过2秒持续施法，.5秒后召唤一颗流星，打击400范围内敌人，造成0.75秒眩晕和150点冲击伤害。持续造成60点每秒伤害，持续6秒。\n\n非建筑单位被减速15%，持续6秒。\n\n对建筑造成75%伤害。\n\n[被动：天界光耀] 你的任意控制效果在敌方单位身上结束后，他们会被烧灼，受到60点每秒伤害，移动速度减缓 15%，持续3.0秒。\n你的任何技能或物品都能触发天界光耀。\n天界光耀和陨星锤的烧灼效果叠加。",
-      "description_zh_tw": "[主動：隕星鎚] 持續施法 - 施法 2 秒之後再 .5 秒時就會在 400 範圍大的目標區域內砸下一顆隕石，首先造成 0.75 秒的暈眩效果和 150 撞擊傷害。接著持續造成 6 秒的 60 每秒傷害。\n\n非建築單位還會在 6 秒內受到額外 15.0% 最大生命撞擊傷害，且被緩速 15%。\n\n對建築造成 75% 傷害。\n\n[被動：天星閃焰] 當您施加在敵方單位身上的任何控制效果結束時，會每秒造成 60 燃燒傷害，移速減緩 15%，持續 3.0 秒。\n天星閃焰可透過任何技能或道具觸發。\n天星閃焰會與隕星鎚的燃燒疊加。",
+      "description_ru": "[Активное: Meteor Hammer] ПРЕРЫВАЕМАЯ — в течение 1 сек. призывает метеорит, который через .5 сек. бьёт по области радиусом 400. Удар наносит врагам 300 урона и оглушает их на 0.75 сек., а также на 6 сек. поджигает их, отчего они получают ещё 60 урона каждую секунду.\n\nДействует на постройки, но наносит им 75% урона. Врагам, не являющиеся постройками, поджог также замедляет передвижение на 15%.\n\n[Пассивное: Celestial Flare] По окончании наложенного владельцем эффекта, выводящего врагов из строя, жертвы загораются на 3.0 сек., отчего получают 60 урона каждую секунду и передвигаются на 15% медленнее.\nЭтот эффект активируется как от способностей, так и от предметов, и складывается с горением от заклинания Meteor Hammer.",
+      "description_en": "[Active: Meteor Hammer] CHANNELED - After a 1s channel, summons a meteor after .5s that strikes a 400 AoE, stunning enemies for 0.75s and dealing 300 impact damage. Continues to deal 60 damage per second for 6s.\n\nNon-building units are slowed by 15% for 6s.\n\nDeals 75% damage to buildings.\n\n[Passive: Celestial Flare] After any of your disables ends on an enemy unit, they burn for 60 damage a second and move 15% slower for 3.0s.\nCelestial Flare can trigger from any of your abilities or items.\nCelestial Flare stacks with Meteor Hammer's Burn.",
+      "description_zh_cn": "[主动：陨星锤] 持续施法 - 经过1秒持续施法，.5秒后召唤一颗流星，打击400范围内敌人，造成0.75秒眩晕和300点冲击伤害。持续造成60点每秒伤害，持续6秒。\n\n非建筑单位被减速15%，持续6秒。\n\n对建筑造成75%伤害。\n\n[被动：天界光耀] 你的任意控制效果在敌方单位身上结束后，他们会被烧灼，受到60点每秒伤害，移动速度减缓 15%，持续3.0秒。\n你的任何技能或物品都能触发天界光耀。\n天界光耀和陨星锤的烧灼效果叠加。",
+      "description_zh_tw": "[主動：隕星鎚] 持續施法 - 施法 1 秒之後再 .5 秒時就會在 400 範圍大的目標區域內砸下一顆隕石，首先造成 0.75 秒的暈眩效果和 300 撞擊傷害。接著持續造成 6 秒的 60 每秒傷害。\n\n非建築單位還會在 6 秒內受到額外 0% 最大生命撞擊傷害，且被緩速 15%。\n\n對建築造成 75% 傷害。\n\n[被動：天星閃焰] 當您施加在敵方單位身上的任何控制效果結束時，會每秒造成 60 燃燒傷害，移速減緩 15%，持續 3.0 秒。\n天星閃焰可透過任何技能或道具觸發。\n天星閃焰會與隕星鎚的燃燒疊加。",
       "stats": [
         "+24 Сила",
         "+24 Ловкость",
@@ -23661,7 +23659,7 @@
         "void_spirit",
         "windrunner"
       ],
-      "description_ru": "Основные бонусы к скорости передвижения от нескольких пар ботинок не складываются.",
+      "description_ru": "[Активное: Switch Attribute] Меняет атрибут предмета. Владелец получает +30 к выбранному атрибуту и +12 к двум остальным. Также даёт бонусы, зависящие от выбранного атрибута:\n\nСила: +275 к здоровью и +5.000000 к его восстановлению.\nЛовкость: +8.00000 к броне и +40 к скорости атаки.\nИнтеллект: +12% к мане и +5.000000 к её восстановлению.\nБонусы к скорости передвижения от нескольких пар ботинок не складываются.",
       "description_en": "[Active: Switch Attribute] Switches between +30 Strength, +30 Agility, or +30 Intelligence. The other attributes receive +12.\nMovement speed bonuses from multiple pairs of boots do not stack.\n\nStrength: +275 Health and +5.000000 Health Regeneration.\nAgility: +8.00000 Armor and +40 Attack Speed.\nIntelligence: +12% Max Mana and +5.000000 Mana Regeneration.",
       "description_zh_cn": "[主动：切换属性] 在+30点力量、+30点敏捷或+30点智力之间切换。获得+12点其他属性。\n多个鞋类物品提供的移动速度加成不叠加。\n\n力量：+275点生命和+5.000000点/秒生命恢复。\n敏捷：+8.00000点护甲和+40攻击速度。\n智力：+12%最大魔法值和+5.000000点/秒魔法恢复。",
       "description_zh_tw": "移動速度提升效果不與其它靴子疊加。",
@@ -23965,24 +23963,24 @@
       "description_zh_cn": "",
       "description_zh_tw": "",
       "stats": [
-        "+12 16 20% Вампиризм",
-        "+8 12 16% Вампиризм заклинаниями"
+        "+16% Вампиризм",
+        "+12% Вампиризм заклинаниями"
       ],
       "stats_ru": [
-        "+12 16 20% Вампиризм",
-        "+8 12 16% Вампиризм заклинаниями"
+        "+16% Вампиризм",
+        "+12% Вампиризм заклинаниями"
       ],
       "stats_en": [
-        "+12 16 20% Lifesteal",
-        "+8 12 16% Spell Lifesteal"
+        "+16% Lifesteal",
+        "+12% Spell Lifesteal"
       ],
       "stats_zh_cn": [
-        "+12 16 20% 吸血",
-        "+8 12 16% 技能吸血"
+        "+16% 吸血",
+        "+12% 技能吸血"
       ],
       "stats_zh_tw": [
-        "+12 16 20% 吸血",
-        "+8 12 16% 技能吸血"
+        "+16% 吸血",
+        "+12% 技能吸血"
       ],
       "cdn_image": "/icons/items/item_vampire_fangs.png"
     },
@@ -24299,7 +24297,7 @@
         "venomancer",
         "void_spirit"
       ],
-      "description_ru": "[Активное: Brinefoam] Помещает союзника в защитный целительный пузырь на 3.0 сек., излечивая 130 здоровья каждые 1.0 сек.",
+      "description_ru": "[Активное: Brinefoam] На 3.0 сек. помещает союзника в защитный целительный пузырь, дающий неуязвимость и излечивающий 130 здоровья каждые 1.0 сек.",
       "description_en": "[Active: Brinefoam] Puts a friendly unit in a protective healing bubble for 3.0 seconds, making them invulnerable and healing for 130 every 1.0 second(s).",
       "description_zh_cn": "[主动：苍洋泡沫] 使一个友方单位进入具有防护效果的疗伤泡泡，持续3.0秒，变为无敌，每1.0秒治疗130点生命。",
       "description_zh_tw": "[主動：蒼洋泡沫] 將一個友方單位放入具保護與治療效果的泡泡中 3.0 秒，期間每 1.0 秒恢復 130 生命。",
@@ -24366,7 +24364,7 @@
         "ursa",
         "windrunner"
       ],
-      "description_ru": "[Активное: Stone Gaze] Враги в конусе перед героем обращаются в камень на 4.0 сек. и получают увеличенный на 25% физический урон.",
+      "description_ru": "[Активное: Stone Gaze] Заставляет врагов напротив владельца окаменеть на 4.0 сек., отчего они получают на 25% больше физического урона.\n\n[Пассивное: Corruption] Атаки уменьшают броню цели на -8. Эффект длится 7.0 сек.\n\n[Пассивное: Soul Stealer] Когда умирает капитан или босс, броня которого была уменьшена этим предметом, бонус к урону увеличивается на 2. Максимум: 35 урона.",
       "description_en": "[Active: Stone Gaze] Enemies within your frontal cone are turned to stone and take additional 25% physical damage for 4.0 seconds.\n\n[Passive: Corruption] Your attacks reduce the target's armor by -8 for 7.0 seconds.\n\n[Passive: Soul Stealer] Watcher's Gaze gains +2 damage every time an enemy hero dies while affected by Corruption, to a maximum of 35.",
       "description_zh_cn": "[主动：石化凝视] 你前方锥形范围内的敌人会被石化，并在4.0秒内额外受到25%物理伤害。\n\n[被动：毁蚀] 攻击将降低目标-8点护甲，持续7.0秒。\n\n[被动：灵魂窃取] 每当有敌方英雄在毁蚀效果下死亡，守卫之眼就会+2点攻击力，最高为35点。",
       "description_zh_tw": "[主動：石化凝視] 石化前方扇形區域內的敵方單位，加深其受到的物理傷害 4.0 秒。",
@@ -24921,10 +24919,10 @@
       "name_en": "Admiral's Cutlass",
       "name_zh_cn": "统帅的弯刀",
       "name_zh_tw": "統帥的彎刀",
-      "description_ru": "Урон от следующей атаки владельца увеличен на 35 + 150% от его силы. Она нанесёт 150% прорубающего урона всем врагам в конусе длиной 775 и конечной шириной 550.\nПерезарядка: 13.0 сек.",
-      "description_en": "Your next attack deals 35 + 150% of your Strength as bonus damage and has 150% cleave damage in a 775 long and 550 wide area.\nCooldown: 13.0s",
-      "description_zh_cn": "下一次攻击造成35 + 150%自身力量值的额外伤害，并在长度为775，宽度为550的区域内造成150%分裂伤害。\n冷却时间：13.0秒",
-      "description_zh_tw": "下一次攻击造成35 + 150%自身力量值的额外伤害，并在长度为775，宽度为550的区域内造成150%分裂伤害。\n冷却时间：13.0秒",
+      "description_ru": "Урон от следующей атаки владельца увеличен на 35 + 150% от его силы. Она нанесёт 150% прорубающего урона всем врагам в конусе длиной 775 и конечной шириной 550.\nПерезарядка: 10.0 сек.",
+      "description_en": "Your next attack deals 35 + 150% of your Strength as bonus damage and has 150% cleave damage in a 775 long and 550 wide area.\nCooldown: 10.0s",
+      "description_zh_cn": "下一次攻击造成35 + 150%自身力量值的额外伤害，并在长度为775，宽度为550的区域内造成150%分裂伤害。\n冷却时间：10.0秒",
+      "description_zh_tw": "下一次攻击造成35 + 150%自身力量值的额外伤害，并在长度为775，宽度为550的区域内造成150%分裂伤害。\n冷却时间：10.0秒",
       "heroes_primary": [
         "kez"
       ],
@@ -24952,6 +24950,10 @@
             {
               "stat": "cleave_damage",
               "values": "0 0 75 150"
+            },
+            {
+              "stat": "AbilityCooldown",
+              "values": "0 0 10 20"
             }
           ]
         },
@@ -25224,10 +25226,10 @@
       "name_en": "Aviator's Radio",
       "name_zh_cn": "飞行员电台",
       "name_zh_tw": "飞行员电台",
-      "description_ru": "Способность Call Down можно изучить на первом уровне.\n\nПопадание ракеты от Homing Missile вызывает по жертве одиночный удар способности Call Down, имеющий 30% обычных урона и длительности замедления.",
-      "description_en": "Call Down can be learned at level 1.\n\nWhen Homing Missile hits its target, it calls in a single Call Down strike at the target's location with 30% of its damage and slow duration.",
-      "description_zh_cn": "召唤飞弹可在1级时学习。\n\n当追踪导弹击中目标，会在目标位置召唤一次召唤飞弹打击，其伤害和减速持续时间为就正常的30%。",
-      "description_zh_tw": "召唤飞弹可在1级时学习。\n\n当追踪导弹击中目标，会在目标位置召唤一次召唤飞弹打击，其伤害和减速持续时间为就正常的30%。",
+      "description_ru": "Способность Call Down можно изучить на первом уровне.\n\nПопадание ракеты от Homing Missile вызывает по жертве одиночный удар способности Call Down, имеющий 60% обычных урона и длительности замедления.",
+      "description_en": "Call Down can be learned at level 1.\n\nWhen Homing Missile hits its target, it calls in a single Call Down strike at the target's location with 60% of its damage and slow duration.",
+      "description_zh_cn": "召唤飞弹可在1级时学习。\n\n当追踪导弹击中目标，会在目标位置召唤一次召唤飞弹打击，其伤害和减速持续时间为就正常的60%。",
+      "description_zh_tw": "召唤飞弹可在1级时学习。\n\n当追踪导弹击中目标，会在目标位置召唤一次召唤飞弹打击，其伤害和减速持续时间为就正常的60%。",
       "heroes_primary": [
         "gyrocopter"
       ],
@@ -25239,7 +25241,7 @@
           "changes": [
             {
               "stat": "call_down_power_pct",
-              "values": "0 0 20 30"
+              "values": "0 0 30 40"
             }
           ]
         }
@@ -25315,7 +25317,7 @@
       "name_en": "Bear Scout's Sash",
       "name_zh_cn": "熊童军肩带",
       "name_zh_tw": "熊童军肩带",
-      "description_ru": "Fury Swipes можно применить за 50 маны с перезарядкой в 20 сек., чтобы призвать 3 неуязвимых медвежат на 10 сек. Медвежата атакуют ближайших врагов и накладывают Fury Swipes, нанося 35% дополнительного урона от Fury Swipes у Ursa.",
+      "description_ru": "Способность Fury Swipes можно активировать, чтобы призвать несколько бессмертных медвежат на 10 сек. Они атакуют ближайших врагов, накладывая на них эффекты Fury Swipes и нанося 35% от её урона.\n\nЧисло медвежат: 3. Расход маны: 50. Перезарядка: 20 сек.",
       "description_en": "Fury Swipes can be cast for 50 mana with a 20s cooldown to summon 3 invulnerable bear cubs for 10s. Cubs attack nearby enemies and apply Fury Swipes, dealing 35% of Ursa's Fury Swipes bonus damage.",
       "description_zh_cn": "可以消耗50点魔法施放怒意狂击，冷却时间为20秒，召唤3个无敌的熊崽，持续10秒。熊崽会攻击附近敌人并施加怒意狂击，造成35%熊战士怒意狂击的额外伤害。",
       "description_zh_tw": "可以消耗50点魔法施放怒意狂击，冷却时间为20秒，召唤3个无敌的熊崽，持续10秒。熊崽会攻击附近敌人并施加怒意狂击，造成35%熊战士怒意狂击的额外伤害。",
@@ -25344,7 +25346,7 @@
       "name_en": "Behemoth's Sinew",
       "name_zh_cn": "巨兽之筋",
       "name_zh_tw": "巨兽之筋",
-      "description_ru": "Каждый крип, убитый с помощью Powershot, навсегда увеличивает урон этой способности на 1.\n\nУрон навсегда увеличивается на 5, если элитный враг, капитан или босс погибает в течение 4 сек. после попадания Powershot.",
+      "description_ru": "Если капитан, жуткий враг или босс погибнет в течение 3 сек. после попадания по нему способностью Powershot, урон от неё навсегда увеличится на 8.",
       "description_en": "Permanently increase Powershot's damage by 8 if an Elite, Captain, or Boss dies within 3s of being hit by Powershot.",
       "description_zh_cn": "菁英、队长或首领被强力击击中3秒内阵亡会使强力击的伤害永久提升8点。",
       "description_zh_tw": "菁英、队长或首领被强力击击中3秒内阵亡会使强力击的伤害永久提升8点。",
@@ -25452,7 +25454,7 @@
       "name_en": "Yurnero's Katana",
       "name_zh_cn": "尤涅若的太刀",
       "name_zh_tw": "尤涅若的太刀",
-      "description_ru": "Владелец с шансом в 15% может совершить критическую атаку, которая нанесёт урон, равный 100% + 1% за единицу ловкости.\n\nСледующая атака владельца начнёт серию прыжков между врагами, которая продлится 2 сек. Во время неё владелец неуязвим, гарантированно совершает критические атаки и имеет +50 к скорости атаки. Неуязвимость длится ещё 0.3 сек. после окончания прыжков.\nПерезарядка: 0.3 сек.",
+      "description_ru": "Владелец с шансом в 15% может совершить критическую атаку, которая нанесёт урон, равный 100% + 1% за единицу ловкости.\n\nСледующая атака владельца начнёт серию прыжков между врагами, которая продлится 2 сек. Во время неё владелец неуязвим, гарантированно совершает критические атаки и имеет +50 к скорости атаки. Неуязвимость длится ещё 0.3 сек. после окончания прыжков.\nПерезарядка: 15 сек.",
       "description_en": "Your attacks have a 15% chance to critically strike. The critical strike deals 100% + 1% per point of Agility.\n\nYour next attack triggers a Swiftslash for 2s, granting 50 attack speed. Every Swiftslash attack critically strikes. You are invulnerable for 0.3s after it ends.\nCooldown: 15s",
       "description_zh_cn": "你的攻击有15%的几率造成致命一击。致命一击造成100% + 1% * 敏捷值的伤害。\n\n你的下一次攻击会触发迅风斩，持续2秒，提供50攻击速度。迅风斩期间的每次攻击都会造成致命一击。结束后0.3秒内无敌。\n冷却时间：0.3秒",
       "description_zh_tw": "你的攻击有15%的几率造成致命一击。致命一击造成100% + 1% * 敏捷值的伤害。\n\n你的下一次攻击会触发迅风斩，持续2秒，提供50攻击速度。迅风斩期间的每次攻击都会造成致命一击。结束后0.3秒内无敌。\n冷却时间：0.3秒",
@@ -25505,7 +25507,7 @@
       "name_en": "Bladed Fletchettes",
       "name_zh_cn": "带刃箭羽",
       "name_zh_tw": "带刃箭羽",
-      "description_ru": "Windrun становится аурой, которая действует на всех союзных героев в радиусе 400.\n\nКогда Windranger или союзник под действием Windrun уклоняется от атаки, она выпускает в атакующего стрелу, которая наносит 60% урона от атаки и применяет её модификаторы.",
+      "description_ru": "Способность Windrun становится глобальной аурой, которая действует на всех союзников.\n\nКогда любой союзный герой уклоняется от атаки, владелец стреляет в обидчика, нанося 70% от урона атаки и применяя её эффекты.",
       "description_en": "Windrun is now a global aura that affects all allied heroes.\n\nWhenever Windranger or an ally with Windrun evades an attack, she fires an arrow back at the attacker that deals 70% attack damage and applies attack modifiers.",
       "description_zh_cn": "风行现在是全地图光环，影响所有友方英雄。\n\n只要风行者或拥有风行效果的友军闪避了攻击，她就会向攻击者回敬一支箭，造成70%攻击伤害并施加攻击特效。",
       "description_zh_tw": "风行现在是全地图光环，影响所有友方英雄。\n\n只要风行者或拥有风行效果的友军闪避了攻击，她就会向攻击者回敬一支箭，造成70%攻击伤害并施加攻击特效。",
@@ -25563,7 +25565,7 @@
       "name_en": "Bloated Bilesac",
       "name_zh_cn": "胆囊肿胀",
       "name_zh_tw": "胆囊肿胀",
-      "description_ru": "Вселенские ужасы взрываются при смерти, нанося 100% урона от попадания Cosmic Horrors и накладывая столько же Безумия всем врагам в радиусе взрыва, замедляя их на 100% на 0.2 сек.\n\nМалые ужасы взрываются с 50% урона, Безумия и длительности замедления.",
+      "description_ru": "Вселенские ужасы взрываются при смерти. Задетые взрывом враги получают 100% урона и эффектов безумия от способности Cosmic Horrors, а их передвижение замедляется на 100% на 0.2 сек. Радиус взрыва равен радиусу попадания у Cosmic Horrors.\n\nВзрыв при смерти малого вселенского ужаса имеет 50% от урона, безумия и длительности замедления.",
       "description_en": "Cosmic Horrors explode when they die, dealing 100% of Cosmic Horrors' Impact Damage and Madness to all enemies within its Impact Radius. Enemies hit are slowed by 100% for 0.2s.\n\nLesser horrors explode for 50% of the damage, Madness, and slow duration.",
       "description_zh_cn": "寰宇魔物阵亡时会爆炸，对冲击范围内所有敌人造成100%寰宇魔物冲击伤害和疯狂值。被击中的敌人减速100%，持续0.2秒。低阶魔物爆炸造成50%伤害、疯狂值和减速时间。",
       "description_zh_tw": "寰宇魔物阵亡时会爆炸，对冲击范围内所有敌人造成100%寰宇魔物冲击伤害和疯狂值。被击中的敌人减速100%，持续0.2秒。低阶魔物爆炸造成50%伤害、疯狂值和减速时间。",
@@ -25717,7 +25719,7 @@
       "name_en": "Boomstick",
       "name_zh_cn": "猎枪",
       "name_zh_tw": "炸裂散彈槍",
-      "description_ru": "Когда Spear of Mars достигает конца своего пути, копьё взрывается, нанося 150% урона Spear of Mars и отбрасывая врагов в радиусе 600. Враги отбрасываются на 200. Пронзённые враги разлетаются в случайных направлениях.",
+      "description_ru": "Копьё от способности Spear of Mars взрывается, когда закончит движение, нанося 150% от своего урона врагам в радиусе 600 и отталкивая их на расстояние в 200. Пронзённые цели разлетаются в случайные стороны. Капитаны, задетые копьём после достижения максимума капитанов, тоже взрываются. Каждый враг может получить урон только от одного взрыва за применение способности.",
       "description_en": "When Spear of Mars reaches the end of its travel, it explodes, dealing 150% of Spear of Mars damage and knocking back enemies within 600 radius. Enemies are knocked back 200 units. Skewered enemies are flung in random directions. Captains struck after Spear of Mars has skewered its maximum number of Captains each explode individually. An enemy can only be hit by one explosion per Spear.",
       "description_zh_cn": "战神迅矛到达行进的终点时会爆炸，造成150%战神迅矛伤害，并击退600范围内的敌人。敌人会被击退200距离。刺中的敌人会被随机抛向任意方向。战神迅矛刺中最大数量的队长后，之后击中的队长会各自单独爆炸。每个敌人每次战神迅矛只会被一次爆炸击中。",
       "description_zh_tw": "战神迅矛到达行进的终点时会爆炸，造成150%战神迅矛伤害，并击退600范围内的敌人。敌人会被击退200距离。刺中的敌人会被随机抛向任意方向。战神迅矛刺中最大数量的队长后，之后击中的队长会各自单独爆炸。每个敌人每次战神迅矛只会被一次爆炸击中。",
@@ -25808,7 +25810,7 @@
       "name_en": "Rigwarl's Backplate",
       "name_zh_cn": "瑞格沃的背甲",
       "name_zh_tw": "瑞格沃的背甲",
-      "description_ru": "Владелец получает на 10% меньше урона с боков и на 25% меньше — ср спины.\n\nРаз в 3 сек. или получив 200 урона в спину, владелец выстреливает иглами, которые наносят 40 физического урона всем врагам в радиусе 650. Если в течение 14 сек. враг снова попадёт под иглы, урон от них увеличится на 15. Максимальный урон: 400.",
+      "description_ru": "Владелец получает на 10% меньше урона с боков и на 25% меньше — со спины.\n\nРаз в 3 сек. или получив 200 урона в спину, владелец выстреливает иглами, которые наносят 40 физического урона всем врагам в радиусе 650. Если в течение 14 сек. враг снова попадёт под иглы, урон от них увеличится на 15. Максимальный урон: 400.",
       "description_en": "Take 10% less damage from the sides and 25% less damage from behind.\n\nEvery 3s, and every 200 damage taken from behind, releases a Quill Spray that deals 40 physical damage to enemies within 650 units. Each hit adds 15 damage to later Quill Sprays on that enemy for 14s, up to 400.",
       "description_zh_cn": "受到来自侧面的伤害降低10%，来自背后的伤害降低25%。\n\n每过3秒，以及每受到200点来自背后的伤害，释放一次刺针扫射，对650范围内的敌人造成40点物理伤害。每次击中会使该敌人在之后受到的刺针扫射伤害增加15点，持续14秒，最多增加至400。",
       "description_zh_tw": "受到来自侧面的伤害降低10%，来自背后的伤害降低25%。\n\n每过3秒，以及每受到200点来自背后的伤害，释放一次刺针扫射，对650范围内的敌人造成40点物理伤害。每次击中会使该敌人在之后受到的刺针扫射伤害增加15点，持续14秒，最多增加至400。",
@@ -25898,7 +25900,7 @@
       "name_en": "Captain's Wheel",
       "name_zh_cn": "船长舵轮",
       "name_zh_tw": "船长舵轮",
-      "description_ru": "Способность Ghostship можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВ течение 3 сек. после крушения корабля в случайных местах вокруг него каждые 0.25 сек. создаются гейзеры от способности Torrent.",
+      "description_ru": "Способность Ghostship можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВ течение 3 сек. после крушения корабля в случайных местах в радиусе 300 вокруг него каждые 0.25 сек. создаются гейзеры от способности Torrent.",
       "description_en": "Ghostship can be learned at level 1 and gains +1 max level.\n\nWhen Ghostship crashes, Torrents erupt at random points within 300 range of the crash site every 0.25 seconds for 3 seconds.",
       "description_zh_cn": "幽灵船可在1级时学习，且最高等级+1。\n\n幽灵船撞毁后，每隔0.25秒在撞毁地点300范围内的随机位置爆发洪流，持续3秒。",
       "description_zh_tw": "幽灵船可在1级时学习，且最高等级+1。\n\n幽灵船撞毁后，每隔0.25秒在撞毁地点300范围内的随机位置爆发洪流，持续3秒。",
@@ -25927,7 +25929,7 @@
       "name_en": "King's Pincer",
       "name_zh_cn": "王之钳",
       "name_zh_tw": "王之钳",
-      "description_ru": "Атаки владельца впрыскивают в жертву яд. Если она умрёт в течение 6 сек., её тело взорвётся, нанеся всем врагам в радиусе 400 магический урон, равный 50 + 20% от суммы всех атрибутов владельца.",
+      "description_ru": "Накладываемые владельцем отрицательные эффекты впрыскивают в жертву яд. Если она умрёт в течение 6 сек., её тело взорвётся, нанеся всем врагам в радиусе 400 магический урон, равный 50 + 20% от суммы всех атрибутов владельца.",
       "description_en": "Applying a debuff to an enemy injects them with venom for 6s. Envenomed enemies explode when they die, dealing 50 + 20% of your combined attributes as magical damage to enemies within 400 units.",
       "description_zh_cn": "对敌人施加减益效果时，会向其注入毒液，持续6秒。中毒的敌人死亡时会爆炸，对400范围内的敌人造成50 + 20%自身属性总和的魔法伤害。",
       "description_zh_tw": "对敌人施加减益效果时，会向其注入毒液，持续6秒。中毒的敌人死亡时会爆炸，对400范围内的敌人造成50 + 20%自身属性总和的魔法伤害。",
@@ -25982,7 +25984,7 @@
       "name_en": "Celestial Saddle",
       "name_zh_cn": "天界鞍座",
       "name_zh_tw": "天界鞍座",
-      "description_ru": "Враги, поражённые Illuminate, попадают под действие Solar Bind на 4 с.",
+      "description_ru": "Способность Illuminate накладывает на задетых врагов эффект Solar Bind на 4 сек., а союзникам даёт +20% к скорости передвижения на 4 сек.",
       "description_en": "Enemies hit by Illuminate are affected by Solar Bind for 4s. Allies hit by Illuminate gain 20% movement speed for 4s.",
       "description_zh_cn": "冲击波击中的敌人会受到炎阳之缚的效果，持续4秒。被冲击波击中的敌人获得20%移动速度，持续4秒。",
       "description_zh_tw": "冲击波击中的敌人会受到炎阳之缚的效果，持续4秒。被冲击波击中的敌人获得20%移动速度，持续4秒。",
@@ -26134,6 +26136,10 @@
             {
               "stat": "max_stacks",
               "values": "0 0 5 10"
+            },
+            {
+              "stat": "tidebringer_charges",
+              "values": "0 0 1 2"
             }
           ]
         }
@@ -26239,7 +26245,7 @@
       "name_en": "Colosseum",
       "name_zh_cn": "大角斗场",
       "name_zh_tw": "競技場",
-      "description_ru": "Arena of Blood создаёт 2 концентрические стены. У каждой стены свои копья, а бонусы от всех стен, внутри которых находится существо, складываются.",
+      "description_ru": "Способность Arena of Blood возводит несколько концентрических стен. Каждая из стен имеет свои копья для урона, и бонусы внутри каждой из них складываются. Число стен: 2.",
       "description_en": "Arena of Blood raises 2 concentric walls. Each wall has its own spears, and the bonuses from every wall a unit stands inside stack.",
       "description_zh_cn": "热血竞技场会升起2道同心圆墙。每道墙都有各自的长矛，而单位所处的每一道墙内获得的加成都会叠加。",
       "description_zh_tw": "热血竞技场会升起2道同心圆墙。每道墙都有各自的长矛，而单位所处的每一道墙内获得的加成都会叠加。",
@@ -26442,8 +26448,8 @@
       "name_en": "Curse Whistle",
       "name_zh_cn": "诅咒口哨",
       "name_zh_tw": "诅咒口哨",
-      "description_ru": "Союзники, задетые способностью Shriek of Shuggoth, исцеляются на величину её урона и получают 40% физического и магического вампиризма на 3 сек. Сама Бекс получает этот бафф вампиризма на время действия вопля.",
-      "description_en": "Allies hit by Shriek are healed for Shriek's damage and gain 40% physical and magical lifesteal for 3s. Bex has the lifesteal buff while Shriek is active.",
+      "description_ru": "Способность Shriek of Shuggoth исцеляет союзникам здоровье, равное урону способности, и даёт им +40% к вампиризму от атак и заклинаний на 3 сек. Вампиризм действует и на владельца, но лишь во время применения Shriek of Shuggoth.",
+      "description_en": "Allies hit by Shriek of Shuggoth are healed for its damage value and gain 40% physical and magical lifesteal for 3s. Bex also gains the lifesteal buff while Shriek of Shuggoth is active.",
       "description_zh_cn": "被尖啸击中的友军会受到等同于尖啸伤害的治疗，并获得40%物理和魔法吸血，持续3秒。小贝在尖啸期间拥有吸血的增益效果。",
       "description_zh_tw": "被尖啸击中的友军会受到等同于尖啸伤害的治疗，并获得40%物理和魔法吸血，持续3秒。小贝在尖啸期间拥有吸血的增益效果。",
       "heroes_primary": [
@@ -26471,7 +26477,7 @@
       "name_en": "Damathryx' Belt",
       "name_zh_cn": "达玛瑞克斯的腰带",
       "name_zh_tw": "达玛瑞克斯的腰带",
-      "description_ru": "Способность Surge восстанавливает 1 здоровья каждые %tree_distance% ед. преодолённого расстояния.",
+      "description_ru": "Способность Surge восстанавливает 1 здоровья каждые 10 ед. преодолённого расстояния.",
       "description_en": "Units affected by Surge heal 1 health for every 10 units traveled.",
       "description_zh_cn": "奔腾作用下的单位每移动10距离都会治疗1点生命。",
       "description_zh_tw": "奔腾作用下的单位每移动10距离都会治疗1点生命。",
@@ -26519,7 +26525,7 @@
             },
             {
               "stat": "light_strike_array_pct",
-              "values": "0 0 25 50"
+              "values": "0 0 10 20"
             }
           ]
         }
@@ -26586,10 +26592,10 @@
       "name_en": "Deadeye Flintlocks",
       "name_zh_cn": "神枪手燧发枪",
       "name_zh_tw": "神枪手燧发枪",
-      "description_ru": "Когда срабатывает способность Gunslinger, снаряды обоих выстрелов не останавливаются при попадании в цель, а продолжают лететь в виде рикошетов от способности Dead Shot, наносящих 25% от её урона всем врагам на пути. Пуля остановится, если попадёт в капитана или босса. Этот эффект может сработать не чаще, чем раз в 4 сек. Не действует, если способность Dead Shot не изучена.",
-      "description_en": "When Gunslinger procs, both the main shot and the offhand shot ricochet onward from their targets like a Dead Shot bounce, dealing 25% of Dead Shot's damage to enemies in its path. The bounce stops at the first hero or Captain it hits. Puts Gunslinger on cooldown, and cannot trigger while Gunslinger is on cooldown. Requires Dead Shot to be learned.",
-      "description_zh_cn": "当神枪在手触发时，主射击和副射击都会像弹无虚发的弹跳一样，从各自的目标处继续跳弹，对路径上的敌人造成25%的弹无虚发伤害。弹跳会在命中第一个英雄或队长时停止。会使神枪在手进入冷却时间，并且神枪在手处于冷却时无法触发。需要已学习弹无虚发。",
-      "description_zh_tw": "当神枪在手触发时，主射击和副射击都会像弹无虚发的弹跳一样，从各自的目标处继续跳弹，对路径上的敌人造成25%的弹无虚发伤害。弹跳会在命中第一个英雄或队长时停止。会使神枪在手进入冷却时间，并且神枪在手处于冷却时无法触发。需要已学习弹无虚发。",
+      "description_ru": "При срабатывании способности Gunslinger от жертв атаки отлетают рикошеты от Dead Shot, наносящие 50% от урона способности.",
+      "description_en": "When Gunslinger procs, hit targets fire off a Dead Shot with 50% of Dead Shot's damage.",
+      "description_zh_cn": "神枪在手触发时，被击中的目标会发射一次弹无虚发，伤害为正常伤害的50%。",
+      "description_zh_tw": "神枪在手触发时，被击中的目标会发射一次弹无虚发，伤害为正常伤害的50%。",
       "heroes_primary": [
         "muerta"
       ],
@@ -26631,7 +26637,6 @@
       "heroes_flex": [
         "arc_warden",
         "keeper_of_the_light",
-        "largo",
         "lina",
         "muerta",
         "oracle",
@@ -26741,7 +26746,7 @@
       "name_en": "Dezun Charm",
       "name_zh_cn": "德尊护符",
       "name_zh_tw": "德尊护符",
-      "description_ru": "Когда Shadow Wave исцеляет союзника, она также накладывает на него барьер от физического урона на 6 сек. Прочность барьера равна 10-кратному числу эффектов Weave на союзнике.",
+      "description_ru": "Когда способность Shadow Wave лечит союзника, ему также на 6 сек. даётся барьер от физического урона. Здоровье барьера равно числу эффектов Weave на цели, умноженному на 10.",
       "description_en": "When Shadow Wave heals an ally, it also gives them a physical barrier equal to 10 times their Weave stacks for 6s.",
       "description_zh_cn": "暗影波治疗友军时，还会使他们获得物理护盾，数值等同于编织层数的10倍，持续6秒。",
       "description_zh_tw": "暗影波治疗友军时，还会使他们获得物理护盾，数值等同于编织层数的10倍，持续6秒。",
@@ -26770,10 +26775,10 @@
       "name_en": "Dimensional Blade",
       "name_zh_cn": "跨维度之刃",
       "name_zh_tw": "跨维度之刃",
-      "description_ru": "Способность Astral Step можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nСледующая атака владельца после применения способности Astral Step будет иметь прорубание дальностью 700, накладывающее метку пустоты на всех жертв.",
+      "description_ru": "Способность Astral Step можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nСледующие несколько атак владельца после применения Astral Step будут иметь прорубание дальностью 700, накладывающее метку пустоты на всех жертв. Число атак: 3.",
       "description_en": "Astral Step can be learned at level 1 and gains +1 max level.\n\nAfter casting Astral Step, Void Spirit's next 3 attacks cleave 700 units ahead of him. Every enemy caught in the cleave is struck and marked by Astral Step.",
-      "description_zh_cn": "太虚之径可在1级时学习，且最高等级+1。\n\n施放太虚之径后，虚无之灵的下次攻击会在他前方700距离内分裂。分裂范围的每个敌人会被太虚之径打击并标记。",
-      "description_zh_tw": "太虚之径可在1级时学习，且最高等级+1。\n\n施放太虚之径后，虚无之灵的下次攻击会在他前方700距离内分裂。分裂范围的每个敌人会被太虚之径打击并标记。",
+      "description_zh_cn": "太虚之径可在1级时学习，且最高等级+1。\n\n施放太虚之径后，虚无之灵接下来的3次攻击会在他前方700距离内分裂。分裂范围的每个敌人会被太虚之径打击并标记。",
+      "description_zh_tw": "太虚之径可在1级时学习，且最高等级+1。\n\n施放太虚之径后，虚无之灵接下来的3次攻击会在他前方700距离内分裂。分裂范围的每个敌人会被太虚之径打击并标记。",
       "heroes_primary": [
         "void_spirit"
       ],
@@ -26807,7 +26812,7 @@
       "name_en": "Dirty Claws",
       "name_zh_cn": "脏脏利爪",
       "name_zh_tw": "脏脏利爪",
-      "description_ru": "Earthshock накладывает 1 эффект Fury Swipes на каждого врага, которому наносит урон, а затем наносит дополнительный магический урон, равный дополнительному урону от Fury Swipes на этом враге. Earthshock обладает 30% вампиризма заклинаниями.",
+      "description_ru": "Способность Earthshock накладывает на задетых врагов эффекты Fury Swipes и наносит им дополнительный магический урон, равный тому, который они получили бы от срабатывания Fury Swipes. Число накладываемых эффектов: 1.\n\nДаёт 30% вампиризма заклинаниями от способности Earthshock.",
       "description_en": "Earthshock applies 1 Fury Swipes stack(s) to each enemy it damages, then deals bonus magical damage equal to the enemy's Fury Swipes bonus damage. Earthshock has 30% spell lifesteal.",
       "description_zh_cn": "震撼大地对其造成伤害的每个敌人施加1层怒意狂击，然后造成等同于该敌人怒意狂击额外伤害的魔法伤害。震撼大地拥有30%技能吸血。",
       "description_zh_tw": "震撼大地对其造成伤害的每个敌人施加1层怒意狂击，然后造成等同于该敌人怒意狂击额外伤害的魔法伤害。震撼大地拥有30%技能吸血。",
@@ -26840,7 +26845,7 @@
       "name_en": "Double Bubble",
       "name_zh_cn": "双倍泡泡",
       "name_zh_tw": "双倍泡泡",
-      "description_ru": "Magnetic Field имеет 2 заряда. Дополнительная скорость атаки от Magnetic Field суммируется сама с собой и игнорирует ограничение максимальной скорости атаки.",
+      "description_ru": "Перезарядка способности Magnetic Field заменяется 2 зарядами. Добавляет к эффекту поля +50 к урону и +50 к дальности атаки. Эти бонусы, как и увеличение скорости атаки, складываются от каждого поля на существе.\n\nДля существ ближнего боя бонус к дальности составляет 25%.",
       "description_en": "Magnetic Field has 2 charges. Magnetic Field Attack Speed Bonus stacks with itself, and each Magnetic Field also grants stacking +50 Attack Damage and +50 Attack Range.\n\nMelee units receive 25% of the Attack Range Bonus.",
       "description_zh_cn": "磁场拥有2点能量点数。磁场的攻击速度加成与自身叠加，而每个磁场还会提供可叠加的+50 攻击力和+50 攻击距离。\n\n近战单位获得25%攻击距离加成。",
       "description_zh_tw": "磁场拥有2点能量点数。磁场的攻击速度加成与自身叠加，而每个磁场还会提供可叠加的+50 攻击力和+50 攻击距离。\n\n近战单位获得25%攻击距离加成。",
@@ -26990,7 +26995,7 @@
       "name_en": "Gaster's Focusing Lens",
       "name_zh_cn": "盖斯特的聚焦透镜",
       "name_zh_tw": "盖斯特的聚焦透镜",
-      "description_ru": "Alacrity действует на 3 сек. дольше и дополнительно позволяет атакам союзника выпускать огненные шары. Попав в цель, огненный шар продолжает лететь ещё 700, нанося каждому врагу на своём пути 75% урона исходной атаки и накладывая горение от Chaos Meteor.",
+      "description_ru": "Способность Alacrity действует на 3 сек. дольше и делает атаки огненными шарами, которые после попадания в цель летят ещё 700 ед., пробивая врагов насквозь. Пробитые враги получают 100% от урона атаки и на 3 сек. загораются, отчего получают 20% урона от Sun Strike каждую секунду.",
       "description_en": "Alacrity lasts 3s longer and causes attacks to become fireballs. Fireballs hit their target and continue traveling for 700 units, dealing 100% of the original attack damage to every enemy and burning them for 20% of Sun Strike's damage per second for 3 seconds.",
       "description_zh_cn": "灵动迅捷的持续时间延长3秒，并使攻击变为火球。火球击中目标后会继续飞行700距离，对每个敌人造成100%原攻击伤害，并且烧灼他们，每秒伤害为20%阳炎冲击伤害，持续3秒。",
       "description_zh_tw": "灵动迅捷的持续时间延长3秒，并使攻击变为火球。火球击中目标后会继续飞行700距离，对每个敌人造成100%原攻击伤害，并且烧灼他们，每秒伤害为20%阳炎冲击伤害，持续3秒。",
@@ -27027,7 +27032,7 @@
       "name_en": "Engorger's Orb",
       "name_zh_cn": "鲸吞宝珠",
       "name_zh_tw": "鲸吞宝珠",
-      "description_ru": "The Howling Mass можно изучить на 1-м уровне героя, а его макс. уровень увеличен на 1.\n\nПока действует The Howling Mass, каждый враг, убитый в радиусе 600, даёт +1 к AoE до конца ульта и продлевает его действие на 1 сек. за капитана или на 0.1 сек. за обычного врага (максимум до 200% базовой длительности).",
+      "description_ru": "Способность The Howling Mass можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nКогда владелец убивает врага в радиусе 600 во время действия способности The Howling Mass, он получает +1% к радиусам заклинаний до её окончания. Также способность продлевается на 0.1 сек. за каждого убитого крипа и на 1 сек. — за капитана или босса (но не больше, чем на 200% от обычной длительности).",
       "description_en": "The Howling Mass can be learned at level 1 and gains +1 max level.\n\nWhile The Howling Mass is active, each enemy Bex kills within 600 units grants +1 AoE bonus for the rest of The Howling Mass and extends its duration by 1s for captains or 0.1s for other units. Bonus duration is capped at 200% of the base duration.",
       "description_zh_cn": "神嚎之沌可在1级时学习，且最大等级+1。\n\n神嚎之沌生效时，小贝在600距离内击杀的每个敌人会为剩余时间内的神嚎之沌提供+1作用范围加成，并且持续时间延长1/0.1秒（击杀队长/其他单位）。额外持续时间最高为200%基础持续时间。",
       "description_zh_tw": "神嚎之沌可在1级时学习，且最大等级+1。\n\n神嚎之沌生效时，小贝在600距离内击杀的每个敌人会为剩余时间内的神嚎之沌提供+1作用范围加成，并且持续时间延长1/0.1秒（击杀队长/其他单位）。额外持续时间最高为200%基础持续时间。",
@@ -27192,7 +27197,7 @@
       "name_en": "Fertile Wraps",
       "name_zh_cn": "丰饶外衣",
       "name_zh_tw": "丰饶外衣",
-      "description_ru": "Враги, погибшие под действием Eldritch Grasp, с шансом 50% создают Вселенского ужаса. Требуется изученная способность Cosmic Horrors.",
+      "description_ru": "Враги, погибшие в хватке щупалец от Eldritch Grasp, с шансом в 50% могут создать Вселенский ужас от способности Cosmic Horrors текущего уровня (если она изучена).",
       "description_en": "Enemies that die while under the effects of Eldritch Grasp have a 50% chance to spawn a Cosmic Horror. Requires Cosmic Horrors to be learned.",
       "description_zh_cn": "在邪异之握效果下阵亡的敌人有50%几率产生寰宇魔物。需要学习寰宇魔物。",
       "description_zh_tw": "在邪异之握效果下阵亡的敌人有50%几率产生寰宇魔物。需要学习寰宇魔物。",
@@ -27332,7 +27337,7 @@
       "name_en": "Frenzied Whistle",
       "name_zh_cn": "狂乱哨声",
       "name_zh_tw": "狂乱哨声",
-      "description_ru": "Достигнув цели, Charge of Darkness автоматически применяется к самому дальнему подходящему врагу, пока у Spirit Breaker хватает маны. Каждое повторное применение расходует столько же маны, сколько Charge of Darkness. Всего возможно до 2 дополнительных рывков. Каждый дополнительный рывок увеличивает скорость передвижения Spirit Breaker на 25 до конца цепочки.",
+      "description_ru": "Достигнув цели способности Charge of Darkness, владелец сразу же разбежится в другого случайного врага на расстоянии не менее 2000 (либо, если таких нет, в самого дальнего врага). Повторные разбеги расходуют по столько же маны. Каждый повторный разбег увеличивает скорость передвижения на 25 до тех пор, пока серия разбегов не прервётся (например, из-за недостатка маны). Максимум повторных разбегов: 2.",
       "description_en": "After reaching its target, Charge of Darkness automatically recasts on a random valid enemy at least 2000 distance away (or the furthest valid enemy if none are that far) as long as Spirit Breaker has enough mana. Each recast costs Charge of Darkness's mana, up to 2 additional charges. Each additional charge increases Spirit Breaker's movement speed by 25 until the chain ends.",
       "description_zh_cn": "到达目标后，只要裂魂人有足够的魔法，暗影冲刺会自动对至少2000距离外的一个随机有效敌人再次施放（如果该距离之外没有敌人，则对最远的有效敌人施放）。每次重新施放都会消耗暗影冲刺的魔法，最多可额外冲刺2次。每次额外冲刺会使裂魂人的移动速度提升25，直到连锁结束。",
       "description_zh_tw": "到达目标后，只要裂魂人有足够的魔法，暗影冲刺会自动对至少2000距离外的一个随机有效敌人再次施放（如果该距离之外没有敌人，则对最远的有效敌人施放）。每次重新施放都会消耗暗影冲刺的魔法，最多可额外冲刺2次。每次额外冲刺会使裂魂人的移动速度提升25，直到连锁结束。",
@@ -27392,8 +27397,8 @@
       "name_zh_tw": "青蛙铃铛",
       "description_ru": "Применение заклинания или накладывание эффекта на союзника призывает лягушонка, который существует 10 сек. и с интервалом в 2 сек. играет разные песни. Их порядок одинаковый, и каждый новый лягушонок начинает с той, что должна быть следующей:\n\nBullbelly Blitz: наносит 30 магического урона врагам неподалёку. Союзники получают +25% магического урона к своим атакам и +8% к урону от заклинаний.\nHotfeet Hustle: даёт союзникам +12% к скорости передвижения и +75% к сопротивлению замедлениям.\nIsland Elixir: излечивает союзников на 40 здоровья.",
       "description_en": "Casting a spell or applying a buff to an ally summons a Frogling for 10s that plays a song every 2s. Each new Frogling plays the next song in turn:\n\nBullbelly Blitz: deals 30 magical damage to nearby enemies and gives allied heroes 25% of attack damage as bonus magical damage and 8% spell amplification.\nHotfeet Hustle: gives allies 12% movement speed and 75% slow resistance.\nIsland Elixir: heals allied heroes for 40.",
-      "description_zh_cn": "施放技能或对友军施加增益会召唤一只小青蛙，持续10秒，每隔2秒演奏一首乐曲。每只新的小青蛙会依次演奏下一首乐曲。\n\n巨腹闪电战：对附近敌人造成30点魔法伤害并使友方英雄获得25%攻击力的额外魔法伤害，和8%技能增强。\n疾步生风：使友军获得12%移动速度和75%减速抗性。\n大屿灵药：治疗友方英雄40点生命。",
-      "description_zh_tw": "施放技能或对友军施加增益会召唤一只小青蛙，持续10秒，每隔2秒演奏一首乐曲。每只新的小青蛙会依次演奏下一首乐曲。\n\n巨腹闪电战：对附近敌人造成30点魔法伤害并使友方英雄获得25%攻击力的额外魔法伤害，和8%技能增强。\n疾步生风：使友军获得12%移动速度和75%减速抗性。\n大屿灵药：治疗友方英雄40点生命。",
+      "description_zh_cn": "对友军施放技能或施加增益会召唤一只小青蛙，持续10秒，每隔2秒演奏一首乐曲。每只新的小青蛙会依次演奏下一首乐曲。\n\n巨腹闪电战：对附近敌人造成30点魔法伤害并使友方英雄获得25%攻击力的额外魔法伤害，和8%技能增强。\n疾步生风：使友军获得12%移动速度和75%减速抗性。\n大屿灵药：治疗友方英雄40点生命。",
+      "description_zh_tw": "对友军施放技能或施加增益会召唤一只小青蛙，持续10秒，每隔2秒演奏一首乐曲。每只新的小青蛙会依次演奏下一首乐曲。\n\n巨腹闪电战：对附近敌人造成30点魔法伤害并使友方英雄获得25%攻击力的额外魔法伤害，和8%技能增强。\n疾步生风：使友军获得12%移动速度和75%减速抗性。\n大屿灵药：治疗友方英雄40点生命。",
       "heroes_primary": [
         "crystal_maiden",
         "dazzle",
@@ -27403,8 +27408,7 @@
       ],
       "heroes_flex": [
         "arc_warden",
-        "axe",
-        "mars"
+        "axe"
       ],
       "augments": [
         {
@@ -27443,8 +27447,8 @@
       "name_zh_tw": "霜燃颅骨",
       "description_ru": "Когда владелец наносит врагу магический или чистый урон, тот на 4 сек. получает эффект обморожения. Каждый эффект замедляет передвижение жертвы на 3% и наносит ежесекундный урон, равный 10 + 10% от интеллекта владельца.",
       "description_en": "Dealing magical or pure damage to an enemy applies a stack of Frostbite for 4s. The debuff deals 10 base damage, and each stack slows by 3% and deals 10% of your intelligence as additional magical damage per second.",
-      "description_zh_cn": "对敌人造成魔法伤害或纯粹伤害时，会施加一层冰封禁制，持续4秒。该减益效果会造成10点基础伤害,每层还会减速3%,并每秒额外造成相当于你10%智力的魔法伤害。",
-      "description_zh_tw": "对敌人造成魔法伤害或纯粹伤害时，会施加一层冰封禁制，持续4秒。该减益效果会造成10点基础伤害,每层还会减速3%,并每秒额外造成相当于你10%智力的魔法伤害。",
+      "description_zh_cn": "对敌人造成魔法伤害或纯粹伤害时，会施加一层冻伤效果，持续4秒。该减益效果会造成10点基础伤害，每层还会减速3%，并每秒额外造成相当于自身10%智力的魔法伤害。",
+      "description_zh_tw": "对敌人造成魔法伤害或纯粹伤害时，会施加一层冻伤效果，持续4秒。该减益效果会造成10点基础伤害，每层还会减速3%，并每秒额外造成相当于自身10%智力的魔法伤害。",
       "heroes_primary": [
         "arc_warden",
         "bex",
@@ -27507,7 +27511,7 @@
       "name_en": "Sadron's Fourfold Splinter",
       "name_zh_cn": "塞卓昂的四重碎片",
       "name_zh_tw": "塞卓昂的四重碎片",
-      "description_ru": "Когда Cold Snap замораживает основную цель, от неё в разные стороны разлетаются 4 сосульки на расстояние 800, нанося врагам на своём пути магический урон в размере 80% от урона заморозки. Если враг умирает под действием Cold Snap, она перескакивает на ближайшего врага в радиусе 500 на оставшееся время действия.",
+      "description_ru": "Из цели способности Cold Snap вылетают сосульки. Все задетые ими враги получают 100% урона от заморозки и 50% урона и замедления от способности Ice Wall. Если цель Cold Snap погибнет, эффект перейдёт ближайшему врагу в радиусе 500.",
       "description_en": "Cold Snap causes icicles to fly out of its target, dealing 100% of the freeze damage to enemies they pass through and applying 50% of Ice Wall's damage and slow. If the target dies, Cold Snap bounces to the nearest enemy within 500 units.",
       "description_zh_cn": "急速冷却会使冰锥从目标身上飞出，对穿过的敌人造成100%冻结伤害并施加寒冰之墙的50%伤害和减速效果。如果目标死亡，急速冷却会弹跳至500范围内最近的敌人。",
       "description_zh_tw": "急速冷却会使冰锥从目标身上飞出，对穿过的敌人造成100%冻结伤害并施加寒冰之墙的50%伤害和减速效果。如果目标死亡，急速冷却会弹跳至500范围内最近的敌人。",
@@ -27546,8 +27550,8 @@
       "name_zh_tw": "霜冻吊坠",
       "description_ru": "Способность Crystal Nova можно применять в любой точке карты. Союзники в области действия получают барьер от Glacial Guard, увеличенный на 50% от урона Crystal Nova.",
       "description_en": "Crystal Nova has global cast range. Allies in Crystal Nova's area receive the Glacial Guard barrier from the cast plus 50% of Crystal Nova's damage.",
-      "description_zh_cn": "冰霜新星拥有全地图施法距离。冰晶新星范围内的友军会获得本次施法的冰川护体+冰晶新星50%伤害的护盾。",
-      "description_zh_tw": "冰霜新星拥有全地图施法距离。冰晶新星范围内的友军会获得本次施法的冰川护体+冰晶新星50%伤害的护盾。",
+      "description_zh_cn": "冰霜新星拥有全地图施法距离。冰霜新星范围内的友军会获得本次施法的冰川护体+冰霜新星50%伤害的护盾。",
+      "description_zh_tw": "冰霜新星拥有全地图施法距离。冰霜新星范围内的友军会获得本次施法的冰川护体+冰霜新星50%伤害的护盾。",
       "heroes_primary": [
         "crystal_maiden"
       ],
@@ -27621,10 +27625,10 @@
       "name_en": "Gleaming Hammer",
       "name_zh_cn": "闪光重锤",
       "name_zh_tw": "闪光重锤",
-      "description_ru": "Solar Guardian можно изучить на 1-м уровне героя.\n\nCelestial Hammer остаётся лежать на земле 10 сек. (или пока Dawnbreaker не притянет его через Converge). Пока молот на земле, он излучает ауру Solar Guardian с 50% радиуса, нанося и исцеляя 40% от его значений.",
+      "description_ru": "Способность Solar Guardian можно изучить на первом уровне героя.\n\nМолот от способности Celestial Hammer может пролежать на земле до 10 сек., испуская вокруг себя пульсирующий эффект Solar Guardian, урон и лечение которого составляют 40% от обычных значений, а радиус — 50% от радиуса приземления.\n\nСпособность Starbreaker можно применять, пока молот лежит на земле.",
       "description_en": "Solar Guardian can be learned at level 1.\n\nCelestial Hammer stays on the ground for 10 seconds, or until Dawnbreaker recalls it with Converge. While grounded, it radiates a Solar Guardian aura with 50% of Solar Guardian's radius, pulsing for 40% of Solar Guardian's damage and healing. Starbreaker can be casted while the hammer is on the ground.",
-      "description_zh_cn": "天光现世可在1级时学习。\n\n上界重锤会在地面上停留10秒，或直到破晓辰星使用会合将其召回。停留期间，它会散发天光现世光环，范围为50%天光现世范围，脉冲效果为40%天光现世的伤害和治疗量。",
-      "description_zh_tw": "天光现世可在1级时学习。\n\n上界重锤会在地面上停留10秒，或直到破晓辰星使用会合将其召回。停留期间，它会散发天光现世光环，范围为50%天光现世范围，脉冲效果为40%天光现世的伤害和治疗量。",
+      "description_zh_cn": "天光现世可在1级时学习。\n\n上界重锤会在地面上停留10秒，或直到破晓辰星使用会合将其召回。停留期间，它会散发天光现世光环，范围为50%天光现世范围，脉冲效果为40%天光现世的伤害和治疗量。重锤停留在地面时可以施放星破天惊。",
+      "description_zh_tw": "天光现世可在1级时学习。\n\n上界重锤会在地面上停留10秒，或直到破晓辰星使用会合将其召回。停留期间，它会散发天光现世光环，范围为50%天光现世范围，脉冲效果为40%天光现世的伤害和治疗量。重锤停留在地面时可以施放星破天惊。",
       "heroes_primary": [
         "dawnbreaker"
       ],
@@ -27759,7 +27763,7 @@
       "name_en": "Gravedigger's Cloak",
       "name_zh_cn": "掘墓人斗篷",
       "name_zh_tw": "掘墓人斗篷",
-      "description_ru": "Существо под действием Shallow Grave восстанавливает 1% от максимального здоровья за каждое убитое вражеское существо.",
+      "description_ru": "Способность Shallow Grave восстанавливает цели 1% от максимального здоровья каждый раз, когда та убивает врага.",
       "description_en": "While a unit is under Shallow Grave, it heals for 1% of its max health whenever it kills an enemy unit.",
       "description_zh_cn": "处于薄葬下的单位击杀敌方单位就会治疗1%自身最大生命值。",
       "description_zh_tw": "处于薄葬下的单位击杀敌方单位就会治疗1%自身最大生命值。",
@@ -27952,8 +27956,8 @@
       "name_en": "Heavy Dice",
       "name_zh_cn": "沉重骰子",
       "name_zh_tw": "沉重骰子",
-      "description_ru": "Когда оглушение от Greater Bash заканчивается, оно может снова оглушить ту же цель с вероятностью, равной 60% от вероятности оглушения Greater Bash. Цепочка оглушений может продолжаться бесконечно.",
-      "description_en": "When Greater Bash ends, it has a chance to bash the same unit again equal to 60% of Greater Bash's chance to bash. This can chain indefinitely.",
+      "description_ru": "По окончании эффекта Greater Bash есть шанс, что он снова сработает на жертву. Этот шанс равен 60% от шанса оглушения у Greater Bash. Число повторных срабатываний не ограничено.",
+      "description_en": "Greater Bash heals Spirit Breaker for 50% of the damage it deals.\n\nWhen Greater Bash ends, it has a chance to bash the same unit again equal to 60% of Greater Bash's chance to bash. This can chain indefinitely.",
       "description_zh_cn": "巨力重击结束时，有等同于60%巨力重击触发几率的几率再次重击同个单位。这个效果可以无限连锁。",
       "description_zh_tw": "巨力重击结束时，有等同于60%巨力重击触发几率的几率再次重击同个单位。这个效果可以无限连锁。",
       "heroes_primary": [
@@ -27968,6 +27972,10 @@
             {
               "stat": "rebash_chance_pct",
               "values": "0 0 15 20"
+            },
+            {
+              "stat": "bash_lifesteal_pct",
+              "values": "0 0 10 20"
             }
           ]
         }
@@ -27981,7 +27989,7 @@
       "name_en": "Hexbloom Orchid",
       "name_zh_cn": "咒术兰华",
       "name_zh_tw": "咒术兰华",
-      "description_ru": "Атаки по существу под действием Poison Touch с вероятностью 25% наносят дополнительные 100 физического урона, повторно накладывают на цель Poison Touch и Weave и распространяют Poison Touch на всех врагов в радиусе 450.",
+      "description_ru": "Атаки по врагам, имеющим эффект Poison Touch, могут с шансом в 25% стать усиленными. Подобные атаки наносят увеличенный на 100 физический урон, накладывают на жертву один эффект Weave и распространяют эффект Poison Touch на всех врагов в радиусе 450.",
       "description_en": "Attacks on a unit afflicted by Poison Touch have a 25% chance to deal an additional 100 physical damage, re-apply Weave to the target, and spread Poison Touch to all enemies within 450 units.",
       "description_zh_cn": "攻击剧毒之触作用下的单位有25%几率造成额外100点物理伤害，对目标重新施加编织，并把剧毒之触扩散给450范围内的所有敌人。",
       "description_zh_tw": "攻击剧毒之触作用下的单位有25%几率造成额外100点物理伤害，对目标重新施加编织，并把剧毒之触扩散给450范围内的所有敌人。",
@@ -28063,7 +28071,7 @@
       "name_en": "Hypnotic Salts",
       "name_zh_cn": "迷幻盐",
       "name_zh_tw": "迷幻盐",
-      "description_ru": "Способность Battle Trance можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВремя действия Battle Trance продлевается на %unit_duration% сек. за каждого убитого во время неё крипа и на %captain_duration% сек. — за капитана или босса (но не больше, чем на 200% от обычной длительности).",
+      "description_ru": "Способность Battle Trance можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВремя действия Battle Trance продлевается на 0.1 сек. за каждого убитого во время неё крипа и на 2 сек. — за капитана или босса (но не больше, чем на 200% от обычной длительности).",
       "description_en": "Battle Trance can be learned at level 1 and gains +1 max level.\n\nWhen Troll Warlord kills an enemy during Battle Trance, its duration is extended by 0.1 seconds, or 2 seconds for captains and bosses. Bonus duration is capped at 200% of the base duration.",
       "description_zh_cn": "战斗专注可在1级时学习，且最高等级+1。\n\n当巨魔战将在战斗专注期间击杀敌人时，其持续时间延长0.1秒，击杀队长和首领为2秒。额外持续时间最高为200%基础持续时间。",
       "description_zh_tw": "战斗专注可在1级时学习，且最高等级+1。\n\n当巨魔战将在战斗专注期间击杀敌人时，其持续时间延长0.1秒，击杀队长和首领为2秒。额外持续时间最高为200%基础持续时间。",
@@ -28096,7 +28104,7 @@
       "name_en": "Imperator's Regalia",
       "name_zh_cn": "统帅华服",
       "name_zh_tw": "统帅华服",
-      "description_ru": "За каждые 600 единиц расстояния, пройденных под действием Bulldoze, Spirit Breaker оставляет позади духовного клона. Когда враг впервые оказывается в радиусе 150 от клона, тот применяет Greater Bash с эффективностью 50% ко всем врагам в радиусе 400, а затем погибает. Клоны существуют до 30 сек.",
+      "description_ru": "Способность Bulldoze создаёт по копии владельца каждые 600 ед. преодолённого под её действием расстояния. Когда враг окажется в радиусе 150 от копии, она применит на него и всех врагов в радиусе 400 от него способность Greater Bash с 50% мощи, после чего исчезнет. Копии существуют 30 сек.",
       "description_en": "For every 600 units traveled while affected by Bulldoze, Spirit Breaker leaves a Spirit Clone behind. The first time an enemy comes within 150 units of a clone, it applies a Greater Bash with 50% effectiveness to all enemies within 400 units, then dies. Clones last up to 30s.",
       "description_zh_cn": "威吓作用下每行进600距离，裂魂人都会留下一个灵魂克隆体。敌人首次进入克隆体150距离内，克隆体会对400范围内所有敌人施加50%威力的巨力重击，然后消失。克隆体最多持续30秒。",
       "description_zh_tw": "威吓作用下每行进600距离，裂魂人都会留下一个灵魂克隆体。敌人首次进入克隆体150距离内，克隆体会对400范围内所有敌人施加50%威力的巨力重击，然后消失。克隆体最多持续30秒。",
@@ -28394,7 +28402,7 @@
       "name_en": "Legion Standard",
       "name_zh_cn": "军团战旗",
       "name_zh_tw": "军团战旗",
-      "description_ru": "Пока Bulwark активен, 4 неуязвимых солдата передвигаются строем вместе с Mars. При каждом применении Bulwark строй меняется: солдаты выстраиваются в линию по бокам от него, квадратом вокруг него или буквой V позади него. Каждый солдат атакует врага перед собой, нанося урон атаки Mars плюс 75 урона, отбрасывая врага на 325 единиц и замедляя его на 30% на 1.0 сек. Одновременно врага может атаковать только один солдат.",
+      "description_ru": "Пока способность Bulwark активна, владельца сопровождают бессмертные солдаты в одном из трёх построений: линия по сторонам, квадрат вокруг и клин позади. Каждое включение Bulwark или применение других базовых способностей во время её действия меняет построение на следующее. Солдаты каждую секунду атакуют врагов перед собой, нанося урон от атаки владельца + 75, отталкивая их на расстояние в 325 и замедляя их передвижение на 30%. Каждого врага может атаковать только один солдат. Число солдат: 4. Длительность замедления: 1.0 сек. От атак солдат не срабатывают эффекты атаки (такие как криты, прорубание или вампиризм).",
       "description_en": "While Bulwark is active, 4 invulnerable soldiers move in formation with Mars. The formation cycles between a line at his sides, a square around him, and a V behind him each time Bulwark is activated. The formation is also cycled when Mars casts Spear of Mars or God's Rebuke while Bulwark is active. Once per second, each soldier attacks every enemy in front of it with Mars's attack plus 75 damage, knocking them back 325 units and slowing them by 30% for 1.0s. Each enemy is hit by only one soldier per attack. Soldier attacks can't crit, cleave, lifesteal, or trigger on-hit effects.",
       "description_zh_cn": "护身甲盾生效期间，4名无敌的士兵会与玛尔斯组成阵型一同移动。每次激活护身甲盾时，阵型会在两侧一字排开、将其围住的方形以及位于其身后的V字形之间循环。护身甲盾生效期间玛尔斯施放战神迅矛或神之谴戒时，阵型同样会循环切换。每名士兵每秒会对其面前的所有敌人发动一次攻击，造成玛尔斯的攻击力 + 75点伤害，将其击退325距离，并使其减速30%，持续1.0秒。每次攻击中，每个敌人只会被一名士兵命中。士兵的攻击无法暴击、分裂、吸血或触发击中效果。",
       "description_zh_tw": "护身甲盾生效期间，4名无敌的士兵会与玛尔斯组成阵型一同移动。每次激活护身甲盾时，阵型会在两侧一字排开、将其围住的方形以及位于其身后的V字形之间循环。护身甲盾生效期间玛尔斯施放战神迅矛或神之谴戒时，阵型同样会循环切换。每名士兵每秒会对其面前的所有敌人发动一次攻击，造成玛尔斯的攻击力 + 75点伤害，将其击退325距离，并使其减速30%，持续1.0秒。每次攻击中，每个敌人只会被一名士兵命中。士兵的攻击无法暴击、分裂、吸血或触发击中效果。",
@@ -28423,10 +28431,10 @@
       "name_en": "Lifeline Chain",
       "name_zh_cn": "生命锯链",
       "name_zh_tw": "生命锯链",
-      "description_ru": "Способность Timber Chain можно применить на союзного героя, чтобы притянуться к нему, нанеся урон всем врагам на пути, и дать ему максимум эффектов Reactive Armor. Владелец и цель на 10 сек. получают барьер, здоровье которого составляет 100% от урона Timber Chain.",
+      "description_ru": "Способность Timber Chain даёт владельцу барьер, равный 100% урона Timber Chain, на 10 сек. Кроме того, Timber Chain можно применять на союзных героев, также давая им барьер.",
       "description_en": "Casting Timber Chain grants Timbersaw a barrier equal to 100% of Timber Chain's damage for 10 seconds. Additionally Timber Chain can target allied heroes, also granting them the barrier.",
-      "description_zh_cn": "伐木锯链能以友方英雄为目标。伐木机的锁链会连接到友军并将自己拉向他们，沿途对敌人造成伤害，然后该友军获得满层数的活性护甲增益，同时伐木机和友军都获得等同于100%伐木锯链伤害的护盾，持续10秒。",
-      "description_zh_tw": "伐木锯链能以友方英雄为目标。伐木机的锁链会连接到友军并将自己拉向他们，沿途对敌人造成伤害，然后该友军获得满层数的活性护甲增益，同时伐木机和友军都获得等同于100%伐木锯链伤害的护盾，持续10秒。",
+      "description_zh_cn": "施放伐木锯链会使伐木机获得等同于100%伐木机伤害的护盾，持续10秒。另外伐木锯链能以友方英雄为目标，使他们也获得护盾。",
+      "description_zh_tw": "施放伐木锯链会使伐木机获得等同于100%伐木机伤害的护盾，持续10秒。另外伐木锯链能以友方英雄为目标，使他们也获得护盾。",
       "heroes_primary": [
         "shredder"
       ],
@@ -28609,7 +28617,7 @@
       "name_en": "Tarak's Triune Orb",
       "name_zh_cn": "塔拉克的三重天球",
       "name_zh_tw": "塔拉克的三重天球",
-      "description_ru": "Chaos Meteor призывает ещё 2 метеора вместе с первым.",
+      "description_ru": "Способность Chaos Meteor обрушивает ещё несколько метеоритов по бокам от основного. Число дополнительных метеоритов: 2.",
       "description_en": "Chaos Meteor calls down 2 additional meteors alongside the first.",
       "description_zh_cn": "混沌陨石会在第一颗陨石之外额外召唤2颗陨石。",
       "description_zh_tw": "混沌陨石会在第一颗陨石之外额外召唤2颗陨石。",
@@ -28968,7 +28976,7 @@
       "name_en": "Nothl Sigil",
       "name_zh_cn": "虚无徽记",
       "name_zh_tw": "虚无徽记",
-      "description_ru": "Nothl Projection можно изучить на 1 уровне, а её максимальный уровень увеличивается на 1.\n\nДуша Dazzle получает +50 к скорости атаки, а её атаки лечат тело на 20% от нанесённого урона.",
+      "description_ru": "Способность Nothl Projection можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВо время действия Nothl Projection скорость атаки души увеличивается на 50, а тело исцеляется на 20% от наносимого атаками урона.",
       "description_en": "Nothl Projection can be learned at level 1 and gains +1 max level.\n\nDazzle's soul gains +50 attack speed and its attacks heal the body for 20% of the damage dealt.",
       "description_zh_cn": "虚无投影可在1级时学习，且最高等级+1。\n\n戴泽的灵魂获得+50攻击速度，他它的攻击会治疗戴泽的身体，数值为20%造成伤害。",
       "description_zh_tw": "虚无投影可在1级时学习，且最高等级+1。\n\n戴泽的灵魂获得+50攻击速度，他它的攻击会治疗戴泽的身体，数值为20%造成伤害。",
@@ -29193,10 +29201,10 @@
       "name_en": "Planeshifting Gauntlets",
       "name_zh_cn": "位面转移护手",
       "name_zh_tw": "位面转移护手",
-      "description_ru": "Nether Strike можно изучить на 1 уровне, а её максимальный уровень увеличивается на 1.\n\nПосле применения Nether Strike Spirit Breaker переходит в бестелесную форму на 6 сек. и получает 40 скорости атаки. Он может атаковать, находясь в бестелесной форме.",
-      "description_en": "Nether Strike can be learned at level 1 and gains +1 max level.\n\nAfter casting Nether Strike, Spirit Breaker becomes ethereal for 6s and gains 40 attack speed. He can still attack while ethereal.",
-      "description_zh_cn": "幽冥一击可在1级时学习，且最高等级+1。\n\n施放幽冥一击后，裂魂人会进入虚无状态，持续6秒并获得40攻击速度。虚无状态下他仍可以攻击。",
-      "description_zh_tw": "幽冥一击可在1级时学习，且最高等级+1。\n\n施放幽冥一击后，裂魂人会进入虚无状态，持续6秒并获得40攻击速度。虚无状态下他仍可以攻击。",
+      "description_ru": "Способность Nether Strike можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nПосле применения Nether Strike владелец получает бесплотный облик и +75 к скорости атаки. Длительность эффекта: 6 сек. Позволяет совершать атаки в бесплотном облике.",
+      "description_en": "Nether Strike can be learned at level 1 and gains +1 max level.\n\nAfter casting Nether Strike, Spirit Breaker becomes ethereal for 6s and gains 75 attack speed, 75 movement speed, and 25% enhanced chance for random effects to occur. He can still attack while ethereal.",
+      "description_zh_cn": "幽冥一击可在1级时学习，且最高等级+1。\n\n施放幽冥一击后，裂魂人会进入虚无状态，持续6秒并获得75攻击速度。虚无状态下他仍可以攻击。",
+      "description_zh_tw": "幽冥一击可在1级时学习，且最高等级+1。\n\n施放幽冥一击后，裂魂人会进入虚无状态，持续6秒并获得75攻击速度。虚无状态下他仍可以攻击。",
       "heroes_primary": [
         "spirit_breaker"
       ],
@@ -29207,8 +29215,16 @@
           "label": "Planeshifting Gauntlets Attack Speed",
           "changes": [
             {
+              "stat": "ethereal_duration",
+              "values": "0 0 0.5 1"
+            },
+            {
               "stat": "bonus_attack_speed",
-              "values": "0 0 30 40"
+              "values": "0 0 50 75"
+            },
+            {
+              "stat": "bonus_move_speed",
+              "values": "0 0 50 75"
             }
           ]
         }
@@ -29317,7 +29333,7 @@
       "name_en": "Explosive Boots",
       "name_zh_cn": "爆炸靴",
       "name_zh_tw": "爆炸靴",
-      "description_ru": "Каждые %tree_distance% ед. преодолённого расстояния владелец устанавливает под собой бесконтактную мину, которая активируется спустя 1 сек. Если враг приблизится к активированной мине на расстояние в 175, она взорвётся, нанеся 200 магического урона всем врагам в радиусе 300 и уменьшив их сопротивление магии на 10%. Снижение сопротивления складывается и длится 5 сек.",
+      "description_ru": "Каждые 1000 ед. преодолённого расстояния владелец устанавливает под собой бесконтактную мину, которая активируется спустя 1 сек. Если враг приблизится к активированной мине на расстояние в 175, она взорвётся, нанеся 200 магического урона всем врагам в радиусе 300 и уменьшив их сопротивление магии на 10%. Снижение сопротивления складывается и длится 5 сек.",
       "description_en": "Plant a Proximity Mine every 1000 units you walk. Mines arm after 1s and explode when an enemy comes within 175 units, dealing 200 magical damage to enemies within 300 units.\n\nEnemies hit receive a stacking 10% magic resistance reduction debuff for 5s.",
       "description_zh_cn": "你每行走1000距离就会布置一枚感应地雷。地雷在1秒后进入待命状态，并在敌人进入175范围内后爆炸，对300范围内的敌人造成200点魔法伤害。\n\n被击中的敌人会获得可叠加的减益效果，使其魔法抗性降低10%，持续5秒。",
       "description_zh_tw": "你每行走1000距离就会布置一枚感应地雷。地雷在1秒后进入待命状态，并在敌人进入175范围内后爆炸，对300范围内的敌人造成200点魔法伤害。\n\n被击中的敌人会获得可叠加的减益效果，使其魔法抗性降低10%，持续5秒。",
@@ -29380,10 +29396,10 @@
       "name_en": "Pulsar Explosion",
       "name_zh_cn": "脉冲星爆炸",
       "name_zh_tw": "脉冲星爆炸",
-      "description_ru": "Solar Guardian можно изучить на 1-м уровне героя, а его макс. уровень увеличен на 1.\n\nПри приземлении Solar Guardian во все стороны вылетают 8 молотов Celestial Hammer. Каждый лежит 1 сек. и возвращается к Dawnbreaker, оставляя огненный след. Приземление также даёт максимум стаков Break of Dawn и удерживает их 8 сек.",
+      "description_ru": "Способность Solar Guardian можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nКогда владелец приземляется после применения Solar Guardian, он получает удвоенный максимум эффектов Break of Dawn на 8 сек., и во все стороны разлетаются молоты от Celestial Hammer. Каждый молот лежит на земле 1 сек., а затем возвращается к владельцу, оставляя огненный след. Число молотов: 8.",
       "description_en": "Solar Guardian can be learned at level 1 and gains +1 max level.\n\nWhen Dawnbreaker lands with Solar Guardian, 8 Celestial Hammers fire in all directions. Each hammer stays on the ground for 1 second, then returns to Dawnbreaker, leaving a burning trail. Landing also doubles Break of Dawn's max stacks, fills them, and holds them for 8 seconds.",
-      "description_zh_cn": "天光现世可在1级时学习，且最高等级+1。\n\n破晓辰星使用天光现世降落时，会向所有方向发射8把上界重锤。每把重锤会在地面停留1秒，然后返回至破晓辰星，并留下炽烈之径。降落时还会将辰星破晓的叠加层数补充到最高，并保持8秒。",
-      "description_zh_tw": "天光现世可在1级时学习，且最高等级+1。\n\n破晓辰星使用天光现世降落时，会向所有方向发射8把上界重锤。每把重锤会在地面停留1秒，然后返回至破晓辰星，并留下炽烈之径。降落时还会将辰星破晓的叠加层数补充到最高，并保持8秒。",
+      "description_zh_cn": "天光现世可在1级时学习，且最高等级+1。\n\n破晓辰星使用天光现世降落时，会向所有方向发射8把上界重锤。每把重锤会在地面停留1秒，然后返回至破晓辰星，并留下炽烈之径。降落时还会将辰星破晓的叠加层数上限变为双倍，并保持8秒。",
+      "description_zh_tw": "天光现世可在1级时学习，且最高等级+1。\n\n破晓辰星使用天光现世降落时，会向所有方向发射8把上界重锤。每把重锤会在地面停留1秒，然后返回至破晓辰星，并留下炽烈之径。降落时还会将辰星破晓的叠加层数上限变为双倍，并保持8秒。",
       "heroes_primary": [
         "dawnbreaker"
       ],
@@ -29494,7 +29510,7 @@
       "name_en": "Flameweaver's Spark",
       "name_zh_cn": "织焰者的火花",
       "name_zh_tw": "织焰者的火花",
-      "description_ru": "Искра огнеплёта\nКогда Oracle применяет любую другую свою способность, он также применяет Purifying Flames со 100% эффективности.",
+      "description_ru": "Ко всем способностям владельца добавляется эффект от Purifying Flames, имеющий 90% от своей текущей мощи.",
       "description_en": "Whenever Oracle casts one of his other abilities, also cast Purifying Flames at 90% efficacy.",
       "description_zh_cn": "每当神谕者施放其他技能，还会施放90%威力的涤罪之焰。",
       "description_zh_tw": "每当神谕者施放其他技能，还会施放90%威力的涤罪之焰。",
@@ -29556,7 +29572,7 @@
       "name_en": "Rage Band",
       "name_zh_cn": "狂暴乐队",
       "name_zh_tw": "狂暴乐队",
-      "description_ru": "Повязка ярости\nПри смене цели Troll Warlord сохраняет 50% эффектов Fervor. Когда цель Fervor погибает, герой выпускает по одной дальней атаке за каждый эффект Fervor. Каждая атака наносит 50% урона случайному врагу в пределах дальности атаки, причём все цели различны.",
+      "description_ru": "Владелец сохраняет 50% от эффектов Fervor при смене цели атаки. Когда погибает враг, от которого получены эффекты Fervor, за каждый из них владелец совершает атаку дальнего боя по случайному врагу в пределах обычной дальности. Эти атаки наносят 50% урона.",
       "description_en": "Fervor keeps 50% of its stacks when Troll Warlord switches targets. When his Fervor target dies, he releases a ranged attack for each Fervor stack, each at a different random enemy in attack range, dealing 50% damage.",
       "description_zh_cn": "巨魔战将切换目标时，热血战魂会保留50%叠加层数。热血战魂的目标阵亡时，每有一层热血战魂，他就会对攻击距离内一个不同的随机敌人发动一次远程攻击，造成50%伤害。",
       "description_zh_tw": "巨魔战将切换目标时，热血战魂会保留50%叠加层数。热血战魂的目标阵亡时，每有一层热血战魂，他就会对攻击距离内一个不同的随机敌人发动一次远程攻击，造成50%伤害。",
@@ -29614,7 +29630,7 @@
       "name_en": "Rampage Paws",
       "name_zh_cn": "横行之爪",
       "name_zh_tw": "横行之爪",
-      "description_ru": "Лапы буйства\nEnrage можно изучить на 1 уровне, а её максимальный уровень увеличен на 1.\n\nПока действует Enrage, Ursa применяет Earthshock на месте своего нахождения каждые 1.0 сек. Способность использует текущие урон, замедление и радиус Earthshock и не расходует ману.",
+      "description_ru": "Способность Enrage можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВ момент применения Enrage и каждые 1.0 сек. её действия владелец активирует вокруг себя эффект способности Earthshock текущего уровня.",
       "description_en": "Enrage can be learned at level 1 and gains +1 max level.\n\nWhen Enrage is cast, Ursa releases an Earthshock at his position, and again every 1.0s while it is active. It uses Earthshock's current damage, slow and radius, and costs no mana.",
       "description_zh_cn": "激怒可在1级时学习，且最高等级+1。\n\n施放激怒时，熊战士会在自己的位置释放一次震撼大地，之后技能生效期间每1.0秒再释放一次。该效果使用震撼大地的当前伤害、减速和作用范围，且不消耗魔法。",
       "description_zh_tw": "激怒可在1级时学习，且最高等级+1。\n\n施放激怒时，熊战士会在自己的位置释放一次震撼大地，之后技能生效期间每1.0秒再释放一次。该效果使用震撼大地的当前伤害、减速和作用范围，且不消耗魔法。",
@@ -29705,7 +29721,7 @@
       "name_en": "Buluphont's Aureal Halo",
       "name_zh_cn": "布鲁冯特之金辉光环",
       "name_zh_tw": "布鲁冯特之金辉光环",
-      "description_ru": "Золотой нимб Булуфонта\nDeafening Blast срабатывает во всех направлениях.",
+      "description_ru": "Способность Deafening Blast выпускает волны во все стороны и не накладывает бессилие, а ошеломляет жертв на 150% от его длительности. Ошеломлённые враги атакуют ближайшего союзника (или себя, если рядом никого нет) в дальнем бою с увеличенной на 100 скоростью атаки и повышенным на 25% уроном.",
       "description_en": "Deafening Blast fires in all directions. Instead of being disarmed, enemies become confused for 150% of the disarm duration. Confused enemies become ranged, gain 100 attack speed and 25% bonus damage, and attack their nearest ally, or themselves if there is no ally.",
       "description_zh_cn": "超震声波会向所有方向发射。敌人不会被缴械,而是陷入混乱，混乱的持续时间为150%缴械持续时间。混乱的敌人会变为远程，获得100攻击速度和25%额外伤害，并攻击离自己最近的友军，若没有友军则攻击自己。",
       "description_zh_tw": "超震声波会向所有方向发射。敌人不会被缴械,而是陷入混乱，混乱的持续时间为150%缴械持续时间。混乱的敌人会变为远程，获得100攻击速度和25%额外伤害，并攻击离自己最近的友军，若没有友军则攻击自己。",
@@ -30010,10 +30026,10 @@
       "name_en": "Sawed-off Barrel",
       "name_zh_cn": "短管枪筒",
       "name_zh_tw": "短管枪筒",
-      "description_ru": "Способность Headshot можно применить, чтобы выстрелить во всех врагов в конусе перед собой. На всех жертв срабатывает эффект Headshot, замедление которого умножается на 10, а отталкивание — на 50% от этого множителя.\n\nДальность действия: 600. Расход маны: 50. Перезарядка: 10 сек.",
-      "description_en": "Headshot can be cast to fire Sniper's attack at every enemy in a 600 range cone in front of him. Each enemy hit takes a guaranteed Headshot with 10x slow and 50% of that multiplier as knockback.\n\nCooldown: 10s. Mana cost: 50.",
-      "description_zh_cn": "可以施放爆头，对前方600距离的锥形区域内的每个敌人发动狙击手的攻击。每个击中的敌人都必定受到爆头效果，减速为10倍，击退距离为该倍数的50%。\n\n冷却时间：10秒。魔法消耗：50。",
-      "description_zh_tw": "可以施放爆头，对前方600距离的锥形区域内的每个敌人发动狙击手的攻击。每个击中的敌人都必定受到爆头效果，减速为10倍，击退距离为该倍数的50%。\n\n冷却时间：10秒。魔法消耗：50。",
+      "description_ru": "Способность Headshot можно применить, чтобы выстрелить во всех врагов в конусе перед собой. На всех жертв срабатывает эффект Headshot, замедление которого умножается на 10, а отталкивание — на 50% от этого множителя.\n\nДальность действия: 600. Расход маны: 40. Перезарядка: 8 сек.",
+      "description_en": "Headshot can be cast to fire Sniper's attack at every enemy in a 600 range cone in front of him. Each enemy hit takes a guaranteed Headshot with 2x damage, 10x slow, and 50% of that multiplier as knockback.\n\nCooldown: 8s. Mana cost: 40.",
+      "description_zh_cn": "可以施放爆头，对前方600距离的锥形区域内的每个敌人发动狙击手的攻击。每个击中的敌人都必定受到爆头效果，减速为10倍，击退距离为该倍数的50%。\n\n冷却时间：8秒。魔法消耗：40。",
+      "description_zh_tw": "可以施放爆头，对前方600距离的锥形区域内的每个敌人发动狙击手的攻击。每个击中的敌人都必定受到爆头效果，减速为10倍，击退距离为该倍数的50%。\n\n冷却时间：8秒。魔法消耗：40。",
       "heroes_primary": [
         "sniper"
       ],
@@ -30026,6 +30042,10 @@
             {
               "stat": "headshot_multiplier",
               "values": "0 0 4 6"
+            },
+            {
+              "stat": "headshot_damage_multiplier",
+              "values": "0 0 0.25 0.5"
             },
             {
               "stat": "distance",
@@ -30043,7 +30063,7 @@
       "name_en": "Scattering Prism",
       "name_zh_cn": "散射棱镜",
       "name_zh_tw": "散射棱镜",
-      "description_ru": "Рассеивающая призма\nFocus Fire можно применить на себя, чтобы использовать Whirlwind и атаковать случайных врагов в пределах своей дальности атаки + 150 вместо одной цели. Whirlwind совершает фиксированное число атак в секунду, может попадать по одному и тому же врагу только раз в 4 выстрела и отдаёт приоритет героям.\n\nWhirlwind длится вдвое меньше, чем Focus Fire.",
+      "description_ru": "Позволяет владельцу применить способность Focus Fire на себя, чтобы закружиться в вихре стрел, при котором герой не атакует одну цель, а каждую секунду совершает фиксированное число атак по случайным врагам в радиусе атаки + 150 (в первую очередь по капитанам и боссам). Один и тот же враг может стать целью только каждые 4 атаки.\n\nТакое применение имеет 75% от обычной длительности.",
       "description_en": "Focus Fire can be self-cast to cast Whirlwind, firing at random enemies within her attack range + 150 instead of a single target. Whirlwind fires a fixed number of attacks per second, can only hit the same enemy every 4 shots, and prioritizes Heroes.\n\nWhirlwind lasts 75% as long as Focus Fire.",
       "description_zh_cn": "集中火力可以对自身施法来施放旋风，对她攻击距离 + 150范围内的随机敌人发动攻击，而非单个目标。旋风每秒发动固定次数的攻击，并且每4箭才会命中一次同个敌人，以英雄优先。\n\n旋风的持续时间为集中火力的75%。",
       "description_zh_tw": "集中火力可以对自身施法来施放旋风，对她攻击距离 + 150范围内的随机敌人发动攻击，而非单个目标。旋风每秒发动固定次数的攻击，并且每4箭才会命中一次同个敌人，以英雄优先。\n\n旋风的持续时间为集中火力的75%。",
@@ -30163,7 +30183,7 @@
       "name_en": "Shadow Priest's Chasuble",
       "name_zh_cn": "暗影牧师的祭披",
       "name_zh_tw": "暗影牧师的祭披",
-      "description_ru": "Облачение теневого жреца\nКогда вы или союзник в радиусе 700 единовременно получаете более 200 урона, в направлении пострадавшего выпускается Shadow Wave, которая может отскочить до 5 раз. Затронутые союзники восстанавливают 125 здоровья, а враги получают 125 физического урона. Затронутые союзники получают 4 брони, а враги теряют 4 брони на 5 сек.",
+      "description_ru": "Когда владелец или его союзник в радиусе 700 мгновенно получает более 200 урона, в него направляется целебный заряд, который несколько раз отскакивает в других существ. Задетые союзники исцеляются на 125 здоровья и получают 4 брони на 5 сек., а противники получают 125 физического урона и теряют 4 брони на 5 сек. Максимум отскоков: 5.",
       "description_en": "When you or an ally within 700 units takes over 200 damage at once, release a Shadow Wave toward them that bounces up to 5 times. Allies hit heal 125 and enemies hit take 125 physical damage. Allies hit gain 4 armor and enemies hit lose 4 armor for 5s.",
       "description_zh_cn": "你或700范围内的一个友军单次受到超过200点伤害时，会向其释放一道暗影波，最多弹跳5次。被击中的友军会治疗125点生命，被击中的敌人会受到125点物理伤害。被击中的友军会获得4点护甲，被击中的敌人会失去4点护甲，持续5秒。",
       "description_zh_tw": "你或700范围内的一个友军单次受到超过200点伤害时，会向其释放一道暗影波，最多弹跳5次。被击中的友军会治疗125点生命，被击中的敌人会受到125点物理伤害。被击中的友军会获得4点护甲，被击中的敌人会失去4点护甲，持续5秒。",
@@ -30252,7 +30272,7 @@
       "name_en": "Sharp Shredders",
       "name_zh_cn": "利爪撕碎者",
       "name_zh_tw": "利爪撕碎者",
-      "description_ru": "Острые когти\nЕсли убить врага, пока действует Overpower, длительность способности обновится, а число её атак увеличится на 1.",
+      "description_ru": "Когда владелец совершает убийство под действием способности Overpower, её длительность обновляется, а к текущему числу ускоренных атак прибавляется ещё 1.",
       "description_en": "While Overpower is active, killing an enemy refreshes Overpower's duration and grants 1 extra Overpower attack(s).",
       "description_zh_cn": "超强力量生效时，击杀敌人会刷新超强力量的持续时间，并使其获得1次超强力量额外攻击。",
       "description_zh_tw": "超强力量生效时，击杀敌人会刷新超强力量的持续时间，并使其获得1次超强力量额外攻击。",
@@ -30467,10 +30487,10 @@
       "name_en": "Solar Battery",
       "name_zh_cn": "太阳能电池",
       "name_zh_tw": "太阳能电池",
-      "description_ru": "Luminosity можно активировать за 75 маны (перезарядка 15 сек.). На 5 сек. Dawnbreaker получает +100 к скорости атаки, и каждая её атака становится усиленной атакой Luminosity.",
+      "description_ru": "Способность Luminosity можно активировать, чтобы на 5 сек. усилить ей каждую атаку и получить +100 к скорости атаки. Расход маны: 25. Перезарядка: 15 сек.",
       "description_en": "Luminosity can be cast for 25 mana with a 15s cooldown. For 5 seconds, Dawnbreaker gains 100 attack speed and every attack is a powered-up Luminosity attack.",
-      "description_zh_cn": "熠熠生辉可以施放，消耗点魔法，冷却时间为秒。秒内，破晓辰星获得攻击速度，并且每次攻击都是熠熠生辉的强力攻击。",
-      "description_zh_tw": "熠熠生辉可以施放，消耗点魔法，冷却时间为秒。秒内，破晓辰星获得攻击速度，并且每次攻击都是熠熠生辉的强力攻击。",
+      "description_zh_cn": "熠熠生辉可以施放，消耗25点魔法，冷却时间为15秒。5秒内，破晓辰星获得100攻击速度，并且每次攻击都是熠熠生辉的强力攻击。",
+      "description_zh_tw": "熠熠生辉可以施放，消耗25点魔法，冷却时间为15秒。5秒内，破晓辰星获得100攻击速度，并且每次攻击都是熠熠生辉的强力攻击。",
       "heroes_primary": [
         "dawnbreaker"
       ],
@@ -30500,7 +30520,7 @@
       "name_en": "Sol Apex Mirror",
       "name_zh_cn": "邪阳之镜",
       "name_zh_tw": "邪阳之镜",
-      "description_ru": "Зеркало солнечного зенита\nПрименение Sun Strike также вызывает удар в точке, где находится Invoker. При приземлении ударов все существа в области каждого из них перемещаются в область другого. Враги в области любого из ударов также замедляются на 3 секунды и получают 50% от замедления и 50% от урона Ice Wall.",
+      "description_ru": "Заменяет перезарядку способности Sun Strike 2 зарядами, даёт ей +200 к радиусу и меняет её задержку на 0.5 сек. Способность создаёт второй луч в позиции владельца. Все существа, попавшие под один луч, перемещаются в радиус второго, и наоборот. Задетые лучами враги загораются, отчего получают 75% урона от огня Chaos Meteor в течение 3 сек.",
       "description_en": "Sun Strike gains 2 charges, 200 radius, and lands after 0.5 seconds. Casting Sun Strike also triggers one at Invoker's position. Upon landing, all units within each Sun Strike are teleported to the other. All enemies hit take 75% of Chaos Meteor's damage and burn for 3 seconds.",
       "description_zh_cn": "阳炎冲击获得2点能量点数，200作用范围，并且在0.5秒后落下。施放阳炎冲击还会在祈求者所在位置触发一次。落下后，阳炎冲击内所有单位都会传送到另一个阳炎冲击所在位置。所有被击中的敌人都会受到75%混沌陨石伤害和烧灼效果，持续3秒。",
       "description_zh_tw": "阳炎冲击获得2点能量点数，200作用范围，并且在0.5秒后落下。施放阳炎冲击还会在祈求者所在位置触发一次。落下后，阳炎冲击内所有单位都会传送到另一个阳炎冲击所在位置。所有被击中的敌人都会受到75%混沌陨石伤害和烧灼效果，持续3秒。",
@@ -30710,7 +30730,7 @@
       "name_en": "Springstep Boots",
       "name_zh_cn": "弹跳之靴",
       "name_zh_tw": "弹跳之靴",
-      "description_ru": "Способность Unleash можно изучить на первом уровне героя.\n\nПриземление от способности Rebound позволяет владельцу совершить комбинацию ярости, имеющую 50 от текущей мощи Unleash. Если этот эффект уже активен, то его длительность увеличится на 3 сек. Не действует, если способность Unleash не изучена.",
+      "description_ru": "Способность Unleash можно изучить на первом уровне героя.\n\nПриземление от способности Rebound позволяет владельцу совершить комбинацию ярости, имеющую 50% от текущей мощи Unleash. Если этот эффект уже активен, то его длительность увеличится на 3 сек. Не действует, если способность Unleash не изучена.",
       "description_en": "Unleash can be learned at level 1.\n\nIf Marci has Unleash leveled, after landing from Rebound she gains a full Fury combo with 50% effectiveness. If Unleash is already active, its duration is instead extended by 3 seconds.",
       "description_zh_cn": "怒拳破可在1级时学习。\n\n如果玛西已学习怒拳破，回身踢落地后她会获得一次50%威力的完整狂怒连技。如果怒拳破已在生效，则改为持续时间延长3秒。",
       "description_zh_tw": "怒拳破可在1级时学习。\n\n如果玛西已学习怒拳破，回身踢落地后她会获得一次50%威力的完整狂怒连技。如果怒拳破已在生效，则改为持续时间延长3秒。",
@@ -30866,7 +30886,7 @@
       "name_ru": "Stormcrafter's Armor",
       "name_en": "Stormcrafter's Armor",
       "name_zh_cn": "风暴术师的护甲",
-      "name_zh_tw": "风暴术师的护甲",
+      "name_zh_tw": "風暴法師的護甲",
       "description_ru": "Мгновенно потеряв более 15% своего максимального здоровья, владелец станет неуязвимым на 0.4 сек., оттолкнёт всех врагов в радиусе 400 на расстояние в 50 и нанесёт им магический урон, равный 100% от полученного владельцем + 300% от его интеллекта.",
       "description_en": "Receiving more damage than 15% max health knocks back enemies within 400 units to 50 units past that range and damages them for 100% of that amount plus 300% of your Intelligence as magical damage. You become invulnerable for 0.4s.",
       "description_zh_cn": "受到的伤害超过15%最大生命值会将400范围内的敌人击退到该距离外50的距离，并对他们造成该击退量的100% + 300%自身智力值的魔法伤害。你会在0.4秒内进入无敌状态。",
@@ -30930,7 +30950,7 @@
       "name_en": "Strygwyr's Tooth",
       "name_zh_cn": "史德利古尔之牙",
       "name_zh_tw": "史德利古爾的牙齒",
-      "description_ru": "Каждое убийство восстанавливает владельцу 1% от максимального здоровья.\n\nПрименение первой способности создаёт под целью жертвенный круг радиусом 600. Через 2.6 сек. он активируется и нанесёт всем врагам внутри чистый урон, равный 150 + 10% от текущего здоровья владельца. Перезарядка: 10 сек.",
+      "description_ru": "Каждое убийство восстанавливает владельцу 1% от максимального здоровья.\n\nПрименение первой способности создаёт под её целью жертвенный круг радиусом 600. Через 2.6 сек. он активируется и нанесёт всем врагам внутри чистый урон, равный 150 + 10% от текущего здоровья владельца. Перезарядка: 10 сек.",
       "description_en": "Heal 1% max health on killing a unit.\n\nCasting your first ability paints a Blood Rite with a 600 radius at its target. After 2.6s, it deals 150 + 10% of your current health as pure damage to enemies inside.\nCooldown: 10s",
       "description_zh_cn": "击杀单位时治疗1%最大生命值。\n\n施放你的第一个技能会在目标处画出一个600范围的血祭。2.6秒后，对其中的敌人造成150 + 10%自身当前生命值的纯粹伤害。\n冷却时间：10秒",
       "description_zh_tw": "擊殺一個單位時治療 1% 最大生命。\n\n施放首次技能會在目標的 600 範圍內繪製一個血濺儀式。在延遲 2.6 秒後，血濺儀式對敵方造成 150 傷害 + 10% 目前生命轉純粹傷害。\n冷卻：10 秒",
@@ -31152,7 +31172,7 @@
       "name_en": "Sunward Armor",
       "name_zh_cn": "向阳铠甲",
       "name_zh_tw": "向阳铠甲",
-      "description_ru": "При получении атаки или более 100 урона от заклинаний Dawnbreaker с шансом 17% контратакует взмахом Starbreaker. Заряженная атака Luminosity превращается в финальный удар Starbreaker.",
+      "description_ru": "Когда владельца атакуют или наносят ему более 100 урона заклинанием, он может с шансом в 17% ответить взмахом способности Starbreaker.\n\nК усиленной атаке от Luminosity добавляется удар по земле от Starbreaker.",
       "description_en": "When attacked, or when taking more than 100 spell damage, Dawnbreaker has a 17% chance to counter with a Starbreaker swipe. Luminosity's charged attack becomes a Starbreaker smash.",
       "description_zh_cn": "被攻击，或受到超过100点技能伤害，破晓辰星都会有17%几率以星破天惊的挥击进行反击。熠熠生辉的强力攻击变成星破天惊的撞击。",
       "description_zh_tw": "被攻击，或受到超过100点技能伤害，破晓辰星都会有17%几率以星破天惊的挥击进行反击。熠熠生辉的强力攻击变成星破天惊的撞击。",
@@ -31167,7 +31187,7 @@
           "changes": [
             {
               "stat": "counter_chance",
-              "values": "4 8 12 16"
+              "values": "0 0 10 20"
             }
           ]
         }
@@ -31183,8 +31203,8 @@
       "name_zh_tw": "凤凰余烬",
       "description_ru": "При смерти владелец превращается в обжигающее солнце, которое ежесекундно наносит врагам в радиусе 500 магический урон, равный 40 + 100% от силы владельца. Спустя 6 сек. солнце взрывается, оглушая врагов в области действия на 1.5 сек. и воскрешая владельца со сброшенной перезарядкой всех способностей и полным запасом здоровья и маны. Солнце имеет сегменты здоровья и срабатывает не чаще, чем один раз за зал.\n\nСегменты здоровья: 8.",
       "description_en": "Upon dying, turn into a burning sun that burns nearby enemies for 40 + 100% of your Strength as magical damage per second. After 6 seconds the sun explodes, stunning nearby enemies for 1.5 seconds and reviving you with full health and mana and refreshed abilities. The sun has 8 pip health.\n\nCan only trigger once per stage.",
-      "description_zh_cn": "阵亡时，化为一颗燃烧的恒星，每秒对附近的敌人造成40 + 100%自身力量值的魔法伤害。6秒后，恒星会爆炸，使附近的敌人眩晕1.5秒，并使你以满生命和魔法，还有已刷新的技能复活。太阳拥有8格生命。\n\n每回合只能触发一次。",
-      "description_zh_tw": "阵亡时，化为一颗燃烧的恒星，每秒对附近的敌人造成40 + 100%自身力量值的魔法伤害。6秒后，恒星会爆炸，使附近的敌人眩晕1.5秒，并使你以满生命和魔法，还有已刷新的技能复活。太阳拥有8格生命。\n\n每回合只能触发一次。",
+      "description_zh_cn": "阵亡时，化为一颗燃烧的恒星，每秒对附近的敌人造成40 + 100%自身力量值的魔法伤害。6秒后，恒星会爆炸，使附近的敌人眩晕1.5秒，并使你以满生命和魔法，还有已刷新的技能复活。恒星拥有8格生命。\n\n每回合只能触发一次。",
+      "description_zh_tw": "阵亡时，化为一颗燃烧的恒星，每秒对附近的敌人造成40 + 100%自身力量值的魔法伤害。6秒后，恒星会爆炸，使附近的敌人眩晕1.5秒，并使你以满生命和魔法，还有已刷新的技能复活。恒星拥有8格生命。\n\n每回合只能触发一次。",
       "heroes_primary": [
         "techies"
       ],
@@ -31520,7 +31540,7 @@
       "name_en": "Total Rebuke",
       "name_zh_cn": "全面谴戒",
       "name_zh_tw": "全面谴戒",
-      "description_ru": "Mars мгновенно перемещается к точке применения God's Rebuke и наносит удар этой способностью перед собой и позади себя. Дальность отбрасывания врагов увеличена на 0.",
+      "description_ru": "Применение God's Rebuke переносит владельца в указанную точку. Он ударяет щитом как перед собой, так и позади себя.",
       "description_en": "Mars blinks to the target location of God's Rebuke and strikes with God's Rebuke both in front of him and behind him.",
       "description_zh_cn": "玛尔斯闪烁到神之谴戒的目标位置，并在自己的前方和后方同时释放神之谴戒。",
       "description_zh_tw": "玛尔斯闪烁到神之谴戒的目标位置，并在自己的前方和后方同时释放神之谴戒。",
@@ -31988,10 +32008,10 @@
       "name_en": "Slom Whistle",
       "name_zh_cn": "斯洛姆哨声",
       "name_zh_tw": "斯洛姆哨声",
-      "description_ru": "Над владельцем кружат хищные птицы, которые пикируют на ближайших врагов, накладывая на них 0.8 сек. оцепенения и нанося им урон, равный 5 + 60% от силы владельца. Число птиц: 2.",
-      "description_en": "Gain 2 Raptors that orbit around you and dive bomb nearby enemies for 5 + 60% of your Strength as damage, rooting them for 0.8s.",
-      "description_zh_cn": "获得2只环绕你飞行的猛禽，它们会俯冲攻击附近的敌人，造成5 + 60%自身力量值的伤害，并将其缠绕0.8秒。",
-      "description_zh_tw": "获得2只环绕你飞行的猛禽，它们会俯冲攻击附近的敌人，造成5 + 60%自身力量值的伤害，并将其缠绕0.8秒。",
+      "description_ru": "Над владельцем кружат хищные птицы, которые пикируют на ближайших врагов, накладывая на них 0.8 сек. оцепенения и нанося им урон, равный 5 + 75% от силы владельца. Число птиц: 2.",
+      "description_en": "Gain 2 Raptors that orbit around you and dive bomb nearby enemies for 5 + 75% of your Strength as damage, rooting them for 0.8s.",
+      "description_zh_cn": "获得2只环绕你飞行的猛禽，它们会俯冲攻击附近的敌人，造成5 + 75%自身力量值的伤害，并将其缠绕0.8秒。",
+      "description_zh_tw": "获得2只环绕你飞行的猛禽，它们会俯冲攻击附近的敌人，造成5 + 75%自身力量值的伤害，并将其缠绕0.8秒。",
       "heroes_primary": [
         "axe",
         "dawnbreaker",
@@ -32037,11 +32057,11 @@
           "changes": [
             {
               "stat": "dive_damage",
-              "values": "0 0 10 10"
+              "values": "0 0 10 20"
             },
             {
               "stat": "dive_damage_strength_pct",
-              "values": "0 0 30 60"
+              "values": "0 0 50 75"
             }
           ]
         }
@@ -32150,7 +32170,7 @@
       "name_en": "Wizard's Staff",
       "name_zh_cn": "巫师法杖",
       "name_zh_tw": "巫师法杖",
-      "description_ru": "Spirit Form можно изучить на 1 уровне, а её максимальный уровень повышается на 1.\n\nПока Keeper of the Light находится под действием Spirit Form, союзники в радиусе 1200 получают на 15% больше восстановления здоровья.",
+      "description_ru": "Способность Spirit Form можно изучить на первом уровне героя, а её максимальный уровень повышается на 1.\n\nВо время действия Spirit Form владелец может проходить сквозь существ и имеет обжигающую ауру, которая каждую секунду наносит врагам в радиусе 250 магический урон, равный 10 + 15% от интеллекта.\n\nПрименение любого заклинания увеличивает урон и радиус ауры на 50%. Каждое увеличение имеет независимую длительность в 6 сек.",
       "description_en": "Spirit Form can be learned at level 1 and gains +1 max level.\n\nWhile in Spirit Form, Keeper of the Light has phased movement and deals 10 + 15% of his Intelligence as magical damage per second to enemies within 250 units.\n\nCasting a spell increases the damage and radius by 50% for 6s. Stacks independently.",
       "description_zh_cn": "灵魂形态可在1级时学习，且最高等级+1。\n\n处于灵魂形态时，光之守卫拥有相位移动，每秒对250范围内的敌人造成10 + 15%智力的魔法伤害。\n\n施放技能会使伤害和作用范围提高50%，持续6秒。可独立叠加。",
       "description_zh_tw": "灵魂形态可在1级时学习，且最高等级+1。\n\n处于灵魂形态时，光之守卫拥有相位移动，每秒对250范围内的敌人造成10 + 15%智力的魔法伤害。\n\n施放技能会使伤害和作用范围提高50%，持续6秒。可独立叠加。",

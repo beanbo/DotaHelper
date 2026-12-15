@@ -256,6 +256,7 @@ std::filesystem::path SplashyStatsPath() { return GameDataDir() / "splashy_stats
 std::filesystem::path IconsDir() { return GameDataDir() / "icons"; }
 
 std::filesystem::path ScansDir() { return UserDataDir() / "scans"; }
+std::filesystem::path RecordingsDir() { return UserDataDir() / "recordings"; }
 std::filesystem::path SettingsPath() { return UserDataDir() / "settings.json"; }
 std::filesystem::path RunStatePath() { return UserDataDir() / "run_state.json"; }
 std::filesystem::path MetaProgressPath() { return UserDataDir() / "meta_progress.json"; }
@@ -479,6 +480,9 @@ Settings Settings::Load() {
             gb("live_watch", s.live_watch);
             gb("start_minimized", s.start_minimized);
             gb("auto_check_updates", s.auto_check_updates);
+            gb("dev_record_dota_video", s.dev_record_dota_video);
+            gb("mystery_box_tracker", s.mystery_box_tracker);
+            gb("mystery_box_overlay", s.mystery_box_overlay);
             if (j.contains("port") && j["port"].is_number_integer()) s.port = j["port"].get<int>();
             if (j.contains("live_interval_sec") && j["live_interval_sec"].is_number())
                 s.live_interval_sec = j["live_interval_sec"].get<double>();
@@ -516,6 +520,9 @@ void Settings::Save() const {
         {"live_interval_sec", live_interval_sec},
         {"start_minimized", start_minimized},
         {"auto_check_updates", auto_check_updates},
+        {"dev_record_dota_video", dev_record_dota_video},
+        {"mystery_box_tracker", mystery_box_tracker},
+        {"mystery_box_overlay", mystery_box_overlay},
     };
     if (!WriteFileString(SettingsPath(), j.dump(2))) throw std::runtime_error("Could not save Windows settings");
 }
@@ -537,6 +544,9 @@ json Settings::PublicJson() const {
         {"live_interval_sec", live_interval_sec},
         {"start_minimized", start_minimized},
         {"auto_check_updates", auto_check_updates},
+        {"dev_record_dota_video", dev_record_dota_video},
+        {"mystery_box_tracker", mystery_box_tracker},
+        {"mystery_box_overlay", mystery_box_overlay},
     };
 }
 
@@ -741,12 +751,20 @@ void InitLogging() {
 static void WriteLogLine(const char* lvl, const std::string& msg) {
     std::lock_guard<std::mutex> lk(g_logMu);
     if (g_logPath.empty()) return;
+    std::error_code ec;
+    if (std::filesystem::exists(g_logPath, ec) && std::filesystem::file_size(g_logPath, ec) > 5u * 1024 * 1024) {
+        auto oldPath = g_logPath;
+        oldPath += L".old";
+        std::filesystem::remove(oldPath, ec);
+        std::filesystem::rename(g_logPath, oldPath, ec);
+    }
     std::ofstream f(g_logPath, std::ios::app);
     if (!f) return;
     SYSTEMTIME st{};
     GetLocalTime(&st);
-    char ts[24];
-    snprintf(ts, sizeof(ts), "%02u:%02u:%02u", st.wHour, st.wMinute, st.wSecond);
+    char ts[32];
+    snprintf(ts, sizeof(ts), "%04u-%02u-%02u %02u:%02u:%02u",
+             st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
     f << ts << " [" << lvl << "] " << msg << "\n";
 }
 

@@ -1,6 +1,6 @@
 <div align="center">
   <img src="assets/dota_helper_512.png" alt="DotaHelper" width="128" height="128" />
-  <h1>DotaHelper v2.3 — Midway of Madness</h1>
+  <h1>DotaHelper v2.4 — Midway of Madness</h1>
   <p>
     <strong>English</strong> &nbsp;|&nbsp;
     <a href="README.ru.md">Русский</a> &nbsp;|&nbsp;
@@ -9,7 +9,7 @@
   </p>
   <p>
     <strong>Ultra-lightweight native C++20 real-time companion for Dota 2's PvE mode "Midway of Madness"</strong><br/>
-    Instant Win32 desktop app (DirectWrite → GDI, about 2.1 MiB) + live mobile HUD on your phone over local Wi-Fi
+    Instant Win32 desktop app (DirectWrite → GDI, about 2.4 MiB) + live mobile HUD on your phone over local Wi-Fi
   </p>
   <p>
     <a href="https://github.com/beanbo/DotaHelper/releases/latest">
@@ -22,10 +22,12 @@
 
 ---
 
-## What's New in v2.3 (Full 4-Language Support + C++20 Native Engine)
+## What's New in v2.4
 
-- **Full multi-language localization (`English`, `Русский`, `简体中文`, `繁體中文`):** official Dota 2 VPK terminology for all **31 heroes**, **25 Antiques**, **244 items**, **186 Souvenirs**, **22 Tarots**, and **64 Strange Exchange blessings** — across the Win32 desktop app (DirectWrite CJK typography), Mobile Live HUD PWA, curated meta guides, AI Vision prompts, and the Inno Setup installer.
-- **Automatic Windows locale detection + instant 1-click switcher:** auto-picks your Windows language on first launch, and switching language on either your PC or your phone immediately syncs both screens in real time over WebSocket.
+- **60 FPS Mystery Shuffle Tracker & Overlay:** automatically detects the 6×4 Mystery Box sideshow, tracks all 24 boxes through every shuffle via native DXGI/WGC capture, renders a click-through capture-excluded desktop overlay right over the arena, and streams the live 6×4 reward map to your phone HUD.
+- **3×3 Augment Socket Reader & Augment Cleanser:** reads filled vs. empty sockets across all 6 inventory + 3 backpack slots so full items (`5/5`, `3/3`) are skipped and Augment Boosters (`+25%`) prioritize your highest-filled permanent slot; recognizes **Augment Cleanser** (`evt_tool_cleanse`) in both Shop Limited Offers and NPC events.
+- **Arcana/Persona Portraits, Death Recovery & Pre-Game Strategy:** includes all 13 official alternate hero portraits from the Dota 2 VPK, recovers your hero while dead (grayscale portrait + respawn timer), detects the pre-game Strategy screen before Room 1, adds cooldown-resilient item/souvenir masks, and adds a Developer H.264/MP4 Dota 2 recording toggle.
+- **Full 4-language localization (`English`, `Русский`, `简体中文`, `繁體中文`):** official Dota 2 VPK terminology for all **31 heroes**, **25 Antiques**, **244 items**, **186 Souvenirs**, **22 Tarots**, and **64 Strange Exchange blessings** — across the Win32 desktop app, Mobile Live HUD PWA, curated meta guides, AI Vision prompts, and the Inno Setup installer.
 
 ### Native C++20 Architecture (v2.x vs Python v1.0)
 
@@ -33,7 +35,7 @@ The entire server, computer vision engine, networking, and desktop UI are writte
 
 | Metric | v1.0 (Python + PyInstaller + WebView2) | **v2.x (Native C++20)** |
 |---|---:|---:|
-| **Executable size** | 220 MB (folder) | **about 2.1 MiB** (single `.exe`, 0 DLLs) |
+| **Executable size** | 220 MB (folder) | **about 2.4 MiB** (single `.exe`, 0 DLLs) |
 | **Installer size** | 75.1 MB | **~15 MB** (mostly official Dota PNG icons) |
 | **Time to first window frame** | ~4,300 ms (+450 ms WebView2) | **16.4 ms** (`historical click-to-screen estimate) |
 | **RAM usage (idle & in-game)** | 130–190 MB | **~48 MB** (including all CV templates) |
@@ -46,7 +48,7 @@ The entire server, computer vision engine, networking, and desktop UI are writte
 ## Features
 
 - **Instant 100% Local Analysis (No AI Key Required):** native C++20 AVX2/SIMD vision engine (supports **1080p 16:9**, 2K/4K, 16:10, and 21:9 ultrawide) detects your hero, allies, inventory, gold, lives, skill levels, shop columns (including **22% discounts**, **curses**, and **pin status 📌** with Pin / Keep / Unpin advice), Crumpy souvenir picks, all 3 **Augment** types, and 25+ NPC events (including multi-language Splashy stat parsing).
-- **Builds and shop.** Starter plans for all **31 heroes** use in-game pools and [winning run data](https://sweetdotahub.ru/balagan/) as of December 12, 2026. Standalone augments and paid souvenirs appear under the shop advice. Component scoring compares price, curse, ability and recognized stat. Check the exact roll and open sockets in game. The catalog includes 25 Antiques and 186 souvenir records, 184 of which occur in hero pools.
+- **Builds and shop.** Starter plans for all **31 heroes** use in-game pools and [winning run data](https://sweetdotahub.ru/balagan/) as of December 14, 2026. Standalone augments and paid souvenirs appear under the shop advice. Component scoring compares price, curse, ability and recognized stat. Check the exact roll and open sockets in game. The catalog includes 25 Antiques and 186 souvenir records, 184 of which occur in hero pools.
 - **Auto-Sync Strange Exchange (64 Blessings + 22 Unlockable Heroes):** simply open the Strange Exchange screen in Dota 2 — DotaHelper reads all 64 nodes in ~2 ms (**16:9, 16:10, and 21:9**, resilient to hover tooltips and resets), syncs your tree to Windows and your phone via WebSocket, warns you with a **free respec tip** if you invest in early trap branches, and gives step-by-step recommendations backed by 87,600+ runs (`esport.vision`, `r/DotA2`, RU guides, CN NGA).
 - **Phone as Second Screen (Local Wi-Fi Only):** built-in QR code (no VPN or Tailscale), instant port `8210` check via Windows Firewall COM API (zero PowerShell spawn), and a one-click **Open Port 8210 for Phone** button.
 - **Native Windows Experience:** multi-language installer (`DotaHelperSetup.exe`), desktop shortcut, system tray, optional Windows autostart, configurable scan interval (`0.5–3.0s`), and **automatic update checks on GitHub Releases** (WinHTTP).

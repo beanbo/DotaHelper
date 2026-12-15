@@ -66,6 +66,12 @@ struct DetectedEventCard {
     std::string item_id;     // When NPC card displays an actual Dota item icon (e.g. Augment Smith collect)
 };
 
+struct DetectedAugmentSlot {
+    std::string item_id;
+    int filled_sockets = 0;
+    int empty_sockets = 0;
+};
+
 struct LocalDetection {
     double elapsed_ms = 0.0;
     bool skipped_unchanged = false;
@@ -88,9 +94,14 @@ struct LocalDetection {
     int shop_life_price = -1;
     std::vector<DetectedSouvenirCard> souvenir_cards;
     std::vector<DetectedEventCard> event_cards;
+    std::vector<DetectedAugmentSlot> augment_slots;
+    std::string augment_pending_id;  // evt_support_all | evt_support_adjacent | evt_extra_charge | evt_stat_bonus | ""
     bool strange_exchange_detected = false;
     bool strange_exchange_has_unspent = false;
     std::vector<std::string> detected_unlocked_nodes;
+    bool sideshow_detected = false;
+    bool sideshow_mystery_box = false;
+    bool inspecting_ally = false;
     bool needs_ai_fallback = false;
 };
 
@@ -105,6 +116,8 @@ struct ShopTextPattern {
     json effect;
     std::vector<float> mask;
 };
+
+RgbaImage CanonicalizeTo1280x788(const RgbaImage& rawImg);
 
 class LocalBitmapVision {
 public:
@@ -125,12 +138,18 @@ private:
     mutable std::mutex bankMu_;
 
     TemplateBank item_inv_;
+    TemplateBank item_inv_cd_;
+    TemplateBank item_35_;
     TemplateBank item_44_;
     TemplateBank item_56_;
     TemplateBank hero_68_;
     TemplateBank hero_52_;
+    TemplateBank hero_dead_68_;
     TemplateBank souv_40_;
     TemplateBank souv_30_;
+    TemplateBank souv_30_cd_;
+    TemplateBank shop_tools_35_;
+    TemplateBank shop_tools_44_;
     std::unordered_map<std::string, TemplateBank> ability_augments_;
     TemplateBank item_augments_;
     TemplateBank souvenir_augments_;
@@ -142,6 +161,7 @@ private:
     TemplateBank rand_aug_52_;
     TemplateBank rand_aug_62_;
     TemplateBank rand_aug_38_;
+    TemplateBank rand_aug_28_;
     std::unordered_map<std::string, std::vector<float>> item_44_norm_;  // normalized 44x32 BGR float vectors for shop columns
     std::vector<float> gold_atlas_;     // 10 * 192 normalized floats
     std::vector<float> splashy_atlas_;  // 12 * 156 * 16 normalized floats (reaver-regular.otf RU)

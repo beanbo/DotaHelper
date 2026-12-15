@@ -167,6 +167,7 @@ const I18N = {
       strange_exchange: "Strange Exchange",
       hero_select: "Hero Select",
       gameplay: "In Combat",
+      sideshow: "Sideshow",
       other: "Screen",
     },
     action_modes: {
@@ -175,6 +176,7 @@ const I18N = {
       SKIP_AND_SAVE: "💰 SAVE GOLD",
       PICK_CARD: "🎴 PICK",
       SOCKET_AUGMENT: "💎 AUGMENT",
+      PREGAME_PLAN: "🎯 STRATEGY",
     },
     verdicts: {
       MUST_BUY: "MUST BUY",
@@ -351,6 +353,7 @@ const I18N = {
       strange_exchange: "Странный обмен",
       hero_select: "Выбор героя",
       gameplay: "В бою",
+      sideshow: "Сайдшоу",
       other: "Экран",
     },
     action_modes: {
@@ -359,6 +362,7 @@ const I18N = {
       SKIP_AND_SAVE: "💰 КОПИТЬ",
       PICK_CARD: "🎴 ВЫБОР",
       SOCKET_AUGMENT: "💎 ПРИМОЧКА",
+      PREGAME_PLAN: "🎯 СТРАТЕГИЯ",
     },
     verdicts: {
       MUST_BUY: "БРАТЬ",
@@ -535,6 +539,7 @@ const I18N = {
       strange_exchange: "奇特交换",
       hero_select: "选择英雄",
       gameplay: "战斗中",
+      sideshow: "杂耍小游戏",
       other: "界面",
     },
     action_modes: {
@@ -543,6 +548,7 @@ const I18N = {
       SKIP_AND_SAVE: "💰 存钱",
       PICK_CARD: "🎴 选择",
       SOCKET_AUGMENT: "💎 镶嵌强化",
+      PREGAME_PLAN: "🎯 战前策略",
     },
     verdicts: {
       MUST_BUY: "必买",
@@ -719,6 +725,7 @@ const I18N = {
       strange_exchange: "奇異交換",
       hero_select: "選擇英雄",
       gameplay: "戰鬥中",
+      sideshow: "雜耍小遊戲",
       other: "畫面",
     },
     action_modes: {
@@ -727,6 +734,7 @@ const I18N = {
       SKIP_AND_SAVE: "💰 存錢",
       PICK_CARD: "🎴 選擇",
       SOCKET_AUGMENT: "💎 鑲嵌強化",
+      PREGAME_PLAN: "🎯 戰前策略",
     },
     verdicts: {
       MUST_BUY: "必買",
@@ -771,12 +779,57 @@ const state = {
   wakeLock: null,
   wakeLockWanted: false,
   metaTree: null,
+  mysteryBox: null,
 };
 
-Object.assign(I18N.en, {wake_lan: "Keeping the screen awake requires a secure connection in this browser."});
-Object.assign(I18N.ru, {wake_lan: "Для удержания экрана этому браузеру нужно защищённое соединение."});
-Object.assign(I18N["zh-CN"], {wake_lan: "此浏览器需要安全连接才能保持屏幕常亮。"});
-Object.assign(I18N["zh-TW"], {wake_lan: "此瀏覽器需要安全連線才能保持螢幕常亮。"});
+Object.assign(I18N.en, {
+  wake_lan: "Keeping the screen awake requires a secure connection in this browser.",
+  mb_title: "🎪 Mystery Shuffle",
+  mb_revealing: "Memorizing...",
+  mb_boxes: "24/24 saved",
+  mb_shuffling: "Shuffling {step}/{total}",
+  mb_ready: "✅ Map Ready!",
+  mb_life: "LIFE",
+  mb_tome: "TOME",
+  mb_hint_track: "Tracking all 24 boxes at 60 FPS — don't Alt-Tab during the shuffle.",
+  mb_hint_ready: "Pick ♥ Life, ★ Tomes, and 500g bags! Opened boxes fade out automatically.",
+});
+Object.assign(I18N.ru, {
+  wake_lan: "Для удержания экрана этому браузеру нужно защищённое соединение.",
+  mb_title: "🎪 Игра в ящики",
+  mb_revealing: "Запоминаем...",
+  mb_boxes: "24/24 записано",
+  mb_shuffling: "Перемешивание {step}/{total}",
+  mb_ready: "✅ Карта готова!",
+  mb_life: "ЖИЗНЬ",
+  mb_tome: "ТОМ",
+  mb_hint_track: "Отслеживаем все 24 ящика в 60 FPS — не сворачивай игру во время перемешивания.",
+  mb_hint_ready: "Забирай ♥ Жизнь, ★ Томы и мешки по 500! Открытые ящики отмечаются автоматически.",
+});
+Object.assign(I18N["zh-CN"], {
+  wake_lan: "此浏览器需要安全连接才能保持屏幕常亮。",
+  mb_title: "🎪 神秘宝箱",
+  mb_revealing: "记忆奖励中...",
+  mb_boxes: "已记录 24/24",
+  mb_shuffling: "洗牌中 {step}/{total}",
+  mb_ready: "✅ 地图就绪！",
+  mb_life: "生命",
+  mb_tome: "宝典",
+  mb_hint_track: "正在以 60 FPS 追踪全部 24 个宝箱，请勿在洗牌时切屏。",
+  mb_hint_ready: "优先开启 ♥ 生命、★ 宝典和 500 金币袋！已开启的箱子会自动变暗。",
+});
+Object.assign(I18N["zh-TW"], {
+  wake_lan: "此瀏覽器需要安全連線才能保持螢幕常亮。",
+  mb_title: "🎪 神秘寶箱",
+  mb_revealing: "記憶獎勵中...",
+  mb_boxes: "已記錄 24/24",
+  mb_shuffling: "洗牌中 {step}/{total}",
+  mb_ready: "✅ 地圖就緒！",
+  mb_life: "生命",
+  mb_tome: "寶典",
+  mb_hint_track: "正在以 60 FPS 追蹤全部 24 個寶箱，洗牌時請勿切換視窗。",
+  mb_hint_ready: "優先開啟 ♥ 生命、★ 寶典與 500 金幣袋！已開啟的箱子會自動變暗。",
+});
 
 Object.assign(I18N.en,{vision_missing:"Missing vision resource:"});
 Object.assign(I18N.ru,{vision_missing:"Не найден ресурс распознавания:"});
@@ -1038,6 +1091,13 @@ function connectWS() {
       renderHeader();
       renderCogsTab();
       if (state.live?.status !== "in_game") renderLiveTab();
+    } else if (event === "mystery_box_update") {
+      const wasDone = !!state.mysteryBox?.shuffle_done;
+      state.mysteryBox = data;
+      renderLiveTab();
+      if (!wasDone && data?.shuffle_done && navigator.vibrate) {
+        try { navigator.vibrate([40, 30, 60]); } catch {}
+      }
     }
   };
 }
@@ -1086,6 +1146,9 @@ function applyEnvelope(env) {
     if (env.live.status === "in_game" || env.live.status === "in_exchange") {
       state.forceShowLastMatch = false;
     }
+  }
+  if (env.mystery_box !== undefined) {
+    state.mysteryBox = env.mystery_box;
   }
   if (typeof env.scanning === "boolean") {
     setScanning(env.scanning);
@@ -1277,17 +1340,91 @@ function renderLiveTab() {
 
   // 2b. Dota 2 open, in menu / hero pick screen -> Draft & Pick Advisor + Strange Exchange Hint
   if (status === "in_menu" && !state.forceShowLastMatch) {
-    root.innerHTML = renderMenuDraftHtml() + renderQuickMetaHintHtml();
+    root.innerHTML = (state.mysteryBox?.active ? renderMysteryBoxHtml() : "") + renderMenuDraftHtml() + renderQuickMetaHintHtml();
     return;
   }
 
   // 3. Active Match (in_game or previewing last match)
   const parts = [];
+  if (state.mysteryBox?.active) {
+    parts.push(renderMysteryBoxHtml());
+  }
   const heroInfo = renderDraftBarHtml() + renderSkillCardHtml();
   if (scan?.screen_type === "shop") parts.push(renderActiveChoiceHtml(scan, heroInfo));
   else parts.push(heroInfo, renderActiveChoiceHtml(scan));
   parts.push(renderTargetBuildGridHtml());
   root.innerHTML = parts.filter(Boolean).join("");
+}
+
+function renderMysteryBoxHtml() {
+  const mb = state.mysteryBox;
+  if (!mb || !mb.active) return "";
+  const phase = mb.phase || "waiting_reveal";
+  let badgeCls = "badge-gold";
+  let phaseLabel = t("mb_revealing");
+  if (phase === "waiting_boxes") {
+    badgeCls = "badge-sky";
+    phaseLabel = t("mb_boxes");
+  } else if (phase === "shuffling") {
+    badgeCls = "badge-sky";
+    phaseLabel = t("mb_shuffling", { step: mb.shuffle_step || 0, total: mb.total_shuffles || 7 });
+  } else if (phase === "ready" || mb.shuffle_done) {
+    badgeCls = "badge-emerald";
+    phaseLabel = t("mb_ready");
+  }
+
+  const cells = Array.isArray(mb.cells) ? mb.cells : [];
+  const gridHtml = mb.map_ready && cells.length === 24
+    ? `<div class="mb-grid">${cells.map((c) => {
+        const r = c.reward || "unknown";
+        const opened = !!c.opened;
+        let cls = "mb-cell";
+        let ico = "·";
+        let txt = "";
+        if (opened) {
+          cls += " opened";
+          ico = "✓";
+          txt = "";
+        } else if (r === "life") {
+          cls += " r-life";
+          ico = "♥";
+          txt = t("mb_life");
+        } else if (r === "tome") {
+          cls += " r-tome";
+          ico = "★";
+          txt = t("mb_tome");
+        } else if (r === "big_500") {
+          cls += " r-big";
+          ico = "500";
+          txt = "";
+        } else if (r === "small_150") {
+          cls += " r-small";
+          ico = "150";
+          txt = "";
+        }
+        return `<div class="${cls}"><span class="mb-ico">${esc(ico)}</span>${txt ? `<span class="mb-lbl">${esc(txt)}</span>` : ""}</div>`;
+      }).join("")}</div>`
+    : `<div class="mb-grid mb-grid-loading">${Array.from({ length: 24 }, () => `<div class="mb-cell r-wait">?</div>`).join("")}</div>`;
+
+  const counts = mb.map_ready
+    ? `<div class="mb-counts">
+         <span class="badge badge-crimson">♥ ${mb.remaining_life ?? 0}</span>
+         <span class="badge badge-sky">★ ${mb.remaining_tomes ?? 0}</span>
+         <span class="badge badge-gold">500 × ${mb.remaining_big ?? 0}</span>
+         <span class="badge badge-muted">150 × ${mb.remaining_small ?? 0}</span>
+       </div>`
+    : "";
+
+  return `
+    <div class="card mb-card ${mb.shuffle_done ? "ready" : ""}">
+      <div class="row-between" style="margin-bottom:8px">
+        <h2 class="card-title">${esc(t("mb_title"))}</h2>
+        <span class="badge ${badgeCls}">${esc(phaseLabel)}</span>
+      </div>
+      ${counts}
+      ${gridHtml}
+      <p class="helper-tiny" style="margin:8px 0 0">${esc(mb.shuffle_done ? t("mb_hint_ready") : t("mb_hint_track"))}</p>
+    </div>`;
 }
 
 function showLastMatchPreview() {

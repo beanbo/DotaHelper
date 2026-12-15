@@ -397,7 +397,7 @@
     ],
     "void_spirit": [
       "item_treads_of_ermacor",
-      "item_bloodstone",
+      "item_greater_crit",
       "item_ultimate_scepter",
       "item_octarine_core",
       "item_dc_trident",
@@ -493,7 +493,7 @@
     ],
     "invoker": [
       "item_shivas_guard",
-      "item_bloodstone",
+      "item_dc_spell_prism",
       "item_ultimate_scepter",
       "item_octarine_core",
       "item_treads_of_ermacor",
@@ -562,9 +562,9 @@
       "item_dark_carnival_relic_squirrel_scope"
     ],
     "kunkka": [
-      "item_dark_carnival_relic_claddish_cutlass",
       "item_dark_carnival_relic_captains_wheel",
       "item_dark_carnival_relic_tiny_boat",
+      "item_dark_carnival_relic_claddish_cutlass",
       "item_dark_carnival_relic_sea_legs"
     ],
     "gyrocopter": [
@@ -579,42 +579,43 @@
       "item_dark_carnival_relic_executioners_whetstone"
     ],
     "largo": [
+      "item_dark_carnival_relic_frogling_flippers",
       "item_dark_carnival_relic_swan_song_score",
-      "item_dark_carnival_relic_stomping_metronome",
-      "item_dark_carnival_relic_frogling_flippers"
+      "item_dark_carnival_relic_stomping_metronome"
     ],
     "crystal_maiden": [
-      "item_dark_carnival_relic_arctic_coat",
-      "item_dark_carnival_relic_curiosity",
+      "item_dark_carnival_relic_miniature_igloo",
       "item_dark_carnival_relic_frosty_locket",
-      "item_dark_carnival_relic_gorgons_gem"
+      "item_dark_carnival_relic_chilling_cane",
+      "item_dark_carnival_relic_arctic_coat"
     ],
     "dark_seer": [
       "item_dark_carnival_relic_pocket_mirror",
-      "item_dark_carnival_relic_ishkafels_kaleidoscope",
-      "item_dark_carnival_relic_damathryx_belt"
+      "item_dark_carnival_relic_damathryx_belt",
+      "item_dark_carnival_relic_ishkafels_kaleidoscope"
     ],
     "muerta": [
-      "item_dark_carnival_relic_deadeye_flintlocks",
+      "item_dark_carnival_relic_revenant_charm",
       "item_dark_carnival_relic_veilwalkers_shroud",
-      "item_dark_carnival_relic_revenant_charm"
+      "item_dark_carnival_relic_deadeye_flintlocks",
+      "item_dark_carnival_relic_restless_round"
     ],
     "lina": [
-      "item_dark_carnival_relic_smoldering_soul",
-      "item_dark_carnival_relic_eldwurms_heart",
       "item_dark_carnival_relic_splintered_bolt",
+      "item_dark_carnival_relic_dancing_dragon",
+      "item_dark_carnival_relic_smoldering_soul",
       "item_dark_carnival_relic_brightest_core"
     ],
     "sniper": [
+      "item_dark_carnival_relic_training_scope",
       "item_dark_carnival_relic_drum_magazine",
-      "item_dark_carnival_relic_sawed_off_barrel",
-      "item_dark_carnival_relic_training_scope"
+      "item_dark_carnival_relic_flak_bombs",
+      "item_dark_carnival_relic_sawed_off_barrel"
     ],
     "shredder": [
-      "item_dark_carnival_relic_barbed_plate",
       "item_dark_carnival_relic_lifeline_chain",
-      "item_dark_carnival_relic_warped_saw",
-      "item_dark_carnival_relic_whirlwind_rig"
+      "item_dark_carnival_relic_barbed_plate",
+      "item_dark_carnival_relic_warped_saw"
     ],
     "ursa": [
       "item_dark_carnival_relic_rampage_paws",
@@ -627,14 +628,15 @@
       "item_dark_carnival_relic_berserkers_kit"
     ],
     "mars": [
-      "item_dark_carnival_relic_total_rebuke",
+      "item_dark_carnival_relic_colosseum",
       "item_dark_carnival_relic_legion_standard",
-      "item_dark_carnival_relic_colosseum"
+      "item_dark_carnival_relic_boomstick",
+      "item_dark_carnival_relic_total_rebuke"
     ],
     "spirit_breaker": [
+      "item_dark_carnival_relic_planeshifting_gauntlets",
       "item_dark_carnival_relic_heavy_dice",
-      "item_dark_carnival_relic_frenzied_whistle",
-      "item_dark_carnival_relic_planeshifting_gauntlets"
+      "item_dark_carnival_relic_frenzied_whistle"
     ],
     "marci": [
       "item_dark_carnival_relic_tempest_wraps",
@@ -642,46 +644,49 @@
       "item_dark_carnival_relic_royal_escort_sash"
     ],
     "kez": [
-      "item_dark_carnival_relic_adepts_talon",
       "item_dark_carnival_relic_kraws_old_faithful",
+      "item_dark_carnival_relic_adepts_talon",
+      "item_dark_carnival_relic_resonant_uchigatana",
       "item_dark_carnival_relic_shadowhawks_charm"
     ],
     "arc_warden": [
-      "item_dark_carnival_relic_attunement_core",
+      "item_dark_carnival_relic_blastfire_wraith",
       "item_dark_carnival_relic_double_bubble",
       "item_dark_carnival_relic_flux_repulsor",
-      "item_dark_carnival_relic_blastfire_wraith"
+      "item_dark_carnival_relic_attunement_core"
     ],
     "invoker": [
-      "item_dark_carnival_relic_aggrons_lucky_tibia",
+      "item_dark_carnival_relic_emberfall_gauntlets",
+      "item_dark_carnival_relic_resounding_gong",
       "item_dark_carnival_relic_meteoric_lodestone",
-      "item_dark_carnival_relic_emberfall_gauntlets"
+      "item_dark_carnival_relic_aggrons_lucky_tibia"
     ],
     "venomancer": [
+      "item_dark_carnival_relic_serpent_locket",
       "item_dark_carnival_relic_spiteblood_gland",
       "item_dark_carnival_relic_nesting_urn",
-      "item_dark_carnival_relic_serpent_locket",
       "item_dark_carnival_relic_miasma_fang"
     ],
     "techies": [
-      "item_dark_carnival_relic_bombastic_ordnance",
+      "item_dark_carnival_relic_spare_coil",
+      "item_dark_carnival_relic_medic_spring",
       "item_dark_carnival_relic_cluster_charge",
-      "item_dark_carnival_relic_spare_coil"
+      "item_dark_carnival_relic_bombastic_ordnance"
     ],
     "void_spirit": [
-      "item_dark_carnival_relic_nishai_totem",
-      "item_dark_carnival_relic_veil_of_avernus",
-      "item_dark_carnival_relic_caustic_finale",
-      "item_dark_carnival_relic_rift_aid_kit"
+      "item_dark_carnival_relic_dimensional_blade",
+      "item_dark_carnival_relic_reverberating_gloves",
+      "item_dark_carnival_relic_aether_echoes",
+      "item_dark_carnival_relic_veil_of_avernus"
     ],
     "snapfire": [
       "item_dark_carnival_relic_spread_shooter",
-      "item_dark_carnival_relic_autocannon",
+      "item_dark_carnival_relic_sugarsnaps",
       "item_dark_carnival_relic_dragon_shells"
     ],
     "windrunner": [
-      "item_dark_carnival_relic_scattering_prism",
       "item_dark_carnival_relic_bladed_fletchettes",
+      "item_dark_carnival_relic_scattering_prism",
       "item_dark_carnival_relic_sunbreeze_twine",
       "item_dark_carnival_relic_behemoths_sinew"
     ],
@@ -691,6 +696,7 @@
       "item_dark_carnival_relic_moonstrider_saddle"
     ],
     "dazzle": [
+      "item_dark_carnival_relic_hexbloom_orchid",
       "item_dark_carnival_relic_dezun_charm",
       "item_dark_carnival_relic_nothl_sigil",
       "item_dark_carnival_relic_gravediggers_cloak"
@@ -698,13 +704,13 @@
     "keeper_of_the_light": [
       "item_dark_carnival_relic_wizards_staff",
       "item_dark_carnival_relic_prayer_beads",
-      "item_dark_carnival_relic_sanctified_shroud"
+      "item_dark_carnival_relic_celestial_saddle"
     ],
     "oracle": [
+      "item_dark_carnival_relic_false_prophets_manuscripts",
       "item_dark_carnival_relic_pyromancers_flint",
       "item_dark_carnival_relic_fatespinners_threads",
-      "item_dark_carnival_relic_wheel_of_fortune",
-      "item_dark_carnival_relic_false_prophets_manuscripts"
+      "item_dark_carnival_relic_wheel_of_fortune"
     ],
     "bex": [
       "item_dark_carnival_relic_engorgers_orb",
@@ -714,8 +720,8 @@
     ],
     "dawnbreaker": [
       "item_dark_carnival_relic_solar_battery",
-      "item_dark_carnival_relic_pulsar_explosion",
       "item_dark_carnival_relic_sunward_armor",
+      "item_dark_carnival_relic_pulsar_explosion",
       "item_dark_carnival_relic_gleaming_hammer"
     ]
   },
@@ -2266,81 +2272,67 @@
       "tag_zh_tw": "S+ 經濟：每次進店免費重骰 2 次且不漲價！"
     },
     "item_dark_carnival_relic_aggrons_lucky_tibia": {
-      "pts": 40,
+      "pts": 32,
       "tag": "S+ N5-мета: 25% шанс мгновенно откатить любой скилл!",
       "tag_en": "S+ N5 Meta: 25% chance to instantly reset any cast ability's cooldown!",
       "tag_zh_cn": "S+ N5 热门：施法后有 25% 几率立刻刷新冷却！",
       "tag_zh_tw": "S+ N5 熱門：施法後有 25% 機率立刻重置冷卻！"
     },
-    "item_dark_carnival_relic_riftshadow_crystal": {
-      "pts": 40,
-      "tag": "S+ имба: клон со всеми твоими предметами и сувенирами!",
-      "tag_en": "S+ Broken: spawns a clone carrying all your items and souvenirs!",
-      "tag_zh_cn": "S+ 逆天：召唤一个继承全部装备与纪念品的复制体！",
-      "tag_zh_tw": "S+ 逆天：召喚一個繼承全部裝備與紀念品的複製體！"
-    },
     "item_dark_carnival_relic_nishai_totem": {
-      "pts": 38,
+      "pts": 24,
       "tag": "S+ N5-мета (NGA): стан в 350 AoE с каждого каста + трупы отлетают и станят волну!",
       "tag_en": "S+ N5 Meta (NGA): 350 AoE stun on every cast + corpses fly out and stun waves!",
       "tag_zh_cn": "S+ N5 热门 (NGA)：每次施法 350 范围眩晕 + 尸体击飞眩晕敌群！",
       "tag_zh_tw": "S+ N5 熱門 (NGA)：每次施法 350 範圍暈眩 + 屍體擊飛暈眩敵群！"
     },
     "item_dark_carnival_relic_goblins_greed": {
-      "pts": 36,
+      "pts": 30,
       "tag": "S+ экономика: каждый убитый крип сыплет золото — огромный перефарм!",
       "tag_en": "S+ Economy: every killed creep showers bonus gold — massive out-farm!",
       "tag_zh_cn": "S+ 经济：每次击杀小兵额外掉落金钱——经济碾压！",
       "tag_zh_tw": "S+ 經濟：每次擊殺小兵額外掉落金錢——經濟碾壓！"
     },
     "item_dark_carnival_relic_veil_of_avernus": {
-      "pts": 36,
+      "pts": 30,
       "tag": "S+ N5-выживание: 20% макс. HP в щит от всего урона + сильный диспел каждые 22с!",
       "tag_en": "S+ N5 Survival: 20% max HP all-damage barrier + strong dispel every 22s!",
       "tag_zh_cn": "S+ N5 生存：每 22 秒提供 20% 最大生命全伤害护盾 + 强驱散！",
       "tag_zh_tw": "S+ N5 生存：每 22 秒提供 20% 最大生命全傷害護盾 + 強驅散！"
     },
     "item_dark_carnival_relic_caustic_finale": {
-      "pts": 36,
+      "pts": 26,
       "tag": "S+ N5-клир (NGA): враги под дебаффом взрываются при смерти — стирает комнаты!",
       "tag_en": "S+ N5 Clear (NGA): debuffed enemies explode on death — deletes entire rooms!",
       "tag_zh_cn": "S+ N5 清场 (NGA)：带负面效果的敌人死亡爆炸——瞬间清屏！",
       "tag_zh_tw": "S+ N5 清場 (NGA)：帶負面效果的敵人死亡爆炸——瞬間清屏！"
     },
     "item_dark_carnival_relic_supernova": {
-      "pts": 34,
+      "pts": 30,
       "tag": "S-тир сейв: воскрешение после смерти (как второй Аегис)!",
       "tag_en": "S-Tier Save: automatic resurrection on death (like a free Aegis)!",
       "tag_zh_cn": "S 级保命：死亡时触发重生（相当于额外不朽盾）！",
       "tag_zh_tw": "S 級保命：死亡時觸發重生（相當於額外不朽盾）！"
     },
     "item_dark_carnival_relic_jaw_of_the_vile": {
-      "pts": 34,
+      "pts": 32,
       "tag": "18% вампиризма. +1 к здоровью за 10 крипов и +10 за капитана",
       "tag_en": "18% lifesteal. +1 max HP per 10 creeps and +10 per Captain",
       "tag_zh_cn": "18%吸血。每击杀10个小怪增加1点生命上限，每名队长增加10点",
       "tag_zh_tw": "18%吸血。每擊殺10個小怪增加1點生命上限，每名隊長增加10點"
     },
     "item_dark_carnival_relic_curiosity": {
-      "pts": 34,
+      "pts": 32,
       "tag": "S-тир скейл: бесконечный стак AoE, урона и длительности с каждого Капитана!",
       "tag_en": "S-Tier Scaling: infinite AoE, damage & duration stacks from every Captain!",
       "tag_zh_cn": "S 级成长：击杀队长无限叠加范围、攻击力与状态持续时间！",
       "tag_zh_tw": "S 級成長：擊殺隊長無限疊加範圍、攻擊力與狀態持續時間！"
     },
     "item_dark_carnival_relic_strygwyrs_tooth": {
-      "pts": 30,
+      "pts": 28,
       "tag": "S-тир сустейн: хилит 1% макс. HP за каждое убийство + авто Blood Rite!",
       "tag_en": "S-Tier Sustain: heals 1% max HP per kill + auto Blood Rite procs!",
       "tag_zh_cn": "S 级续航：每次击杀回复 1% 最大生命 + 自动触发血祭！",
       "tag_zh_tw": "S 級續航：每次擊殺回復 1% 最大生命 + 自動觸發血祭！"
-    },
-    "item_dark_carnival_relic_unicycle": {
-      "pts": 28,
-      "tag": "S-тир кайт: постоянная мобильность на боссе Кольяччи (можно бить и кастить)!",
-      "tag_en": "S-Tier Kite: non-stop mobility on Cogliacci while still attacking and casting!",
-      "tag_zh_cn": "S 级风筝：打科里奥克奇全程高机动，同时可正常普攻和施法！",
-      "tag_zh_tw": "S 級風箏：打齒輪里亞奇全程高機動，同時可正常普攻和施法！"
     },
     "item_dark_carnival_relic_clasureme_cloak": {
       "pts": 28,
@@ -2357,7 +2349,7 @@
       "tag_zh_tw": "A+ N5 清場 (NGA)：每次施法觸發範圍純粹傷害並削減敵人屬性！"
     },
     "item_dark_carnival_relic_frostbite_skull": {
-      "pts": 28,
+      "pts": 36,
       "tag": "А+ N5-контроль: стакающийся слоу и маг-урон со всех скиллов!",
       "tag_en": "A+ N5 Control: stacking slow and magic DoT from all spells!",
       "tag_zh_cn": "A+ N5 控制：所有技能附加可叠加的减速与魔法持续伤害！",
@@ -2371,7 +2363,7 @@
       "tag_zh_tw": "A 級坦克：格擋傷害 + 每承受 600 傷害強驅散 + 擊殺隊長疊層！"
     },
     "item_dark_carnival_relic_bristleback": {
-      "pts": 26,
+      "pts": 28,
       "tag": "А-тир танк: –25% урона со спины и автоматические иглы!",
       "tag_en": "A-Tier Tank: -25% rear damage taken and automatic Quill Sprays!",
       "tag_zh_cn": "A 级坦克：背后减伤 25% 并自动发射刺针扫射！",
@@ -2384,68 +2376,180 @@
       "tag_zh_cn": "A 级清场：只需移动就能持续对周围敌人造成范围伤害！",
       "tag_zh_tw": "A 級清場：只需移動就能持續對周圍敵人造成範圍傷害！"
     },
-    "item_dark_carnival_relic_old_pebble": {
-      "pts": 24,
-      "tag": "А-тир скейл: навсегда +1 броня, +20 урона и +4 MS после каждого зала!",
-      "tag_en": "A-Tier Scaling: permanent +1 armor, +20 damage & +4 MS after every room!",
-      "tag_zh_cn": "A 级成长：每过一关永久 +1 护甲、+20 攻击力、+4 移速！",
-      "tag_zh_tw": "A 級成長：每過一關永久 +1 護甲、+20 攻擊力、+4 移速！"
-    },
     "item_dark_carnival_relic_stormcrafters_armor": {
-      "pts": 24,
+      "pts": 34,
       "tag": "А-тир анти-бёрст: отталкивает врагов и даёт неуязвимость при сильном ударе!",
       "tag_en": "A-Tier Anti-Burst: knocks enemies back and grants brief invulnerability on heavy hits!",
       "tag_zh_cn": "A 级防秒：受到高额伤害时击退敌人并短暂无敌！",
       "tag_zh_tw": "A 級防秒：受到高額傷害時擊退敵人並短暫無敵！"
     },
     "item_dark_carnival_relic_fatal_bonds": {
-      "pts": 26,
+      "pts": 30,
       "tag": "А+ АоЕ: связывает врагов и переносит урон по всей волне!",
       "tag_en": "A+ AoE: links debuffed enemies and shares damage across the whole wave!",
       "tag_zh_cn": "A+ 范围伤害：链接带负面效果的敌人，全波怪共享伤害！",
       "tag_zh_tw": "A+ 範圍傷害：連結帶負面效果的敵人，全波怪共享傷害！"
     },
     "item_dark_carnival_relic_eldwurms_heart": {
-      "pts": 24,
+      "pts": 28,
       "tag": "А-тир сплеш: форма дракона с дальностью и АоЕ-сплешем!",
       "tag_en": "A-Tier Splash: Elder Dragon Form with bonus range and AoE splash attacks!",
       "tag_zh_cn": "A 级溅射：变身古龙形态，获得射程与范围溅射攻击！",
       "tag_zh_tw": "A 級濺射：變身古龍形態，獲得射程與範圍濺射攻擊！"
     },
     "item_dark_carnival_relic_moon_glaive": {
-      "pts": 24,
+      "pts": 28,
       "tag": "А-тир зачистка: 3 отскока атак по всей волне!",
       "tag_en": "A-Tier Waveclear: attacks bounce 3 times across the entire wave!",
       "tag_zh_cn": "A 级清兵：普攻在敌群间弹射 3 次，清场极快！",
       "tag_zh_tw": "A 級清兵：普攻在敵群間彈射 3 次，清場極快！"
     },
     "item_dark_carnival_relic_side_gunner": {
-      "pts": 22,
+      "pts": 40,
       "tag": "А-тир ДПС: авто-турель стреляет твоими атаками каждые 1.5с!",
       "tag_en": "A-Tier DPS: auto-turret fires your attacks every 1.5s!",
       "tag_zh_cn": "A 级输出：自动炮台每 1.5 秒附带你的攻击特效开火一次！",
       "tag_zh_tw": "A 級輸出：自動砲台每 1.5 秒附帶你的攻擊特效開火一次！"
     },
     "item_dark_carnival_relic_dark_rift_scythe": {
-      "pts": 22,
+      "pts": 26,
       "tag": "А-тир клив: растущий клив за каждое убийство!",
       "tag_en": "A-Tier Cleave: growing cleave radius with every kill!",
       "tag_zh_cn": "A 级分裂：每次击杀都会扩大攻击分裂范围！",
       "tag_zh_tw": "A 級分裂：每次擊殺都會擴大攻擊分裂範圍！"
     },
     "item_dark_carnival_relic_counter_helix": {
-      "pts": 22,
+      "pts": 30,
       "tag": "А-тир АоЕ: чистый урон крутилкой каждые 5 ударов!",
       "tag_en": "A-Tier AoE: pure damage spin every 5 attacks dealt or taken!",
       "tag_zh_cn": "A 级范围伤害：每攻击或受击 5 次触发纯粹伤害反击螺旋！",
       "tag_zh_tw": "A 級範圍傷害：每攻擊或受擊 5 次觸發純粹傷害反擊螺旋！"
     },
     "item_dark_carnival_relic_gorgons_gem": {
-      "pts": 24,
+      "pts": 38,
       "tag": "А-тир мана-щит: весь урон уходит в ману + отхил маны со скиллов!",
       "tag_en": "A-Tier Mana Shield: absorbs damage with mana + restores mana on spell casts!",
       "tag_zh_cn": "A 级魔法盾：用魔法值吸收伤害 + 施法回复魔法！",
       "tag_zh_tw": "A 級魔法盾：用魔力值吸收傷害 + 施法回復魔力！"
+    },
+    "item_dark_carnival_relic_blade_dance": {
+      "pts": 42,
+      "tag": "S+ топ-WR среди общих: криты Blade Dance на каждую серию атак!",
+      "tag_en": "S+ #1 shared WR: Blade Dance crits massively scale physical DPS!",
+      "tag_zh_cn": "S+ 通用胜率第一：剑舞暴击大幅放大物理输出！",
+      "tag_zh_tw": "S+ 通用勝率第一：劍舞暴擊大幅放大物理輸出！"
+    },
+    "item_dark_carnival_relic_tailwind": {
+      "pts": 38,
+      "tag": "S+ мобильность и урон: скорость, уклон и проки атак в движении!",
+      "tag_en": "S+ mobility & DPS: speed, evasion and attack procs while kiting!",
+      "tag_zh_cn": "S+ 机动与输出：移速、闪避兼走 A 触发强化！",
+      "tag_zh_tw": "S+ 機動與輸出：移速、閃避兼走 A 觸發強化！"
+    },
+    "item_dark_carnival_relic_tether": {
+      "pts": 38,
+      "tag": "S+ командный сустейн: связка Tether делит лечение и скорость с союзником!",
+      "tag_en": "S+ team sustain: Tether shares healing and speed with an ally!",
+      "tag_zh_cn": "S+ 团队续航：羁绊与队友共享治疗和移速！",
+      "tag_zh_tw": "S+ 團隊續航：羈絆與隊友共享治療和移速！"
+    },
+    "item_dark_carnival_relic_tag_team": {
+      "pts": 36,
+      "tag": "S+ бёрст по боссу: бонусный урон Tag Team по целям для всей команды!",
+      "tag_en": "S+ boss burst: bonus Tag Team attack damage for your whole squad!",
+      "tag_zh_cn": "S+ 首领爆发：摔角行家为全队附加巨额普攻伤害！",
+      "tag_zh_tw": "S+ 首領爆發：摔角行家為全隊附加巨額普攻傷害！"
+    },
+    "item_dark_carnival_relic_shadow_wave": {
+      "pts": 36,
+      "tag": "S+ командный хил + урон: авто-волны Shadow Wave лечат и бьют толпу!",
+      "tag_en": "S+ team heal & clear: auto Shadow Wave heals allies and damages packs!",
+      "tag_zh_cn": "S+ 团补兼清场：自动暗影波治疗队友并伤害怪群！",
+      "tag_zh_tw": "S+ 團補兼清場：自動暗影波治療隊友並傷害怪群！"
+    },
+    "item_dark_carnival_relic_purification": {
+      "pts": 34,
+      "tag": "S-тир сустейн + чистый АоЕ: Purification хилит и взрывает врагов вокруг!",
+      "tag_en": "S-Tier sustain + pure AoE: Purification heals and nukes nearby enemies!",
+      "tag_zh_cn": "S 级续航+纯伤清场：洗礼回血并爆破周围敌人！",
+      "tag_zh_tw": "S 級續航+純傷清場：洗禮回血並爆破周圍敵人！"
+    },
+    "item_dark_carnival_relic_froglings": {
+      "pts": 34,
+      "tag": "S-тир урон от кастов: призывает лягушек-помощников при применении скиллов!",
+      "tag_en": "S-Tier spell procs: spawns Frogling allies on casts for nonstop AoE!",
+      "tag_zh_cn": "S 级施法联动：施放技能召唤青蛙帮手持续输出！",
+      "tag_zh_tw": "S 級施法聯動：施放技能召喚青蛙幫手持續輸出！"
+    },
+    "item_dark_carnival_relic_arcane_bolt": {
+      "pts": 34,
+      "tag": "S-тир кастер-ДПС: запускает Arcane Bolt скейлящийся от Интеллекта при касте!",
+      "tag_en": "S-Tier caster DPS: launches Int-scaling Arcane Bolts on spell casts!",
+      "tag_zh_cn": "S 级法核输出：施法附带按智力加成的奥法鹰隼！",
+      "tag_zh_tw": "S 級法核輸出：施法附帶按智力加成的秘法鷹隼！"
+    },
+    "item_dark_carnival_relic_healing_hammer": {
+      "pts": 32,
+      "tag": "S-тир отхил команды: криты молота хилят союзников в гуще боя!",
+      "tag_en": "S-Tier squad heal: hammer procs heal teammates right in the brawl!",
+      "tag_zh_cn": "S 级团队治疗：圣锤触发在混战中持续治疗队友！",
+      "tag_zh_tw": "S 級團隊治療：聖錘觸發在混戰中持續治療隊友！"
+    },
+    "item_dark_carnival_relic_kazurai_katana": {
+      "pts": 32,
+      "tag": "S-тир скейлинг атак: стакающийся кровоток Kazurai Katana плавит боссов!",
+      "tag_en": "S-Tier on-hit scaling: stacking Kazurai Katana bleed melts bosses!",
+      "tag_zh_cn": "S 级普攻成长：可叠加的流血斩击融化首领！",
+      "tag_zh_tw": "S 級普攻成長：可疊加的流血斬擊融化首領！"
+    },
+    "item_dark_carnival_relic_gatling_core": {
+      "pts": 32,
+      "tag": "S-тир пулемётный ДПС: разгон скорости атаки и бонусные залпы по волнам!",
+      "tag_en": "S-Tier rapid-fire DPS: attack speed ramp and bonus volleys on waves!",
+      "tag_zh_cn": "S 级机枪输出：攻速叠加与额外弹幕横扫波次！",
+      "tag_zh_tw": "S 級機槍輸出：攻速疊加與額外彈幕橫掃波次！"
+    },
+    "item_dark_carnival_relic_lightning_hands": {
+      "pts": 32,
+      "tag": "S-тир цепная молния: 50% шанс молнии с атаки по 6 врагам — топ старт!",
+      "tag_en": "S-Tier chain lightning: 50% proc on attack hitting 6 enemies — top starter!",
+      "tag_zh_cn": "S 级连锁闪电：攻击 50% 几率弹射 6 名敌人——强力开局！",
+      "tag_zh_tw": "S 級連鎖閃電：攻擊 50% 機率彈射 6 名敵人——強力開局！"
+    },
+    "item_dark_carnival_relic_deploy_turrets": {
+      "pts": 32,
+      "tag": "S-тир турели: авто-турели при касте держат темп и чистят волны!",
+      "tag_en": "S-Tier turrets: auto-deployed turrets shred early waves and bosses!",
+      "tag_zh_cn": "S 级炮台清怪：施法部署自动炮台，前期开荒极强！",
+      "tag_zh_tw": "S 級砲台清怪：施法部署自動砲台，前期開荒極強！"
+    },
+    "item_dark_carnival_relic_overload": {
+      "pts": 30,
+      "tag": "A+ комбо каст+тычка: каждый скилл заряжает АоЕ-разряд Overload!",
+      "tag_en": "A+ spell-attack combo: every cast charges an AoE Overload strike!",
+      "tag_zh_cn": "A+ 法攻联动：每次施法充能范围超负荷电击！",
+      "tag_zh_tw": "A+ 法攻聯動：每次施法充能範圍超負荷電擊！"
+    },
+    "item_dark_carnival_relic_fire_remnant": {
+      "pts": 30,
+      "tag": "A+ АоЕ-поджог: огненные копии наносят сильный урон по толпам и боссам!",
+      "tag_en": "A+ AoE burn: Fire Remnants deal heavy area damage to waves and bosses!",
+      "tag_zh_cn": "A+ 范围灼烧：残焰对怪群与首领造成高额范围伤害！",
+      "tag_zh_tw": "A+ 範圍灼燒：殘焰對怪群與首領造成高額範圍傷害！"
+    },
+    "item_dark_carnival_relic_berserkers_blood": {
+      "pts": 28,
+      "tag": "A+ выживание и ДПС: скорость атаки, реген HP и маг-резист при просадке!",
+      "tag_en": "A+ survival & DPS: attack speed, HP regen and magic resist at low HP!",
+      "tag_zh_cn": "A+ 生存与输出：低血量获得巨额攻速、回血与魔抗！",
+      "tag_zh_tw": "A+ 生存與輸出：低血量獲得巨額攻速、回血與魔抗！"
+    },
+    "item_dark_carnival_relic_healing_ward": {
+      "pts": 28,
+      "tag": "A+ командный хил: тотем Healing Ward восстанавливает HP всей пачке!",
+      "tag_en": "A+ squad sustain: Healing Ward restores max-HP regen to the whole team!",
+      "tag_zh_cn": "A+ 全队回血：治疗守卫为全队提供百分比生命恢复！",
+      "tag_zh_tw": "A+ 全隊回血：治療守衛為全隊提供百分比生命回復！"
     }
   },
   "hero_profiles": {
@@ -2761,222 +2865,222 @@
     }
   },
   "hero_meta_tier": {
-    "largo": {
-      "label": "Тир S · 12.12",
-      "score": 21,
-      "label_en": "Tier S · Dec 12",
-      "label_zh_cn": "S级 · 12月12日",
-      "label_zh_tw": "S級 · 12月12日"
-    },
     "legion_commander": {
-      "label": "Тир A · 12.12",
+      "label": "Тир S · 14.12",
+      "score": 22,
+      "label_en": "Tier S · Dec 14",
+      "label_zh_cn": "S级 · 12月14日",
+      "label_zh_tw": "S級 · 12月14日"
+    },
+    "largo": {
+      "label": "Тир S · 14.12",
       "score": 21,
-      "label_en": "Tier A · Dec 12",
-      "label_zh_cn": "A级 · 12月12日",
-      "label_zh_tw": "A級 · 12月12日"
-    },
-    "gyrocopter": {
-      "label": "Тир B · 12.12",
-      "score": 12,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "lina": {
-      "label": "Тир B · 12.12",
-      "score": 12,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "kunkka": {
-      "label": "Тир B · 12.12",
-      "score": 12,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "venomancer": {
-      "label": "Тир B · 12.12",
-      "score": 15,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "hoodwink": {
-      "label": "Тир B · 12.12",
-      "score": 15,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "muerta": {
-      "label": "Тир B · 12.12",
-      "score": 13,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "dark_seer": {
-      "label": "Тир B · 12.12",
-      "score": 15,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "crystal_maiden": {
-      "label": "Тир C · 12.12",
-      "score": 8,
-      "label_en": "Tier C · Dec 12",
-      "label_zh_cn": "C级 · 12月12日",
-      "label_zh_tw": "C級 · 12月12日"
-    },
-    "shredder": {
-      "label": "Тир B · 12.12",
-      "score": 15,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "techies": {
-      "label": "Тир C · 12.12",
-      "score": 9,
-      "label_en": "Tier C · Dec 12",
-      "label_zh_cn": "C级 · 12月12日",
-      "label_zh_tw": "C級 · 12月12日"
-    },
-    "axe": {
-      "label": "Тир B · 12.12",
-      "score": 12,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "ursa": {
-      "label": "Тир D · 12.12",
-      "score": 5,
-      "label_en": "Tier D · Dec 12",
-      "label_zh_cn": "D级 · 12月12日",
-      "label_zh_tw": "D級 · 12月12日"
-    },
-    "dazzle": {
-      "label": "Тир C · 12.12",
-      "score": 10,
-      "label_en": "Tier C · Dec 12",
-      "label_zh_cn": "C级 · 12月12日",
-      "label_zh_tw": "C級 · 12月12日"
-    },
-    "mars": {
-      "label": "Тир B · 12.12",
-      "score": 12,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "troll_warlord": {
-      "label": "Тир C · 12.12",
-      "score": 9,
-      "label_en": "Tier C · Dec 12",
-      "label_zh_cn": "C级 · 12月12日",
-      "label_zh_tw": "C級 · 12月12日"
-    },
-    "sniper": {
-      "label": "Тир B · 12.12",
-      "score": 13,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "dawnbreaker": {
-      "label": "Тир C · 12.12",
-      "score": 10,
-      "label_en": "Tier C · Dec 12",
-      "label_zh_cn": "C级 · 12月12日",
-      "label_zh_tw": "C級 · 12月12日"
-    },
-    "bex": {
-      "label": "Тир C · 12.12",
-      "score": 10,
-      "label_en": "Tier C · Dec 12",
-      "label_zh_cn": "C级 · 12月12日",
-      "label_zh_tw": "C級 · 12月12日"
-    },
-    "invoker": {
-      "label": "Тир D · 12.12",
-      "score": 4,
-      "label_en": "Tier D · Dec 12",
-      "label_zh_cn": "D级 · 12月12日",
-      "label_zh_tw": "D級 · 12月12日"
-    },
-    "windrunner": {
-      "label": "Тир B · 12.12",
-      "score": 14,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "oracle": {
-      "label": "Тир B · 12.12",
-      "score": 14,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
-    },
-    "keeper_of_the_light": {
-      "label": "Тир C · 12.12",
-      "score": 11,
-      "label_en": "Tier C · Dec 12",
-      "label_zh_cn": "C级 · 12月12日",
-      "label_zh_tw": "C級 · 12月12日"
-    },
-    "spirit_breaker": {
-      "label": "Тир D · 12.12",
-      "score": 2,
-      "label_en": "Tier D · Dec 12",
-      "label_zh_cn": "D级 · 12月12日",
-      "label_zh_tw": "D級 · 12月12日"
-    },
-    "arc_warden": {
-      "label": "Тир C · 12.12",
-      "score": 9,
-      "label_en": "Tier C · Dec 12",
-      "label_zh_cn": "C级 · 12月12日",
-      "label_zh_tw": "C級 · 12月12日"
+      "label_en": "Tier S · Dec 14",
+      "label_zh_cn": "S级 · 12月14日",
+      "label_zh_tw": "S級 · 12月14日"
     },
     "marci": {
-      "label": "Тир A · 12.12",
-      "score": 18,
-      "label_en": "Tier A · Dec 12",
-      "label_zh_cn": "A级 · 12月12日",
-      "label_zh_tw": "A級 · 12月12日"
+      "label": "Тир A · 14.12",
+      "score": 19,
+      "label_en": "Tier A · Dec 14",
+      "label_zh_cn": "A级 · 12月14日",
+      "label_zh_tw": "A級 · 12月14日"
     },
-    "snapfire": {
-      "label": "Тир C · 12.12",
-      "score": 11,
-      "label_en": "Tier C · Dec 12",
-      "label_zh_cn": "C级 · 12月12日",
-      "label_zh_tw": "C級 · 12月12日"
+    "venomancer": {
+      "label": "Тир A · 14.12",
+      "score": 17,
+      "label_en": "Tier A · Dec 14",
+      "label_zh_cn": "A级 · 12月14日",
+      "label_zh_tw": "A級 · 12月14日"
     },
-    "void_spirit": {
-      "label": "Тир C · 12.12",
-      "score": 9,
-      "label_en": "Tier C · Dec 12",
-      "label_zh_cn": "C级 · 12月12日",
-      "label_zh_tw": "C級 · 12月12日"
+    "dark_seer": {
+      "label": "Тир A · 14.12",
+      "score": 17,
+      "label_en": "Tier A · Dec 14",
+      "label_zh_cn": "A级 · 12月14日",
+      "label_zh_tw": "A級 · 12月14日"
+    },
+    "shredder": {
+      "label": "Тир B · 14.12",
+      "score": 16,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "oracle": {
+      "label": "Тир B · 14.12",
+      "score": 15,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "hoodwink": {
+      "label": "Тир B · 14.12",
+      "score": 15,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
     },
     "mirana": {
-      "label": "Тир B · 12.12",
+      "label": "Тир B · 14.12",
       "score": 15,
-      "label_en": "Tier B · Dec 12",
-      "label_zh_cn": "B级 · 12月12日",
-      "label_zh_tw": "B級 · 12月12日"
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "windrunner": {
+      "label": "Тир B · 14.12",
+      "score": 14,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "kunkka": {
+      "label": "Тир B · 14.12",
+      "score": 13,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "sniper": {
+      "label": "Тир B · 14.12",
+      "score": 13,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "gyrocopter": {
+      "label": "Тир B · 14.12",
+      "score": 13,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "muerta": {
+      "label": "Тир B · 14.12",
+      "score": 13,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "mars": {
+      "label": "Тир B · 14.12",
+      "score": 12,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "axe": {
+      "label": "Тир B · 14.12",
+      "score": 12,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "lina": {
+      "label": "Тир B · 14.12",
+      "score": 12,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "keeper_of_the_light": {
+      "label": "Тир B · 14.12",
+      "score": 12,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "techies": {
+      "label": "Тир B · 14.12",
+      "score": 11,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "dawnbreaker": {
+      "label": "Тир B · 14.12",
+      "score": 11,
+      "label_en": "Tier B · Dec 14",
+      "label_zh_cn": "B级 · 12月14日",
+      "label_zh_tw": "B級 · 12月14日"
+    },
+    "arc_warden": {
+      "label": "Тир C · 14.12",
+      "score": 10,
+      "label_en": "Tier C · Dec 14",
+      "label_zh_cn": "C级 · 12月14日",
+      "label_zh_tw": "C級 · 12月14日"
+    },
+    "snapfire": {
+      "label": "Тир C · 14.12",
+      "score": 10,
+      "label_en": "Tier C · Dec 14",
+      "label_zh_cn": "C级 · 12月14日",
+      "label_zh_tw": "C級 · 12月14日"
+    },
+    "bex": {
+      "label": "Тир C · 14.12",
+      "score": 10,
+      "label_en": "Tier C · Dec 14",
+      "label_zh_cn": "C级 · 12月14日",
+      "label_zh_tw": "C級 · 12月14日"
+    },
+    "dazzle": {
+      "label": "Тир C · 14.12",
+      "score": 9,
+      "label_en": "Tier C · Dec 14",
+      "label_zh_cn": "C级 · 12月14日",
+      "label_zh_tw": "C級 · 12月14日"
     },
     "kez": {
-      "label": "Тир C · 12.12",
-      "score": 7,
-      "label_en": "Tier C · Dec 12",
-      "label_zh_cn": "C级 · 12月12日",
-      "label_zh_tw": "C級 · 12月12日"
+      "label": "Тир C · 14.12",
+      "score": 9,
+      "label_en": "Tier C · Dec 14",
+      "label_zh_cn": "C级 · 12月14日",
+      "label_zh_tw": "C級 · 12月14日"
+    },
+    "void_spirit": {
+      "label": "Тир C · 14.12",
+      "score": 9,
+      "label_en": "Tier C · Dec 14",
+      "label_zh_cn": "C级 · 12月14日",
+      "label_zh_tw": "C級 · 12月14日"
+    },
+    "crystal_maiden": {
+      "label": "Тир C · 14.12",
+      "score": 8,
+      "label_en": "Tier C · Dec 14",
+      "label_zh_cn": "C级 · 12月14日",
+      "label_zh_tw": "C級 · 12月14日"
+    },
+    "troll_warlord": {
+      "label": "Тир C · 14.12",
+      "score": 8,
+      "label_en": "Tier C · Dec 14",
+      "label_zh_cn": "C级 · 12月14日",
+      "label_zh_tw": "C級 · 12月14日"
+    },
+    "invoker": {
+      "label": "Тир D · 14.12",
+      "score": 5,
+      "label_en": "Tier D · Dec 14",
+      "label_zh_cn": "D级 · 12月14日",
+      "label_zh_tw": "D級 · 12月14日"
+    },
+    "ursa": {
+      "label": "Тир D · 14.12",
+      "score": 5,
+      "label_en": "Tier D · Dec 14",
+      "label_zh_cn": "D级 · 12月14日",
+      "label_zh_tw": "D級 · 12月14日"
+    },
+    "spirit_breaker": {
+      "label": "Тир D · 14.12",
+      "score": 2,
+      "label_en": "Tier D · Dec 14",
+      "label_zh_cn": "D级 · 12月14日",
+      "label_zh_tw": "D級 · 12月14日"
     }
   },
   "tank_priority_items": [
@@ -3207,9 +3311,9 @@
     },
     "kunkka": {
       "tank": [
+        "Q",
         "W",
-        "E",
-        "Q"
+        "E"
       ],
       "dps": [
         "W",
@@ -3854,8 +3958,8 @@
         "W"
       ],
       "dps": [
-        "E",
         "W",
+        "E",
         "Q"
       ],
       "balanced": [
@@ -4406,9 +4510,9 @@
         "W"
       ],
       "dps": [
+        "W",
         "Q",
-        "E",
-        "W"
+        "E"
       ],
       "balanced": [
         "Q",
@@ -4579,7 +4683,7 @@
     "item_necronomicon_4": "+770 HP и 4 саммона",
     "item_wand_of_the_brine": "Сейв-пузырь и мана",
     "item_dc_elven_tunic": "Скорость атаки и уклон",
-    "item_dc_princes_knife": "Контроль и ДПС",
+    "item_dc_princes_knife": "Хекс + Mage Slayer (–40% маг-урона врага)",
     "item_dc_khanda": "Бёрст по целям",
     "item_ristuls_devotion": "Броня + физ/маг вампиризм",
     "item_assault": "+15 брони и скорость",
@@ -4601,7 +4705,10 @@
     "item_dc_vermillion_robe": "Топ-броня танка: блок от HP + Burn",
     "item_dc_vindicators_axe": "+100 АС, вампиризм и +20 брони в стане",
     "item_ultimate_scepter_2": "Съедаемый Аганим (слот свободен)",
-    "item_aghanims_shard": "Шард (не занимает слот!)"
+    "item_aghanims_shard": "Шард (не занимает слот!)",
+    "item_starforge": "1с каст: 300 АоЕ-урона + скейл примочками",
+    "item_gungir": "АоЕ-рут + 200 маг-урона по пути (КД 10с)",
+    "item_devastator": "Маг-срез резиста + скорость атаки"
   },
   "meta_recommended_order": [
     "primary_stat_1",
@@ -5134,208 +5241,208 @@
       "hero_id": "largo",
       "tier": "S+",
       "cost": 100,
-      "reason_ru": "Топ-1 винрейт режима (~63–72% WR по EN+CN): нереальный сустейн, контроль и баффы команде. Must-unlock №1!",
-      "reason_en": "#1 winrate in the mode (~63–72% WR across EN+CN): insane sustain, control & team buffs. Must-unlock #1!",
-      "reason_zh_cn": "模式胜率第一（约 63–72%）：超强续航、控制与全队增益，第一必解锁英雄！",
-      "reason_zh_tw": "模式勝率第一（約 63–72%）：超強續航、控制與全隊增益，第一必解鎖英雄！"
+      "reason_ru": "Топ-1 анлок режима (52% WR, +7.8 силы по 13.9М забегов): нереальный командный хил, контроль и усиление через Croak of Genius. Must-unlock №1!",
+      "reason_en": "#1 unlock in the mode (52% WR, +7.8 impact across 13.9M runs): unmatched team healing, control & Croak of Genius amplification. Must-unlock #1!",
+      "reason_zh_cn": "模式第一优先解锁（52% 胜率，1390 万局 +7.8 强度）：顶级团队治疗、控制与天才呱鸣增伤，必开一号位！",
+      "reason_zh_tw": "模式第一優先解鎖（52% 勝率，1390 萬局 +7.8 強度）：頂級團隊治療、控制與天才呱鳴增傷，必開一號位！"
+    },
+    {
+      "hero_id": "marci",
+      "tier": "S+",
+      "cost": 100,
+      "reason_ru": "Топ-2 анлок режима (50% WR, +4.9 силы): огромный бёрст по боссам, вампиризм союзнику и топовый скейл через Rebound/Bodyguard + Аганим!",
+      "reason_en": "#2 unlock in the mode (50% WR, +4.9 impact): massive boss burst, ally lifesteal & top scaling via Rebound/Bodyguard + Scepter!",
+      "reason_zh_cn": "模式第二优先解锁（50% 胜率，+4.9 强度）：超高首领爆发、队友吸血与回身踢/护卫+A杖顶级成长！",
+      "reason_zh_tw": "模式第二優先解鎖（50% 勝率，+4.9 強度）：超高首領爆發、隊友吸血與回身踢/護衛+A杖頂級成長！"
     },
     {
       "hero_id": "venomancer",
-      "tier": "S+",
-      "cost": 100,
-      "reason_ru": "Самый стабильный герой для N4–Безумия (CN NGA, ~57–61% WR): тащит волны и боссов даже без идеальных сувениров.",
-      "reason_en": "Most consistent hero for N4–Madness (CN NGA, ~57–61% WR): carries waves and bosses even without god-roll souvenirs.",
-      "reason_zh_cn": "N4–疯狂模式最稳英雄（NGA 推荐，57–61% 胜率）：不挑纪念品也能稳通波次与首领。",
-      "reason_zh_tw": "N4–瘋狂模式最穩英雄（NGA 推薦，57–61% 勝率）：不挑紀念品也能穩通波次與首領。"
-    },
-    {
-      "hero_id": "dawnbreaker",
       "tier": "S",
       "cost": 100,
-      "reason_ru": "Новинка 2-й главы: мощный фронтлайн-танк с командным хилом, 17% контратаками Starbreaker (Sunward Armor) и сборкой через Vermillion Robe.",
-      "reason_en": "Chapter 2 addition: tanky frontline with team healing, 17% Starbreaker counters (Sunward Armor) & Vermillion Robe synergy.",
-      "reason_zh_cn": "第二章新解锁：强力前排坦克兼群疗，配合向日护甲反击与朱红长袍极难阵亡。",
-      "reason_zh_tw": "第二章新解鎖：強力前排坦克兼群療，配合向日護甲反擊與朱紅長袍極難陣亡。"
+      "reason_ru": "Топ-3 анлок (48% WR, +3.6 силы): стабильнейшая зачистка волн, лечение Snakekiss (+Serpent Locket) и сильный урон по боссам.",
+      "reason_en": "#3 unlock (48% WR, +3.6 impact): ultra-reliable waveclear, Snakekiss sustain (+Serpent Locket) and steady boss damage.",
+      "reason_zh_cn": "第三优先解锁（48% 胜率，+3.6 强度）：清兵极稳、蛇吻续航（配毒蛇吊坠）与首领持续伤害出色。",
+      "reason_zh_tw": "第三優先解鎖（48% 勝率，+3.6 強度）：清兵極穩、蛇吻續航（配毒蛇吊墜）與首領持續傷害出色。"
     },
     {
-      "hero_id": "void_spirit",
-      "tier": "S",
-      "cost": 100,
-      "reason_ru": "Любимец NGA на N5–Безумии: почти неубиваемый билд через КДР астрала и щиты — прощает ошибки на Кольяччи.",
-      "reason_en": "NGA favorite for N5–Madness: near-unkillable CDR Dissimilate/Astral build that forgives mistakes on Cogliacci.",
-      "reason_zh_cn": "NGA N5–疯狂宠儿：高减冷却异化/护盾流近乎不死，打科里奥克奇容错率拉满。",
-      "reason_zh_tw": "NGA N5–瘋狂寵兒：高減冷卻異化/護盾流近乎不死，打齒輪里亞奇容錯率拉滿。"
-    },
-    {
-      "hero_id": "muerta",
+      "hero_id": "mirana",
       "tier": "A+",
       "cost": 100,
-      "reason_ru": "Топ-1 выбор среди физ/маг-керри: чудовищный урон по волнам и боссам с реликвиями на проки и продлением ульты.",
-      "reason_en": "#1 hybrid/physical carry pick: absurd wave and boss DPS with proc Antiques and extended ultimate.",
-      "reason_zh_cn": "物理/法术核心首选：配合特效古董与延长大招，清波和秒首领伤害爆表。",
-      "reason_zh_tw": "物理/法術核心首選：配合特效古董與延長大招，清波和秒首領傷害爆表。"
+      "reason_ru": "Сильный скрытый фаворит (48% WR, S+ на SweetDotaHub): высокий АоЕ/физ урон, мобильность Leap и сильный Sunburst Quiver (60% WR).",
+      "reason_en": "High-WR sleeper pick (48% WR, S+ on SweetDotaHub): strong AoE/physical burst, Leap mobility & Sunburst Quiver (60% WR).",
+      "reason_zh_cn": "被低估的高胜率强选（48% 胜率）：范围与物理爆发兼备、跳跃机动极强，烈日箭袋开局 60% 胜率。",
+      "reason_zh_tw": "被低估的高勝率強選（48% 勝率）：範圍與物理爆發兼備、跳躍機動極強，烈日箭袋開局 60% 勝率。"
     },
     {
-      "hero_id": "mars",
+      "hero_id": "oracle",
       "tier": "A+",
       "cost": 100,
-      "reason_ru": "Глава 2: крепкий танк-инициатор с ареной, отхилом через God's Rebuke и доступом к новой реликвии Vermillion Robe.",
-      "reason_en": "Chapter 2: sturdy frontline initiator with Arena, God's Rebuke sustain & access to Vermillion Robe.",
-      "reason_zh_cn": "第二章：扎实前排坦克，竞技场控场 + 神之谴责吸血 + 新古董朱红长袍。",
-      "reason_zh_tw": "第二章：紮實前排坦克，競技場控場 + 神之譴責吸血 + 新古董朱紅長袍。"
-    },
-    {
-      "hero_id": "dazzle",
-      "tier": "A+",
-      "cost": 100,
-      "reason_ru": "Глава 2: сильнейший командный хил, снижение брони и спасение от ваншотов на Арлекине и Короле кукол.",
-      "reason_en": "Chapter 2: top-tier team healing, armor shred, and Shallow Grave saves on Harlequin & Puppet King.",
-      "reason_zh_cn": "第二章：顶级团队奶妈、减甲与薄葬救人，花衣小丑与木偶王难度极香。",
-      "reason_zh_tw": "第二章：頂級團隊奶媽、減甲與薄葬救人，花衣小丑與傀儡王難度極香。"
-    },
-    {
-      "hero_id": "sniper",
-      "tier": "A",
-      "cost": 100,
-      "reason_ru": "Комфортнейший фарм N1–N4 с огромной дистанцией атаки (синергия с веткой Атаки). На Безумии уязвимее танков/кастеров.",
-      "reason_en": "Easiest N1–N4 farm thanks to huge attack range (Attack branch synergy). More fragile than tanks/casters on Madness.",
-      "reason_zh_cn": "N1–N4 刷齿轮最安逸的远程核心（契合进攻线），但疯狂模式下偏脆。",
-      "reason_zh_tw": "N1–N4 刷齒輪最安逸的遠程核心（契合攻擊線），但瘋狂模式下偏脆。"
-    },
-    {
-      "hero_id": "troll_warlord",
-      "tier": "A",
-      "cost": 100,
-      "reason_ru": "Мощный соло-таргет ДПС по боссам и бессмертие от ульты; силён с веткой Атаки и Vindicator's Axe.",
-      "reason_en": "Massive single-target boss DPS and unkillable ultimate; thrives with Attack branch & Vindicator's Axe.",
-      "reason_zh_cn": "超强单体首领输出与锁血大招，配合进攻线和复仇者之斧非常强势。",
-      "reason_zh_tw": "超強單體首領輸出與鎖血大招，配合攻擊線和復仇者之斧非常強勢。"
-    },
-    {
-      "hero_id": "axe",
-      "tier": "A",
-      "cost": 100,
-      "reason_ru": "Надёжный фронтлайн-танк для рандом-пати: с новой реликвией Vermillion Robe стал ещё живучее в толпе.",
-      "reason_en": "Reliable pub frontline tank: even tougher in dense waves with the new Vermillion Robe Antique.",
-      "reason_zh_cn": "野队最稳前排坦克：加入新古董朱红长袍后怪堆坦度更上一层楼。",
-      "reason_zh_tw": "野團最穩前排坦克：加入新古董朱紅長袍後怪堆坦度更上一層樓。"
-    },
-    {
-      "hero_id": "invoker",
-      "tier": "A",
-      "cost": 100,
-      "reason_ru": "Глава 2: огромный арсенал АоЕ-контроля и маг. урона, но требователен к исполнению и артефактам на КДР.",
-      "reason_en": "Chapter 2: massive AoE control and magic arsenal, but demands execution and CDR items.",
-      "reason_zh_cn": "第二章：海量范围控制与魔法爆发，但对操作和冷却装备要求较高。",
-      "reason_zh_tw": "第二章：海量範圍控制與魔法爆發，但對操作和冷卻裝備要求較高。"
-    },
-    {
-      "hero_id": "ursa",
-      "tier": "A",
-      "cost": 100,
-      "reason_ru": "Глава 2: зверский урон по боссам через Fury Swipes и ульта на 80% снижения урона — хорош на Кольяччи.",
-      "reason_en": "Chapter 2: brutal boss shred via Fury Swipes and 80% damage reduction ult — shines on Cogliacci.",
-      "reason_zh_cn": "第二章：怒意狂击速杀首领 + 80% 减伤大招，打科里奥克奇表现亮眼。",
-      "reason_zh_tw": "第二章：怒意狂擊速殺首領 + 80% 減傷大招，打齒輪里亞奇表現亮眼。"
+      "reason_ru": "Лучший герой 2-й главы по вкладу (+2.8 силы, 46.5% на Divine+): баффнут 11.12, спасает команду False Promise и ломает забеги через False Prophet's Manuscripts.",
+      "reason_en": "Best Chapter 2 hero by impact (+2.8 strength, 46.5% in Divine+): buffed Dec 11, clutch False Promise saves & 74% WR False Prophet's Manuscripts.",
+      "reason_zh_cn": "第二章强度最高新英雄（+2.8 强度，超凡以上 46.5% 胜率）：12 月 11 日加强，虚妄之诺保人且伪先知手稿极强。",
+      "reason_zh_tw": "第二章強度最高新英雄（+2.8 強度，超凡以上 46.5% 勝率）：12 月 11 日加強，虛妄之諾保人且偽先知手稿極強。"
     },
     {
       "hero_id": "windrunner",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Глава 2: огромный соло-ДПС по боссу с Focus Fire и аурой уклонения на всю команду (Bladed Fletchettes).",
-      "reason_en": "Chapter 2: huge Focus Fire boss DPS plus team-wide evasion aura (Bladed Fletchettes).",
-      "reason_zh_cn": "第二章：集中火力单体速杀首领，外加全队闪避光环纪念品。",
-      "reason_zh_tw": "第二章：集中火力單體速殺首領，外加全隊閃避光環紀念品。"
+      "reason_ru": "Второй лучший герой 2-й главы (+1.6 силы, баффнута 11.12): огромный соло-ДПС по боссу с Focus Fire и командная аура уклонения Bladed Fletchettes.",
+      "reason_en": "#2 Chapter 2 unlock (+1.6 impact, buffed Dec 11): huge Focus Fire boss DPS & team evasion aura via Bladed Fletchettes.",
+      "reason_zh_cn": "第二章次强解锁（+1.6 强度，12 月 11 日加强）：集中火力单体融化首领，刃羽提供全队闪避光环。",
+      "reason_zh_tw": "第二章次強解鎖（+1.6 強度，12 月 11 日加強）：集中火力單體融化首領，刃羽提供全隊閃避光環。"
     },
     {
-      "hero_id": "oracle",
+      "hero_id": "sniper",
       "tier": "A",
       "cost": 100,
-      "reason_ru": "Глава 2: мощный точечный сейв (False Promise) и отражение урона с Fate's Edict — ценен в пати на высоких сложностях.",
-      "reason_en": "Chapter 2: clutch False Promise saves and Fate's Edict damage reflection — valuable in high-difficulty squads.",
-      "reason_zh_cn": "第二章：虚妄之诺定点保人与命运敕令反伤，高难组队价值很高。",
-      "reason_zh_tw": "第二章：虛妄之諾定點保人與命運敕令反傷，高難組隊價值很高。"
+      "reason_ru": "Комфортный дальний керри (45% WR, самый популярный герой режима): Training Scope даёт 61% WR на старте и отличный скейл с веткой Атаки.",
+      "reason_en": "Comfortable ranged carry (45% WR, #1 most picked): Training Scope hits 61% starting WR and scales smoothly with the Attack branch.",
+      "reason_zh_cn": "手感极佳的远程核心（45% 胜率，人气第一）：训练瞄具开局 61% 胜率，契合进攻分支。",
+      "reason_zh_tw": "手感極佳的遠程核心（45% 勝率，人氣第一）：訓練瞄具開局 61% 勝率，契合攻擊分支。"
+    },
+    {
+      "hero_id": "muerta",
+      "tier": "A",
+      "cost": 100,
+      "reason_ru": "Сильный маг/физ керри (45% WR): 14.12 её Deadeye Flintlocks баффнули вдвое (25% → 50% урона Dead Shot), плюс топ-сувениры Revenant Charm и Veilwalker's Shroud.",
+      "reason_en": "Top hybrid ranged carry (45% WR): Deadeye Flintlocks doubled on Dec 14 (25% → 50% Dead Shot dmg), plus top starters Revenant Charm & Veilwalker's Shroud.",
+      "reason_zh_cn": "强力混伤远程（45% 胜率）：12 月 14 日神眼燧发枪伤害翻倍（25% → 50%），幽魂护符与面纱行者极稳。",
+      "reason_zh_tw": "強力混傷遠程（45% 勝率）：12 月 14 日神眼燧發槍傷害翻倍（25% → 50%），幽魂護符與面紗行者極穩。"
     },
     {
       "hero_id": "keeper_of_the_light",
-      "tier": "B+",
+      "tier": "A",
       "cost": 100,
-      "reason_ru": "Глава 2: бесконечная мана, сброс КД союзникам и сильная зачистка волн через Illuminate.",
-      "reason_en": "Chapter 2: infinite mana, ally cooldown resets and strong Illuminate waveclear.",
-      "reason_zh_cn": "第二章：无限回蓝、帮队友减冷却以及强力冲击波清场。",
-      "reason_zh_tw": "第二章：無限回魔、幫隊友減冷卻以及強力衝擊波清場。"
+      "reason_ru": "Глава 2 (растёт после патча, +15% сдвиг 14.12): бесконечная мана, сброс КД союзникам и мощная зачистка волн Illuminate.",
+      "reason_en": "Chapter 2 riser (surging post-patch, +15% shift on Dec 14): infinite mana, ally CDR resets & strong Illuminate waveclear.",
+      "reason_zh_cn": "第二章潜力股（12 月 14 日更新后大涨）：无限回蓝、帮队友刷冷却与强力冲击波清场。",
+      "reason_zh_tw": "第二章潛力股（12 月 14 日更新後大漲）：無限回魔、幫隊友刷冷卻與強力衝擊波清場。"
     },
     {
-      "hero_id": "spirit_breaker",
+      "hero_id": "mars",
+      "tier": "A",
+      "cost": 100,
+      "reason_ru": "Глава 2: крепкий фронтлайн с Colosseum (56% WR) и отхилом от God's Rebuke (учти: после патча 11.12 капитаны проходят сквозь стены Арены).",
+      "reason_en": "Chapter 2 frontline: sturdy tank with Colosseum (56% WR) & God's Rebuke sustain (note: after Dec 11 patch, Captains walk through Arena walls).",
+      "reason_zh_cn": "第二章前排坦克：斗兽场开局 56% 胜率且神之谴责回复稳健（注意：12 月 11 日后队长可穿过竞技场墙壁）。",
+      "reason_zh_tw": "第二章前排坦克：鬥獸場開局 56% 勝率且神之譴責回復穩健（注意：12 月 11 日後隊長可穿過競技場牆壁）。"
+    },
+    {
+      "hero_id": "axe",
+      "tier": "A",
+      "cost": 100,
+      "reason_ru": "Надёжный танк для рандом-пати (44% WR): чистый АоЕ-урон Counter Helix, агр волн и сильный Raging Rotor (55.5% WR).",
+      "reason_en": "Reliable pub tank (44% WR): pure AoE Counter Helix waveclear, Call taunt & strong Raging Rotor (55.5% WR).",
+      "reason_zh_cn": "路人局稳健前排（44% 胜率）：反击螺旋纯粹范围清怪，狂怒旋翼 55.5% 胜率。",
+      "reason_zh_tw": "路人局穩健前排（44% 勝率）：反擊螺旋純粹範圍清怪，狂怒旋翼 55.5% 勝率。"
+    },
+    {
+      "hero_id": "techies",
       "tier": "B+",
       "cost": 100,
-      "reason_ru": "Глава 2: мобильный танк с башами и сопротивлением эффектам, хорош против элиток.",
-      "reason_en": "Chapter 2: mobile tank with bashes and high status resistance, great against elites.",
-      "reason_zh_cn": "第二章：高机动重击前排兼高状态抗性，克制精英怪。",
-      "reason_zh_tw": "第二章：高機動重擊前排兼高狀態抗性，克制精英怪。"
+      "reason_ru": "Уверенный АоЕ-кастер (45% WR): сборка через Reactive Tazer + Spare Coil выходит на 65% побед, но осторожно с багом M.A.D. при смене комнаты.",
+      "reason_en": "Solid AoE caster (45% WR): Reactive Tazer + Spare Coil build hits 65% WR — just detonate mines before leaving a room.",
+      "reason_zh_cn": "稳健范围法师（45% 胜率）：电磁脉冲+备用线圈流派达 65% 胜率，过关前记得先引爆地雷。",
+      "reason_zh_tw": "穩健範圍法師（45% 勝率）：電磁脈衝+備用線圈流派達 65% 勝率，過關前記得先引爆地雷。"
+    },
+    {
+      "hero_id": "dawnbreaker",
+      "tier": "B+",
+      "cost": 100,
+      "reason_ru": "Глава 2 (сильно баффнута 11.12): снижены манакосты, неуязвимость к контролю в Solar Guardian, дешёвый Solar Battery (25 маны) и Watcher's Gaze в пуле.",
+      "reason_en": "Chapter 2 frontline (heavily buffed Dec 11): lower mana costs, disable immunity during Solar Guardian, 25-mana Solar Battery & Watcher's Gaze in pool.",
+      "reason_zh_cn": "第二章前排（12 月 11 日大幅加强）：蓝耗降低、天光现世免疫控制、太阳能电池仅耗 25 蓝且新增守望者之眼。",
+      "reason_zh_tw": "第二章前排（12 月 11 日大幅加強）：耗魔降低、天光現世免疫控制、太陽能電池僅耗 25 魔且新增守望者之眼。"
     },
     {
       "hero_id": "arc_warden",
-      "tier": "B+",
-      "cost": 100,
-      "reason_ru": "Глава 2: удвоение предметов и сильный скейл в лейт, но требует микроконтроля.",
-      "reason_en": "Chapter 2: item doubling and massive late scaling, though requires micro.",
-      "reason_zh_cn": "第二章：双倍装备后期上限极高，但需要一定多操。",
-      "reason_zh_tw": "第二章：雙倍裝備後期上限極高，但需要一定多操。"
-    },
-    {
-      "hero_id": "mirana",
       "tier": "B",
       "cost": 100,
-      "reason_ru": "Хорошая мобильность и маг/гибрид-урон, но требует точных сувениров — открывай после S/A-тиров.",
-      "reason_en": "Good mobility and hybrid damage, but souvenir-dependent — unlock after S/A tiers.",
-      "reason_zh_cn": "机动与混伤不错，但吃纪念品组合——建议排在 S/A 级之后。",
-      "reason_zh_tw": "機動與混傷不錯，但吃紀念品組合——建議排在 S/A 級之後。"
-    },
-    {
-      "hero_id": "marci",
-      "tier": "B",
-      "cost": 100,
-      "reason_ru": "Отличный бафф вампиризма союзнику и урон по боссу, но уязвима в плотных волнах без жирных артефактов.",
-      "reason_en": "Great ally lifesteal buff and boss DPS, but vulnerable in dense waves without heavy tank items.",
-      "reason_zh_cn": "给队友的吸血增益与首领伤害很棒，但缺肉装时在密集怪群里偏脆。",
-      "reason_zh_tw": "給隊友的吸血增益與首領傷害很棒，但缺肉裝時在密集怪群裡偏脆。"
+      "reason_ru": "Глава 2 (сильно баффнут 11.12, +16% сдвиг 14.12): Blastfire Wraith (58% WR), усилены Spark Wraith/Double Bubble/Flux, но требует микроконтроля.",
+      "reason_en": "Chapter 2 scaler (buffed Dec 11, +16% shift on Dec 14): Blastfire Wraith (58% WR) & buffed Spark Wraith/Double Bubble/Flux, though micro-heavy.",
+      "reason_zh_cn": "第二章后期核心（12 月 11 日加强，14 日胜率大涨）：爆炎幽魂 58% 胜率且多件纪念品加强，但需要多操。",
+      "reason_zh_tw": "第二章後期核心（12 月 11 日加強，14 日勝率大漲）：爆炎幽魂 58% 勝率且多件紀念品加強，但需要多操。"
     },
     {
       "hero_id": "snapfire",
       "tier": "B",
       "cost": 100,
-      "reason_ru": "Хороший АоЕ-прокаст и дальний урон ультой, но на высоких сложностях проигрывает Лине и Гиро.",
-      "reason_en": "Solid AoE burst and long-range ultimate, though outscaled by Lina and Gyro on top difficulties.",
-      "reason_zh_cn": "范围爆发与远距大招不错，但高难度下略逊于莉娜和矮人直升机。",
-      "reason_zh_tw": "範圍爆發與遠距大招不錯，但高難度下略遜於莉娜和自轉旋翼機。"
+      "reason_ru": "Крепкий физ/АоЕ керри (44% WR): после баффа Lil' Shredder (75% урона) отлично работает через Spread Shooter (54% WR), но уступает топ-тирам.",
+      "reason_en": "Solid physical/AoE carry (44% WR): buffed Lil' Shredder (75% dmg) pairs well with Spread Shooter (54% WR), though outscaled by top tiers.",
+      "reason_zh_cn": "中游物理范围核（44% 胜率）：加强后的霹雳铁手配合扩散枪（54% 胜率）不错，但略逊于顶级英雄。",
+      "reason_zh_tw": "中游物理範圍核（44% 勝率）：加強後的霹靂鐵手配合擴散槍（54% 勝率）不錯，但略遜於頂級英雄。"
     },
     {
-      "hero_id": "techies",
-      "tier": "C",
+      "hero_id": "dazzle",
+      "tier": "B",
       "cost": 100,
-      "reason_ru": "Фановый билд через мины, но низкий средний WR и сильная зависимость от рандома сувениров.",
-      "reason_en": "Fun mine build, but low average winrate and heavily reliant on souvenir RNG.",
-      "reason_zh_cn": "趣味地雷流，但平均胜率偏低且高度依赖纪念品运气。",
-      "reason_zh_tw": "趣味地雷流，但平均勝率偏低且高度依賴紀念品運氣。"
+      "reason_ru": "Глава 2: командный саппорт с Poison Touch + Hexbloom Orchid (54% WR) и спасением Shallow Grave, но в среднем выигрывает реже Oracle и Largo.",
+      "reason_en": "Chapter 2 support: Poison Touch + Hexbloom Orchid (54% WR) & Shallow Grave saves, but trails Oracle and Largo in overall clear rate.",
+      "reason_zh_cn": "第二章辅助：剧毒之触配妖术兰花（54% 胜率）与薄葬救人，但整体通关率低于神谕和拉尔戈。",
+      "reason_zh_tw": "第二章輔助：劇毒之觸配妖術蘭花（54% 勝率）與薄葬救人，但整體通關率低於神諭與拉爾戈。"
     },
     {
       "hero_id": "kez",
+      "tier": "B",
+      "cost": 100,
+      "reason_ru": "Средний мили-керри (44% WR после баффов): уже не ловушка — сильный Echo Slash и Daedalus/Watcher's Gaze, но требователен к позиции.",
+      "reason_en": "Mid-tier melee carry (44% WR after buffs): no longer a trap — strong Echo Slash with Daedalus/Watcher's Gaze, though positioning-sensitive.",
+      "reason_zh_cn": "中游近战核心（加强后 44% 胜率）：不再垫底，回响斩配大炮/守望者之眼伤害足，但吃站位。",
+      "reason_zh_tw": "中游近戰核心（加強後 44% 勝率）：不再墊底，迴響斬配大砲/守望者之眼傷害足，但吃站位。"
+    },
+    {
+      "hero_id": "void_spirit",
+      "tier": "B",
+      "cost": 100,
+      "reason_ru": "Мобильный гибрид (44% WR): 11.12 баффнули Dimensional Blade (прорубание на 3 атаки после ульты) — сборка через Аганим + Октарин + Daedalus.",
+      "reason_en": "Mobile spell/crit hybrid (44% WR): Dec 11 buffed Dimensional Blade to cleave on 3 attacks after Astral Step — scales with Scepter + Octarine + Daedalus.",
+      "reason_zh_cn": "高机动混伤（44% 胜率）：12 月 11 日次元之刃加强至 3 次分裂攻击，走 A 杖 + 玲珑心 + 大炮。",
+      "reason_zh_tw": "高機動混傷（44% 勝率）：12 月 11 日次元之刃加強至 3 次分裂攻擊，走 A 杖 + 玲瓏心 + 大砲。"
+    },
+    {
+      "hero_id": "troll_warlord",
+      "tier": "C",
+      "cost": 100,
+      "reason_ru": "Соло-босс керри (40% WR, −3.2 силы): хорош на Кольяччи и получил Prince's Knife (Mage Slayer) 11.12, но медленнее чистит плотные волны.",
+      "reason_en": "Boss-duelist carry (40% WR, -3.2 impact): strong vs Cogliacci and gained Prince's Knife (Mage Slayer) on Dec 11, but slower on dense waves.",
+      "reason_zh_cn": "单体首领核心（40% 胜率，-3.2 强度）：12 月 11 日新增王子短刀（法师克星），但清密怪较慢。",
+      "reason_zh_tw": "單體首領核心（40% 勝率，-3.2 強度）：12 月 11 日新增王子短刀（法師剋星），但清密怪較慢。"
+    },
+    {
+      "hero_id": "invoker",
+      "tier": "C",
+      "cost": 100,
+      "reason_ru": "Глава 2 (29% WR, −5.2 силы): огромный арсенал заклинаний (Октарин + Аганим + Spell Prism), но сложный порог входа и низкий средний WR — открывай позже.",
+      "reason_en": "Chapter 2 caster (29% WR, -5.2 impact): huge spell kit (Octarine + Scepter + Spell Prism), but steep skill floor & low average WR — unlock later.",
+      "reason_zh_cn": "第二章高难度法师（29% 胜率，-5.2 强度）：技能库庞大但门槛高、平均胜率偏低——建议后期解锁。",
+      "reason_zh_tw": "第二章高難度法師（29% 勝率，-5.2 強度）：技能庫龐大但門檻高、平均勝率偏低——建議後期解鎖。"
+    },
+    {
+      "hero_id": "ursa",
+      "tier": "C",
+      "cost": 100,
+      "reason_ru": "Глава 2 (27% WR, −5.8 силы, но +16% сдвиг 14.12): получил Prince's Knife и силён по боссам, но уязвим в ранних волнах — открывай после топов.",
+      "reason_en": "Chapter 2 bruiser (27% WR, -5.8 impact, trending up +16% on Dec 14): gained Prince's Knife & shreds bosses, but risky in early waves — unlock late.",
+      "reason_zh_cn": "第二章近战（27% 胜率，14 日回暖）：新增王子短刀且打首领猛，但前期怪堆偏脆——建议偏后解锁。",
+      "reason_zh_tw": "第二章近戰（27% 勝率，14 日回溫）：新增王子短刀且打首領猛，但前期怪堆偏脆——建議偏後解鎖。"
+    },
+    {
+      "hero_id": "spirit_breaker",
       "tier": "TRAP",
       "cost": 100,
-      "reason_ru": "Не открывай рано! Низкий винрейт по статистике (EN+CN): слабая выживаемость и просадка по броне мобов.",
-      "reason_en": "Do NOT unlock early! Lowest stats winrate (EN+CN): poor survivability against high-armor mobs.",
-      "reason_zh_cn": "切勿提前解锁！中外统计胜率垫底：生存偏弱且后期被高护甲怪克制。",
-      "reason_zh_tw": "切勿提前解鎖！中外統計勝率墊底：生存偏弱且後期被高護甲怪克制。"
+      "reason_ru": "Не открывай рано! Самый низкий винрейт в режиме (23% WR, −9.2 силы по 13.9М забегов): тяжело держит плотные PvE-волны — оставляй на самый конец.",
+      "reason_en": "Do NOT unlock early! Lowest winrate in the mode (23% WR, -9.2 impact across 13.9M runs): struggles in dense PvE waves — save for last.",
+      "reason_zh_cn": "切勿提前解锁！全模式胜率垫底（23% 胜率，-9.2 强度）：密集 PvE 波次极易暴毙——留到最后解锁。",
+      "reason_zh_tw": "切勿提前解鎖！全模式勝率墊底（23% 勝率，-9.2 強度）：密集 PvE 波次極易暴斃——留到最後解鎖。"
     }
   ],
   "meta_farming_tips_ru": [
-    "Патч 10.12 (Глава 2): Bex & Bogg доступна сразу бесплатно (отличный АоЕ-кастер/фронт через Bloodstone), а за сложность выше 1-й дают +10% шестерёнок за каждый уровень (Арлекин / Король кукол / Безумие).",
+    "Патчи 10–14.12 (Глава 2): Bex & Bogg бесплатна, за сложность выше N1 дают +10% шестерёнок за уровень, реролл лавки растёт (+75g после каждого босса), Проносчик возвращает слот через 2 зала, а топ анлоки — Largo, Marci и Venomancer.",
     "🔮 Предсказания Оракула: трать даже старые камни ясновидения из 1-го Акта — с них падают по 75 или 150 шестерёнок без единого забега!",
     "♻️ Бесплатный респек перед каждой игрой: всегда перекидывай очки «Заклинания ↔ Атака» под текущего героя — это даёт до +8–9% к шансу победы.",
     "🏆 Первые победы на сложностях N1–N5 дают по +100 ⚙️ разово (+500 ⚙️ всего) — закрой сначала 6–12 очков дерева (Мощь T4 + Ресурсы T4), потом бери героев.",
     "⚖️ Математика героев vs дерева: цена очка растёт как 20 + 2×N. На 41-м очке 1 очко стоит 100 ⚙️ — после 40 очков разблокировка любого героя дешевле одного таланта!",
-    "⚡ Где фармить (патч +10% за сложность): в соло с рандомами — быстрый N1 (Шут) без риска вайпа; в сыгранной пати — N2–N3 (+10–20% ⚙️ и +5% за каждого друга в пати, до +15%).",
+    "⚡ Где фармить (патч +10% за сложность): в соло с рандомами — быстрый N1 (Клоун) без риска вайпа; в сыгранной пати — N2–N3 (+10–20% ⚙️ и +5% за каждого друга в пати, до +15%).",
     "🚫 Главные ловушки старта: НЕ качай «Везение», «Скидки» и «Выживание» первыми 30 очками (−2%..−5.8% WR по 87 000 игр). Они раскрываются в эндгейме (50–100+ очк.)!"
   ],
   "item_roles_en": {
@@ -5366,7 +5473,7 @@
     "item_necronomicon_4": "+770 HP & 4 Summons",
     "item_wand_of_the_brine": "Save Bubble & Mana",
     "item_dc_elven_tunic": "Attack Speed & Evasion",
-    "item_dc_princes_knife": "Hex Control & DPS",
+    "item_dc_princes_knife": "Hex + Mage Slayer (-40% enemy spell dmg)",
     "item_dc_khanda": "Single-Target Burst",
     "item_ristuls_devotion": "Armor + Phys/Spell Lifesteal",
     "item_assault": "+15 Armor & Attack Speed",
@@ -5388,7 +5495,10 @@
     "item_dc_vermillion_robe": "Top Tank Armor: HP Block + Burn",
     "item_dc_vindicators_axe": "+100 AS, Lifesteal & +20 Stun Armor",
     "item_ultimate_scepter_2": "Consumed Aghs (frees slot)",
-    "item_aghanims_shard": "Shard (zero slots!)"
+    "item_aghanims_shard": "Shard (zero slots!)",
+    "item_starforge": "1s channel: 300 AoE dmg + augment scaling",
+    "item_gungir": "AoE root + 200 path magic dmg (10s CD)",
+    "item_devastator": "Magic resist shred + attack speed"
   },
   "item_roles_zh_cn": {
     "item_dc_spell_prism": "技能冷却缩减",
@@ -5418,7 +5528,7 @@
     "item_necronomicon_4": "+770 生命与 4 召唤物",
     "item_wand_of_the_brine": "保命泡泡与回蓝",
     "item_dc_elven_tunic": "攻速与闪避",
-    "item_dc_princes_knife": "变羊控制与输出",
+    "item_dc_princes_knife": "妖术 + 法师克星（-40% 敌方技能伤害）",
     "item_dc_khanda": "单体技能爆发",
     "item_ristuls_devotion": "护甲 + 双吸血",
     "item_assault": "+15 护甲与攻速光环",
@@ -5440,7 +5550,10 @@
     "item_dc_vermillion_robe": "顶级肉装：血量格挡 + 灼烧",
     "item_dc_vindicators_axe": "+100 攻速、吸血与受控 +20 护甲",
     "item_ultimate_scepter_2": "吞噬 A 杖（省格子）",
-    "item_aghanims_shard": "魔晶（不占格子！）"
+    "item_aghanims_shard": "魔晶（不占格子！）",
+    "item_starforge": "1秒引导：300范围伤害 + 强化加成",
+    "item_gungir": "范围缠绕 + 路径 200 魔法伤害（10秒冷却）",
+    "item_devastator": "降魔抗 + 攻击速度"
   },
   "item_roles_zh_tw": {
     "item_dc_spell_prism": "技能冷卻縮減",
@@ -5470,7 +5583,7 @@
     "item_necronomicon_4": "+770 生命與 4 召喚物",
     "item_wand_of_the_brine": "保命泡泡與回魔",
     "item_dc_elven_tunic": "攻速與閃避",
-    "item_dc_princes_knife": "變羊控制與輸出",
+    "item_dc_princes_knife": "妖術 + 法師剋星（-40% 敵方技能傷害）",
     "item_dc_khanda": "單體技能爆發",
     "item_ristuls_devotion": "護甲 + 雙吸血",
     "item_assault": "+15 護甲與攻速光環",
@@ -5492,7 +5605,10 @@
     "item_dc_vermillion_robe": "頂級肉裝：血量格擋 + 灼燒",
     "item_dc_vindicators_axe": "+100 攻速、吸血與受控 +20 護甲",
     "item_ultimate_scepter_2": "吞噬 A 杖（省格子）",
-    "item_aghanims_shard": "碎晶（不佔格子！）"
+    "item_aghanims_shard": "碎晶（不佔格子！）",
+    "item_starforge": "1秒引導：300範圍傷害 + 強化加成",
+    "item_gungir": "範圍纏繞 + 路徑 200 魔法傷害（10秒冷卻）",
+    "item_devastator": "降魔抗 + 攻擊速度"
   },
   "meta_branch_tags_en": {
     "power": "S+ to T4 (6 pts)",
@@ -5525,7 +5641,7 @@
     "survival": "N5–N6 移速專精"
   },
   "meta_farming_tips_en": [
-    "Act II Chapter 2 update: Bex & Bogg is unlocked free right away (strong AoE caster/frontline with Bloodstone), and difficulties above N1 now grant +10% Cogs per tier (Harlequin / Puppet King / Madness).",
+    "Dec 10–14 updates (Chapter 2): Bex & Bogg is free, difficulties above N1 grant +10% Cogs per tier, shop rerolls scale (+75g per boss), Shifty returns items in 2 rooms, and the #1–#3 unlocks are Largo, Marci & Venomancer.",
     "🔮 Oracle Fortunes: spend even old Act I tokens — they drop 75 or 150 Cogs without running a single game!",
     "♻️ Free Respec before every run: always swap Spells ↔ Attack points to match your current hero — worth up to +8–9% winrate.",
     "🏆 First-time clears on N1–N5 grant +100 ⚙️ each (+500 ⚙️ total) — unlock 6–12 tree points first (Power T4 + Resources T4), then buy heroes.",
@@ -5534,7 +5650,7 @@
     "🚫 Biggest early traps: DO NOT invest your first 30 points into Fortune, Discounts, or Survival (-2% to -5.8% WR across 87,000 games). They shine in endgame (50–100+ pts)!"
   ],
   "meta_farming_tips_zh_cn": [
-    "第二章更新：贝格至友开局免费可用（强力血精石范围法师/前排），且 N1 以上每高一级难度额外多给 +10% 齿轮（花衣小丑 / 木偶王 / 疯狂）。",
+    "12 月 10–14 日更新（第二章）：Bex & Bogg 免费解锁，N1 以上每档难度 +10% 齿轮，商店刷新每次击败首领涨价 +75g，老滑头 2 关返还装备，最优先解锁拉尔戈、玛西与剧毒术士。",
     "🔮 奇缘占卜：别忘了把第一幕囤的代币也花掉——不用进游戏就能直接开出 75 或 150 个齿轮！",
     "♻️ 每局前免费洗点：务必根据当前英雄在「技能 ↔ 进攻」之间自由切换——最高可提升 8–9% 胜率。",
     "🏆 N1–N5 首次通关各送 +100 ⚙️（共 +500 ⚙️）——先点出 6–12 点天赋（强化 T4 + 相关资源 T4），再解锁英雄。",
@@ -5543,7 +5659,7 @@
     "🚫 开荒最大陷阱：前 30 点千万别点「运气」「折扣」「生存」（8.7 万局统计胜率掉 2%–5.8%），它们属于 50–100+ 点后的后期引擎！"
   ],
   "meta_farming_tips_zh_tw": [
-    "第二章更新：貝克絲與博格開局免費可用（強力血精石範圍法師/前排），且 N1 以上每高一級難度額外多給 +10% 齒輪（花衣小丑 / 傀儡王 / 瘋狂）。",
+    "12 月 10–14 日更新（第二章）：Bex & Bogg 免費解鎖，N1 以上每檔難度 +10% 齒輪，商店重骰每次擊敗首領漲價 +75g，小滑 2 關返還裝備，最優先解鎖拉爾戈、瑪西與劇毒術士。",
     "🔮 奇緣占卜：別忘了把第一幕囤的代幣也花掉——不用進遊戲就能直接開出 75 或 150 個齒輪！",
     "♻️ 每局前免費洗點：務必根據當前英雄在「技能 ↔ 攻擊」之間自由切換——最高可提升 8–9% 勝率。",
     "🏆 N1–N5 首次通關各送 +100 ⚙️（共 +500 ⚙️）——先點出 6–12 點天賦（強化 T4 + 相關資源 T4），再解鎖英雄。",
@@ -6179,7 +6295,8 @@
       "weight": 30
     },
     "item_dark_carnival_relic_deadeye_flintlocks": {
-      "focus_skill": "E"
+      "focus_skill": "E",
+      "secondary_skill": "Q"
     },
     "item_dark_carnival_relic_death_ward": {
       "focus_skill": "R",
@@ -8404,6 +8521,15 @@
     "item_yasha_and_kaya": {
       "magic": 3,
       "attack": 1
+    },
+    "item_dc_princes_knife": {
+      "attack": 2,
+      "magic": 2
+    },
+    "item_dc_apex": {
+      "attack": 2,
+      "magic": 2,
+      "tank_heal": 2
     }
   }
 }
