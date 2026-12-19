@@ -373,7 +373,7 @@ struct AppCoreTest {
               "shop: 4-column shop_slot_1 layout and compact 35x25 MultipleLimitedTimeOffers");
         // Verify 4-heart HUD lives detection (max_life_1)
         auto lives4 = blank();
-        paste(lives4, icons / "heroes/legion_commander.png", 119, 6, 68, 38);
+        paste(lives4, icons / "heroes/legion_commander.png", 116, 5, 76, 43);
         for (int y = 48; y < 57; ++y)
             for (int x = 128; x < 176; ++x) {
                 auto p = &lives4.bgra[4 * (y * lives4.w + x)];
@@ -785,6 +785,114 @@ struct AppCoreTest {
             auto initJson = initSt.ToJson();
             check(!initSt.active && initJson["cells"].size() == 24 && initJson["phase"] == "idle",
                   "MysteryBoxEngine initial state & JSON schema valid");
+            check(!mb.IsFinished(), "MysteryBoxEngine does not report finished before frame 1");
+            {
+                RgbaImage firstF;
+                firstF.w = 640; firstF.h = 360;
+                firstF.bgra.assign((size_t)firstF.w * firstF.h * 4, 20);
+                bool firstChanged = mb.ProcessFrame(firstF, 1.0);
+                auto st1 = mb.GetState();
+                check(firstChanged && st1.active && st1.phase == MysteryPhase::WaitingReveal && !mb.IsFinished(),
+                      "MysteryBoxEngine publishes active WaitingReveal on frame 1");
+                mb.Reset();
+            }
+            // High-FPS (158 Hz) + TAA noise + late golden-hero Heart occlusion regression check:
+            // Must NOT abort 6s Revealing early at 3s from 158Hz noise, must preserve Heart under late gold aura,
+            // and must NOT count fake shuffle steps during noisy settled 24-lid pauses!
+            {
+                constexpr int fw = 1280, fh = 536;
+                constexpr float kLidY[4] = {0.1213f, 0.2313f, 0.3694f, 0.5485f};
+                constexpr float kLidDx[4] = {0.1552f, 0.1746f, 0.1970f, 0.2265f};
+                constexpr float kRewY[4] = {0.1570f, 0.2640f, 0.3980f, 0.5630f};
+                constexpr float kRewDx[4] = {0.1490f, 0.1650f, 0.1850f, 0.2100f};
+                auto paintRect = [&](RgbaImage& img, int cx, int cy, int rx, int ry, uint8_t b, uint8_t g, uint8_t r) {
+                    for (int y = std::max(0, cy - ry); y <= std::min(img.h - 1, cy + ry); y++) {
+                        uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+                        for (int x = std::max(0, cx - rx); x <= std::min(img.w - 1, cx + rx); x++) {
+                            rp[x * 4 + 0] = b; rp[x * 4 + 1] = g; rp[x * 4 + 2] = r; rp[x * 4 + 3] = 255;
+                        }
+                    }
+                };
+                auto makeNoisyRing = [&](const RgbaImage& base) {
+                    std::array<RgbaImage, 4> ring;
+                    for (int k = 0; k < 4; k++) {
+                        ring[k] = base;
+                        uint32_t s = (uint32_t)(k + 1) * 2654435761u;
+                        for (size_t i = 0; i < ring[k].bgra.size(); i += 4) {
+                            s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+                            int d = (int)(s % 5u) - 2;
+                            ring[k].bgra[i + 0] = (uint8_t)std::clamp((int)ring[k].bgra[i + 0] + d, 0, 255);
+                            ring[k].bgra[i + 1] = (uint8_t)std::clamp((int)ring[k].bgra[i + 1] + d, 0, 255);
+                            ring[k].bgra[i + 2] = (uint8_t)std::clamp((int)ring[k].bgra[i + 2] + d, 0, 255);
+                        }
+                    }
+                    return ring;
+                };
+                // Layout: slot 17 (r2c5) = Life; slots 2,19,20,21 = Tome; 12 Big500; 7 Small150
+                auto buildReveal = [&](bool goldHeroOnHeart) {
+                    RgbaImage img; img.w = fw; img.h = fh;
+                    img.bgra.assign((size_t)fw * fh * 4, 24);
+                    for (size_t i = 3; i < img.bgra.size(); i += 4) img.bgra[i] = 255;
+                    static constexpr int kKind[24] = {
+                        2, 2, 3, 2, 2, 2,
+                        2, 2, 2, 1, 2, 1,
+                        2, 1, 1, 1, 2, 4,
+                        2, 3, 3, 3, 1, 1,
+                    };
+                    for (int i = 0; i < 24; i++) {
+                        int r = i / 6, c = i % 6;
+                        int cx = (int)std::lround(fw * 0.5f + (c - 2.5f) * kRewDx[r] * fh);
+                        int cy = (int)std::lround(kRewY[r] * fh);
+                        if (kKind[i] == 4) {
+                            paintRect(img, cx, cy, 12, 12, 30, 35, 225);  // Red Heart
+                            if (goldHeroOnHeart) {
+                                // Simulate Dawnbreaker walking onto r2c5 late: huge gold aura overlapping Heart!
+                                paintRect(img, cx + 4, cy + 4, 16, 16, 40, 210, 245);
+                            }
+                        } else if (kKind[i] == 3) {
+                            paintRect(img, cx, cy, 12, 12, 210, 120, 40);  // Blue Tome
+                        } else if (kKind[i] == 2) {
+                            paintRect(img, cx, cy, 12, 12, 40, 200, 240);  // Big 500g
+                        } else {
+                            paintRect(img, cx, cy, 5, 5, 40, 195, 235);    // Small 150g
+                        }
+                    }
+                    return img;
+                };
+                RgbaImage boxesBase; boxesBase.w = fw; boxesBase.h = fh;
+                boxesBase.bgra.assign((size_t)fw * fh * 4, 24);
+                for (size_t i = 3; i < boxesBase.bgra.size(); i += 4) boxesBase.bgra[i] = 255;
+                for (int i = 0; i < 24; i++) {
+                    int r = i / 6, c = i % 6;
+                    int cx = (int)std::lround(fw * 0.5f + (c - 2.5f) * kLidDx[r] * fh);
+                    int cy = (int)std::lround(kLidY[r] * fh);
+                    paintRect(boxesBase, cx, cy, 14, 10, 70, 145, 165);  // Warm golden box lid
+                }
+                auto revEarly = makeNoisyRing(buildReveal(false));
+                auto revLateHero = makeNoisyRing(buildReveal(true));
+                auto boxesRing = makeNoisyRing(boxesBase);
+
+                double t = 10.0;
+                const double dt158 = 1.0 / 158.0;
+                // 2.5s clean reveal + 2.5s reveal with golden hero covering Heart (5.0s total @ 158 Hz)
+                for (int k = 0; k < 395; k++, t += dt158) mb.ProcessFrame(revEarly[k & 3], t);
+                for (int k = 0; k < 395; k++, t += dt158) mb.ProcessFrame(revLateHero[k & 3], t);
+                auto stMid = mb.GetState();
+                check(stMid.phase == MysteryPhase::Revealing,
+                      "MysteryBoxEngine 158Hz noisy reveal stays in Revealing until boxes physically drop");
+
+                // Drop boxes and stay still for 2.0s @ 158 Hz with ±2 TAA noise
+                for (int k = 0; k < 316; k++, t += dt158) mb.ProcessFrame(boxesRing[k & 3], t);
+                auto stBoxes = mb.GetState();
+                check(stBoxes.phase == MysteryPhase::Shuffling && stBoxes.shuffle_step == 0 && stBoxes.map_ready,
+                      "MysteryBoxEngine 158Hz noisy static 24-lid pause enters Shuffling with 0 fake steps");
+                check(stBoxes.cells[17].reward == MysteryReward::Life &&
+                          stBoxes.cells[2].reward == MysteryReward::Tome &&
+                          stBoxes.remaining_life == 1 && stBoxes.remaining_tomes == 4 &&
+                          stBoxes.remaining_big == 12 && stBoxes.remaining_small == 7,
+                      "MysteryBoxEngine preserves Heart under late golden-hero occlusion and classifies all 24 rewards");
+                mb.Reset();
+            }
 
             wchar_t mp4Env[1024]{};
             if (GetEnvironmentVariableW(L"DH_MYSTERY_BOX_MP4", mp4Env, 1024) > 0) {
@@ -866,13 +974,46 @@ struct AppCoreTest {
                 hc.ProcessFrame(syn, f / 30.0);
             }
             auto hcSt = hc.GetState();
-            bool hasForwardLead = false;
+            bool hasHighArcLead = false;
             for (const auto& t : hcSt.cannon_targets) {
-                if (t.kind == CannonTargetKind::Golden && t.lead_x > t.norm_x + 0.03f) hasForwardLead = true;
+                // High-arc mortar flight time (~2.15..2.75s) -> +3 px/frame @ 30fps = +0.0703 norm/s -> ~+0.175 lead!
+                if (t.kind == CannonTargetKind::Golden &&
+                    t.flight_sec >= 2.15f && t.flight_sec <= 2.75f &&
+                    t.lead_x > t.norm_x + 0.12f) {
+                    hasHighArcLead = true;
+                }
             }
             check(hcSt.active && hcSt.kind == SideshowKind::HeroCannonball && hcSt.cannon_golden_count >= 1 &&
-                      hcSt.cannon_has_best && hasForwardLead,
-                  "HeroCannonballEngine tracks moving Golden Duck and computes forward ballistic lead");
+                      hcSt.cannon_has_best && hasHighArcLead,
+                  "HeroCannonballEngine tracks moving Golden Duck with calibrated high-arc (~2.5s) forward lead");
+
+            // Static red carnival tent canopy must NOT trigger fake Life Heart; moving Life Heart MUST!
+            HeroCannonballEngine hcLife;
+            for (int f = 0; f < 6; f++) {
+                for (int y = 0; y < syn.h; y++) {
+                    for (int x = 0; x < syn.w; x++) {
+                        size_t p = ((size_t)y * syn.w + x) * 4;
+                        uint8_t tex = (uint8_t)(((x / 24 + y / 24) & 1) ? 24 : 46);
+                        syn.bgra[p + 0] = tex; syn.bgra[p + 1] = (uint8_t)(tex + 8); syn.bgra[p + 2] = (uint8_t)(tex - 4); syn.bgra[p + 3] = 255;
+                    }
+                }
+                auto drawRedBlob = [&](int cx, int cy) {
+                    for (int dy = -11; dy <= 11; dy++) {
+                        for (int dx = -11; dx <= 11; dx++) {
+                            if (dx * dx + dy * dy > 100) continue;
+                            size_t off = ((size_t)(cy + dy) * syn.w + (cx + dx)) * 4;
+                            syn.bgra[off + 0] = 25; syn.bgra[off + 1] = 20; syn.bgra[off + 2] = 225;
+                        }
+                    }
+                };
+                drawRedBlob(260, 220);           // Static red tent stripe (v == 0)
+                drawRedBlob(540 + f * 6, 300);   // Real fast-moving Life Heart (~495 u/s)
+                hcLife.ProcessFrame(syn, f / 30.0);
+            }
+            auto lifeSt = hcLife.GetState();
+            check(lifeSt.cannon_life_count == 1 && lifeSt.cannon_has_best &&
+                      lifeSt.cannon_best_kind == CannonTargetKind::Life,
+                  "HeroCannonballEngine tracks fast moving Life Heart and rejects static red carnival tent props");
 
             RollingGlobeEngine rg;
             auto rgInit = rg.GetState().ToJson();
@@ -1085,7 +1226,7 @@ struct AppCoreTest {
                 check(hist.DeleteRun(runId) && hist.SummaryJson().value("total_runs", -1) == 0,
                       "RunHistoryStore deletes archived run");
 
-                // Gameplay overlay skill-up indicator appears ONLY when skill_point_ready == true
+                // Combat gameplay overlay stays cleanly hidden even when skill_point_ready == true
                 LocalDetection gpDet;
                 gpDet.hero_id = "legion_commander";
                 gpDet.screen_type = "gameplay";
@@ -1097,8 +1238,8 @@ struct AppCoreTest {
                 gpDet.skill_point_ready = true;
                 auto gpAdvOn = BuildLocalAdvice(gpDet, db, RunStateStore::DefaultState(), "g1", "", 1280, 788, false, Lang::Ru);
                 auto gpOvlOn = BuildAdvisorOverlay(gpDet, gpAdvOn, db, &col, Lang::Ru);
-                check(gpOvlOn.active && gpOvlOn.badges.size() == 1 && gpOvlOn.badges[0].label.find("▲") != std::string::npos,
-                      "BuildAdvisorOverlay shows compact skill-up badge when skill_point_ready");
+                check(!gpOvlOn.active && gpOvlOn.badges.empty(),
+                      "BuildAdvisorOverlay hides skill-up badge in combat while companion UI keeps skill_advice");
 
                 fs::remove(colPath, ec);
                 fs::remove(histPath, ec);
@@ -1303,6 +1444,1135 @@ struct AppCoreTest {
 
             fs::remove(colPath, ec);
             fs::remove(histPath, ec);
+        }
+
+        // Display mode detection & sideshow false-positive regression checks
+        {
+            check(ParseDotaVideoCfg("\"setting.fullscreen\" \"1\"\n\"setting.coop_fullscreen\" \"0\"\n\"setting.nowindowborder\" \"1\"\n") == DotaDisplayMode::ExclusiveFullscreen,
+                  "ParseDotaVideoCfg identifies Exclusive Fullscreen even with stale nowindowborder=1");
+            check(ParseDotaVideoCfg("\"setting.fullscreen\" \"0\"\n\"setting.coop_fullscreen\" \"1\"\n\"setting.nowindowborder\" \"1\"\n") == DotaDisplayMode::Borderless,
+                  "ParseDotaVideoCfg identifies coop Borderless Fullscreen");
+            check(ParseDotaVideoCfg("\"setting.fullscreen\" \"0\"\n\"setting.coop_fullscreen\" \"0\"\n\"setting.nowindowborder\" \"1\"\n") == DotaDisplayMode::Borderless,
+                  "ParseDotaVideoCfg identifies Borderless Window");
+            check(ParseDotaVideoCfg("\"setting.fullscreen\" \"0\"\n\"setting.coop_fullscreen\" \"0\"\n\"setting.nowindowborder\" \"0\"\n") == DotaDisplayMode::Windowed,
+                  "ParseDotaVideoCfg identifies Windowed mode");
+            check(ParseDotaVideoCfg("") == DotaDisplayMode::Unknown,
+                  "ParseDotaVideoCfg returns Unknown on empty config");
+
+            // Build a 1280x536 (21:9) frame with Axe portrait + top banner + arena floor (no dark left scoreboard panel)
+            RgbaImage fpFrame;
+            fpFrame.w = 1280; fpFrame.h = 536;
+            fpFrame.bgra.resize((size_t)fpFrame.w * fpFrame.h * 4);
+            for (size_t p = 0; p < fpFrame.bgra.size(); p += 4) {
+                fpFrame.bgra[p + 0] = 88; fpFrame.bgra[p + 1] = 104; fpFrame.bgra[p + 2] = 84; fpFrame.bgra[p + 3] = 255;
+            }
+            const float pp = 536.0f / 788.0f;
+            paste(fpFrame, icons / "heroes" / "axe.png",
+                  (int)std::lround(116.0f * pp), (int)std::lround(5.0f * pp),
+                  (int)std::lround(76.0f * pp), (int)std::lround(43.0f * pp));
+            // Top-center dark maroon ribbon + gold rim (canonical x=524..644, y=6..38)
+            int bx0 = (int)std::lround(640.0f + (524.0f - 583.5294f) * pp);
+            int bx1 = (int)std::lround(640.0f + (644.0f - 583.5294f) * pp);
+            int by0 = (int)std::lround(6.0f * pp), by1 = (int)std::lround(38.0f * pp);
+            for (int y = by0; y < by1; y++) {
+                for (int x = bx0; x < bx1; x++) {
+                    size_t o = ((size_t)y * fpFrame.w + x) * 4;
+                    bool rim = (y <= by0 + 2 || y >= by1 - 3);
+                    fpFrame.bgra[o + 0] = rim ? 30 : 20;
+                    fpFrame.bgra[o + 1] = rim ? 170 : 18;
+                    fpFrame.bgra[o + 2] = rim ? 225 : 32;
+                }
+            }
+            // Add 2 small gold particle sparks on left arena (would false-trigger old unscaled >=12px big_top_brawl!)
+            for (int rowIdx = 0; rowIdx < 2; rowIdx++) {
+                int sy = (int)(0.265f * fpFrame.h) + rowIdx * 12;
+                for (int y = sy; y < sy + 4; y++) {
+                    for (int x = (int)(0.218f * fpFrame.h); x < (int)(0.232f * fpFrame.h); x++) {
+                        size_t o = ((size_t)y * fpFrame.w + x) * 4;
+                        fpFrame.bgra[o + 0] = 20; fpFrame.bgra[o + 1] = 195; fpFrame.bgra[o + 2] = 240;
+                    }
+                }
+            }
+            auto fpDet = core.vision_.Analyze(fpFrame, db, false);
+            check(fpDet.hero_id == "axe" && !fpDet.sideshow_detected && !fpDet.sideshow_big_top_brawl,
+                  "sideshow detector ignores gold arena sparks without left dark scoreboard panel");
+
+            // Now paint the real dark opaque left Sideshow scoreboard panel + 2 crisp coin rows -> Big Top Brawl!
+            RgbaImage brawlFrame = fpFrame;
+            for (int y = (int)(0.17f * brawlFrame.h); y < (int)(0.47f * brawlFrame.h); y++) {
+                for (int x = (int)(0.02f * brawlFrame.h); x < (int)(0.245f * brawlFrame.h); x++) {
+                    size_t o = ((size_t)y * brawlFrame.w + x) * 4;
+                    brawlFrame.bgra[o + 0] = 24; brawlFrame.bgra[o + 1] = 20; brawlFrame.bgra[o + 2] = 18;
+                }
+            }
+            for (int rowIdx = 0; rowIdx < 2; rowIdx++) {
+                int sy = (int)(0.265f * brawlFrame.h) + rowIdx * 14;
+                for (int y = sy; y < sy + 5; y++) {
+                    for (int x = (int)(0.214f * brawlFrame.h); x < (int)(0.238f * brawlFrame.h); x++) {
+                        size_t o = ((size_t)y * brawlFrame.w + x) * 4;
+                        brawlFrame.bgra[o + 0] = 20; brawlFrame.bgra[o + 1] = 195; brawlFrame.bgra[o + 2] = 240;
+                    }
+                }
+            }
+            auto brDet = core.vision_.Analyze(brawlFrame, db, false);
+            check(brDet.hero_id == "axe" && brDet.sideshow_detected && brDet.sideshow_big_top_brawl,
+                  "sideshow detector still detects Big Top Brawl when dark scoreboard panel + 2 coin rows are present");
+
+            // Minimap-based 6/6 sideshow identification (works even in Mystery Box intro with 0 boxes & suppresses combat false positives!)
+            const int mmX = (int)std::lround(0.0112f * brawlFrame.h);
+            const int mmY = (int)std::lround(0.8041f * brawlFrame.h);
+            const int mmSz = (int)std::lround(0.1847f * brawlFrame.h);
+            auto pasteMinimap = [&](RgbaImage& dst, const std::string& ssId, bool rightSide) {
+                RgbaImage mm;
+                check(DecodeImageFile(IconsDir() / "sideshows" / (ssId + ".png"), mm, false),
+                      ("sideshow minimap asset exists: " + ssId).c_str());
+                RgbaImage rz = ResizeBgra(mm, mmSz, mmSz);
+                int ox = rightSide ? (dst.w - mmX - mmSz) : mmX;
+                for (int y = 0; y < mmSz; y++) {
+                    memcpy(dst.bgra.data() + ((size_t)(mmY + y) * dst.w + ox) * 4,
+                           rz.bgra.data() + (size_t)y * mmSz * 4, (size_t)mmSz * 4);
+                }
+            };
+            {
+                RgbaImage mbIntro = brawlFrame;
+                pasteMinimap(mbIntro, "mystery_box", false);
+                auto d = core.vision_.Analyze(mbIntro, db, false);
+                check(d.sideshow_detected && d.sideshow_mystery_box && !d.sideshow_balance_act && !d.sideshow_big_top_brawl,
+                      "minimap identifies Mystery Shuffle during intro before boxes drop");
+            }
+            {
+                RgbaImage mbFlip = brawlFrame;
+                pasteMinimap(mbFlip, "mystery_box", true);
+                auto d = core.vision_.Analyze(mbFlip, db, false);
+                check(d.sideshow_detected && d.sideshow_mystery_box,
+                      "minimap identifies Mystery Shuffle on flipped right-side HUD");
+            }
+            {
+                RgbaImage uniIntro = brawlFrame;
+                pasteMinimap(uniIntro, "unicycle_derby", false);
+                auto d = core.vision_.Analyze(uniIntro, db, false);
+                check(d.sideshow_detected && d.sideshow_unicycle && !d.sideshow_balance_act,
+                      "minimap identifies Unicycle Derby even before skills swap");
+            }
+            {
+                RgbaImage balFrame = brawlFrame;
+                pasteMinimap(balFrame, "balance_act", false);
+                auto d = core.vision_.Analyze(balFrame, db, false);
+                check(d.sideshow_detected && d.sideshow_balance_act,
+                      "minimap identifies Balance Act");
+            }
+            {
+                // Non-sideshow textured minimap suppresses combat gold-popup false positive!
+                RgbaImage combatMm = brawlFrame;
+                for (int y = 0; y < mmSz; y++) {
+                    for (int x = 0; x < mmSz; x++) {
+                        size_t o = ((size_t)(mmY + y) * combatMm.w + (mmX + x)) * 4;
+                        bool chk = ((x / 8 + y / 8) % 2) == 0;
+                        combatMm.bgra[o + 0] = chk ? 180 : 30;
+                        combatMm.bgra[o + 1] = chk ? 40 : 120;
+                        combatMm.bgra[o + 2] = chk ? 200 : 50;
+                    }
+                }
+                auto d = core.vision_.Analyze(combatMm, db, false);
+                check(!d.sideshow_detected && !d.sideshow_big_top_brawl,
+                      "non-sideshow minimap suppresses gold-popup false Big Top Brawl");
+            }
+
+            // Strange Exchange (8x8 Cogs tree) overlay builder checks
+            {
+                LocalDetection exDet;
+                exDet.screen_type = "strange_exchange";
+                exDet.strange_exchange_detected = true;
+                exDet.strange_exchange_has_grid = true;
+                exDet.strange_exchange_has_unspent = true;
+                exDet.strange_exchange_rad_n = 22.0f / 1080.0f;
+                exDet.strange_exchange_rad_b = 27.0f / 1080.0f;
+                exDet.strange_exchange_aspect = 3440.0f / 1440.0f;
+                for (int i = 0; i < 8; i++) {
+                    exDet.strange_exchange_nx[i] = 0.35f + i * 0.04f;
+                    exDet.strange_exchange_ny[i] = 0.24f + i * 0.066f;
+                }
+                auto metaPayload = core.GetMetaTreeJson();
+                const auto& recs = metaPayload["next_recommendations"];
+                check(!recs.empty(), "Strange Exchange meta payload provides next recommendations");
+                std::string topId = recs[0].value("node_id", "");
+                // Mark top recommended node purple -> should display "★ #1 КАЧАТЬ!"
+                const auto& brs = db.Blessings()["branches"];
+                int topR = 0, topC = 0;
+                for (int r = 0; r < 8 && r < (int)brs.size(); r++) {
+                    const auto& nids = brs[r]["node_ids"];
+                    for (int c = 0; c < 8 && c < (int)nids.size(); c++) {
+                        if (nids[c] == topId) { topR = r; topC = c; }
+                    }
+                }
+                exDet.strange_exchange_purple[topR][topC] = true;
+                auto ovBuy = BuildStrangeExchangeOverlay(exDet, metaPayload, db, Lang::Ru);
+                check(ovBuy.active && ovBuy.screen_type == "strange_exchange" && ovBuy.badges.size() >= 3 &&
+                          ovBuy.badges[0].norm_coords && ovBuy.badges[0].circle_frame &&
+                          ovBuy.badges[0].label.find("КАЧАТЬ") != std::string::npos && !ovBuy.banner.empty(),
+                      "Strange Exchange overlay highlights #1..#3 circular nodes with КАЧАТЬ when purple");
+
+                exDet.strange_exchange_purple[topR][topC] = false;
+                auto ovSave = BuildStrangeExchangeOverlay(exDet, metaPayload, db, Lang::Ru);
+                check(ovSave.active && ovSave.badges[0].label.find("КОПИТЬ") != std::string::npos,
+                      "Strange Exchange overlay displays КОПИТЬ when points exist but #1 keystone is unaffordable");
+
+                exDet.strange_exchange_has_unspent = false;
+                auto ovNext = BuildStrangeExchangeOverlay(exDet, metaPayload, db, Lang::En);
+                check(ovNext.active && ovNext.badges[0].label.find("NEXT") != std::string::npos,
+                      "Strange Exchange overlay previews NEXT target with 0 unspent points");
+
+                json respecPayload = metaPayload;
+                respecPayload["respec_tip"] = "Reset early traps!";
+                auto ovRespec = BuildStrangeExchangeOverlay(exDet, respecPayload, db, Lang::En);
+                bool hasRespecBadge = false;
+                for (const auto& b : ovRespec.badges) {
+                    if (b.tone == OverlayTone::Purple && b.label.find("RESET") != std::string::npos) hasRespecBadge = true;
+                }
+                check(hasRespecBadge, "Strange Exchange overlay displays Respec hint badge when respec_tip is non-empty");
+
+                // Block 1d: Strange Exchange left-panel hero unlock highlight at >=40 pts breakeven
+                json breakPayload = metaPayload;
+                breakPayload["hero_breakeven_reached"] = true;
+                exDet.strange_exchange_locked_heroes.push_back({"largo", 0.22f, 0.35f, 0.04f, 0.03f, false});
+                auto ovHeroUnlock = BuildStrangeExchangeOverlay(exDet, breakPayload, db, Lang::Ru);
+                bool hasHeroUnlock = false;
+                for (const auto& b : ovHeroUnlock.badges) {
+                    if (b.tone == OverlayTone::Cyan && b.label.find("100") != std::string::npos) hasHeroUnlock = true;
+                }
+                check(hasHeroUnlock && ovHeroUnlock.banner.find("Largo") != std::string::npos,
+                      "Strange Exchange overlay highlights locked top hero at >=40pt breakeven");
+            }
+
+            // Block 1a/1b/1c: Strategy (hero_select), Shop SKIP_AND_SAVE banner, and Souvenir/Event #2 + reason banner
+            {
+                LocalDetection stratDet;
+                stratDet.screen_type = "hero_select";
+                stratDet.hero_id = "legion_commander";
+                stratDet.ally_ids = {"crystal_maiden", "lina"};
+                json stratAdv = BuildLocalAdvice(stratDet, db, RunStateStore::DefaultState(), "strat1", "test", 1280, 788, false, Lang::Ru);
+                auto ovStrat = BuildAdvisorOverlay(stratDet, stratAdv, db, nullptr, Lang::Ru);
+                check(ovStrat.active && ovStrat.banner.find("ПЛАН") != std::string::npos && !ovStrat.badges.empty(),
+                      "Strategy (hero_select) overlay displays build plan banner and top souvenirs pill");
+
+                LocalDetection skipShopDet;
+                skipShopDet.screen_type = "shop";
+                skipShopDet.hero_id = "legion_commander";
+                json skipShopAdv = {
+                    {"action_mode", "SKIP_AND_SAVE"},
+                    {"headline", "Копим золото на следующий зал"},
+                    {"should_reroll", false},
+                    {"offers", json::array()},
+                };
+                auto ovSkip = BuildAdvisorOverlay(skipShopDet, skipShopAdv, db, nullptr, Lang::Ru);
+                check(ovSkip.active && ovSkip.badges.empty() && ovSkip.banner.find("Копим") != std::string::npos,
+                      "Shop SKIP_AND_SAVE overlay stays active with explicit save-gold banner");
+
+                LocalDetection souvDet;
+                souvDet.screen_type = "souvenir_choice";
+                souvDet.hero_id = "legion_commander";
+                souvDet.souvenir_cards = {
+                    {0, "souvenir", "item_dark_carnival_relic_stonehall_gauntlet", 0.9f, false, 410},
+                    {1, "souvenir", "item_dark_carnival_relic_pyrebrand", 0.9f, false, 640},
+                    {2, "souvenir", "item_dark_carnival_relic_tiny_boat", 0.9f, false, 870},
+                };
+                json souvAdv = {
+                    {"offers", json::array({
+                        {{"slot_index", 0}, {"score", 88}, {"verdict", "BUY"}, {"name", "Stonehall Gauntlet"}, {"reason", "Сильнейший сувенир LC"}},
+                        {{"slot_index", 1}, {"score", 78}, {"verdict", "BUY"}, {"name", "Pyrebrand"}, {"reason", "Отличный запасной вариант"}},
+                        {{"slot_index", 2}, {"score", 30}, {"verdict", "SKIP"}, {"name", "Tiny Boat"}, {"reason", "Слабо"}},
+                    })},
+                };
+                auto ovSouv = BuildAdvisorOverlay(souvDet, souvAdv, db, nullptr, Lang::Ru);
+                bool hasAlt = false;
+                for (const auto& b : ovSouv.badges) if (b.tone == OverlayTone::Green && b.label.find("#2") != std::string::npos) hasAlt = true;
+                check(ovSouv.active && hasAlt && ovSouv.banner.find("Stonehall") != std::string::npos,
+                      "Souvenir overlay adds #2 backup badge and concise #1 reason banner");
+
+                // Recording audit regressions:
+                // 1) Skill-up advisor obeys per-slot HUD '+' mask (never recommends locked R), and combat overlay stays hidden
+                LocalDetection skDet;
+                skDet.screen_type = "gameplay";
+                skDet.hero_id = "legion_commander";
+                skDet.skill_levels = {2, 2, 1, 0};  // totalPts=5 -> nextLvl=6 would normally pick R, but HUD '+' mask says R is NOT upgradeable!
+                skDet.skill_point_ready = true;
+                skDet.has_skill_upgradeable = true;
+                skDet.skill_upgradeable = {true, true, true, false};
+                json skAdv = BuildLocalAdvice(skDet, db, RunStateStore::DefaultState(), "sk1", "test", 1280, 788, false, Lang::Ru);
+                auto ovSk = BuildAdvisorOverlay(skDet, skAdv, db, nullptr, Lang::Ru);
+                check(skAdv["skill_advice"].value("next_key", "") != "R" && !ovSk.active,
+                      "Skill-up advisor obeys per-slot HUD '+' mask (never recommends locked R) and stays hidden in combat overlay");
+
+                // 2) Augment-hunting + Переработус scrap + Legendary->Ковщик reforge meta!
+                {
+                    LocalDetection ahDet;
+                    ahDet.screen_type = "shop";
+                    ahDet.hero_id = "legion_commander";
+                    ahDet.gold = 4800;
+                    ahDet.lives = 3;
+                    ahDet.inventory_ids = {"item_boots_of_bearing"};  // already owns completed boots!
+                    // Col 0: truly off-build affordable component (Robe of the Magi under Kaya) carrying Rare +1 Level core augment -> BUY for Переработус!
+                    DetectedShopColumn c0;
+                    c0.col_index = 0; c0.target_id = "item_kaya"; c0.header_x = 113; c0.base_x = 51;
+                    DetectedShopComponent robe;
+                    robe.item_id = "item_robe"; robe.observed_price = 1250; robe.x = 51; robe.y = 220;
+                    robe.has_augment = true; robe.augment_tier = "rare";
+                    robe.augment_target_id = "legion_commander_press_the_attack";
+                    robe.augment_effect = {{"id", "additional_levels"}, {"stat", "additional_levels"}, {"name_ru", "+1 уровень"}};
+                    c0.components = {robe};
+                    // Col 1: off-build affordable component carrying an OFF-SKILL Legendary augment -> BUY/MUST_BUY for Ковщик reforge!
+                    DetectedShopColumn c1;
+                    c1.col_index = 1; c1.target_id = "item_mask_of_madness"; c1.header_x = 334; c1.base_x = 271;
+                    DetectedShopComponent mask;
+                    mask.item_id = "item_quarterstaff"; mask.observed_price = 1650; mask.x = 271; mask.y = 220;
+                    mask.has_augment = true; mask.augment_tier = "legendary";
+                    mask.augment_target_id = "legion_commander_overwhelming_odds_dc";
+                    c1.components = {mask};
+                    // Col 2: EXPENSIVE off-build trash (Mystic Staff under Scythe of Vyse) carrying Rare augment -> must NOT auto-buy!
+                    DetectedShopColumn c2;
+                    c2.col_index = 2; c2.target_id = "item_sheepstick"; c2.header_x = 554; c2.base_x = 492;
+                    DetectedShopComponent staff;
+                    staff.item_id = "item_mystic_staff"; staff.observed_price = 3200; staff.x = 492; staff.y = 220;
+                    staff.has_augment = true; staff.augment_tier = "rare";
+                    staff.augment_target_id = "legion_commander_press_the_attack";
+                    c2.components = {staff};
+                    // Col 3: Weak Common off-skill augment on off-build item -> SKIP!
+                    DetectedShopColumn c3;
+                    c3.col_index = 3; c3.target_id = "item_yasha"; c3.header_x = 774; c3.base_x = 712;
+                    DetectedShopComponent band;
+                    band.item_id = "item_boots_of_elves"; band.observed_price = 950; band.x = 712; band.y = 220;
+                    band.has_augment = true; band.augment_tier = "common";
+                    band.augment_target_id = "legion_commander_overwhelming_odds_dc";
+                    c3.components = {band};
+                    ahDet.shop_columns = {c0, c1, c2, c3};
+                    // Also off-skill Legendary standalone scroll -> MUST_BUY for Ковщик reforge!
+                    ahDet.shop_augment = {"legion_commander_overwhelming_odds_dc", "legendary", false, 1400, json::object(), 918, 148};
+
+                    json ahAdv = BuildLocalAdvice(ahDet, db, RunStateStore::DefaultState(), "ah1", "test", 1280, 788, false, Lang::Ru);
+                    auto findOff = [&](const std::string& id) -> json {
+                        for (const auto& o : ahAdv["offers"])
+                            if (o.contains("matched_id") && o["matched_id"].is_string() && o["matched_id"] == id) return o;
+                        return json::object();
+                    };
+                    json oBelt = findOff("item_robe");
+                    json oQstaff = findOff("item_quarterstaff");
+                    json oReaver = findOff("item_mystic_staff");
+                    json oBand = findOff("item_boots_of_elves");
+                    json oScroll = json::object();
+                    for (const auto& o : ahAdv["offers"]) if (o.value("source", "") == "shop_augment") oScroll = o;
+
+                    check((oBelt.value("verdict", "") == "BUY" || oBelt.value("verdict", "") == "MUST_BUY") &&
+                              oBelt.value("bought_for_augment", false) &&
+                              oBelt.value("reason", "").find("Переработус") != std::string::npos,
+                          "Augment-hunting: affordable off-build item with Rare +Level core augment -> BUY with Переработус advice");
+                    check((oQstaff.value("verdict", "") == "BUY" || oQstaff.value("verdict", "") == "MUST_BUY") &&
+                              oQstaff.value("reason", "").find("Ковщик") != std::string::npos,
+                          "Legendary reforge: affordable off-build item with off-skill Legendary -> BUY with Ковщик reforge advice");
+                    check(oScroll.value("verdict", "") == "MUST_BUY" &&
+                              oScroll.value("reason", "").find("Ковщик") != std::string::npos,
+                          "Legendary reforge: off-skill Legendary shop scroll -> MUST_BUY with Ковщик advice");
+                    check(oReaver.value("verdict", "") == "CONSIDER" || oReaver.value("verdict", "") == "SKIP",
+                          "Augment-hunting guard: expensive off-build item (3200g) with Rare augment does NOT auto-buy");
+                    check(oBand.value("verdict", "") == "SKIP",
+                          "Augment-hunting guard: weak Common off-skill augment on off-build item stays SKIP");
+
+                    auto ovAh = BuildAdvisorOverlay(ahDet, ahAdv, db, nullptr, Lang::Ru);
+                    bool hasLegBadge = false, hasAugBadge = false, hasLegScroll = false;
+                    for (const auto& b : ovAh.badges) {
+                        if (b.label.find("ЛЕГЕНДАРКА") != std::string::npos) hasLegBadge = true;
+                        if (b.label.find("ПРИМОЧКА") != std::string::npos) hasAugBadge = true;
+                        if (b.label.find("ЛЕГ. СКРОЛЛ") != std::string::npos) hasLegScroll = true;
+                    }
+                    check(hasLegBadge && hasAugBadge && hasLegScroll,
+                          "Shop overlay renders distinct ★ ЛЕГЕНДАРКА!, 💎 ПРИМОЧКА!, and ★ ЛЕГ. СКРОЛЛ! badges");
+                }
+
+                // 3) Augment Booster modal ignores dimmed 0/0 backpack slot and picks active filled item with open socket!
+                {
+                    LocalDetection bstDet;
+                    bstDet.screen_type = "augment_choice";
+                    bstDet.hero_id = "legion_commander";
+                    bstDet.augment_pending_id = "evt_support_all";
+                    bstDet.augment_slots = {
+                        {"item_ultimate_scepter", 3, 1, 791, 590},  // active row 1, 3 filled + 1 open -> BEST!
+                        {"item_pipe",             0, 1, 568, 636},  // backpack row 2, 0 filled + 1 open
+                        {"item_lifesteal",        0, 0, 791, 636},  // backpack row 2, 0/0 -> MUST SKIP!
+                    };
+                    json bstAdv = BuildLocalAdvice(bstDet, db, RunStateStore::DefaultState(), "bst1", "test", 1280, 788, false, Lang::Ru);
+                    check(!bstAdv["offers"].empty() &&
+                              bstAdv["offers"][0].value("matched_id", "") == "item_ultimate_scepter" &&
+                              bstAdv["offers"].back().value("matched_id", "") == "item_lifesteal" &&
+                              bstAdv["offers"].back().value("verdict", "") == "SKIP",
+                          "Augment Booster modal skips 0/0 dimmed backpack slot and recommends active item with 3/4 filled sockets");
+                }
+
+                // 2) Augment Upgrader modal (all sockets filled, modify_mode=true) highlights best endgame item with ★ УЛУЧШИТЬ!
+                LocalDetection augModDet;
+                augModDet.screen_type = "augment_choice";
+                augModDet.hero_id = "legion_commander";
+                augModDet.augment_modify_mode = true;
+                augModDet.augment_slots = {
+                    {"item_dc_arcanists_armor", 568, 544, 5, 0},
+                    {"item_dc_ristuls_devotion", 1014, 544, 5, 0},
+                };
+                json augModAdv = BuildLocalAdvice(augModDet, db, RunStateStore::DefaultState(), "am1", "test", 1280, 788, false, Lang::Ru);
+                auto ovAugMod = BuildAdvisorOverlay(augModDet, augModAdv, db, nullptr, Lang::Ru);
+                check(ovAugMod.active && ovAugMod.badges.size() == 1 &&
+                          ovAugMod.badges[0].label.find("УЛУЧШИТЬ") != std::string::npos,
+                      "Augment Upgrader modal (modify_mode) highlights permanent filled slot with ★ УЛУЧШИТЬ!");
+            }
+
+            // Block 2: Pre-lock Hero Pick overlay (S-tier + team synergy + Hunt Mode unwon hero priority)
+            {
+                LocalDetection pickDet;
+                pickDet.screen_type = "hero_pick";
+                pickDet.hero_pick_detected = true;
+                pickDet.ally_ids = {"crystal_maiden", "lina"};  // 2 magic allies -> needs frontline!
+                pickDet.hero_pick_cards = {
+                    {"legion_commander", 0.20f, 0.83f, 0.023f, 0.078f, true},
+                    {"shredder",         0.25f, 0.83f, 0.023f, 0.078f, true},
+                    {"dark_seer",        0.48f, 0.83f, 0.023f, 0.078f, true},
+                    {"largo",            0.18f, 0.83f, 0.023f, 0.078f, false},  // locked!
+                    {"lina",             0.55f, 0.83f, 0.023f, 0.078f, true},   // already picked by ally!
+                };
+                CollectionStore pickCol;
+                pickCol.SetHuntMode(false);
+                auto ovPick = BuildHeroPickOverlay(pickDet, db, &pickCol, Lang::Ru);
+                check(ovPick.active && ovPick.badges.size() == 3 &&
+                          std::fabs(ovPick.badges[0].box_cx - 0.20f) < 0.001f &&
+                          ovPick.badges[0].label.find("#1") != std::string::npos &&
+                          ovPick.banner.find("Legion Commander") != std::string::npos &&
+                          ovPick.banner.find("фронтлайн") != std::string::npos,
+                      "Hero Pick overlay highlights top available S-tier frontline pick and ignores locked/ally heroes");
+
+                // Hunt Mode ON + LC already won -> should prioritize unwon available hero (Timbersaw / Dark Seer) with Pink trophy!
+                pickCol.MarkHeroWon("legion_commander", db);
+                pickCol.SetHuntMode(true);
+                auto ovHunt = BuildHeroPickOverlay(pickDet, db, &pickCol, Lang::Ru);
+                check(ovHunt.active && !ovHunt.badges.empty() &&
+                          ovHunt.badges[0].tone == OverlayTone::Pink &&
+                          std::fabs(ovHunt.badges[0].box_cx - 0.20f) > 0.01f &&
+                          ovHunt.banner.find("ОХОТА") != std::string::npos,
+                      "Hero Pick Hunt Mode prioritizes best unwon available hero with Pink trophy badge");
+
+                // Optional real screenshot verification when DH_HERO_PICK_PNG / DH_STRANGE_EXCHANGE_PNG env vars are provided
+                wchar_t pickPng[1024]{};
+                if (GetEnvironmentVariableW(L"DH_HERO_PICK_PNG", pickPng, 1024) > 0) {
+                    RgbaImage realPick;
+                    check(DecodeImageFile(fs::path(pickPng), realPick, false), "Decode DH_HERO_PICK_PNG");
+                    auto rd = core.vision_.Analyze(realPick, db, false);
+                    int availCnt = 0;
+                    for (const auto& c : rd.hero_pick_cards) if (c.available) availCnt++;
+                    std::cout << "Real HeroPick detect: screen=" << rd.screen_type << " cards=" << rd.hero_pick_cards.size()
+                              << " avail=" << availCnt << "\n";
+                    check(rd.hero_pick_detected && rd.screen_type == "hero_pick" && rd.hero_pick_cards.size() == 31 && availCnt == 10,
+                          "LocalBitmapVision detects real Hero Pick screen with exact 31 cards (10 unlocked)");
+                }
+                wchar_t sePng[1024]{};
+                if (GetEnvironmentVariableW(L"DH_STRANGE_EXCHANGE_PNG", sePng, 1024) > 0) {
+                    RgbaImage realSe;
+                    check(DecodeImageFile(fs::path(sePng), realSe, false), "Decode DH_STRANGE_EXCHANGE_PNG");
+                    auto sd = core.vision_.Analyze(realSe, db, false);
+                    bool foundLargo = false;
+                    for (const auto& lh : sd.strange_exchange_locked_heroes) if (lh.hero_id == "largo") foundLargo = true;
+                    std::cout << "Real StrangeExchange detect: unlocked=" << sd.detected_unlocked_nodes.size()
+                              << " locked_heroes=" << sd.strange_exchange_locked_heroes.size()
+                              << " largo=" << foundLargo << "\n";
+                    check(sd.strange_exchange_detected && sd.detected_unlocked_nodes.size() == 29 &&
+                              !sd.strange_exchange_locked_heroes.empty() && foundLargo,
+                          "LocalBitmapVision detects real Strange Exchange 29/64 nodes and locked Largo in left hero panel");
+                }
+
+                // Regression: exact Valve 108% LocalPlayer portrait (76x43 @ (116,5)) with half-HP bar, 4 hearts,
+                // parallelogram clip, allies (56x32 @ (190/244/298,5)), Discord left-edge overlap, and bottom-HUD ability fallback!
+                {
+                    auto timber = blank();
+                    paste(timber, icons / "heroes/shredder.png", 116, 5, 76, 43);
+                    // Half-HP green/black bar covering top 5px of slot 0
+                    for (int y = 5; y < 10; y++) {
+                        for (int x = 116; x < 192; x++) {
+                            auto p = &timber.bgra[4 * (y * timber.w + x)];
+                            if (x < 154) { p[0] = 40; p[1] = 215; p[2] = 95; }
+                            else { p[0] = 10; p[1] = 10; p[2] = 10; }
+                        }
+                    }
+                    // 4 red life hearts overlapping bottom of slot 0 (y=36..55)
+                    for (int y = 36; y < 56; y++) {
+                        for (int x = 122; x < 186; x++) {
+                            auto p = &timber.bgra[4 * (y * timber.w + x)];
+                            p[0] = 30; p[1] = 35; p[2] = 220;
+                        }
+                    }
+                    // Parallelogram mask cutout on slot 0 edges
+                    for (int y = 5; y < 48; y++) {
+                        int rel = y - 5;
+                        int lx = 116 + (int)std::lround(7.0f - 0.15f * (float)rel);
+                        int rx = 116 + (int)std::lround(75.0f - 0.15f * (float)rel);
+                        for (int x = 116; x < 192; x++) {
+                            if (x < lx || x > rx) {
+                                auto p = &timber.bgra[4 * (y * timber.w + x)];
+                                p[0] = 28; p[1] = 18; p[2] = 24;
+                            }
+                        }
+                    }
+                    // 3 allies (80% ui-scale -> 56x32 @ (190, 244, 298), y=5)
+                    paste(timber, icons / "heroes/lina.png", 190, 5, 56, 32);
+                    paste(timber, icons / "heroes/void_spirit.png", 244, 5, 56, 32);
+                    paste(timber, icons / "heroes/dark_seer.png", 298, 5, 56, 32);
+
+                    auto td = core.vision_.Analyze(timber, db, false);
+                    std::set<std::string> gotAllies(td.ally_ids.begin(), td.ally_ids.end());
+                    check(td.hero_id == "shredder" && td.hero_score >= 0.90f && td.lives == 4 &&
+                              gotAllies == std::set<std::string>({"lina", "void_spirit", "dark_seer"}),
+                          "hud: 76x43 masked LocalPlayer (Timbersaw + HP bar + 4 hearts) and 56x32 allies detected");
+
+                    // Simulate Discord Voice Overlay pill covering left 18px of slot 0
+                    auto discordTimber = timber;
+                    for (int y = 12; y < 28; y++) {
+                        for (int x = 116; x < 134; x++) {
+                            auto p = &discordTimber.bgra[4 * (y * discordTimber.w + x)];
+                            p[0] = 22; p[1] = 20; p[2] = 24;
+                        }
+                    }
+                    auto dd = core.vision_.Analyze(discordTimber, db, false);
+                    check(dd.hero_id == "shredder" && dd.hero_score >= 0.70f,
+                          "hud: 76x43 masked portrait survives left-edge Discord overlay");
+
+                    // Simulate 100% blocked slot 0 portrait + live bottom HUD HP bar + 5-slot Timbersaw E ability
+                    auto occluded = blank();
+                    for (int y = 5; y < 48; y++) {
+                        for (int x = 116; x < 192; x++) {
+                            auto p = &occluded.bgra[4 * (y * occluded.w + x)];
+                            uint8_t v = ((x + y) & 4) ? 140 : 25;
+                            p[0] = v; p[1] = v; p[2] = v;
+                        }
+                    }
+                    for (int y = 742; y < 760; y++) {
+                        for (int x = 462; x < 648; x++) {
+                            auto p = &occluded.bgra[4 * (y * occluded.w + x)];
+                            p[0] = 35; p[1] = 190; p[2] = 60;
+                        }
+                    }
+                    paste(occluded, icons / "abilities/shredder_reactive_armor_dc.png", 556, 691, 38, 38);
+                    auto od = core.vision_.Analyze(occluded, db, false);
+                    check(od.hero_id == "shredder",
+                          "hud: bottom-HUD 5-slot ability fallback recovers hero_id when top-left portrait is occluded");
+                }
+                wchar_t livePng[1024]{};
+                if (GetEnvironmentVariableW(L"DH_TIMBER_LIVE_PNG", livePng, 1024) > 0) {
+                    RgbaImage realLive;
+                    check(DecodeImageFile(fs::path(livePng), realLive, false), "Decode DH_TIMBER_LIVE_PNG");
+                    auto ld = core.vision_.Analyze(realLive, db, false);
+                    std::set<std::string> gotAllies(ld.ally_ids.begin(), ld.ally_ids.end());
+                    std::set<std::string> gotInv(ld.inventory_ids.begin(), ld.inventory_ids.end());
+                    std::cout << "Real TimberLive detect: hero=" << ld.hero_id << " (" << ld.hero_score
+                              << ") screen=" << ld.screen_type << " gold=" << ld.gold << " lives=" << ld.lives
+                              << " allies=" << json(ld.ally_ids) << " inv=" << json(ld.inventory_ids)
+                              << " skills=" << json(ld.skill_levels) << " souvs=" << json(ld.owned_souvenir_ids) << "\n";
+                    check(ld.hero_id == "shredder" && ld.hero_score >= 0.90f && ld.screen_type == "gameplay" &&
+                              ld.gold == 653 && ld.lives == 4 &&
+                              gotAllies == std::set<std::string>({"lina", "void_spirit", "dark_seer"}) &&
+                              gotInv.contains("item_shawl") && gotInv.contains("item_boots"),
+                          "LocalBitmapVision detects real 3440x1440 Timbersaw gameplay frame completely");
+                }
+
+                // 5-ability shifted bottom HUD (+10px invX0=702, row pitch 35px, 6 augment hexagons, CD Arcane Boots, 5-ab skill pips)
+                {
+                    auto s5 = blank();
+                    paste(s5, icons / "heroes/shredder.png", 116, 5, 76, 43);
+                    // Metallic outer rims at x0=702 (x=697..699, 843..845) + dark inner edges + 48px vertical dividers (746..747, 794..795)
+                    for (int y = 688; y < 762; y++) {
+                        auto setCol = [&](int x0, int x1, uint8_t v) {
+                            for (int x = x0; x < x1; x++) {
+                                size_t o = ((size_t)y * s5.w + x) * 4;
+                                s5.bgra[o + 0] = v; s5.bgra[o + 1] = v; s5.bgra[o + 2] = v; s5.bgra[o + 3] = 255;
+                            }
+                        };
+                        setCol(697, 700, 125); setCol(700, 702, 18);
+                        setCol(741, 745, 90);  setCol(746, 748, 12); setCol(750, 754, 90);
+                        setCol(789, 793, 90);  setCol(794, 796, 12); setCol(798, 802, 90);
+                        setCol(840, 843, 18);  setCol(843, 846, 125);
+                    }
+                    // (0,0) Bloodstone at (702,689) with 6 stacked bright augment hexagons up the entire left edge (x=1..13, y=10..30)
+                    paste(s5, icons / "items/item_bloodstone.png", 702, 689, 44, 32);
+                    for (int y = 699; y < 720; y++) {
+                        for (int x = 703; x < 715; x++) {
+                            size_t o = ((size_t)y * s5.w + x) * 4;
+                            s5.bgra[o + 0] = 240; s5.bgra[o + 1] = (uint8_t)((y * 23) % 255); s5.bgra[o + 2] = 30;
+                        }
+                    }
+                    // (1,0) Arcane Boots at (702,724) on cooldown (darkened 55% + bright white "24" center digits)
+                    paste(s5, icons / "items/item_arcane_boots.png", 702, 724, 44, 32);
+                    for (int y = 724; y < 756; y++) {
+                        for (int x = 702; x < 746; x++) {
+                            size_t o = ((size_t)y * s5.w + x) * 4;
+                            s5.bgra[o + 0] = (uint8_t)(s5.bgra[o + 0] * 55 / 100);
+                            s5.bgra[o + 1] = (uint8_t)(s5.bgra[o + 1] * 55 / 100);
+                            s5.bgra[o + 2] = (uint8_t)(s5.bgra[o + 2] * 55 / 100);
+                        }
+                    }
+                    for (int y = 735; y < 746; y++) {
+                        for (int x = 718; x < 729; x++) {
+                            if (x == 723) continue;
+                            size_t o = ((size_t)y * s5.w + x) * 4;
+                            s5.bgra[o + 0] = 235; s5.bgra[o + 1] = 235; s5.bgra[o + 2] = 235;
+                        }
+                    }
+                    // (1,1) Kaya & Sange at (750,724)
+                    paste(s5, icons / "items/item_kaya_and_sange.png", 750, 724, 44, 32);
+                    // 5-ability skill pips: Q=4 (449..482), W=4 (491..524), E=4 (533..566), D=1 (589..594 skipped!), R=3 (618..645)
+                    auto drawPip = [&](int px) {
+                        for (int y = 732; y < 737; y++)
+                            for (int x = px; x < px + 5; x++) {
+                                size_t o = ((size_t)y * s5.w + x) * 4;
+                                s5.bgra[o + 0] = 40; s5.bgra[o + 1] = 195; s5.bgra[o + 2] = 240;
+                            }
+                    };
+                    for (int i = 0; i < 4; i++) { drawPip(449 + i * 9); drawPip(491 + i * 9); drawPip(533 + i * 9); }
+                    drawPip(589);  // 5th sub-ability D (must NOT bleed into E or R!)
+                    for (int i = 0; i < 3; i++) drawPip(618 + i * 10);
+
+                    auto d5 = core.vision_.Analyze(s5, db, false);
+                    std::set<std::string> inv5(d5.inventory_ids.begin(), d5.inventory_ids.end());
+                    check(inv5.contains("item_bloodstone") && inv5.contains("item_arcane_boots") &&
+                              inv5.contains("item_kaya_and_sange"),
+                          "hud: 5-ability shifted inventory (+10px, 35px row pitch, 6 augment hexes, CD Arcane Boots) detected");
+                    check(d5.skill_levels == std::vector<int>({4, 4, 4, 3}),
+                          "hud: 5-ability skill pips read exact [4,4,4,3] while skipping sub-ability D");
+                }
+
+                // Victory banner detection ("ПОБЕДА" / "VICTORY") + auto-win run finalization
+                {
+                    auto vic = blank();
+                    for (int y = 98; y < 148; y++) {
+                        for (int x = 440; x < 730; x++) {
+                            size_t o = ((size_t)y * vic.w + x) * 4;
+                            vic.bgra[o + 0] = 55; vic.bgra[o + 1] = 135; vic.bgra[o + 2] = 42; vic.bgra[o + 3] = 255;
+                        }
+                    }
+                    // White lettering inside top-center green ribbon (~10% white area)
+                    for (int y = 112; y < 134; y++) {
+                        for (int x = 520; x < 650; x++) {
+                            if (((x / 4) & 1) == 0) continue;
+                            size_t o = ((size_t)y * vic.w + x) * 4;
+                            vic.bgra[o + 0] = 240; vic.bgra[o + 1] = 240; vic.bgra[o + 2] = 240;
+                        }
+                    }
+                    auto vd = core.vision_.Analyze(vic, db, false);
+                    check(vd.victory_detected && vd.screen_type == "victory",
+                          "victory: top-center green ПОБЕДА/VICTORY banner detected cleanly");
+                }
+
+                // Cursed Legendary core-skill augment in Shop ranks near top of CONSIDER (never buried as filler, still warns!)
+                {
+                    LocalDetection curDet;
+                    curDet.screen_type = "shop";
+                    curDet.hero_id = "shredder";
+                    curDet.gold = 4500;
+                    curDet.lives = 3;
+                    DetectedShopColumn col;
+                    col.col_index = 0;
+                    col.target_id = "item_vanguard";
+                    DetectedShopComponent comp;
+                    comp.item_id = "item_ring_of_health";
+                    comp.observed_price = 1957;
+                    comp.has_augment = true;
+                    comp.has_curse = true;
+                    comp.augment_tier = "legendary";
+                    comp.augment_target_id = "shredder_whirling_death_dc";
+                    col.components.push_back(comp);
+                    curDet.shop_columns.push_back(col);
+                    // Also add a plain non-augmented component in col 1 to prove Cursed Legendary core-skill ranks above it!
+                    DetectedShopColumn col1;
+                    col1.col_index = 1;
+                    col1.target_id = "item_shivas_guard";
+                    DetectedShopComponent plainComp;
+                    plainComp.item_id = "item_platemail";
+                    plainComp.observed_price = 1400;
+                    col1.components.push_back(plainComp);
+                    curDet.shop_columns.push_back(col1);
+
+                    auto curAdv = BuildLocalAdvice(curDet, db, RunStateStore::DefaultState(), "cursed_leg",
+                                                   "dota2_live", 1280, 788, false, Lang::Ru);
+                    bool foundHighConsider = false;
+                    for (const auto& o : curAdv.value("offers", json::array())) {
+                        if (o.value("verdict", "") == "CONSIDER" && o.value("has_curse", false) &&
+                            o.value("augment_tier", "") == "legendary" &&
+                            o.value("reason", "").find("проклят") != std::string::npos) {
+                            foundHighConsider = true;
+                        }
+                    }
+                    if (!foundHighConsider) std::cout << "curAdv offers=" << curAdv.value("offers", json::array()).dump() << "\n";
+                    check(foundHighConsider,
+                          "advisor: cursed Legendary core-skill shop component surfaces in CONSIDER with curse warning");
+                }
+
+                // Optional end-to-end verification against extracted real Timbersaw final-match frames
+                wchar_t finalDirEnv[1024]{};
+                if (GetEnvironmentVariableW(L"DH_TIMBER_FINAL_DIR", finalDirEnv, 1024) > 0) {
+                    fs::path fdir(finalDirEnv);
+                    auto loadAnalyze = [&](const fs::path& rel) {
+                        RgbaImage im;
+                        check(DecodeImageFile(fdir / rel, im, false), WideToUtf8(rel.wstring()).c_str());
+                        return core.vision_.Analyze(im, db, false);
+                    };
+                    // 1. Final boss 3440x1440 live frame (5-ability HUD, 6-socket items, pie-sweep CD safety)
+                    {
+                        auto d = loadAnalyze("dota_now2.png");
+                        std::set<std::string> inv(d.inventory_ids.begin(), d.inventory_ids.end());
+                        std::set<std::string> sv(d.owned_souvenir_ids.begin(), d.owned_souvenir_ids.end());
+                        std::cout << "FinalBoss now2: hero=" << d.hero_id << " skills=" << json(d.skill_levels)
+                                  << " inv=" << json(d.inventory_ids) << " souvs=" << json(d.owned_souvenir_ids) << "\n";
+                        check(d.hero_id == "shredder" && d.skill_levels == std::vector<int>({4, 4, 4, 3}) &&
+                                  inv.contains("item_bloodstone") &&
+                                  inv.contains("item_kaya_and_sange") && inv.contains("item_dc_spell_prism") &&
+                                  !inv.contains("item_precious_egg") && !inv.contains("item_orb_of_frost") &&
+                                  !inv.contains("item_echo_sabre") && !inv.contains("item_quelling_blade") &&
+                                  !inv.contains("item_magic_stick") &&
+                                  sv == std::set<std::string>({"item_dark_carnival_relic_lifeline_chain", "item_dark_carnival_relic_warped_saw"}),
+                              "real finale: dota_now2 detects 5-ab skills [4,4,4,3], shifted 6-hex inventory, 0 CD hallucinations, exact 2 souvs");
+                    }
+                    // 1b. 5-ability shifted full 6/6 inventory (incl. CD Arcane Boots & Arcanist's Armor)
+                    {
+                        auto d1 = loadAnalyze("audit_frames/shop_1600.png");
+                        std::set<std::string> inv1(d1.inventory_ids.begin(), d1.inventory_ids.end());
+                        auto d2 = loadAnalyze("finale_frames/f_1248_event.png");
+                        std::set<std::string> inv2(d2.inventory_ids.begin(), d2.inventory_ids.end());
+                        std::cout << "Finale 6/6 inv shop_1600=" << json(d1.inventory_ids)
+                                  << " f_1248=" << json(d2.inventory_ids) << "\n";
+                        check(inv1.contains("item_shawl") && inv1.contains("item_shivas_guard") &&
+                                  inv1.contains("item_dc_spell_prism") && inv1.contains("item_arcane_boots") &&
+                                  inv1.contains("item_kaya") && inv1.contains("item_cloak") &&
+                                  inv2.contains("item_veil_of_discord") && inv2.contains("item_shivas_guard") &&
+                                  inv2.contains("item_dc_arcanists_armor") && inv2.contains("item_arcane_boots") &&
+                                  inv2.contains("item_kaya_and_sange") && inv2.contains("item_dc_spell_prism"),
+                              "real finale: 5-ab shifted 6/6 inventory (incl. CD Arcane Boots & Arcanist's Armor) 100% exact");
+                    }
+                    // 2. Phantom souvenir rejection (blue crate + orange lamp in combat)
+                    {
+                        auto d = loadAnalyze("finale_frames/f_0200_souv4.png");
+                        std::set<std::string> sv(d.owned_souvenir_ids.begin(), d.owned_souvenir_ids.end());
+                        std::cout << "Finale souv4: souvs=" << json(d.owned_souvenir_ids) << "\n";
+                        check(sv == std::set<std::string>({"item_dark_carnival_relic_lifeline_chain", "item_dark_carnival_relic_warped_saw"}),
+                              "real finale: f_0200_souv4 rejects combat crate/lamp phantom souvenirs");
+                    }
+                    // 3. Shifted 3x3 Augment Modal + 6/7-socket counting
+                    {
+                        auto d = loadAnalyze("finale_frames/f_1324_aug_bs.png");
+                        std::map<std::string, std::pair<int, int>> sm;
+                        for (const auto& sl : d.augment_slots) sm[sl.item_id] = {sl.filled_sockets, sl.empty_sockets};
+                        std::cout << "Finale aug_1324: screen=" << d.screen_type << " slots=" << d.augment_slots.size();
+                        for (const auto& sl : d.augment_slots)
+                            std::cout << " " << sl.item_id << "(" << sl.filled_sockets << "F/" << sl.empty_sockets << "E)";
+                        std::cout << "\n";
+                        check(d.screen_type == "augment_choice" &&
+                                  sm.count("item_bloodstone") && sm["item_bloodstone"] == std::make_pair(3, 3) &&
+                                  sm.count("item_kaya_and_sange") && sm["item_kaya_and_sange"] == std::make_pair(3, 1) &&
+                                  sm.count("item_dc_arcanists_armor") && sm["item_dc_arcanists_armor"].second >= 4 &&
+                                  sm.count("item_shivas_guard") && sm.count("item_arcane_boots") && sm.count("item_dc_spell_prism"),
+                              "real finale: f_1324_aug_bs detects all 6 shifted items + exact 6-socket Bloodstone & 4-socket K&S");
+                    }
+                    // 4. Victory banner
+                    {
+                        auto d = loadAnalyze("finale_frames/f_1824_victory.png");
+                        std::cout << "Finale victory: screen=" << d.screen_type << " vic=" << d.victory_detected << "\n";
+                        check(d.screen_type == "victory" && d.victory_detected,
+                              "real finale: f_1824_victory detects ПОБЕДА banner");
+                    }
+                    // 5. All 5 failed HUD gold frames
+                    {
+                        auto g1 = loadAnalyze("audit_frames/gold_0330_7672.png");
+                        auto g2 = loadAnalyze("audit_frames/gold_0600_798.png");
+                        auto g3 = loadAnalyze("audit_frames/gold_0010_5.png");
+                        auto g4 = loadAnalyze("finale_frames/f_0312_gold3370.png");
+                        auto g5 = loadAnalyze("finale_frames/f_1218_gold150.png");
+                        std::cout << "Finale gold fixes: 2672->" << g1.gold << " 298->" << g2.gold
+                                  << " 584->" << g3.gold << " 1370->" << g4.gold << " 1507->" << g5.gold << "\n";
+                        check(g1.gold == 2672 && g2.gold == 298 && g3.gold == 584 && g4.gold == 1370 && g5.gold == 1507,
+                              "real finale: all 5 HUD gold OCR failure cases (2672, 298, 584, 1370, 1507) now read 100% accurately");
+                    }
+                    // 6. Shop markup/discount 4-digit prices in f_0830_shop.png
+                    {
+                        auto s = loadAnalyze("finale_frames/f_0830_shop.png");
+                        std::set<int> prices;
+                        for (const auto& col : s.shop_columns)
+                            for (const auto& cp : col.components)
+                                if (cp.observed_price > 0) prices.insert(cp.observed_price);
+                        for (const auto& lo : s.limited_offers)
+                            if (lo.price > 0) prices.insert(lo.price);
+                        std::cout << "Finale shop_0830 prices: " << json(prices) << "\n";
+                        check(s.screen_type == "shop" && prices.count(1395) && prices.count(1163) &&
+                                  prices.count(730) && prices.count(1606) && prices.count(4964),
+                              "real finale: f_0830_shop reads marked-up 4-digit (1395, 1163) & discounted (730, 1606, 4964) prices");
+                    }
+                }
+            }
+        }
+
+        // New regression checks (2026-12-18 match audit): Shared DXGI Tap, Phantom Shop/Boss rejection, Round-1 Boots fallback, Shop pill layout
+        {
+            // 1. Shared DXGI BGRA Tap publish/wait + zero-duplicate semantics
+            SetSharedDxgiProviderActive(true);
+            SetSharedDxgiTapConsumer(true, 320, 180, true);
+            auto req = GetSharedDxgiTapRequest();
+            check(req.active && req.high_rate_120 && req.dst_w == 320 && req.dst_h == 180 && IsSharedDxgiProviderActive(),
+                  "Shared DXGI tap activates provider and propagates 120 FPS high-rate request");
+            RgbaImage tapImg;
+            tapImg.w = 320; tapImg.h = 180;
+            tapImg.bgra.assign((size_t)320 * 180 * 4, 0);
+            tapImg.bgra[0] = 42; tapImg.bgra[1] = 133; tapImg.bgra[2] = 211; tapImg.bgra[3] = 255;
+            PublishSharedDxgiBgra(tapImg, 123.456);
+            RgbaImage got;
+            uint64_t seq = 0;
+            double ts = 0.0;
+            bool ok1 = WaitSharedDxgiBgra(got, seq, ts, 50);
+            bool ok2 = WaitSharedDxgiBgra(got, seq, ts, 15);
+            SetSharedDxgiTapConsumer(false, 0, 0, false);
+            SetSharedDxgiProviderActive(false);
+            check(ok1 && !ok2 && got.w == 320 && got.h == 180 && got.bgra[0] == 42 && got.bgra[2] == 211 &&
+                      std::fabs(ts - 123.456) < 1e-6,
+                  "Shared DXGI tap delivers fresh frame once and times out cleanly without returning stale duplicates");
+
+            // 2. Phantom shop in combat (gold particles in #ShopTab + 2 stray headers, 0 components, no shop backdrop) MUST stay gameplay!
+            RgbaImage fakeShop = blank();
+            paste(fakeShop, icons / "heroes/crystal_maiden.png", 116, 5, 76, 43);
+            for (int y = 145; y < 380; ++y)
+                for (int x = 65; x < 107; ++x) {
+                    auto* p = &fakeShop.bgra[4 * (y * fakeShop.w + x)];
+                    p[0] = 10; p[1] = 165; p[2] = 230; p[3] = 255;
+                }
+            paste(fakeShop, icons / "items/item_moon_shard.png", 223, 134, 56, 41);
+            paste(fakeShop, icons / "items/item_power_treads.png", 444, 134, 56, 41);
+            auto fakeShopDet = core.vision_.Analyze(fakeShop, db);
+            check(fakeShopDet.hero_id == "crystal_maiden" && fakeShopDet.screen_type == "gameplay" &&
+                      fakeShopDet.shop_columns.empty(),
+                  "combat gold particles with 0 recipe components never trigger a phantom Shop overlay");
+
+            // 3. Final Boss fight ("ВЫХОД НА БИС" top banner + crimson Boss HP bar + bright floor spots) MUST NOT trigger Mystery Shuffle!
+            RgbaImage bossFrame = blank();
+            paste(bossFrame, icons / "heroes/crystal_maiden.png", 116, 5, 76, 43);
+            // Top-center dark banner with gold rim
+            for (int y = 6; y < 38; ++y)
+                for (int x = 524; x < 644; ++x) {
+                    auto* p = &bossFrame.bgra[4 * (y * bossFrame.w + x)];
+                    bool rim = (y < 9 || y >= 35);
+                    p[0] = rim ? 20 : 12; p[1] = rim ? 175 : 10; p[2] = rim ? 225 : 24; p[3] = 255;
+                }
+            // Muted grayscale inventory slots (2+ slots with contrast, low sat)
+            for (int c = 0; c < 3; ++c) {
+                int sx = 692 + c * 48, sy = 689;
+                for (int y = sy + 6; y < sy + 32; ++y)
+                    for (int x = sx + 6; x < sx + 40; ++x) {
+                        uint8_t v = (uint8_t)(((x + y) & 4) ? 120 : 40);
+                        auto* p = &bossFrame.bgra[4 * (y * bossFrame.w + x)];
+                        p[0] = v; p[1] = v; p[2] = v; p[3] = 255;
+                    }
+            }
+            // Crimson Final Boss HP bar at top-center (x=384..784, y=116..144)
+            for (int y = 116; y < 144; ++y)
+                for (int x = 400; x < 768; ++x) {
+                    auto* p = &bossFrame.bgra[4 * (y * bossFrame.w + x)];
+                    p[0] = 22; p[1] = 20; p[2] = 205; p[3] = 255;
+                }
+            // Bright warm spotlight circles at all 24 MysteryBox tile spots
+            static constexpr float kMbY[4] = {0.1213f, 0.2313f, 0.3694f, 0.5485f};
+            static constexpr float kMbDx[4] = {0.1552f, 0.1746f, 0.1970f, 0.2265f};
+            for (int r = 0; r < 4; ++r) {
+                int ly = (int)std::lround(kMbY[r] * 788.0f);
+                for (int c = 0; c < 6; ++c) {
+                    int px = (int)std::lround(583.53f + (c - 2.5f) * kMbDx[r] * 788.0f);
+                    for (int y = std::max(0, ly - 10); y < std::min(bossFrame.h, ly + 10); ++y)
+                        for (int x = std::max(0, px - 14); x < std::min(bossFrame.w, px + 14); ++x) {
+                            auto* p = &bossFrame.bgra[4 * (y * bossFrame.w + x)];
+                            p[0] = 60; p[1] = 160; p[2] = 180; p[3] = 255;
+                        }
+                }
+            }
+            auto bossDet = core.vision_.Analyze(bossFrame, db);
+            check(!bossDet.sideshow_detected && !bossDet.sideshow_mystery_box,
+                  "Final Boss arena with crimson Boss HP bar never triggers phantom Mystery Shuffle");
+
+            // 4. Round-1 sole temp filler item (e.g. Bracer) augment modal promotes temp fallback & renders badge
+            LocalDetection r1Aug;
+            r1Aug.screen_type = "augment_choice";
+            r1Aug.hero_id = "crystal_maiden";
+            r1Aug.augment_slots = {{"item_bracer", 0, 1, 568, 545}};
+            auto r1Adv = BuildLocalAdvice(r1Aug, db, RunStateStore::DefaultState(), "r1aug", "test", 1280, 788, false, Lang::Ru);
+            auto r1Ovl = BuildAdvisorOverlay(r1Aug, r1Adv, db, nullptr, Lang::Ru);
+            check(!r1Adv["offers"].empty() && r1Adv["offers"][0].value("verdict", "") == "BUY" &&
+                      r1Adv["offers"][0].value("temp_fallback", false) &&
+                      r1Ovl.active && r1Ovl.badges.size() == 1,
+                  "Round-1 sole open-socket temp item promotes temp fallback and shows overlay badge");
+
+            // 5. Shared DXGI consumer token prevents late Reset() of an older runner from killing a newer runner's tap
+            SetSharedDxgiProviderActive(true);
+            uint64_t tokA = AcquireSharedDxgiTapConsumer(320, 180, true);
+            uint64_t tokB = AcquireSharedDxgiTapConsumer(640, 360, false);
+            ReleaseSharedDxgiTapConsumer(tokA);
+            auto reqAfterStaleRelease = GetSharedDxgiTapRequest();
+            ReleaseSharedDxgiTapConsumer(tokB);
+            auto reqAfterRealRelease = GetSharedDxgiTapRequest();
+            SetSharedDxgiProviderActive(false);
+            check(reqAfterStaleRelease.active && reqAfterStaleRelease.dst_w == 640 &&
+                      !reqAfterStaleRelease.high_rate_120 && !reqAfterRealRelease.active,
+                  "Shared DXGI consumer token prevents stale Reset() race between concurrent burst runners");
+
+            // 6. Unaffordable unreadable LTO (e.g. 3600g Stormcrafter's Armor at 668g) must never nag 'Проверь цену'
+            LocalDetection poorShop;
+            poorShop.screen_type = "shop";
+            poorShop.hero_id = "crystal_maiden";
+            poorShop.gold = 668;
+            poorShop.limited_offers = {{"souvenir", "item_dark_carnival_relic_stormcrafters_armor", 0.92f, -1, 910, 258}};
+            auto poorAdv = BuildLocalAdvice(poorShop, db, RunStateStore::DefaultState(), "poor_lto", "test", 1280, 788, false, Lang::Ru);
+            check(poorAdv.value("headline", "").find("Проверь цену") == std::string::npos,
+                  "unreadable LTO far above current gold never nags Check price");
+
+            // 7. Green common scroll above dark purple Shop wood (y=198..225) stays 'common', never misclassified as 'rare'
+            RgbaImage scrollShop = blank();
+            paste(scrollShop, icons / "heroes/crystal_maiden.png", 116, 5, 76, 43);
+            for (int y = 75; y < 620; ++y)
+                for (int x = 140; x < 1020; ++x) {
+                    auto* p = &scrollShop.bgra[4 * (y * scrollShop.w + x)];
+                    p[0] = 52; p[1] = 28; p[2] = 44; p[3] = 255;  // dark purple Shop wood (H~152, S~117, V~52)
+                }
+            for (int y = 145; y < 380; ++y)
+                for (int x = 65; x < 107; ++x) {
+                    auto* p = &scrollShop.bgra[4 * (y * scrollShop.w + x)];
+                    p[0] = 10; p[1] = 165; p[2] = 230; p[3] = 255;
+                }
+            for (int y = 635; y < 658; ++y)
+                for (int x = 460; x < 540; ++x) {
+                    auto* p = &scrollShop.bgra[4 * (y * scrollShop.w + x)];
+                    p[0] = 20; p[1] = 180; p[2] = 235; p[3] = 255;
+                }
+            paste(scrollShop, icons / "items/item_moon_shard.png", 223, 134, 56, 41);
+            paste(scrollShop, icons / "items/item_hyperstone.png", 162, 215, 44, 32);
+            paste(scrollShop, icons / "items/item_power_treads.png", 444, 134, 56, 41);
+            paste(scrollShop, icons / "items/item_boots.png", 383, 215, 44, 32);
+            // Bright green common scroll band inside y=120..178 + purple wood below y=198..225
+            for (int y = 120; y < 178; ++y)
+                for (int x = 828; x < 962; ++x) {
+                    auto* p = &scrollShop.bgra[4 * (y * scrollShop.w + x)];
+                    p[0] = 35; p[1] = 115; p[2] = 42; p[3] = 255;
+                }
+            paste(scrollShop, icons / "abilities/crystal_maiden_frostbite_dc.png", 972, 123, 24, 24);
+            auto scrollShopDet = core.vision_.Analyze(scrollShop, db);
+            check(scrollShopDet.screen_type == "shop" && scrollShopDet.shop_augment.tier == "common",
+                  "green common scroll above purple shop wood is classified as common, never rare");
+
+            // 8. Bright green combat grass with no dark top scrim or inter-card gaps never triggers phantom souvenir_choice
+            RgbaImage grassFight = blank();
+            paste(grassFight, icons / "heroes/crystal_maiden.png", 116, 5, 76, 43);
+            for (int y = 160; y < 514; ++y)
+                for (int x = 350; x < 1050; ++x) {
+                    auto* p = &grassFight.bgra[4 * (y * grassFight.w + x)];
+                    p[0] = 55; p[1] = 95; p[2] = 40; p[3] = 255;  // green combat forest across cards AND gaps AND y=210..236
+                }
+            for (int y = 515; y < 540; ++y)
+                for (int x = 480; x < 920; ++x) {
+                    auto* p = &grassFight.bgra[4 * (y * grassFight.w + x)];
+                    p[0] = 12; p[1] = 15; p[2] = 12; p[3] = 255;  // dark trench below
+                }
+            paste(grassFight, icons / "souvenirs/item_dark_carnival_relic_stonehall_gauntlet.png", 453, 238, 40, 40);
+            paste(grassFight, icons / "souvenirs/item_dark_carnival_relic_stormcrafters_armor.png", 682, 238, 40, 40);
+            auto grassDet = core.vision_.Analyze(grassFight, db);
+            check(grassDet.screen_type == "gameplay" && grassDet.souvenir_cards.empty() && grassDet.event_cards.empty(),
+                  "green combat forest without dark modal header scrim or dark card gaps never triggers souvenir/event modal");
+
+            // 9. Unaffordable augmented shop components (kind="component") never nag 'Проверь цену'
+            {
+                LocalDetection compShop;
+                compShop.screen_type = "shop";
+                compShop.hero_id = "crystal_maiden";
+                compShop.gold = 710;
+                DetectedShopColumn col;
+                col.col_index = 0;
+                col.target_id = "item_ultimate_scepter";
+                DetectedShopComponent comp;
+                comp.item_id = "item_blade_of_alacrity";
+                comp.score = 0.92f;
+                comp.observed_price = -1;
+                comp.has_augment = true;
+                comp.augment_tier = "common";
+                comp.augment_target_id = "crystal_maiden_crystal_nova";
+                col.components.push_back(comp);
+                compShop.shop_columns.push_back(col);
+                auto compAdv = BuildLocalAdvice(compShop, db, RunStateStore::DefaultState(), "comp_floor", "test", 1280, 788, false, Lang::Ru);
+                check(compAdv.value("headline", "").find("Проверь цену") == std::string::npos,
+                      "unreadable augmented shop component above current gold never nags Check price");
+            }
+
+            // 10. Augment Upgrader modal with header tool icon activates modify_mode even when an item has an empty socket
+            {
+                RgbaImage modImg = blank();
+                paste(modImg, icons / "heroes/crystal_maiden.png", 116, 5, 76, 43);
+                // Augment modal navy header (y=494..522) + dark 3x3 grid (y=528..658)
+                for (int y = 494; y < 522; ++y)
+                    for (int x = 550; x < 1190; ++x) {
+                        auto* p = &modImg.bgra[4 * (y * modImg.w + x)];
+                        p[0] = 68; p[1] = 46; p[2] = 36; p[3] = 255;  // navy H~110, S~120, V~68
+                    }
+                for (int y = 528; y < 658; ++y)
+                    for (int x = 550; x < 1190; ++x) {
+                        auto* p = &modImg.bgra[4 * (y * modImg.w + x)];
+                        p[0] = 18; p[1] = 16; p[2] = 16; p[3] = 255;
+                    }
+                // Golden Upgrader tool icon inside header bar left of prompt text (x=660..678, y=500..518)
+                for (int y = 500; y < 518; ++y)
+                    for (int x = 660; x < 678; ++x) {
+                        auto* p = &modImg.bgra[4 * (y * modImg.w + x)];
+                        p[0] = 35; p[1] = 175; p[2] = 230; p[3] = 255;
+                    }
+                // Cell (0,0): Aghanim's Scepter with 1 filled colored socket (sx=607) + 1 empty socket (x=624..638)
+                paste(modImg, icons / "items/item_ultimate_scepter.png", 550, 533, 35, 25);
+                for (int dy = -8; dy <= 8; ++dy)
+                    for (int dx = -8; dx <= 8; ++dx)
+                        if (dx * dx + dy * dy <= 64) {
+                            auto* p = &modImg.bgra[4 * ((546 + dy) * modImg.w + (607 + dx))];
+                            p[0] = 210; p[1] = 130; p[2] = 40; p[3] = 255;
+                        }
+                for (int x = 624; x <= 638; ++x) {
+                    for (int dy : {2, 3, 21, 22}) {
+                        auto* p = &modImg.bgra[4 * ((533 + dy) * modImg.w + x)];
+                        p[0] = 85; p[1] = 85; p[2] = 85; p[3] = 255;
+                    }
+                }
+                auto modDet = core.vision_.Analyze(modImg, db);
+                check(modDet.screen_type == "augment_choice" && modDet.augment_modify_mode &&
+                          !modDet.augment_slots.empty() && modDet.augment_slots[0].empty_sockets >= 1,
+                      "Augment Upgrader modal with header tool icon activates modify_mode even with empty sockets");
+            }
+
+            // 11. Hovered tooltip bleeding bright augment banner left of LTO column never spawns phantom LTO souvenir
+            {
+                RgbaImage tipShop = scrollShop;
+                // Bright blue tooltip strip left of LTO column at y=365..400 + souvenir icon at y=370 and y=440
+                for (int y = 368; y < 398; ++y)
+                    for (int x = 785; x < 825; ++x) {
+                        auto* p = &tipShop.bgra[4 * (y * tipShop.w + x)];
+                        p[0] = 120; p[1] = 90; p[2] = 60; p[3] = 255;
+                    }
+                paste(tipShop, icons / "souvenirs/item_dark_carnival_relic_wisp_spirits.png", 832, 370, 30, 30);
+                paste(tipShop, icons / "souvenirs/item_dark_carnival_relic_goblins_greed.png", 832, 440, 30, 30);
+                auto tipDet = core.vision_.Analyze(tipShop, db);
+                check(tipDet.screen_type == "shop" && tipDet.limited_offers.empty(),
+                      "tooltip augment icons bleeding into Specials column never create phantom LTO souvenirs");
+            }
+
+            // 12. Match 4 audit: Dimmed backpack component (Blade of Alacrity @ canon_y=639) loses to active Maelstrom
+            //     in augment_choice, while remaining a positive fallback when all active slots have 0 empty sockets.
+            {
+                LocalDetection bpDet;
+                bpDet.screen_type = "augment_choice";
+                bpDet.hero_id = "windrunner";
+                bpDet.augment_slots = {
+                    {"item_maelstrom",         0, 2, 568, 545},  // active row 0
+                    {"item_dc_vambrace",       2, 1, 791, 545},  // active row 0
+                    {"item_blade_of_alacrity", 0, 1, 568, 639},  // dimmed backpack row 2
+                };
+                json st = RunStateStore::DefaultState();
+                st["hero_id"] = "windrunner";
+                st["wishlist_items"] = json::array({"item_dc_apex", "item_mjollnir", "item_greater_crit"});
+                json bpAdv = BuildLocalAdvice(bpDet, db, st, "bp_active", "test", 1280, 788, false, Lang::Ru);
+                check(!bpAdv["offers"].empty() && bpAdv["offers"][0].value("matched_id", "") != "item_blade_of_alacrity",
+                      "Match 4: active core item beats dimmed backpack wishlist component in augment_choice");
+
+                LocalDetection bpFallback = bpDet;
+                bpFallback.augment_slots = {
+                    {"item_maelstrom",         2, 0, 568, 545},  // active full (0 empty)
+                    {"item_blade_of_alacrity", 0, 1, 568, 639},  // backpack open fallback
+                };
+                json fbAdv = BuildLocalAdvice(bpFallback, db, st, "bp_fb", "test", 1280, 788, false, Lang::Ru);
+                check(!fbAdv["offers"].empty() && fbAdv["offers"][0].value("matched_id", "") == "item_blade_of_alacrity",
+                      "Match 4: dimmed backpack item still serves as fallback when all active slots are full");
+            }
+
+            // 13. Match 4 audit: Phantom 0-socket dark cobblestone combat frame (navy strip, 0 header text, 0 sockets)
+            //     must NOT trigger augment_choice!
+            {
+                RgbaImage cobble = blank();
+                paste(cobble, icons / "heroes/windrunner.png", 116, 5, 76, 43);
+                for (int y = 494; y < 522; ++y)
+                    for (int x = 550; x < 1190; ++x) {
+                        auto* p = &cobble.bgra[4 * (y * cobble.w + x)];
+                        p[0] = 68; p[1] = 46; p[2] = 36; p[3] = 255;  // navy matching isAugNavy, NO white text
+                    }
+                for (int y = 528; y < 658; ++y)
+                    for (int x = 550; x < 1190; ++x) {
+                        auto* p = &cobble.bgra[4 * (y * cobble.w + x)];
+                        p[0] = 18; p[1] = 16; p[2] = 16; p[3] = 255;
+                    }
+                paste(cobble, icons / "items/item_dc_quickening_charm.png", 550, 533, 35, 25);  // 0 sockets!
+                auto cobDet = core.vision_.Analyze(cobble, db, false);
+                check(cobDet.screen_type == "gameplay" && cobDet.augment_slots.empty(),
+                      "Match 4: phantom 0-socket cobblestone frame without header text stays gameplay");
+            }
+
+            // 14. Match 4 audit: 5-ability & 6-ability ally-click protection catches Hoodwink & Kunkka without hurting own WR!
+            {
+                RgbaImage ownWr = blank();
+                paste(ownWr, icons / "heroes/windrunner.png", 116, 5, 76, 43);
+                paste(ownWr, icons / "abilities/windrunner_shackleshot_dc.png", 460, 691, 38, 38);
+                paste(ownWr, icons / "abilities/windrunner_powershot_dc.png", 508, 691, 38, 38);
+                paste(ownWr, icons / "abilities/windrunner_windrun_dc.png", 556, 691, 38, 38);
+                paste(ownWr, icons / "abilities/windrunner_focusfire_dc.png", 604, 691, 38, 38);
+                paste(ownWr, icons / "items/item_mjollnir.png", 692, 689, 44, 32);
+                auto ownDet = core.vision_.Analyze(ownWr, db, false);
+
+                RgbaImage allyHw = blank();
+                paste(allyHw, icons / "heroes/windrunner.png", 116, 5, 76, 43);
+                paste(allyHw, icons / "abilities/hoodwink_acorn_shot.png", 460, 691, 38, 38);
+                paste(allyHw, icons / "abilities/hoodwink_bushwhack.png", 508, 691, 38, 38);
+                paste(allyHw, icons / "abilities/hoodwink_scurry.png", 556, 691, 38, 38);
+                paste(allyHw, icons / "abilities/hoodwink_sharpshooter.png", 604, 691, 38, 38);
+                paste(allyHw, icons / "items/item_satanic.png", 692, 689, 44, 32);
+                auto hwDet = core.vision_.Analyze(allyHw, db, false);
+
+                RgbaImage allyKk = blank();
+                paste(allyKk, icons / "heroes/windrunner.png", 116, 5, 76, 43);
+                paste(allyKk, icons / "abilities/kunkka_torrent.png", 446, 690, 36, 36);
+                paste(allyKk, icons / "abilities/kunkka_ghostship.png", 616, 690, 36, 36);
+                paste(allyKk, icons / "items/item_assault.png", 692, 689, 44, 32);
+                auto kkDet = core.vision_.Analyze(allyKk, db, false);
+
+                check(!ownDet.inspecting_ally && !ownDet.inventory_ids.empty() &&
+                          hwDet.inspecting_ally && hwDet.inventory_ids.empty() &&
+                          kkDet.inspecting_ally && kkDet.inventory_ids.empty(),
+                      "Match 4: 5-ab & 6-ab ally inspection blocks Hoodwink/Kunkka inventory without flagging own Windranger");
+            }
+
+            // 15. Match 4 audit: HUD-less grayscale dead-hero portrait (no hearts/gold) never leaks phantom hero_id;
+            //     and orange fire glow behind empty hearts does not inflate 2 crimson hearts into 3 lives.
+            {
+                RgbaImage hudlessDead = blank();
+                paste(hudlessDead, icons / "heroes/lina.png", 116, 5, 76, 43);
+                for (int y = 5; y < 48; ++y)
+                    for (int x = 116; x < 192; ++x) {
+                        auto* p = &hudlessDead.bgra[4 * (y * hudlessDead.w + x)];
+                        uint8_t g = (uint8_t)((p[0] + p[1] + p[2]) / 3);
+                        p[0] = g; p[1] = g; p[2] = g;
+                    }
+                auto deadDet = core.vision_.Analyze(hudlessDead, db, false);
+                check(deadDet.hero_id.empty() && deadDet.screen_type == "other",
+                      "Match 4: HUD-less grayscale portrait without hearts or gold does not falsely match dead hero");
+
+                RgbaImage fireLives = blank();
+                paste(fireLives, icons / "heroes/windrunner.png", 116, 5, 76, 43);
+                // 2 filled crimson hearts (~180 px, H~2, S~210, V~210) at x=124..144
+                for (int y = 48; y < 57; ++y)
+                    for (int x = 124; x < 144; ++x) {
+                        auto* p = &fireLives.bgra[4 * (y * fireLives.w + x)];
+                        p[0] = 35; p[1] = 42; p[2] = 210; p[3] = 255;
+                    }
+                // Warm orange fire bleed over empty slots 2 & 3 (H~11, S~110, V~170) at x=150..176
+                for (int y = 48; y < 57; ++y)
+                    for (int x = 150; x < 176; ++x) {
+                        auto* p = &fireLives.bgra[4 * (y * fireLives.w + x)];
+                        p[0] = 96; p[1] = 123; p[2] = 170; p[3] = 255;
+                    }
+                auto fireDet = core.vision_.Analyze(fireLives, db, false);
+                check(fireDet.lives == 2, "Match 4: warm fire bleed over empty hearts does not inflate 2 lives to 3");
+            }
         }
 
         {

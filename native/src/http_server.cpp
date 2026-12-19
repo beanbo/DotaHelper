@@ -275,6 +275,11 @@ void AppCore::UpdateSettings(const json& patch) {
     if (recChanged) {
         recorder_.SetEnabled(s.dev_record_dota_video);
     }
+    if (liveWatchChanged && !s.live_watch) {
+        ClearAdvisorOverlay();
+        mystery_box_.ForceClear();
+        sideshow_assist_.ForceClear();
+    }
     if (mbTrackerChanged) {
         mystery_box_.SetEnabled(s.mystery_box_tracker);
         sideshow_assist_.SetEnabled(s.mystery_box_tracker);
@@ -317,7 +322,13 @@ std::string AppCore::GetHeroName() const {
 }
 
 void AppCore::ToggleLivePause() {
-    live_paused_.store(!live_paused_.load());
+    bool paused = !live_paused_.load();
+    live_paused_.store(paused);
+    if (paused) {
+        ClearAdvisorOverlay();
+        mystery_box_.ForceClear();
+        sideshow_assist_.ForceClear();
+    }
     auto env = StateEnvelope();
     env["modal_opened"] = false;
     BroadcastWs("live_update", env);
@@ -460,6 +471,20 @@ json AppCore::ChangeMetaNode(const std::string& id, bool enabled) {
         BroadcastWs("collection_updated", GetCollectionJson());
     }
     auto payload = GetMetaTreeJson();
+    {
+        LocalDetection exDet;
+        bool inEx = false;
+        {
+            std::lock_guard<std::mutex> lk(liveMu_);
+            inEx = (dota_status_ == "in_exchange" && last_exchange_det_.strange_exchange_detected);
+            if (inEx) exDet = last_exchange_det_;
+        }
+        if (inEx) {
+            auto nextOvl = BuildStrangeExchangeOverlay(exDet, payload, db_, GetLang());
+            std::lock_guard<std::mutex> lk(advisorOvlMu_);
+            advisor_overlay_ = std::move(nextOvl);
+        }
+    }
     BroadcastWs("meta_updated", payload);
     BroadcastWs("state_updated", StateEnvelope());
     NotifyUi();
@@ -471,6 +496,20 @@ json AppCore::SetMetaProfile(const std::string& heroId, const std::string& build
     meta_store_.SetProfile(heroId, buildType, db_);
     std::string liveHero = run_store_.Snapshot().value("hero_id", "");
     auto payload = meta_store_.BuildMetaTreePayload(db_, GetLang(), liveHero);
+    {
+        LocalDetection exDet;
+        bool inEx = false;
+        {
+            std::lock_guard<std::mutex> lk(liveMu_);
+            inEx = (dota_status_ == "in_exchange" && last_exchange_det_.strange_exchange_detected);
+            if (inEx) exDet = last_exchange_det_;
+        }
+        if (inEx) {
+            auto nextOvl = BuildStrangeExchangeOverlay(exDet, payload, db_, GetLang());
+            std::lock_guard<std::mutex> lk(advisorOvlMu_);
+            advisor_overlay_ = std::move(nextOvl);
+        }
+    }
     BroadcastWs("meta_updated", payload);
     if (!liveHero.empty()) BroadcastWs("state_updated", StateEnvelope());
     NotifyUi();
@@ -488,6 +527,14 @@ void AppCore::ClearAdvisorOverlay() {
         std::lock_guard<std::mutex> lk(advisorOvlMu_);
         wasActive = advisor_overlay_.active;
         advisor_overlay_ = AdvisorOverlayState{};
+        last_stable_shop_ovl_ = AdvisorOverlayState{};
+        last_stable_shop_gold_ = -1;
+        last_stable_shop_cols_ = 0;
+        last_stable_shop_comps_ = 0;
+        last_stable_shop_priced_ = 0;
+        last_stable_shop_targets_.clear();
+        shop_hold_ticks_ = 0;
+        ovl_hold_ticks_ = 0;
     }
     if (wasActive) NotifyUi();
 }
@@ -505,8 +552,19 @@ json AppCore::GetCollectionSummaryJson() const {
 json AppCore::SetHuntMode(bool enabled) {
     collection_store_.SetHuntMode(enabled);
     {
-        std::lock_guard<std::mutex> lk(liveMu_);
-        last_live_sig_.clear();
+        LocalDetection pickDet;
+        bool inPick = false;
+        {
+            std::lock_guard<std::mutex> lk(liveMu_);
+            last_live_sig_.clear();
+            inPick = (dota_status_ == "in_pick" && last_pick_det_.hero_pick_detected);
+            if (inPick) pickDet = last_pick_det_;
+        }
+        if (inPick && db_ready_.load()) {
+            auto nextOvl = BuildHeroPickOverlay(pickDet, db_, &collection_store_, GetLang());
+            std::lock_guard<std::mutex> lk(advisorOvlMu_);
+            advisor_overlay_ = std::move(nextOvl);
+        }
     }
     auto payload = GetCollectionJson();
     BroadcastWs("collection_updated", payload);
@@ -521,8 +579,19 @@ json AppCore::ToggleCollectionItem(const std::string& category, const std::strin
     outOk = collection_store_.Toggle(category, id, db_);
     if (!outOk) return {{"error", "Invalid collection category or id"}};
     {
-        std::lock_guard<std::mutex> lk(liveMu_);
-        last_live_sig_.clear();
+        LocalDetection pickDet;
+        bool inPick = false;
+        {
+            std::lock_guard<std::mutex> lk(liveMu_);
+            last_live_sig_.clear();
+            inPick = (dota_status_ == "in_pick" && last_pick_det_.hero_pick_detected);
+            if (inPick) pickDet = last_pick_det_;
+        }
+        if (inPick) {
+            auto nextOvl = BuildHeroPickOverlay(pickDet, db_, &collection_store_, GetLang());
+            std::lock_guard<std::mutex> lk(advisorOvlMu_);
+            advisor_overlay_ = std::move(nextOvl);
+        }
     }
     auto payload = GetCollectionJson();
     BroadcastWs("collection_updated", payload);
@@ -938,8 +1007,22 @@ std::string AppCore::FullSignature(const std::string& status, const LocalDetecti
     for (const auto& s : det.owned_souvenir_ids) ss << s << ",";
     ss << "|";
     for (int lv : det.skill_levels) ss << lv << ",";
-    ss << "|" << det.strange_exchange_detected << ":" << det.strange_exchange_has_unspent << ":";
+    uint64_t purpMask = 0;
+    if (det.strange_exchange_detected) {
+        for (int r = 0; r < 8; r++)
+            for (int c = 0; c < 8; c++)
+                if (det.strange_exchange_purple[r][c]) purpMask |= (1ull << (r * 8 + c));
+    }
+    uint64_t pickAvailMask = 0;
+    if (det.hero_pick_detected) {
+        for (size_t i = 0; i < det.hero_pick_cards.size() && i < 64; i++) {
+            if (det.hero_pick_cards[i].available) pickAvailMask |= (1ull << i);
+        }
+    }
+    ss << "|" << det.strange_exchange_detected << ":" << det.strange_exchange_has_unspent << ":" << purpMask
+       << "|" << det.hero_pick_detected << ":" << pickAvailMask << ":";
     for (const auto& nid : det.detected_unlocked_nodes) ss << nid << ",";
+    for (const auto& lh : det.strange_exchange_locked_heroes) ss << lh.hero_id << ",";
     ss << "|" << ModalSignature(det);
     return ss.str();
 }
@@ -950,6 +1033,10 @@ void AppCore::LiveWatchLoop() {
         try {
             RunLiveTick();
         } catch (...) {}
+        // Between matches (main menu idle), slow down desktop BitBlt polling to >= 2.5s to minimize DWM readbacks.
+        if (GetDotaStatus() == "in_menu") {
+            interval = std::max(interval, 2.5);
+        }
         int sleepMs = (int)(interval * 1000.0);
         for (int waited = 0; waited < sleepMs && running_.load(); waited += 50) Sleep(50);
     }
@@ -983,6 +1070,8 @@ void AppCore::RunLiveTick() {
             if (dota_status_ != "waiting_dota") {
                 dota_status_ = "waiting_dota";
                 exchange_has_unspent_ = false;
+                last_exchange_det_ = LocalDetection{};
+                last_pick_det_ = LocalDetection{};
                 pending_exchange_shrink_.clear();
                 pending_exchange_shrink_ticks_ = 0;
                 prev_live_souvs_.clear();
@@ -1010,52 +1099,82 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
     auto det = vision_.Analyze(frame, db_, true);
     // Repeated observations still advance temporal confirmation.
 
-    // Trigger or dismiss 60 FPS Sideshow trackers (all 6/6 Dark Carnival minigames) immediately
+    // Trigger or dismiss 60 FPS Sideshow trackers (all 6/6 Dark Carnival minigames) immediately,
+    // with anti-flicker hysteresis so a single noisy frame can never wipe an active tracker mid-round.
     std::string detectedSideshowName;
-    if (det.sideshow_mystery_box) {
+    if (det.sideshow_mystery_box) detectedSideshowName = "mystery_shuffle";
+    else if (det.sideshow_hero_cannonball) detectedSideshowName = "hero_cannonball";
+    else if (det.sideshow_rolling_globe) detectedSideshowName = "rolling_globe";
+    else if (det.sideshow_unicycle) detectedSideshowName = "unicycle_derby";
+    else if (det.sideshow_balance_act) detectedSideshowName = "balance_act";
+    else if (det.sideshow_big_top_brawl) detectedSideshowName = "big_top_brawl";
+
+    auto mbCur = mystery_box_.GetState();
+    auto saCur = sideshow_assist_.GetState();
+    std::string activeSideshowName;
+    if (mbCur.active) activeSideshowName = "mystery_shuffle";
+    else if (saCur.active && saCur.kind != SideshowKind::None) activeSideshowName = SideshowKindCode(saCur.kind);
+
+    if (!detectedSideshowName.empty()) {
         non_sideshow_ticks_ = 0;
-        detectedSideshowName = "mystery_shuffle";
-        sideshow_assist_.ForceClear();
-        if (set.mystery_box_tracker) mystery_box_.TriggerIfDetected();
-    } else if (det.sideshow_hero_cannonball) {
-        non_sideshow_ticks_ = 0;
-        detectedSideshowName = "hero_cannonball";
-        mystery_box_.ForceClear();
-        if (set.mystery_box_tracker) sideshow_assist_.TriggerIfDetected(SideshowKind::HeroCannonball);
-    } else if (det.sideshow_rolling_globe) {
-        non_sideshow_ticks_ = 0;
-        detectedSideshowName = "rolling_globe";
-        mystery_box_.ForceClear();
-        if (set.mystery_box_tracker) sideshow_assist_.TriggerIfDetected(SideshowKind::RollingGlobe);
-    } else if (det.sideshow_unicycle) {
-        non_sideshow_ticks_ = 0;
-        detectedSideshowName = "unicycle_derby";
-        mystery_box_.ForceClear();
-        if (set.mystery_box_tracker) sideshow_assist_.TriggerIfDetected(SideshowKind::UnicycleDerby);
-    } else if (det.sideshow_balance_act) {
-        non_sideshow_ticks_ = 0;
-        detectedSideshowName = "balance_act";
-        mystery_box_.ForceClear();
-        if (set.mystery_box_tracker) sideshow_assist_.TriggerIfDetected(SideshowKind::BalanceAct);
-    } else if (det.sideshow_big_top_brawl) {
-        non_sideshow_ticks_ = 0;
-        detectedSideshowName = "big_top_brawl";
-        mystery_box_.ForceClear();
-        if (set.mystery_box_tracker) sideshow_assist_.TriggerIfDetected(SideshowKind::BigTopBrawl);
+        bool allowActivate = true;
+        if (!activeSideshowName.empty() && activeSideshowName != detectedSideshowName) {
+            if (pending_sideshow_switch_ == detectedSideshowName) {
+                pending_sideshow_switch_ticks_++;
+            } else {
+                pending_sideshow_switch_ = detectedSideshowName;
+                pending_sideshow_switch_ticks_ = 1;
+            }
+            if (pending_sideshow_switch_ticks_ < 3) {
+                allowActivate = false;
+                if (activeSideshowName == "mystery_shuffle" && set.mystery_box_tracker) {
+                    mystery_box_.TriggerIfDetected();
+                } else if (saCur.active && set.mystery_box_tracker) {
+                    sideshow_assist_.TriggerIfDetected(saCur.kind);
+                }
+            }
+        } else {
+            pending_sideshow_switch_.clear();
+            pending_sideshow_switch_ticks_ = 0;
+        }
+
+        if (allowActivate) {
+            pending_sideshow_switch_.clear();
+            pending_sideshow_switch_ticks_ = 0;
+            if (detectedSideshowName == "mystery_shuffle") {
+                sideshow_assist_.ForceClear();
+                if (set.mystery_box_tracker) mystery_box_.TriggerIfDetected();
+            } else {
+                mystery_box_.ForceClear();
+                SideshowKind targetKind = SideshowKind::None;
+                if (det.sideshow_hero_cannonball) targetKind = SideshowKind::HeroCannonball;
+                else if (det.sideshow_rolling_globe) targetKind = SideshowKind::RollingGlobe;
+                else if (det.sideshow_unicycle) targetKind = SideshowKind::UnicycleDerby;
+                else if (det.sideshow_balance_act) targetKind = SideshowKind::BalanceAct;
+                else if (det.sideshow_big_top_brawl) targetKind = SideshowKind::BigTopBrawl;
+                if (set.mystery_box_tracker && targetKind != SideshowKind::None) {
+                    sideshow_assist_.TriggerIfDetected(targetKind);
+                }
+            }
+        }
     } else if (det.sideshow_detected) {
         non_sideshow_ticks_ = 0;
+        pending_sideshow_switch_.clear();
+        pending_sideshow_switch_ticks_ = 0;
+        if (mbCur.active && set.mystery_box_tracker) mystery_box_.TriggerIfDetected();
+        else if (saCur.active && saCur.kind != SideshowKind::None && set.mystery_box_tracker) sideshow_assist_.TriggerIfDetected(saCur.kind);
     } else {
-        auto mb = mystery_box_.GetState();
-        auto sa = sideshow_assist_.GetState();
+        pending_sideshow_switch_.clear();
+        pending_sideshow_switch_ticks_ = 0;
         bool leftArenaNow = (det.screen_type == "shop" || det.screen_type == "souvenir_choice" ||
                              det.screen_type == "augment_choice" || det.screen_type == "event_choice" ||
-                             det.strange_exchange_detected);
-        if (mb.active || sa.active) {
+                             det.strange_exchange_detected || det.hero_pick_detected);
+        if (mbCur.active || saCur.active) {
             int ticks = ++non_sideshow_ticks_;
-            if (mb.active && (leftArenaNow || (ticks >= 4 && (mb.shuffle_done || mb.phase == MysteryPhase::WaitingReveal)))) {
+            if (mbCur.active && (leftArenaNow || (ticks >= 4 && (mbCur.shuffle_done || mbCur.phase == MysteryPhase::WaitingReveal)))) {
                 mystery_box_.ForceClear();
             }
-            if (sa.active && (leftArenaNow || ticks >= 3)) {
+            if (saCur.active && (leftArenaNow || ticks >= 3)) {
                 sideshow_assist_.ForceClear();
             }
             if (leftArenaNow || ticks >= 4) non_sideshow_ticks_ = 0;
@@ -1071,7 +1190,9 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
     int tickNo = 0;
     std::string newStatus = !det.hero_id.empty()
                                 ? "in_game"
-                                : (det.strange_exchange_detected ? "in_exchange" : "in_menu");
+                                : (det.strange_exchange_detected
+                                       ? "in_exchange"
+                                       : (det.hero_pick_detected ? "in_pick" : "in_menu"));
 
     // Auto-sync 64-node Strange Exchange tree from live screen!
     // Instant sync when buying new upgrades; NEVER shrink on a single transition frame (requires 3-4 stable ticks!).
@@ -1083,12 +1204,26 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
         std::set<std::string> curSet(curVec.begin(), curVec.end());
         if (detSet != curSet) {
             bool isSuperset = std::includes(detSet.begin(), detSet.end(), curSet.begin(), curSet.end());
+            // In Dark Carnival there is NO single-node refund — only "Reset All" (0 nodes) or Reset + buying a new branch.
+            // A non-empty strict subset (detSet ⊂ curSet) OR a small tooltip overlap (losing 1-4 nodes while a bright
+            // tooltip edge accidentally lights 0-2 neighbor nodes) is ALWAYS a hover tooltip over unlocked nodes!
+            size_t overlap = 0;
+            for (const auto& id : detSet) if (curSet.count(id)) overlap++;
+            size_t added = detSet.size() - overlap;
+            size_t missing = curSet.size() - overlap;
+            bool isTooltipSubset = !detSet.empty() && detSet.size() <= curSet.size() &&
+                                   ((added == 0 && missing > 0) ||
+                                    (curSet.size() >= 6 && missing <= 4 && added <= 2));
             std::lock_guard<std::mutex> lk(liveMu_);
             if (isSuperset || curSet.empty()) {
                 pending_exchange_shrink_.clear();
                 pending_exchange_shrink_ticks_ = 0;
                 syncExchangeNow = true;
                 exchangeTarget.assign(detSet.begin(), detSet.end());
+            } else if (isTooltipSubset) {
+                pending_exchange_shrink_.clear();
+                pending_exchange_shrink_ticks_ = 0;
+                det.detected_unlocked_nodes.assign(curSet.begin(), curSet.end());
             } else {
                 std::vector<std::string> cand(detSet.begin(), detSet.end());
                 int needTicks = (cand.empty() && curSet.size() >= 3) ? 4 : 3;
@@ -1122,9 +1257,14 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
         last_live_img_ = std::move(frame);
         exchange_has_unspent_ = det.strange_exchange_detected ? det.strange_exchange_has_unspent : false;
         if (!det.strange_exchange_detected) {
+            last_exchange_det_ = LocalDetection{};
             pending_exchange_shrink_.clear();
             pending_exchange_shrink_ticks_ = 0;
+        } else {
+            last_exchange_det_ = det;
         }
+        if (det.hero_pick_detected) last_pick_det_ = det;
+        else last_pick_det_ = LocalDetection{};
 
         if (det.screen_type == "gameplay") {
             std::vector<std::string> debounced;
@@ -1135,7 +1275,12 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
 
         std::string msig = ModalSignature(det);
         std::string fsig = FullSignature(newStatus, det);
-        if (fsig == last_live_sig_ && newStatus == dota_status_ && !syncExchangeNow) return;
+        bool hasHeldOvl = false;
+        {
+            std::lock_guard<std::mutex> olk(advisorOvlMu_);
+            hasHeldOvl = (ovl_hold_ticks_ > 0 || modal_hold_ticks_ > 0);
+        }
+        if (fsig == last_live_sig_ && newStatus == dota_status_ && !syncExchangeNow && !hasHeldOvl) return;
 
         auto bar = last_modal_sig_.find('|');
         prevModalType = (bar != std::string::npos) ? last_modal_sig_.substr(0, bar) : "";
@@ -1152,7 +1297,14 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
     // Auto-reset stale previous-match souvenirs/build when entering a fresh match from menu/exchange!
     bool collectionChanged = false;
     bool historyChanged = false;
-    if (!det.strange_exchange_detected) {
+    if (det.victory_detected) {
+        if (!history_store_.FinalizeCurrentRun("win", db_, true, &collection_store_).empty()) {
+            historyChanged = true;
+            collectionChanged = true;
+            LogInfo("Victory banner detected — finalized active run as WIN and updated Collection Hunter.");
+        }
+    }
+    if (!det.strange_exchange_detected && !det.hero_pick_detected) {
         auto st = run_store_.Snapshot();
         if (det.inspecting_ally || det.screen_type == "sideshow") {
             // Preserve the player's own scepter/shard/skill-ready flags when bottom HUD belongs to an ally or is hidden
@@ -1181,14 +1333,102 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
                                     metaUnlocked, meta_store_.GetSelectedBuildType(), &collection_store_);
         auto updatedSt = run_store_.RecordScan(res, set.auto_sync_inventory, true, preserveAi, enteringFreshMatch);
 
-        // Build click-through in-game Advisor Overlay badges (Shop / Souvenir / NPC Event / Augment 3x3 / Skill-Up)
+        // Build click-through in-game Advisor Overlay badges (Shop / Souvenir / NPC Event / Augment 3x3)
+        // with hover-tooltip anti-flicker hysteresis so hovering a shop item or rerolling a card never strobes badges!
         AdvisorOverlayState nextOvl;
         if (newStatus == "in_game" && !det.sideshow_detected && !det.inspecting_ally) {
             nextOvl = BuildAdvisorOverlay(det, res, db_, &collection_store_, set.LangEnum());
         }
         {
             std::lock_guard<std::mutex> lk(advisorOvlMu_);
-            advisor_overlay_ = std::move(nextOvl);
+            if (det.screen_type == "shop" && nextOvl.active) {
+                int curCols = (int)det.shop_columns.size();
+                int curComps = 0, curPriced = 0;
+                std::set<std::string> curTargets;
+                for (const auto& col : det.shop_columns) {
+                    curTargets.insert(col.target_id);
+                    curComps += (int)col.components.size();
+                    for (const auto& cp : col.components) {
+                        if (!cp.owned_dimmed && cp.observed_price > 0) curPriced++;
+                    }
+                }
+                for (const auto& lto : det.limited_offers) {
+                    if (lto.price > 0) curPriced++;
+                }
+                if (!det.shop_augment.tier.empty() && det.shop_augment.price > 0) curPriced++;
+
+                bool sameShop = (!last_stable_shop_targets_.empty() &&
+                                 det.gold >= 0 && det.gold == last_stable_shop_gold_ &&
+                                 !curTargets.empty() &&
+                                 std::includes(last_stable_shop_targets_.begin(), last_stable_shop_targets_.end(),
+                                               curTargets.begin(), curTargets.end()));
+                bool tooltipOccluded = sameShop &&
+                                       (curCols < last_stable_shop_cols_ ||
+                                        curComps < last_stable_shop_comps_ ||
+                                        curPriced < last_stable_shop_priced_);
+                if (tooltipOccluded && shop_hold_ticks_ < 5 && last_stable_shop_ovl_.active) {
+                    shop_hold_ticks_++;
+                    advisor_overlay_ = last_stable_shop_ovl_;
+                } else {
+                    last_stable_shop_ovl_ = nextOvl;
+                    last_stable_shop_gold_ = det.gold;
+                    last_stable_shop_cols_ = curCols;
+                    last_stable_shop_comps_ = curComps;
+                    last_stable_shop_priced_ = curPriced;
+                    last_stable_shop_targets_ = std::move(curTargets);
+                    shop_hold_ticks_ = 0;
+                    advisor_overlay_ = std::move(nextOvl);
+                }
+                ovl_hold_ticks_ = 0;
+                last_stable_modal_type_.clear();
+                last_stable_modal_count_ = 0;
+                modal_hold_ticks_ = 0;
+            } else if ((det.screen_type == "event_choice" || det.screen_type == "augment_choice") && nextOvl.active) {
+                last_stable_shop_targets_.clear();
+                shop_hold_ticks_ = 0;
+                ovl_hold_ticks_ = 0;
+                int curCount = 0;
+                if (det.screen_type == "event_choice") {
+                    int rec = 0;
+                    for (const auto& ec : det.event_cards) if (ec.icon_id != "unknown") rec++;
+                    curCount = (int)det.event_cards.size() * 10 + rec;
+                } else {
+                    int openSlots = 0;
+                    for (const auto& sl : det.augment_slots) if (sl.empty_sockets > 0) openSlots++;
+                    curCount = (int)det.augment_slots.size() * 10 + openSlots;
+                }
+                bool tooltipDip = (last_stable_modal_type_ == det.screen_type &&
+                                   curCount < last_stable_modal_count_ &&
+                                   last_stable_modal_ovl_.active);
+                if (tooltipDip && modal_hold_ticks_ < 3) {
+                    modal_hold_ticks_++;
+                    advisor_overlay_ = last_stable_modal_ovl_;
+                } else {
+                    last_stable_modal_ovl_ = nextOvl;
+                    last_stable_modal_type_ = det.screen_type;
+                    last_stable_modal_count_ = curCount;
+                    modal_hold_ticks_ = 0;
+                    advisor_overlay_ = std::move(nextOvl);
+                }
+            } else {
+                last_stable_shop_targets_.clear();
+                shop_hold_ticks_ = 0;
+                last_stable_modal_type_.clear();
+                last_stable_modal_count_ = 0;
+                modal_hold_ticks_ = 0;
+                bool briefHoverDip = !nextOvl.active && advisor_overlay_.active &&
+                                     (((advisor_overlay_.screen_type == "strange_exchange" || advisor_overlay_.screen_type == "hero_pick") &&
+                                       det.screen_type == "other") ||
+                                      (advisor_overlay_.screen_type == "souvenir_choice" && det.screen_type == "event_choice") ||
+                                      ((advisor_overlay_.screen_type == "event_choice" || advisor_overlay_.screen_type == "souvenir_choice") &&
+                                       det.screen_type == "gameplay"));
+                if (briefHoverDip && ovl_hold_ticks_ < 1) {
+                    ovl_hold_ticks_++;
+                } else {
+                    ovl_hold_ticks_ = 0;
+                    advisor_overlay_ = std::move(nextOvl);
+                }
+            }
         }
 
         // Auto-track discovered Relics/Souvenirs/Achievements & live Run History (never let analytics block live_update!)
@@ -1212,8 +1452,25 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
                 LogError(std::string("Live progress tracking error: ") + e.what());
             }
         }
+    } else if (det.hero_pick_detected) {
+        auto nextOvl = BuildHeroPickOverlay(det, db_, &collection_store_, set.LangEnum());
+        {
+            std::lock_guard<std::mutex> lk(advisorOvlMu_);
+            last_stable_shop_targets_.clear();
+            shop_hold_ticks_ = 0;
+            ovl_hold_ticks_ = 0;
+            advisor_overlay_ = std::move(nextOvl);
+        }
     } else {
-        ClearAdvisorOverlay();
+        auto metaPayload = GetMetaTreeJson();
+        auto nextOvl = BuildStrangeExchangeOverlay(det, metaPayload, db_, set.LangEnum());
+        {
+            std::lock_guard<std::mutex> lk(advisorOvlMu_);
+            last_stable_shop_targets_.clear();
+            shop_hold_ticks_ = 0;
+            ovl_hold_ticks_ = 0;
+            advisor_overlay_ = std::move(nextOvl);
+        }
     }
 
     bool modalOpened = (det.screen_type == "shop" || det.screen_type == "souvenir_choice" ||

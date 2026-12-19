@@ -28,13 +28,18 @@ public:
     void Update(const MysteryBoxState& state, bool enabled, Lang lang) {
         Update(state, SideshowAssistState{}, AdvisorOverlayState{}, enabled, false, lang);
     }
+    void TriggerTestOverlay(Lang lang, double durationSec = 3.5);
 
 private:
     bool EnsureWindow();
+    void DestroyOverlayWindow();
+    void HideTemporarily();
     void HideAndReleaseBuffers();
     void EnsureDib(int w, int h);
+    bool IsAboveWindow(HWND target) const;
     void SyncVisibilityAndRender(bool forceRedraw);
-    void RenderIntoDib(int w, int h);
+    void RenderIntoDib(int w, int h, bool testMode, bool onDotaWindow);
+    void RenderTestOverlay(int w, int h, bool onDotaWindow);
     void RenderMysteryBox(int w, int h);
     void RenderHeroCannonball(int w, int h);
     void RenderRollingGlobe(int w, int h);
@@ -50,7 +55,10 @@ private:
     HWND hwnd_ = nullptr;
     bool classRegistered_ = false;
     bool captureExcluded_ = false;
+    bool affinityRetryDone_ = false;
+    bool ulwErrorLogged_ = false;
     bool visible_ = false;
+    double testUntilSec_ = -1.0;
 
     MysteryBoxState state_{};
     SideshowAssistState assist_{};

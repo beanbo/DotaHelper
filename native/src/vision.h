@@ -82,6 +82,15 @@ struct DetectedAugmentSlot {
     int canon_y = 0;
 };
 
+struct DetectedHeroSlot {
+    std::string hero_id;
+    float norm_x = 0.0f;  // Center X in [0..1]
+    float norm_y = 0.0f;  // Center Y in [0..1]
+    float norm_w = 0.0f;  // Width in [0..1]
+    float norm_h = 0.0f;  // Height in [0..1]
+    bool available = false;
+};
+
 struct LocalDetection {
     double elapsed_ms = 0.0;
     bool skipped_unchanged = false;
@@ -95,6 +104,8 @@ struct LocalDetection {
     std::vector<std::string> owned_souvenir_ids;
     std::vector<int> skill_levels;  // [Q, W, E, R]
     bool skill_point_ready = false;
+    bool has_skill_upgradeable = false;
+    std::array<bool, 4> skill_upgradeable{};  // Per-slot golden '+' button visibility [Q, W, E, R]
     bool has_scepter = false;
     bool has_shard = false;
     std::vector<DetectedShopColumn> shop_columns;
@@ -107,9 +118,20 @@ struct LocalDetection {
     std::vector<DetectedEventCard> event_cards;
     std::vector<DetectedAugmentSlot> augment_slots;
     std::string augment_pending_id;  // evt_support_all | evt_support_adjacent | evt_extra_charge | evt_stat_bonus | ""
+    bool augment_modify_mode = false;  // True for Upgrader / Cleanser modals (select existing augment, no pending card)
     bool strange_exchange_detected = false;
     bool strange_exchange_has_unspent = false;
+    bool strange_exchange_has_grid = false;
+    std::array<float, 8> strange_exchange_nx{};   // Normalized [0..1] X center of columns 0..7
+    std::array<float, 8> strange_exchange_ny{};   // Normalized [0..1] Y center of rows 0..7
+    float strange_exchange_rad_n = 0.0f;          // Normalized radius (fraction of height) for regular nodes
+    float strange_exchange_rad_b = 0.0f;          // Normalized radius (fraction of height) for T4/T8 keystones
+    float strange_exchange_aspect = 1.7778f;      // Frame aspect ratio (w / h) for circular ring scaling
+    std::array<std::array<bool, 8>, 8> strange_exchange_purple{};  // Nodes currently glowing purple (affordable now)
     std::vector<std::string> detected_unlocked_nodes;
+    std::vector<DetectedHeroSlot> strange_exchange_locked_heroes;  // Visible locked heroes in Strange Exchange left panel
+    bool hero_pick_detected = false;
+    std::vector<DetectedHeroSlot> hero_pick_cards;                 // Pre-lock Hero Pick 31 cards (available/locked)
     bool sideshow_detected = false;
     bool sideshow_mystery_box = false;
     bool sideshow_hero_cannonball = false;
@@ -118,6 +140,7 @@ struct LocalDetection {
     bool sideshow_balance_act = false;
     bool sideshow_big_top_brawl = false;
     bool inspecting_ally = false;
+    bool victory_detected = false;
     bool needs_ai_fallback = false;
 };
 
@@ -131,6 +154,11 @@ struct TemplateBank {
 struct ShopTextPattern {
     json effect;
     std::vector<float> mask;
+};
+
+struct SideshowMinimapTemplate {
+    std::string id;
+    std::vector<float> bgr;  // 24 * 24 * 3 raw BGR floats [0..255]
 };
 
 RgbaImage CanonicalizeTo1280x788(const RgbaImage& rawImg);
@@ -155,12 +183,15 @@ private:
 
     TemplateBank item_inv_;
     TemplateBank item_inv_cd_;
+    std::vector<uint8_t> item_44_bgr_;  // raw 44x32 BGR bytes per item_inv_.ids entry (dynamic CD digit masking)
     TemplateBank item_35_;
     TemplateBank item_44_;
     TemplateBank item_56_;
+    TemplateBank hero_76_;
     TemplateBank hero_68_;
-    TemplateBank hero_52_;
-    TemplateBank hero_dead_68_;
+    TemplateBank hero_56_;
+    TemplateBank hero_dead_76_;
+    TemplateBank hero_locked_68_;
     TemplateBank souv_40_;
     TemplateBank souv_30_;
     TemplateBank souv_30_cd_;
@@ -181,6 +212,7 @@ private:
     std::unordered_map<std::string, std::vector<float>> item_44_norm_;  // normalized 44x32 BGR float vectors for shop columns
     std::vector<float> gold_atlas_;     // 10 * 192 normalized floats
     std::vector<float> splashy_atlas_;  // 12 * 156 * 16 normalized floats (reaver-regular.otf RU)
+    std::vector<SideshowMinimapTemplate> sideshow_minimaps_;
 
     std::string resourceError_;
     LocalDetection lastDetection_;

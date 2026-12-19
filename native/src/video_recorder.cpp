@@ -274,8 +274,11 @@ public:
         dstH_ = dstH;
         hasFrame_ = false;
         guard.ok = true;
+        SetSharedDxgiProviderActive(true);
         return true;
     }
+
+    ~DxgiCapturer() { Reset(); }
 
     void InvalidateFrame() {
         hasFrame_ = false;
@@ -354,10 +357,52 @@ public:
         if (!BlitDesktopToNv12(srcRect, nv12Buf)) return GrabResult::Failed;
         lastSrc_ = srcRect;
         hasFrame_ = true;
+        PublishTapIfRequested(srcRect);
         return GrabResult::Ok;
     }
 
+    // Event-driven high-FPS tap pump during MysteryBox 120 FPS bursts (between 60 FPS MP4 writes).
+    // Acquires any newly presented frame immediately and pushes GPU-scaled BGRA to the shared tap!
+    void PumpSharedTap(const RECT& clientRect, UINT timeoutMs) {
+        if (!dupl_) return;
+        auto req = GetSharedDxgiTapRequest();
+        if (!req.active) {
+            ResetTap();
+            return;
+        }
+        if (MonitorFromRect(&clientRect, MONITOR_DEFAULTTONEAREST) != monitor_) return;
+        RECT srcRect{
+            std::clamp<LONG>(clientRect.left - monRect_.left, 0, monW_),
+            std::clamp<LONG>(clientRect.top - monRect_.top, 0, monH_),
+            std::clamp<LONG>(clientRect.right - monRect_.left, 0, monW_),
+            std::clamp<LONG>(clientRect.bottom - monRect_.top, 0, monH_),
+        };
+        if (srcRect.right - srcRect.left < 64 || srcRect.bottom - srcRect.top < 64) return;
+
+        DXGI_OUTDUPL_FRAME_INFO fi{};
+        ComPtr<IDXGIResource> res;
+        HRESULT hr = dupl_->AcquireNextFrame(timeoutMs, &fi, &res);
+        if (FAILED(hr)) return;
+        if (fi.LastPresentTime.QuadPart == 0 && fi.AccumulatedFrames == 0) {
+            res.Reset();
+            dupl_->ReleaseFrame();
+            return;
+        }
+        ComPtr<ID3D11Texture2D> frameTex;
+        bool copied = SUCCEEDED(res.As(&frameTex));
+        if (copied) ctx_->CopyResource(desktopCopy_.Get(), frameTex.Get());
+        res.Reset();
+        dupl_->ReleaseFrame();
+        if (!copied) return;
+
+        lastSrc_ = srcRect;
+        hasFrame_ = true;
+        PublishTapIfRequested(srcRect);
+    }
+
     void Reset() {
+        SetSharedDxgiProviderActive(false);
+        ResetTap();
         outView_.Reset();
         inView_.Reset();
         nv12Staging_.Reset();
@@ -375,6 +420,96 @@ public:
     }
 
 private:
+    void ResetTap() {
+        tapOutView_.Reset();
+        tapInView_.Reset();
+        tapStaging_.Reset();
+        tapBgraGpu_.Reset();
+        tapVp_.Reset();
+        tapVpEnum_.Reset();
+        tapW_ = 0;
+        tapH_ = 0;
+    }
+
+    bool EnsureTap(int w, int h) {
+        if (tapW_ == w && tapH_ == h && tapVp_ && tapOutView_ && tapStaging_) return true;
+        ResetTap();
+        if (!device_ || !videoDev_ || !desktopCopy_ || w < 64 || h < 64) return false;
+        D3D11_VIDEO_PROCESSOR_CONTENT_DESC cd{};
+        cd.InputFrameFormat = D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE;
+        cd.InputWidth = (UINT)monW_;
+        cd.InputHeight = (UINT)monH_;
+        cd.OutputWidth = (UINT)w;
+        cd.OutputHeight = (UINT)h;
+        cd.Usage = D3D11_VIDEO_USAGE_PLAYBACK_NORMAL;
+        if (FAILED(videoDev_->CreateVideoProcessorEnumerator(&cd, &tapVpEnum_))) { ResetTap(); return false; }
+        if (FAILED(videoDev_->CreateVideoProcessor(tapVpEnum_.Get(), 0, &tapVp_))) { ResetTap(); return false; }
+
+        D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC ivd{};
+        ivd.ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D;
+        if (FAILED(videoDev_->CreateVideoProcessorInputView(desktopCopy_.Get(), tapVpEnum_.Get(), &ivd, &tapInView_))) {
+            ResetTap();
+            return false;
+        }
+        D3D11_TEXTURE2D_DESC od{};
+        od.Width = (UINT)w;
+        od.Height = (UINT)h;
+        od.MipLevels = 1;
+        od.ArraySize = 1;
+        od.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        od.SampleDesc.Count = 1;
+        od.Usage = D3D11_USAGE_DEFAULT;
+        od.BindFlags = D3D11_BIND_RENDER_TARGET;
+        if (FAILED(device_->CreateTexture2D(&od, nullptr, &tapBgraGpu_))) { ResetTap(); return false; }
+
+        D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC ovd{};
+        ovd.ViewDimension = D3D11_VPOV_DIMENSION_TEXTURE2D;
+        if (FAILED(videoDev_->CreateVideoProcessorOutputView(tapBgraGpu_.Get(), tapVpEnum_.Get(), &ovd, &tapOutView_))) {
+            ResetTap();
+            return false;
+        }
+        D3D11_TEXTURE2D_DESC sd = od;
+        sd.Usage = D3D11_USAGE_STAGING;
+        sd.BindFlags = 0;
+        sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        if (FAILED(device_->CreateTexture2D(&sd, nullptr, &tapStaging_))) { ResetTap(); return false; }
+
+        videoCtx_->VideoProcessorSetStreamAutoProcessingMode(tapVp_.Get(), 0, FALSE);
+        tapW_ = w;
+        tapH_ = h;
+        return true;
+    }
+
+    void PublishTapIfRequested(const RECT& srcRect) {
+        auto req = GetSharedDxgiTapRequest();
+        if (!req.active) {
+            if (tapVp_) ResetTap();
+            return;
+        }
+        if (!EnsureTap(req.dst_w, req.dst_h)) return;
+        RECT dstRect{0, 0, tapW_, tapH_};
+        videoCtx_->VideoProcessorSetStreamSourceRect(tapVp_.Get(), 0, TRUE, &srcRect);
+        videoCtx_->VideoProcessorSetStreamDestRect(tapVp_.Get(), 0, TRUE, &dstRect);
+        videoCtx_->VideoProcessorSetOutputTargetRect(tapVp_.Get(), TRUE, &dstRect);
+        D3D11_VIDEO_PROCESSOR_STREAM st{};
+        st.Enable = TRUE;
+        st.pInputSurface = tapInView_.Get();
+        if (FAILED(videoCtx_->VideoProcessorBlt(tapVp_.Get(), tapOutView_.Get(), 0, 1, &st))) return;
+
+        ctx_->CopyResource(tapStaging_.Get(), tapBgraGpu_.Get());
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (FAILED(ctx_->Map(tapStaging_.Get(), 0, D3D11_MAP_READ, 0, &mapped))) return;
+        tapImg_.w = tapW_;
+        tapImg_.h = tapH_;
+        tapImg_.compacted_ultrawide = false;
+        tapImg_.bgra.resize((size_t)tapW_ * tapH_ * 4);
+        const uint8_t* sp = (const uint8_t*)mapped.pData;
+        for (int y = 0; y < tapH_; y++) {
+            memcpy(tapImg_.bgra.data() + (size_t)y * tapW_ * 4, sp + (size_t)y * mapped.RowPitch, (size_t)tapW_ * 4);
+        }
+        ctx_->Unmap(tapStaging_.Get(), 0);
+        PublishSharedDxgiBgra(tapImg_, MonotonicSec());
+    }
     bool BlitDesktopToNv12(const RECT& srcRect, std::vector<uint8_t>& nv12Buf) {
         RECT dstRect{0, 0, dstW_, dstH_};
         videoCtx_->VideoProcessorSetStreamSourceRect(vp_.Get(), 0, TRUE, &srcRect);
@@ -424,6 +559,16 @@ private:
     ComPtr<ID3D11Texture2D> nv12Gpu_;
     ComPtr<ID3D11VideoProcessorOutputView> outView_;
     ComPtr<ID3D11Texture2D> nv12Staging_;
+
+    // Lazy BGRA shared-tap pipeline (allocated only while MysteryBox / Sideshow burst is active)
+    int tapW_ = 0, tapH_ = 0;
+    ComPtr<ID3D11VideoProcessorEnumerator> tapVpEnum_;
+    ComPtr<ID3D11VideoProcessor> tapVp_;
+    ComPtr<ID3D11VideoProcessorInputView> tapInView_;
+    ComPtr<ID3D11Texture2D> tapBgraGpu_;
+    ComPtr<ID3D11VideoProcessorOutputView> tapOutView_;
+    ComPtr<ID3D11Texture2D> tapStaging_;
+    RgbaImage tapImg_;
 };
 
 // Guaranteed universal fallback: reusable GDI StretchBlt DIB + fast integer BT.709 BGRA->NV12
@@ -1170,10 +1315,20 @@ try {
             continue;
         }
 
-        // Pace to 60 FPS with high-resolution timer
-        double waitSec = nextFrameSec - MonotonicSec();
-        if (waitSec > 0.0005) {
+        // Pace to 60 FPS for MP4 encoding; if a 120 FPS sideshow burst tap is active, pump intermediate DXGI frames!
+        while (true) {
+            double waitSec = nextFrameSec - MonotonicSec();
+            if (waitSec <= 0.0005) break;
+            if (usingDxgi && waitSec >= 0.004) {
+                auto tapReq = GetSharedDxgiTapRequest();
+                if (tapReq.active && tapReq.high_rate_120) {
+                    UINT sliceMs = (UINT)std::clamp<int>((int)std::floor((waitSec - 0.001) * 1000.0), 1, 8);
+                    dxgi.PumpSharedTap(win.client_rect, sliceMs);
+                    continue;
+                }
+            }
             sleeper.SleepSec(std::min(waitSec, 0.025));
+            break;
         }
 
         double frameNow = MonotonicSec();

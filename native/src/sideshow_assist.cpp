@@ -568,39 +568,41 @@ float HeroCannonballEngine::ComputeFlightTime(float targetNormX, float targetNor
                                               bool hasCam, float camMmX, float camMmY) const {
     // Verified Hero Cannonball physics constants from npc_abilities_event_rounds.txt:
     //   launch_speed = 1125, gravity = 1012.5, launch_height = 100, aim_pitch = 40 deg (15..65).
-    // Map size from hero_cannonball_arena.txt: pos_x=-2048..+2048 (width 4096, arena moat ~2600 wide).
+    // Map size from hero_cannonball_arena.txt: pos_x=-2048, pos_y=2048, scale=4.000 (4096x4096).
+    // Verified on 5 real shots in 60fps gameplay: cannons fire on the HIGH-ARC mortar trajectory
+    // (1.87..2.27s airborne) + ~0.40s cannon aim/fire windup = ~2.30..2.68s total click-to-impact!
     constexpr double v0 = 1125.0;
     constexpr double g = 1012.5;
     constexpr double h0 = 100.0;
 
     // Estimate target world distance from central cannon platform (0.50, 0.50 on minimap)
-    double distWorld = 920.0;  // Typical mid-moat distance fallback (~1.05s flight)
+    double distWorld = 960.0;  // Typical mid-moat fallback (~2.13s high-arc + 0.40s windup = 2.53s)
     if (hasCam) {
-        // Screen spans roughly 0.42*aspect wide x 0.34 high of the minimap area
-        double mmTx = (double)camMmX + ((double)targetNormX - 0.50) * (0.28 * (double)aspect);
-        double mmTy = (double)camMmY + ((double)targetNormY - 0.46) * 0.34;
-        double dxU = (mmTx - 0.50) * 3200.0;
-        double dyU = (mmTy - 0.50) * 3200.0;
+        double mmTx = (double)camMmX + ((double)targetNormX - 0.50) * (0.22 * (double)aspect);
+        double mmTy = (double)camMmY + ((double)targetNormY - 0.46) * 0.27;
+        double dxU = (mmTx - 0.50) * 4096.0;
+        double dyU = (mmTy - 0.50) * 4096.0;
         // Cannons sit ~160 units out from exact center of the platform
-        distWorld = std::max(380.0, std::hypot(dxU, dyU) - 160.0);
+        distWorld = std::max(400.0, std::hypot(dxU, dyU) - 160.0);
     }
-    distWorld = std::clamp(distWorld, 420.0, 1320.0);
+    distWorld = std::clamp(distWorld, 420.0, 1280.0);
 
-    // Exact closed-form lower-arc projectile time:
+    // Exact closed-form HIGH-ARC mortar projectile time:
     //   0.25*g^2 * u^2 - (v0^2 + g*h0) * u + (d^2 + h0^2) = 0, where u = t^2
+    // Closer targets arc steeper & stay airborne slightly longer (2.25s) than outer moat (1.95s).
     const double A = 0.25 * g * g;
     const double B = -(v0 * v0 + g * h0);
     const double C = distWorld * distWorld + h0 * h0;
     const double disc = B * B - 4.0 * A * C;
-    double tFlight = 1.05;
+    double tFlight = 2.12;
     if (disc >= 0.0) {
-        double uLow = (-B - std::sqrt(disc)) / (2.0 * A);
-        if (uLow > 0.05) {
-            tFlight = std::sqrt(uLow);
+        double uHigh = (-B + std::sqrt(disc)) / (2.0 * A);
+        if (uHigh > 0.25) {
+            tFlight = std::sqrt(uHigh);
         }
     }
-    // Add ~0.12s human reaction/cannon fire latency margin so lead point sits cleanly ahead
-    return (float)std::clamp(tFlight + 0.08, 0.65, 1.55);
+    // Add calibrated ~0.40s cannon turn/launch windup (verified across 5 live shots: 2.33..2.67s)
+    return (float)std::clamp(tFlight + 0.40, 2.15, 2.75);
 }
 
 bool HeroCannonballEngine::ProcessFrame(const RgbaImage& bgra, double timestampSec) {
@@ -673,8 +675,8 @@ bool HeroCannonballEngine::ProcessFrame(const RgbaImage& bgra, double timestampS
             if (H >= 148 && H <= 177 && S >= 80 && V >= 95) {
                 redMask[idx] = 1;
             }
-            // Solid ruby-red 3D Life Heart (same model as Rolling Globe: H>=172 or H<=6, S>=170, V>=150)
-            if ((H >= 172 || H <= 6) && S >= 170 && V >= 150) {
+            // Solid ruby-red 3D Life Heart (floating over dark swamp: H>=172 or H<=6, S>=155, V>=115)
+            if ((H >= 172 || H <= 6) && S >= 155 && V >= 115) {
                 lifeMask[idx] = 1;
             }
             // Tome royal blue cover (verified H=104..125, S>=125, V>=85)
@@ -743,9 +745,9 @@ bool HeroCannonballEngine::ProcessFrame(const RgbaImage& bgra, double timestampS
         int bh = b.maxY - b.minY + 1;
         if (bw < (int)(4 * sc) || bh < (int)(5 * sc) || bw > (int)(24 * sc) || bh > (int)(26 * sc)) continue;
         if (nearHpBarCannonZone(b.cx, b.cy)) continue;
-        // Count nearby yellow-gold spine pixels (tight) & reject red cannon barrels (wider radius 12*sc!)
+        // Count nearby yellow-gold spine pixels (tight) & reject red cannon barrels directly touching blue collar (tight 7*sc so nearby Red Ducks in the moat don't hide Tomes!)
         int goldPad = std::max(3, (int)(4 * sc));
-        int redPad = std::max(10, (int)(14 * sc));
+        int redPad = std::max(5, (int)(7 * sc));
         int goldNear = 0, redBarrelNear = 0;
         for (int y = std::max(0, b.minY - redPad); y <= std::min(gh - 1, b.maxY + redPad); y++) {
             const uint8_t* row = bgra.bgra.data() + (size_t)(y * 2) * bgra.w * 4;
@@ -760,7 +762,7 @@ bool HeroCannonballEngine::ProcessFrame(const RgbaImage& bgra, double timestampS
                 if ((H <= 14 || H >= 162) && S >= 115 && V >= 100) redBarrelNear++;
             }
         }
-        if (goldNear >= std::max(5, (int)(7 * areaSc)) && redBarrelNear <= std::max(8, (int)(12 * areaSc))) {
+        if (goldNear >= std::max(5, (int)(7 * areaSc)) && redBarrelNear <= std::max(4, (int)(5 * areaSc))) {
             dets.push_back({CannonTargetKind::Tome, (b.cx * 2.0f) / (float)bgra.w, (b.cy * 2.0f) / (float)bgra.h});
         }
     }
@@ -775,23 +777,26 @@ bool HeroCannonballEngine::ProcessFrame(const RgbaImage& bgra, double timestampS
         if (asp < 0.52f || asp > 1.85f) continue;
         if (inExplosionFlash(b.cx, b.cy) || nearHpBarCannonZone(b.cx, b.cy)) continue;
 
-        // Verify dark concentric target ring pixels inside yellow bbox & no cannon red/blue clutter
+        // Verify dark concentric target ring pixels inside yellow bbox & reject cannon hubs (padded blue/red barrel check!)
         int darkCenter = 0, blueNear = 0, redNear = 0, whiteHot = 0;
-        for (int y = b.minY; y <= b.maxY; y++) {
+        int cPad = std::max(5, (int)(8 * sc));
+        for (int y = std::max(0, b.minY - cPad); y <= std::min(gh - 1, b.maxY + cPad); y++) {
             const uint8_t* row = bgra.bgra.data() + (size_t)(y * 2) * bgra.w * 4;
-            for (int x = b.minX; x <= b.maxX; x++) {
+            for (int x = std::max(0, b.minX - cPad); x <= std::min(gw - 1, b.maxX + cPad); x++) {
                 int H, S, V;
                 FastBgrToHsv(row[x * 8 + 0], row[x * 8 + 1], row[x * 8 + 2], H, S, V);
-                if (V < 88) darkCenter++;
-                if (S < 70 && V > 235) whiteHot++;
-                if (H >= 104 && H <= 126 && S >= 130 && V >= 90) blueNear++;
+                if (x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY) {
+                    if (V < 88) darkCenter++;
+                    if (S < 70 && V > 235) whiteHot++;
+                }
+                if (H >= 103 && H <= 126 && S >= 125 && V >= 85) blueNear++;
                 if ((H <= 8 || H >= 174) && S >= 150 && V >= 135) redNear++;
             }
         }
         int bboxArea = bw * bh;
         if (darkCenter >= std::max(6, bboxArea / 14) &&
             whiteHot < bboxArea / 6 &&
-            blueNear < std::max(8, (int)(12 * areaSc)) &&
+            blueNear < std::max(6, (int)(9 * areaSc)) &&
             redNear < std::max(8, (int)(12 * areaSc))) {
             dets.push_back({CannonTargetKind::Golden, (b.cx * 2.0f) / (float)bgra.w, (b.cy * 2.0f) / (float)bgra.h});
         }
@@ -820,17 +825,19 @@ bool HeroCannonballEngine::ProcessFrame(const RgbaImage& bgra, double timestampS
         }
         if (isLifeHere) continue;
 
-        // Verify bright white/lavender prohibition sign interior (distinguishes Red Duck from swamp flowers/life ring!)
-        int whiteSign = 0;
-        for (int y = b.minY; y <= b.maxY; y++) {
+        // Verify bright white/lavender prohibition sign interior & reject red cannon barrels (adjacent royal-blue collar!)
+        int whiteSign = 0, blueCannonNear = 0;
+        int bPad = std::max(8, (int)(12 * sc));
+        for (int y = std::max(0, b.minY - bPad); y <= std::min(gh - 1, b.maxY + bPad); y++) {
             const uint8_t* row = bgra.bgra.data() + (size_t)(y * 2) * bgra.w * 4;
-            for (int x = b.minX; x <= b.maxX; x++) {
+            for (int x = std::max(0, b.minX - bPad); x <= std::min(gw - 1, b.maxX + bPad); x++) {
                 int H, S, V;
                 FastBgrToHsv(row[x * 8 + 0], row[x * 8 + 1], row[x * 8 + 2], H, S, V);
-                if (S <= 95 && V >= 145) whiteSign++;
+                if (x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY && S <= 95 && V >= 145) whiteSign++;
+                if (H >= 103 && H <= 126 && S >= 120 && V >= 85) blueCannonNear++;
             }
         }
-        if (whiteSign >= std::max(6, (int)(10 * areaSc))) {
+        if (whiteSign >= std::max(6, (int)(10 * areaSc)) && blueCannonNear < std::max(8, (int)(12 * areaSc))) {
             dets.push_back({CannonTargetKind::Red, nx, ny});
         }
     }
@@ -863,7 +870,9 @@ bool HeroCannonballEngine::ProcessFrame(const RgbaImage& bgra, double timestampS
             float speedH = std::hypot(obsVx * aspect, obsVy);
             float maxSpeedH = (tr.kind == CannonTargetKind::Life) ? 0.42f : 0.30f;
             if (speedH <= maxSpeedH) {
-                float alpha = (tr.age < 3) ? 0.45f : 0.26f;
+                // Initialize velocity immediately on the first inter-frame observation (age==1)
+                // instead of blending with 0.0 (which previously caused an 8-frame velocity lag!)
+                float alpha = (tr.age == 1) ? 1.0f : (tr.age == 2 ? 0.60f : 0.30f);
                 tr.vx = tr.vx * (1.0f - alpha) + obsVx * alpha;
                 tr.vy = tr.vy * (1.0f - alpha) + obsVy * alpha;
             }
@@ -921,7 +930,12 @@ bool HeroCannonballEngine::ProcessFrame(const RgbaImage& bgra, double timestampS
         // Only render targets actually observed on THIS frame (zero ghost tracks on empty ground after camera cuts!)
         if (tr.missed > 0) continue;
         if ((tr.kind == CannonTargetKind::Golden || tr.kind == CannonTargetKind::Red) && tr.age < 2) continue;
-        if (tr.kind == CannonTargetKind::Life && tr.age < 3) continue;
+        if (tr.kind == CannonTargetKind::Life) {
+            // Real 3D Life Hearts travel at 495 u/s (~0.08..0.22 screen-heights/sec, fastest target in the arena!).
+            // Reject static red carnival tent stripes / scenery props that have near-zero velocity!
+            float spd = std::hypot(tr.vx * aspect, tr.vy);
+            if (tr.age < 3 || spd < 0.032f) continue;
+        }
 
         CannonTarget ct;
         ct.id = tr.id;
@@ -933,8 +947,8 @@ bool HeroCannonballEngine::ProcessFrame(const RgbaImage& bgra, double timestampS
         ct.track_age = tr.age;
         ct.flight_sec = ComputeFlightTime(tr.x, tr.y, aspect, hasCam, camMmX, camMmY);
 
-        // Apply full lead once velocity has settled (>= 3 frames); partial gentle lead on early frames
-        float leadScale = (tr.age >= 4) ? 1.0f : (tr.age >= 2 ? 0.55f : 0.0f);
+        // Apply full lead once velocity has settled (>= 3 frames); strong lead on frame 2 now that age==1 initializes vx directly
+        float leadScale = (tr.age >= 3) ? 1.0f : (tr.age >= 2 ? 0.75f : 0.0f);
         ct.lead_x = std::clamp(tr.x + tr.vx * ct.flight_sec * leadScale, 0.04f, 0.96f);
         ct.lead_y = std::clamp(tr.y + tr.vy * ct.flight_sec * leadScale, 0.08f, 0.86f);
 
@@ -1913,7 +1927,13 @@ void SideshowAssistRunner::WorkerLoop() {
             continue;
         }
 
-        LogInfo(std::string("SideshowAssistRunner: entering 60 FPS burst for ") + SideshowKindCode(kind));
+        const double burstInterval = (kind == SideshowKind::HeroCannonball || kind == SideshowKind::RollingGlobe)
+                                         ? (1.0 / 60.0)
+                                         : (kind == SideshowKind::UnicycleDerby
+                                                ? (1.0 / 25.0)
+                                                : (kind == SideshowKind::BalanceAct ? (1.0 / 20.0) : (1.0 / 15.0)));
+        const int burstFps = (int)std::lround(1.0 / burstInterval);
+        LogInfo(std::string("SideshowAssistRunner: entering ") + std::to_string(burstFps) + " FPS burst for " + SideshowKindCode(kind));
         HeroCannonballEngine cannonEngine;
         RollingGlobeEngine globeEngine;
         UnicycleDerbyEngine unicycleEngine;
@@ -1958,13 +1978,26 @@ void SideshowAssistRunner::WorkerLoop() {
                     sleepSec(0.10);
                     continue;
                 }
+                LogInfo(std::string("SideshowAssistRunner: capture ready (") + std::to_string(dw) + "x" +
+                        std::to_string(dh) + ", backend=" + cap.BackendName() + ")");
             }
 
-            double waitS = nextTick - MonotonicSec();
-            if (waitS > 0.0005) sleepSec(std::min(waitS, 0.025));
+            const bool useNewOnly = (kind == SideshowKind::HeroCannonball || kind == SideshowKind::RollingGlobe);
+            if (!useNewOnly) {
+                double waitS = nextTick - MonotonicSec();
+                if (waitS > 0.0005) sleepSec(std::min(waitS, 0.050));
+            }
 
             double fnow = MonotonicSec();
-            if (cap.Grab(win.client_rect, frame)) {
+            bool gotFrame = false;
+            if (useNewOnly) {
+                double frameTs = fnow;
+                gotFrame = cap.GrabNew(win.client_rect, frame, frameTs, 16);
+                if (gotFrame && frameTs > 0.0) fnow = frameTs;
+            } else {
+                gotFrame = cap.Grab(win.client_rect, frame);
+            }
+            if (gotFrame) {
                 if (kind == SideshowKind::HeroCannonball) {
                     if (cannonEngine.ProcessFrame(frame, fnow)) {
                         PublishState(cannonEngine.GetState());
@@ -1988,9 +2021,10 @@ void SideshowAssistRunner::WorkerLoop() {
                 }
             }
 
-            constexpr double kInterval = 1.0 / 60.0;
-            nextTick += kInterval;
-            if (fnow - nextTick > 0.10) nextTick = fnow + kInterval;
+            if (!useNewOnly) {
+                nextTick += burstInterval;
+                if (fnow - nextTick > 0.15) nextTick = fnow + burstInterval;
+            }
         }
 
         cap.Reset();

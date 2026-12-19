@@ -6,7 +6,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstring>
+#include <mutex>
 
 namespace dh {
 
@@ -267,41 +270,302 @@ bool SaveScanJpeg(const RgbaImage& img, const std::string& scanId, std::vector<u
     return true;
 }
 
-// --- BurstBgraCapturer (shared 60 FPS DXGI/GDI capturer for Mystery Shuffle, Hero Cannonball, Rolling Globe) ---
+// --- Shared DXGI BGRA frame tap (bridges VideoRecorder's sole IDXGIOutputDuplication to 60-120 FPS trackers!) ---
+
+namespace {
+
+struct SharedDxgiHub {
+    std::mutex mu;
+    std::condition_variable cv;
+    bool providerActive = false;
+    bool consumerActive = false;
+    uint64_t nextConsumerToken = 1;
+    uint64_t activeConsumerToken = 0;
+    int reqW = 0;
+    int reqH = 0;
+    bool reqHighRate120 = false;
+    RgbaImage latest;
+    double latestTs = 0.0;
+    uint64_t seq = 0;
+};
+
+SharedDxgiHub& DxgiHub() {
+    static SharedDxgiHub hub;
+    return hub;
+}
+
+}  // namespace
+
+void SetSharedDxgiProviderActive(bool active) {
+    auto& hub = DxgiHub();
+    {
+        std::lock_guard<std::mutex> lk(hub.mu);
+        hub.providerActive = active;
+        if (!active) {
+            hub.latest = RgbaImage{};
+            hub.latestTs = 0.0;
+        }
+    }
+    hub.cv.notify_all();
+}
+
+bool IsSharedDxgiProviderActive() {
+    auto& hub = DxgiHub();
+    std::lock_guard<std::mutex> lk(hub.mu);
+    return hub.providerActive;
+}
+
+SharedDxgiTapRequest GetSharedDxgiTapRequest() {
+    auto& hub = DxgiHub();
+    std::lock_guard<std::mutex> lk(hub.mu);
+    SharedDxgiTapRequest r;
+    r.active = hub.consumerActive && hub.reqW >= 64 && hub.reqH >= 64;
+    r.dst_w = hub.reqW;
+    r.dst_h = hub.reqH;
+    r.high_rate_120 = hub.reqHighRate120;
+    return r;
+}
+
+void PublishSharedDxgiBgra(const RgbaImage& img, double timestampSec) {
+    if (img.empty()) return;
+    auto& hub = DxgiHub();
+    {
+        std::lock_guard<std::mutex> lk(hub.mu);
+        if (!hub.consumerActive) return;
+        hub.latest = img;
+        hub.latestTs = timestampSec;
+        hub.seq++;
+    }
+    hub.cv.notify_all();
+}
+
+uint64_t AcquireSharedDxgiTapConsumer(int dstW, int dstH, bool highRate120) {
+    auto& hub = DxgiHub();
+    uint64_t token = 0;
+    {
+        std::lock_guard<std::mutex> lk(hub.mu);
+        token = hub.nextConsumerToken++;
+        hub.activeConsumerToken = token;
+        hub.consumerActive = true;
+        hub.reqW = dstW;
+        hub.reqH = dstH;
+        hub.reqHighRate120 = highRate120;
+    }
+    hub.cv.notify_all();
+    return token;
+}
+
+void UpdateSharedDxgiTapConsumer(uint64_t token, int dstW, int dstH, bool highRate120) {
+    if (token == 0) return;
+    auto& hub = DxgiHub();
+    {
+        std::lock_guard<std::mutex> lk(hub.mu);
+        if (!hub.consumerActive || hub.activeConsumerToken != token) return;
+        hub.reqW = dstW;
+        hub.reqH = dstH;
+        hub.reqHighRate120 = highRate120;
+    }
+    hub.cv.notify_all();
+}
+
+void ReleaseSharedDxgiTapConsumer(uint64_t token) {
+    if (token == 0) return;
+    auto& hub = DxgiHub();
+    {
+        std::lock_guard<std::mutex> lk(hub.mu);
+        // Never let a late Reset() from a previous BurstBgraCapturer disable a newer consumer's tap!
+        if (hub.activeConsumerToken != token) return;
+        hub.activeConsumerToken = 0;
+        hub.consumerActive = false;
+        hub.reqW = 0;
+        hub.reqH = 0;
+        hub.reqHighRate120 = false;
+        hub.latest = RgbaImage{};
+        hub.latestTs = 0.0;
+    }
+    hub.cv.notify_all();
+}
+
+void SetSharedDxgiTapConsumer(bool active, int dstW, int dstH, bool highRate120) {
+    auto& hub = DxgiHub();
+    {
+        std::lock_guard<std::mutex> lk(hub.mu);
+        if (active) {
+            hub.activeConsumerToken = hub.nextConsumerToken++;
+            hub.consumerActive = true;
+            hub.reqW = dstW;
+            hub.reqH = dstH;
+            hub.reqHighRate120 = highRate120;
+        } else {
+            hub.activeConsumerToken = 0;
+            hub.consumerActive = false;
+            hub.reqW = 0;
+            hub.reqH = 0;
+            hub.reqHighRate120 = false;
+            hub.latest = RgbaImage{};
+            hub.latestTs = 0.0;
+        }
+    }
+    hub.cv.notify_all();
+}
+
+bool WaitSharedDxgiBgra(RgbaImage& out, uint64_t& inOutSeq, double& outTsSec, int timeoutMs) {
+    auto& hub = DxgiHub();
+    std::unique_lock<std::mutex> lk(hub.mu);
+    auto ready = [&] { return !hub.providerActive || !hub.consumerActive || hub.seq != inOutSeq; };
+    if (!ready() && timeoutMs > 0) {
+        hub.cv.wait_for(lk, std::chrono::milliseconds(timeoutMs), ready);
+    }
+    if (!hub.providerActive || !hub.consumerActive || hub.seq == inOutSeq || hub.latest.empty()) {
+        return false;
+    }
+    out = hub.latest;
+    outTsSec = hub.latestTs;
+    inOutSeq = hub.seq;
+    return true;
+}
+
+// --- BurstBgraCapturer (shared 60-120 FPS DXGI/GDI capturer for Mystery Shuffle, Hero Cannonball, Rolling Globe) ---
 
 using Microsoft::WRL::ComPtr;
 
 struct BurstBgraCapturer::Impl {
     ~Impl() { Reset(); }
 
-    bool Init(const RECT& clientRect, int dstW, int dstH) {
+    bool Init(const RECT& clientRect, int dstW, int dstH, bool highRate120) {
         Reset();
         if (dstW <= 0 || dstH <= 0 || !ValidImageSize((uint32_t)dstW, (uint32_t)dstH)) return false;
         dstW_ = dstW;
         dstH_ = dstH;
+        highRate120_ = highRate120;
+        if (IsSharedDxgiProviderActive()) {
+            useSharedTap_ = true;
+            tapSeq_ = 0;
+            tapToken_ = AcquireSharedDxgiTapConsumer(dstW, dstH, highRate120);
+            return true;
+        }
         if (InitDxgi(clientRect, dstW, dstH)) {
             useDxgi_ = true;
             return true;
         }
         ResetDxgi();
         useDxgi_ = false;
+        // Re-check in case VideoRecorder initialized DXGI concurrently right as InitDxgi raced it
+        if (IsSharedDxgiProviderActive()) {
+            useSharedTap_ = true;
+            tapSeq_ = 0;
+            tapToken_ = AcquireSharedDxgiTapConsumer(dstW, dstH, highRate120);
+            return true;
+        }
         return InitGdi(dstW, dstH);
     }
 
+    void SetHighRate(bool highRate120) {
+        if (highRate120_ == highRate120) return;
+        highRate120_ = highRate120;
+        if (useSharedTap_) {
+            UpdateSharedDxgiTapConsumer(tapToken_, dstW_, dstH_, highRate120_);
+        }
+    }
+
+    const char* BackendName() const {
+        if (useSharedTap_) return "shared_dxgi";
+        if (useDxgi_) return "dxgi";
+        return "gdi";
+    }
+
     bool Grab(const RECT& clientRect, RgbaImage& out) {
+        if (useSharedTap_) {
+            if (!IsSharedDxgiProviderActive()) {
+                // Provider stopped recording -> seamlessly switch to Direct DXGI or GDI!
+                ReleaseSharedDxgiTapConsumer(tapToken_);
+                tapToken_ = 0;
+                useSharedTap_ = false;
+                if (InitDxgi(clientRect, dstW_, dstH_)) {
+                    useDxgi_ = true;
+                } else {
+                    ResetDxgi();
+                    if (!InitGdi(dstW_, dstH_)) return false;
+                }
+            } else {
+                double ts = 0.0;
+                if (WaitSharedDxgiBgra(out, tapSeq_, ts, 20)) return true;
+                return !out.empty();
+            }
+        }
         if (useDxgi_) {
-            if (GrabDxgi(clientRect, out)) return true;
+            double ts = 0.0;
+            bool isNew = false;
+            if (GrabDxgi(clientRect, out, ts, 0, true, isNew)) return true;
             ResetDxgi();
             useDxgi_ = false;
+            if (IsSharedDxgiProviderActive()) {
+                useSharedTap_ = true;
+                tapSeq_ = 0;
+                tapToken_ = AcquireSharedDxgiTapConsumer(dstW_, dstH_, highRate120_);
+                return WaitSharedDxgiBgra(out, tapSeq_, ts, 25);
+            }
             if (!InitGdi(dstW_, dstH_)) return false;
         }
         return GrabGdi(clientRect, out);
     }
 
+    bool GrabNew(const RECT& clientRect, RgbaImage& out, double& outTsSec, int waitMs) {
+        if (useSharedTap_) {
+            if (!IsSharedDxgiProviderActive()) {
+                ReleaseSharedDxgiTapConsumer(tapToken_);
+                tapToken_ = 0;
+                useSharedTap_ = false;
+                if (InitDxgi(clientRect, dstW_, dstH_)) {
+                    useDxgi_ = true;
+                } else {
+                    ResetDxgi();
+                    if (!InitGdi(dstW_, dstH_)) return false;
+                }
+            } else {
+                return WaitSharedDxgiBgra(out, tapSeq_, outTsSec, waitMs);
+            }
+        }
+        if (useDxgi_) {
+            bool isNew = false;
+            if (GrabDxgi(clientRect, out, outTsSec, (UINT)std::clamp(waitMs, 0, 50), false, isNew)) {
+                return isNew;
+            }
+            // Genuine DXGI error (access lost / monitor change / VideoRecorder took over) -> recover cleanly
+            ResetDxgi();
+            useDxgi_ = false;
+            if (IsSharedDxgiProviderActive()) {
+                useSharedTap_ = true;
+                tapSeq_ = 0;
+                tapToken_ = AcquireSharedDxgiTapConsumer(dstW_, dstH_, highRate120_);
+                return WaitSharedDxgiBgra(out, tapSeq_, outTsSec, waitMs);
+            }
+            if (!InitGdi(dstW_, dstH_)) return false;
+        }
+        // GDI fallback: if VideoRecorder just started DXGI, promote to shared DXGI tap immediately!
+        if (IsSharedDxgiProviderActive()) {
+            ResetGdi();
+            useSharedTap_ = true;
+            tapSeq_ = 0;
+            tapToken_ = AcquireSharedDxgiTapConsumer(dstW_, dstH_, highRate120_);
+            return WaitSharedDxgiBgra(out, tapSeq_, outTsSec, waitMs);
+        }
+        if (!GrabGdi(clientRect, out)) return false;
+        outTsSec = MonotonicSec();
+        return true;
+    }
+
     void Reset() {
+        if (useSharedTap_) {
+            ReleaseSharedDxgiTapConsumer(tapToken_);
+            tapToken_ = 0;
+            useSharedTap_ = false;
+            tapSeq_ = 0;
+        }
         ResetDxgi();
         ResetGdi();
         useDxgi_ = false;
+        highRate120_ = false;
     }
 
     bool InitDxgi(const RECT& clientRect, int dstW, int dstH) {
@@ -390,7 +654,9 @@ struct BurstBgraCapturer::Impl {
         return true;
     }
 
-    bool GrabDxgi(const RECT& clientRect, RgbaImage& out) {
+    // Returns true if DXGI session is healthy; outIsNew is true iff a genuinely new desktop frame was acquired.
+    bool GrabDxgi(const RECT& clientRect, RgbaImage& out, double& outTsSec, UINT timeoutMs, bool allowStale, bool& outIsNew) {
+        outIsNew = false;
         if (!dupl_) return false;
         if (MonitorFromRect(&clientRect, MONITOR_DEFAULTTONEAREST) != monitor_) return false;
         RECT srcRect{
@@ -405,8 +671,10 @@ struct BurstBgraCapturer::Impl {
         for (int attempt = 0; attempt < 2; ++attempt) {
             DXGI_OUTDUPL_FRAME_INFO fi{};
             ComPtr<IDXGIResource> res;
-            HRESULT hr = dupl_->AcquireNextFrame(hasDxgiFrame_ ? 0 : 120, &fi, &res);
+            UINT wait = hasDxgiFrame_ ? timeoutMs : std::max<UINT>(timeoutMs, 120);
+            HRESULT hr = dupl_->AcquireNextFrame(wait, &fi, &res);
             if (hr == DXGI_ERROR_WAIT_TIMEOUT) {
+                if (!allowStale) return true;  // Healthy session, just no new frame presented yet
                 return hasDxgiFrame_ && !out.empty();
             }
             if (FAILED(hr)) return false;
@@ -415,6 +683,7 @@ struct BurstBgraCapturer::Impl {
             if (fi.LastPresentTime.QuadPart == 0 && fi.AccumulatedFrames == 0) {
                 res.Reset();
                 dupl_->ReleaseFrame();
+                if (!allowStale) return true;
                 if (hasDxgiFrame_ && !out.empty()) return true;
                 continue;
             }
@@ -450,6 +719,8 @@ struct BurstBgraCapturer::Impl {
         }
         ctx_->Unmap(staging_.Get(), 0);
         hasDxgiFrame_ = true;
+        outIsNew = true;
+        outTsSec = MonotonicSec();
         return true;
     }
 
@@ -509,6 +780,10 @@ struct BurstBgraCapturer::Impl {
         bits_ = nullptr;
     }
 
+    bool useSharedTap_ = false;
+    bool highRate120_ = false;
+    uint64_t tapSeq_ = 0;
+    uint64_t tapToken_ = 0;
     bool useDxgi_ = false;
     bool hasDxgiFrame_ = false;
     HMONITOR monitor_ = nullptr;
@@ -535,8 +810,11 @@ struct BurstBgraCapturer::Impl {
 
 BurstBgraCapturer::BurstBgraCapturer() : impl_(std::make_unique<Impl>()) {}
 BurstBgraCapturer::~BurstBgraCapturer() = default;
-bool BurstBgraCapturer::Init(const RECT& clientRect, int dstW, int dstH) { return impl_->Init(clientRect, dstW, dstH); }
+bool BurstBgraCapturer::Init(const RECT& clientRect, int dstW, int dstH, bool highRate120) { return impl_->Init(clientRect, dstW, dstH, highRate120); }
+void BurstBgraCapturer::SetHighRate(bool highRate120) { impl_->SetHighRate(highRate120); }
 bool BurstBgraCapturer::Grab(const RECT& clientRect, RgbaImage& out) { return impl_->Grab(clientRect, out); }
+bool BurstBgraCapturer::GrabNew(const RECT& clientRect, RgbaImage& out, double& outTsSec, int waitMs) { return impl_->GrabNew(clientRect, out, outTsSec, waitMs); }
+const char* BurstBgraCapturer::BackendName() const { return impl_->BackendName(); }
 void BurstBgraCapturer::Reset() { impl_->Reset(); }
 
 }  // namespace dh

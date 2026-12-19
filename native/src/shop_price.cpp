@@ -116,43 +116,151 @@ int readJoinedPrice(const RgbaImage& img, int x0, int y0, int w, int h) {
             bodyPeak = std::max(bodyPeak, (int)pixel(img, x, y)[2]);
     const int inkThr = std::clamp((int)std::lround(bodyPeak * 0.62), 108, 150);
 
-    auto topInk = [&](int offset) {
-        int peak = 0;
-        for (int y = cy; y < std::min(img.h, cy + 4); ++y)
-            for (int x = std::max(x0, cx - offset - 1); x < std::min(img.w, cx - offset + 7); ++x)
-                peak = std::max(peak, (int)pixel(img, x, y)[2]);
-        return peak;
-    };
-    if (topInk(39) > inkThr) return -1;
-    const bool thousands = topInk(32) > inkThr || topInk(30) > inkThr;
-    if (thousands && cx < x0 + 31) return -1;
-    constexpr int offsets[] = {9, 16, 23, 32};
-    int amount = 0;
-    int onesSeen = 0;
-    for (int pos = 0; pos <= (thousands ? 3 : 2); ++pos) {
-        // Match right-to-left so narrow '1' digits tighten the x-offset for digits to their left!
-        int baseOff = offsets[pos] - onesSeen * 2;
-        if (pos == 3 && onesSeen > 0) baseOff = std::max(28, baseOff);
-        std::array<float, 10> scores{};
-        int dxLo = (pos == 3) ? -2 : -1;
-        int dxHi = (pos == 3) ? 2 : 1;
-        for (int dy = 0; dy <= 2; ++dy)
-            for (int dx = dxLo; dx <= dxHi; ++dx)
-                for (int d = 0; d < 10; ++d) {
-                    int gx = cx - baseOff + dx;
-                    if (gx < x0 || gx + 7 > img.w || cy + dy + 9 > img.h) continue;
-                    scores[d] = std::max(scores[d], glyphMatch<7, 9>(img, gx, cy + dy, 2, priceDigits[d]));
+    // Prevent narrow '1' template (whose top-left (1,1..2) and lower-left rows 4..8, cols 1..2 are blank!)
+    // from sliding onto '3' or '4' and stealing ~0.82 score (killing margin or winning).
+    const int emptyInkThr = std::max(95, (int)std::lround(bodyPeak * 0.48));
+    auto scoreDigit = [&](int d, int gx, int gy) -> float {
+        float s = glyphMatch<7, 9>(img, gx, gy, 2, priceDigits[d]);
+        if (d == 1 && s > 0.60f) {
+            int llInk = 0;
+            if (gy + 1 < img.h) {
+                for (int c = 1; c <= 2 && gx + c < img.w; ++c) {
+                    if ((int)pixel(img, gx + c, gy + 1)[2] >= emptyInkThr) llInk++;
                 }
+            }
+            for (int r = 4; r <= 8 && gy + r < img.h; ++r) {
+                for (int c = 1; c <= 2 && gx + c < img.w; ++c) {
+                    if ((int)pixel(img, gx + c, gy + r)[2] >= emptyInkThr) llInk++;
+                }
+            }
+            if (llInk >= 2) s -= 0.16f;
+        }
+        return s;
+    };
+
+    // Match the 3 trailing digits right-to-left FIRST, anchoring each digit to the actual matched
+    // prevGx (6px pitch after narrow '1', 7px after wider digits) so '1' never drifts by 2px!
+    int amount = 0;
+    int bodyDigits[3]{};
+    int bodyDys[3]{};
+    int prevGx = cx - 9;
+    for (int pos = 0; pos < 3; ++pos) {
+        const int baseGx = (pos == 0) ? (cx - 9) : (prevGx - (bodyDigits[pos - 1] == 1 ? 6 : 7));
+        const int dxMax = (pos == 0) ? 2 : 1;
+        std::array<float, 10> scores{};
+        std::array<int, 10> bestDy{};
+        std::array<int, 10> bestGx{};
+        for (int dy = 0; dy <= 2; ++dy) {
+            for (int dx = -1; dx <= dxMax; ++dx) {
+                int gx = baseGx + dx;
+                if (gx < x0 || gx + 7 > img.w || cy + dy + 9 > img.h) continue;
+                for (int d = 0; d < 10; ++d) {
+                    float s = scoreDigit(d, gx, cy + dy);
+                    if (s > scores[d]) {
+                        scores[d] = s;
+                        bestDy[d] = dy;
+                        bestGx[d] = gx;
+                    }
+                }
+            }
+        }
         auto winner = std::max_element(scores.begin(), scores.end());
         int digit = (int)(winner - scores.begin());
         float score = *winner;
         *winner = 0;
-        if (score < .73f || score - *std::max_element(scores.begin(), scores.end()) < .04f)
-            return -1;
-        if (pos == (thousands ? 3 : 2) && digit == 0) return -1;
+        float second = *std::max_element(scores.begin(), scores.end());
+        float minMargin = (score >= 0.80f) ? 0.022f : ((score >= 0.76f) ? 0.032f : 0.04f);
+        bool strongMatch = (score >= .73f && score - second >= minMargin) ||
+                           (score >= .70f && score - second >= 0.10f);
+        if (!strongMatch) return -1;
+        bodyDigits[pos] = digit;
+        bodyDys[pos] = bestDy[digit];
+        prevGx = bestGx[digit];
         static constexpr int pow10[] = {1, 10, 100, 1000};
         amount += digit * pow10[pos];
-        if (digit == 1) onesSeen++;
+    }
+
+    // Exact top-row anchor of the matched 3 body digits (eliminates ±1px coin alignment drift).
+    std::sort(bodyDys, bodyDys + 3);
+    const int bodyY = cy + bodyDys[1];
+
+    // Check whether the 3 body digits are red (unaffordable) vs gold (affordable): a pure-red ▲ next to
+    // gold digits can NEVER be a thousands digit!
+    int bodyRedPx = 0, bodyGoldPx = 0;
+    for (int y = bodyY; y < std::min(img.h, bodyY + 9); ++y) {
+        for (int x = std::max(x0, prevGx); x < std::min(img.w, cx - 2); ++x) {
+            const uint8_t* p = pixel(img, x, y);
+            if (colored(p, true)) bodyRedPx++;
+            else if (colored(p, false)) bodyGoldPx++;
+        }
+    }
+    const bool bodyIsRed = (bodyRedPx > bodyGoldPx * 2 && bodyRedPx >= 8);
+
+    auto topInkAt = [&](int gx) {
+        int peak = 0;
+        for (int y = bodyY; y < std::min(img.h, bodyY + 4); ++y)
+            for (int x = std::max(x0, gx - 1); x < std::min(img.w, gx + 7); ++x)
+                peak = std::max(peak, (int)pixel(img, x, y)[2]);
+        return peak;
+    };
+
+    // Detect Valve's discount ▼ (green) and markup ▲ (shorter red triangle sitting below cap-height with flat wide base)
+    // so neither gets misread as a thousands '4' (e.g. "▲ 955" -> 4955) nor triggers the 5-digit guard on "▲ 4120"!
+    auto isArrowAt = [&](int gx, int leftPad = 1) {
+        int grnPx = 0, redBotPx = 0, topRedPeak = 0, maxBaseRowRed = 0;
+        for (int y = bodyY; y < std::min(img.h, bodyY + 9); ++y) {
+            int rowRed = 0;
+            for (int x = std::max(x0, gx - leftPad); x < std::min(img.w, gx + 6); ++x) {
+                const uint8_t* p = pixel(img, x, y);
+                int b = p[0], g = p[1], r = p[2];
+                if (g > 110 && g - r > 22 && g - b > 28) grnPx++;
+                if (y <= bodyY + 1) topRedPeak = std::max(topRedPeak, r);
+                if (y >= bodyY + 4 && y <= bodyY + 7 && r > 120 && r - g > 36 && r - b > 40) {
+                    redBotPx++;
+                    if (y >= bodyY + 5) rowRed++;
+                }
+            }
+            maxBaseRowRed = std::max(maxBaseRowRed, rowRed);
+        }
+        if (grnPx >= 5) return true;
+        if (!bodyIsRed && redBotPx >= 7 && maxBaseRowRed >= 5) return true;
+        // Red ▲ markup triangle: flat >=5px wide red base at bodyY+5..7, NO bright cap-height ink at bodyY..bodyY+1!
+        return (redBotPx >= 7 && maxBaseRowRed >= 5 && topRedPeak < std::min(inkThr, 115));
+    };
+
+    const int thouX = prevGx - (bodyDigits[2] == 1 ? 8 : 9);
+    // If an ▲/▼ arrow sits immediately left of thouX (e.g. "▲ 4120 RED" or "▲ 1236"), thouX MUST be a thousands digit!
+    const bool arrowLeftOfThou = (thouX - 8 >= x0) && isArrowAt(thouX - 8, 3);
+    const bool thousands = (thouX >= x0) && (arrowLeftOfThou || !isArrowAt(thouX, 1)) &&
+                           (topInkAt(thouX) > inkThr || topInkAt(thouX + 2) > inkThr);
+    if (thousands) {
+        if (cx < x0 + 30) return -1;
+        // Only apply 5-digit truncation guard when a REAL non-arrow digit sits clearly left of the thousands digit
+        // (use thouX - 9 so a dx=-1..-2 shifted thousands '1' never triggers its own 5-digit guard!).
+        if (thouX - 9 >= x0 && !arrowLeftOfThou && topInkAt(thouX - 9) > inkThr) return -1;
+        std::array<float, 10> scores{};
+        for (int dy = -1; dy <= 1; ++dy) {
+            int gy = bodyY + dy;
+            if (gy < y0 || gy + 9 > img.h) continue;
+            for (int dx = -2; dx <= 2; ++dx) {
+                int gx = thouX + dx;
+                if (gx < x0 || gx + 7 > img.w) continue;
+                for (int d = 0; d < 10; ++d)
+                    scores[d] = std::max(scores[d], scoreDigit(d, gx, gy));
+            }
+        }
+        auto winner = std::max_element(scores.begin(), scores.end());
+        int digit = (int)(winner - scores.begin());
+        float score = *winner;
+        *winner = 0;
+        float second = *std::max_element(scores.begin(), scores.end());
+        float minMargin = (score >= 0.80f) ? 0.022f : ((score >= 0.76f) ? 0.032f : 0.04f);
+        bool strongMatch = (score >= .73f && score - second >= minMargin) ||
+                           (score >= .70f && score - second >= 0.10f);
+        if (digit == 0 || !strongMatch) return -1;
+        amount += digit * 1000;
+    } else {
+        if (bodyDigits[2] == 0) return -1;
     }
     return amount;
 }

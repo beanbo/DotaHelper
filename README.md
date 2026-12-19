@@ -1,6 +1,6 @@
 <div align="center">
   <img src="assets/dota_helper_512.png" alt="DotaHelper" width="128" height="128" />
-  <h1>DotaHelper v2.5 — Midway of Madness</h1>
+  <h1>DotaHelper v2.6 — Midway of Madness</h1>
   <p>
     <strong>English</strong> &nbsp;|&nbsp;
     <a href="README.ru.md">Русский</a> &nbsp;|&nbsp;
@@ -22,12 +22,12 @@
 
 ---
 
-## What's New in v2.5
+## What's New in v2.6
 
-- **60 FPS Sideshow Assistant (All 6/6 Minigames):** real-time DXGI/GDI tracking & click-through overlays for **Mystery Shuffle**, **Hero Cannonball** (ballistic lead reticles + multi-target combos + Red Duck safe offsets), **Rolling Globe** (bomb ETA + safe deck zones + wind/hurricane warnings), **Unicycle Derby** (banana hazards + Q/E cooldowns), **Balance Act** (5s rear-dagger & 15–35s Life window timers), and **Big Top Brawl** (clump center + final burst countdown).
-- **In-Game Click-Through Advisor Overlay:** renders compact badges directly over Dota 2 for Shop purchases/LTOs/Pins, Souvenir & NPC Event picks, 3×3 Augment sockets, and level-up skill hints — capture-excluded on Windows 10 2004+ / Windows 11.
-- **Collection Hunter & Run History Analytics (Progress Tab):** tracks all **28 achievements**, **31 hero wins**, **25 Antiques**, and **186 Souvenirs** with optional **Hunt Mode** highlights, plus personal run history & winrate analytics per hero/souvenir/relic — synced live between desktop and phone.
-- **Reliability & Polish Hardening:** preserves active runs across Alt-Tab, fixes 4-tab mobile HUD dock & iOS safe-area top padding, eliminates idle WebSocket repaints, fixes multi-variant recipes (`Apex`/`Trident`/`Vambrace`/`Power Treads`), hardens shutdown/WebSocket/DXGI/firewall/updater paths, and cleans raw HTML tags from DB item stats.
+- **120 FPS Shared DXGI Tap & Rebuilt Mystery Shuffle Tracker:** zero-duplicate frame tap from the live capture stream feeds the Mystery Shuffle engine at up to 120 FPS with continuous motion tracking and late hero-aura occlusion recovery — verified **24/24 (100%)** across real 30–240 FPS recordings.
+- **Official Sideshow Minimap Identification:** extracts all 6 official Dark Carnival arena minimap templates for instant arena recognition, eliminating Final Boss arena false positives on Mystery Shuffle.
+- **Smart Augment Hunting, Reforging & 3×3 Socket Modals:** recommends affordable off-build items with Rare/Legendary augments for **Recycler / Reforger**, detects **Augment Upgrader** (`★ UPGRADE!`) and **Augment Booster** (`+25%`) modals, prioritizes active 6-slot items over dimmed backpack slots, adds Round-1 filler fallback, and warns on cursed Legendary components.
+- **5-/6-Ability HUD & Shop OCR Overhaul:** auto-detects shifted 5-/6-ability HUDs (`invDx`), reads 6- & 7-socket Antiques, fixes red `▲` 4-digit markup prices, LTO souvenir prices, narrow `'1'` collisions, shared-icon scroll disambiguation (`Focus Fire` vs `Scattering Prism`), teammate-filtered 4/5/6-slot ally inspection, and fire-/smoke-immune heart counting.
 
 ### Native C++20 Architecture (v2.x vs Python v1.0)
 

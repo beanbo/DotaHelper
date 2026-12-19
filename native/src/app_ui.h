@@ -79,6 +79,8 @@ private:
     bool heroPickerOpen_ = false;
     std::vector<RecordingEntry> cachedRecordings_;
     double lastRecordingsRefresh_ = -10.0;
+    DotaDisplayMode cachedDotaDisplayMode_ = DotaDisplayMode::Unknown;
+    double lastDisplayModeCheck_ = -10.0;
 
     // Live toast notification
     std::string toastMsg_;

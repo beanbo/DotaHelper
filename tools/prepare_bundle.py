@@ -121,6 +121,7 @@ def prepare(dota=DEFAULT_DOTA_PATH, ensure=False, export=False):
             result["missing_count"]
             or result["decode_errors"]
             or result["counts"]["events"] < 35
+            or result["counts"].get("sideshows", 0) < 6
         ):
             raise ValueError(f"Incomplete icon extraction: {result}")
         if not build_splashy_stats_atlas(str(base), stage / "splashy_stats.bin"):

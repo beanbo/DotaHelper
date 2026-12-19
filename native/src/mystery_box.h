@@ -50,6 +50,12 @@ struct MysteryBoxState {
     std::array<MysteryCell, 24> cells{};  // Row-major 4 rows x 6 cols
     double updated_sec = 0.0;
 
+    // Diagnostic stats of most recently solved shuffle step (for runtime log verification)
+    double last_step_dur = 0.0;
+    int last_step_maps = 0;
+    int last_step_moving = 0;
+    bool last_step_all_pairs = true;
+
     json ToJson() const;
 };
 
@@ -75,6 +81,7 @@ private:
         int workW = 0, workH = 0;
         float lidX[24]{}, lidY[24]{}, scale[24]{};
         float tileX[24]{}, tileY[24]{};
+        float rewX[24]{}, rewY[24]{};
         double H[9]{};  // 3x3 homography: grid (col, row, 1) -> work (x, y, w)
         int roiX0 = 0, roiY0 = 0, roiX1 = 0, roiY1 = 0;
         int mapW = 0, mapH = 0;  // 0.5x arena ROI dimensions for fast lid maps
@@ -87,9 +94,11 @@ private:
     void RefreshCounts();
 
     void ClassifyInitialRewards();
+    int CountPresentLids(const RgbaImage& work) const;
+    void CountRevealRewards(const RgbaImage& work, int& outGold, int& outHeart) const;
     void UpdateShuffleBackground(const RgbaImage& work);
     void ComputeLidMapHalf(const RgbaImage& work, std::vector<uint8_t>& outMap) const;
-    void SolveCompletedShuffleStep();
+    bool SolveCompletedShuffleStep();
     void UpdateOpenedBoxes(const RgbaImage& work);
 
     MysteryBoxState state_;
@@ -100,45 +109,63 @@ private:
 
     double startSec_ = 0.0;
     double phaseEnterSec_ = 0.0;
+    double lastFrameSec_ = -1.0;
     double lastMotionSec_ = 0.0;
     double lastOpenCheckSec_ = 0.0;
+    double lastRevealSampleSec_ = -100.0;
+    double lastBgUpdateSec_ = -100.0;
+    double lastLidSampleSec_ = -100.0;
+    double quietSinceSec_ = -1.0;
     int frameCount_ = 0;
 
-    // Motion segmentation buffer (arena ROI at 0.25x for <0.05ms motion energy!)
-    std::vector<uint8_t> prevSmallLuma_;
-    float motRing_[5]{};
-    int motRingPos_ = 0;
-    int motRingFill_ = 0;
-
-    // Reveal temporal-median ring (stores tiny crops around all 24 tiles for up to 36 sampled frames!)
-    struct TilePatchBuf {
-        int w = 0, h = 0;
-        std::vector<std::vector<uint8_t>> rgbSamples;  // each sample = w*h*3 bytes (R,G,B)
+    // FPS-independent 50ms motion history (arena ROI at 0.25x: identical response at 30/60/120/158/240 FPS!)
+    struct SmallLumaFrame {
+        double ts = 0.0;
+        std::vector<uint8_t> data;
     };
-    std::array<TilePatchBuf, 24> revealPatches_;
-    int revealSampleCount_ = 0;
-    int revealFramesSinceSample_ = 0;
+    std::vector<SmallLumaFrame> smallLumaHist_;
+    struct MotSample { double ts = 0.0; float mot50 = 0.0f; };
+    std::vector<MotSample> motWindow_;
+
+    // Per-frame reveal color feature history (preserves spinning 3D Tomes while rejecting walking heroes via temporal median!)
+    struct RevealSample {
+        double ts = 0.0;
+        std::array<float, 24> heart{};
+        std::array<float, 24> gold{};
+        std::array<float, 24> tome{};
+    };
+    std::vector<RevealSample> revealSamples_;
 
     // Shuffle background (running low-percentile floor luma inside 0.5x ROI) + step recording
     std::vector<float> bgLumaHalf_;
     bool bgInit_ = false;
 
     bool inStepMotion_ = false;
-    int activeMotionFrames_ = 0;
-    int quietMotionFrames_ = 0;
+    int baselineLids_ = 24;
+    double stepStartSec_ = 0.0;
+    double stepQuietSinceSec_ = -1.0;
+    int stepQuietCount_ = 0;
     double settledSinceSec_ = -1.0;
 
     struct SlotLumaPatch {
         std::array<uint8_t, 20 * 24> data{};  // 24x20 luma around lid center
         bool valid = false;
     };
+    struct PreRollEntry {
+        double ts = 0.0;
+        std::vector<uint8_t> lidMap;
+        std::array<float, 24> pres{};
+        std::array<float, 24> diff{};
+    };
+    std::vector<PreRollEntry> preRoll_;
     std::array<SlotLumaPatch, 24> stepStartPatches_;
     std::array<SlotLumaPatch, 24> stepEndPatches_;
-    std::vector<std::array<float, 24>> stepSlotDiffFromStart_;
-    std::vector<std::array<SlotLumaPatch, 24>> stepSlotPatches_;
-    std::vector<std::vector<uint8_t>> stepLidMaps_;  // every 2nd frame -> ~20-45 maps (~54 KB each!)
-    int stepFrameCounter_ = 0;
+    std::vector<double> stepTimes_;
+    std::vector<std::array<float, 24>> stepSlotPres_;          // lid-map presence [0..1] at each slot center
+    std::vector<std::array<float, 24>> stepSlotDiffFromStart_; // fallback luma diff if presence map unavailable
+    std::vector<std::vector<uint8_t>> stepLidMaps_;            // Capped at <=120 Hz, up to 360 maps (= 3.0s @ 120 FPS!)
     std::array<int, 24> openMissStreak_{};
+    std::array<int, 24> openSeenStreak_{};
 };
 
 // Live background burst runner: stays 0% CPU / 0 threads until Trigger() is called on Mystery Shuffle!

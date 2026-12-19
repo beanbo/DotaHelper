@@ -189,6 +189,10 @@ struct AugmentValue {
     int points = 0;
     std::string name, reason, image;
     bool focused = false;
+    bool is_legendary = false;
+    bool is_rare_or_lvl = false;
+    bool is_high_value = false;
+    bool reforge_candidate = false;
 };
 
 AugmentValue RateAugment(const GameDatabase& db, const json* hero, const ShopAugment& aug,
@@ -196,12 +200,18 @@ AugmentValue RateAugment(const GameDatabase& db, const json* hero, const ShopAug
     AugmentValue v;
     const auto& id = aug.target_id;
     const auto& tier = aug.tier;
-    auto rarity = tier == "legendary" ? Tr(lang, "Легендарная", "Legendary", "传说", "傳說")
-                : tier == "rare" ? Tr(lang, "Редкая", "Rare", "稀有", "稀有")
+    const bool isLeg = (tier == "legendary");
+    const bool isRare = (tier == "rare");
+    v.is_legendary = isLeg;
+    auto rarity = isLeg ? Tr(lang, "Легендарная", "Legendary", "传说", "傳說")
+                : isRare ? Tr(lang, "Редкая", "Rare", "稀有", "稀有")
                 : tier == "uncommon" ? Tr(lang, "Необычная", "Uncommon", "罕见", "罕見")
                 : Tr(lang, "Обычная", "Common", "普通", "普通");
     v.name = rarity;
     std::string key, target;
+    bool isCoreSkill = false;
+    bool isOwnedSouv = false;
+    bool isBooster = false;
     if (hero && !id.empty()) {
         for (const char* group : {"abilities", "augment_abilities"}) {
             if (!hero->contains(group)) continue;
@@ -234,46 +244,110 @@ AugmentValue RateAugment(const GameDatabase& db, const json* hero, const ShopAug
             }
         }
         if (!v.focused && (key == mainSkill || key == "R")) {
+            isCoreSkill = true;
             v.reason = Tr(lang, "Основной навык сборки", "Core ability", "核心技能", "核心技能");
-            v.points += 13;
+            v.points += 14;
         }
     } else if (db.FindSouvenir(id) &&
                std::find(ctx.owned_souvenirs.begin(), ctx.owned_souvenirs.end(), id) != ctx.owned_souvenirs.end()) {
         target = db.SouvenirName(id, lang);
         v.image = db.FindSouvenir(id)->value("cdn_image", "");
         v.focused = true;
+        isOwnedSouv = true;
         v.reason = Tr(lang, "Усиливает надетый сувенир", "Improves equipped souvenir", "强化已有纪念品", "強化已有紀念品");
     } else if (id.starts_with("evt_")) {
         // Active item effects and extra charges share one texture in Valve's files.
         if (id == "evt_stat_bonus") target = Tr(lang, "Характеристики предмета", "Item stats", "物品属性", "物品屬性");
         if (id == "evt_extra_charge") target = Tr(lang, "Активный эффект предмета", "Active item effect", "物品主动效果", "物品主動效果");
-        if (id == "evt_support_adjacent") target = Tr(lang, "Соседние примочки", "Adjacent augments", "相邻强化", "相鄰強化");
-        if (id == "evt_support_all") target = Tr(lang, "Все примочки", "All augments", "全部强化", "全部強化");
+        if (id == "evt_support_adjacent") {
+            target = Tr(lang, "Соседние примочки", "Adjacent augments", "相邻强化", "相鄰強化");
+            isBooster = true;
+            v.points += 24;
+            v.reason = Tr(lang, "Усиливает соседние примочки слота", "Boosts adjacent augments in slot", "增幅相邻强化", "增幅相鄰強化");
+        }
+        if (id == "evt_support_all") {
+            target = Tr(lang, "Все примочки (+25%)", "All augments (+25%)", "全部强化 (+25%)", "全部強化 (+25%)");
+            isBooster = true;
+            v.points += 36;
+            v.reason = Tr(lang, "🔥 Усиливает ВСЕ примочки слота — стакай в кор!", "🔥 Amplifies ALL augments in one slot — stack into core!", "🔥 增幅该槽位全部强化——插核心装！", "🔥 增幅該槽位全部強化——插核心裝！");
+        }
         v.image = "/icons/events/" + id + ".png";
         if (id == "evt_stat_bonus" && !ctx.inventory.empty()) v.points += 14;
+        if (id == "evt_extra_charge" && !ctx.inventory.empty()) v.points += 14;
     }
+
+    bool isPlusLevel = false;
     if (target.empty()) {
-        v.reason = Tr(lang, "Проверь эффект на карточке", "Check the effect on the card", "请查看卡牌效果", "請查看卡牌效果");
-        v.points = 0;
+        if (isLeg && !aug.has_curse) {
+            // Even an unrecognized Legendary augment is top-value: socket into a permanent item & reforge at Smitty!
+            v.points = 54;
+            v.is_high_value = true;
+            v.is_rare_or_lvl = true;
+            v.reforge_candidate = true;
+            v.reason = Tr(lang,
+                          "🔥 Легендарка — вставь в постоянный слот и перекуй у Ковщика в главный скилл (редкость сохранится!)",
+                          "🔥 Legendary — socket into a permanent item and reforge to your main skill at Smitty (keeps Legendary tier!)",
+                          "🔥 传说强化——插进毕业装后找老铁转化为核心技能（保留传说稀有度！）",
+                          "🔥 傳說強化——插進畢業裝後找小鐵轉化為核心技能（保留傳說稀有度！）");
+        } else {
+            v.reason = Tr(lang, "Проверь эффект на карточке", "Check the effect on the card", "请查看卡牌效果", "請查看卡牌效果");
+            v.points = 0;
+        }
     } else {
         v.name += " · " + target;
         v.points += (v.focused ? 36 : 0) +
-            (tier == "legendary" ? 27 : tier == "rare" ? 18 : tier == "uncommon" ? 10 : 6);
+            (isLeg ? 42 : isRare ? 24 : tier == "uncommon" ? 13 : 6);
         if (!aug.effect.empty()) {
             std::string stat = aug.effect.value("stat", "");
             auto label = PickLoc(aug.effect, "name", lang, "");
             if (!label.empty()) v.name += " · " + label;
-            if (stat == "additional_levels") v.points += 20;
-            else if (stat == "AbilityCooldown" || stat == "bonus_damage_per_captain" ||
-                     stat == "bonus_damage_per_unit" || stat == "permanent_bonus_damage_max") v.points += 12;
-            else if (stat.find("damage") != std::string::npos || stat.find("attack_speed") != std::string::npos ||
-                     stat.find("barrier") != std::string::npos || stat.find("heal") != std::string::npos ||
-                     stat == "hp_regen" || stat == "armor" || stat == "hp_leech_percent") v.points += 6;
+            if (stat == "additional_levels") {
+                v.points += 26;
+                isPlusLevel = true;
+            } else if (stat == "AbilityCooldown" || stat == "bonus_damage_per_captain" ||
+                       stat == "bonus_damage_per_unit" || stat == "permanent_bonus_damage_max") {
+                v.points += 13;
+            } else if (stat.find("damage") != std::string::npos || stat.find("attack_speed") != std::string::npos ||
+                       stat.find("barrier") != std::string::npos || stat.find("heal") != std::string::npos ||
+                       stat == "hp_regen" || stat == "armor" || stat == "hp_leech_percent") {
+                v.points += 7;
+            }
+        }
+        v.is_rare_or_lvl = isLeg || isBooster || isPlusLevel || (isRare && (v.focused || isCoreSkill || isOwnedSouv));
+        v.is_high_value = v.is_rare_or_lvl ||
+                          ((tier == "uncommon" || isRare) && (v.focused || isCoreSkill || isOwnedSouv));
+        if (isLeg && !v.focused && !isCoreSkill && !isOwnedSouv && !isBooster) {
+            // Off-skill Legendary: huge reforge value at Smitty (Ковщик)!
+            v.reforge_candidate = true;
+            v.points = std::max(v.points, 54);
+            v.reason = Tr(lang,
+                          "🔥 Легендарка — вставь в постоянный слот и перекуй у Ковщика в главный скилл (редкость сохранится!)",
+                          "🔥 Legendary — socket into a permanent item and reforge to your main skill at Smitty (keeps Legendary tier!)",
+                          "🔥 传说强化——插进毕业装后找老铁转化为核心技能（保留传说稀有度！）",
+                          "🔥 傳說強化——插進畢業裝後找小鐵轉化為核心技能（保留傳說稀有度！）");
         }
     }
     if (aug.has_curse) {
-        v.reason = Tr(lang, "Проклятие, проверь штраф", "Cursed, check penalty", "有诅咒，请检查惩罚", "有詛咒，請檢查懲罰");
-        v.points -= 42;
+        if (isLeg) {
+            if (v.focused || isCoreSkill) {
+                v.reason = Tr(lang,
+                              "⚠️ Легендарка в твой навык с проклятием — проверь штраф (можно очистить у Очистителя!)",
+                              "⚠️ Cursed Legendary on your core skill — check penalty (can be Cleansed!)",
+                              "⚠️ 带诅咒的核心技能传说强化——请检查惩罚（可用净化器清除！）",
+                              "⚠️ 帶詛咒的核心技能傳說強化——請檢查懲罰（可用淨化器清除！）");
+                v.points -= 22;
+            } else {
+                v.reason = Tr(lang,
+                              "⚠️ Легендарка с проклятием — можно взять под Ковщика + Очиститель, проверь штраф",
+                              "⚠️ Cursed Legendary — can still be reforged at Smitty + Cleansed, check penalty",
+                              "⚠️ 带诅咒的传说强化——可配合老铁转化+净化器，请检查惩罚",
+                              "⚠️ 帶詛咒的傳說強化——可配合小鐵轉化+淨化器，請檢查懲罰");
+                v.points -= 34;
+            }
+        } else {
+            v.reason = Tr(lang, "Проклятие, проверь штраф", "Cursed, check penalty", "有诅咒，请检查惩罚", "有詛咒，請檢查懲罰");
+            v.points -= 42;
+        }
     }
     return v;
 }
@@ -1207,8 +1281,13 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
                         : ((rRank == 0 && nextLvl >= 6) || (rRank == 1 && nextLvl >= 12) || (rRank == 2 && nextLvl >= 15));
     int basicCap = std::min(4, (nextLvl + 1) / 2);
 
+    auto canUpgrade = [&](int idx) -> bool {
+        if (idx < 0 || idx > 3) return false;
+        return !ctx.has_upgradeable_mask || ctx.skill_upgradeable[idx];
+    };
+
     std::string chosenKey;
-    if (rAllowed && rRank < rBaseMax) {
+    if (rAllowed && rRank < rBaseMax && canUpgrade(3)) {
         chosenKey = "R";
     } else {
         // When #1 skill is heavily supercharged by a souvenir/augment/Scepter, rush rank 2 at Lv.3 right after taking #2 at Lv.2!
@@ -1218,13 +1297,13 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
         if (!rushTopAt3 && nextLvl <= 4) {
             for (const auto& k : onePtEarly) {
                 int idx = keyIdx(k);
-                if (idx >= 0 && abStatus[idx]["rank"].get<int>() == 0) { chosenKey = k; break; }
+                if (idx >= 0 && canUpgrade(idx) && abStatus[idx]["rank"].get<int>() == 0) { chosenKey = k; break; }
             }
         }
         if (chosenKey.empty()) {
             for (const auto& k : maxOrder) {
                 int idx = keyIdx(k);
-                if (idx >= 0 && abStatus[idx]["rank"].get<int>() < std::min(4, basicCap)) {
+                if (idx >= 0 && canUpgrade(idx) && abStatus[idx]["rank"].get<int>() < std::min(4, basicCap)) {
                     chosenKey = k; break;
                 }
             }
@@ -1232,9 +1311,17 @@ json AdviseNextSkill(const GameDatabase& db, const std::string& heroId, const st
         if (chosenKey.empty()) {
             for (const auto& k : maxOrder) {
                 int idx = keyIdx(k);
-                if (idx >= 0 && abStatus[idx]["rank"].get<int>() < 4) { chosenKey = k; break; }
+                if (idx >= 0 && canUpgrade(idx) && abStatus[idx]["rank"].get<int>() < 4) { chosenKey = k; break; }
             }
-            if (chosenKey.empty() && rRank < rBaseMax) chosenKey = "R";
+            if (chosenKey.empty() && rRank < rBaseMax && canUpgrade(3)) chosenKey = "R";
+        }
+        if (chosenKey.empty() && ctx.has_upgradeable_mask) {
+            // Respect actual visible HUD '+' buttons above all else so we never point at a locked skill!
+            for (const auto& k : maxOrder) {
+                int idx = keyIdx(k);
+                if (idx >= 0 && canUpgrade(idx)) { chosenKey = k; break; }
+            }
+            if (chosenKey.empty() && canUpgrade(3)) chosenKey = "R";
         }
     }
 
@@ -1370,6 +1457,8 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
     skCtx.meta_unlocked = metaUnlocked;
     skCtx.meta_build_type = metaBuildType;
     skCtx.skill_augment_boosts = JsonStrVec(runState, "skill_augment_boosts");
+    skCtx.has_upgradeable_mask = det.has_skill_upgradeable;
+    skCtx.skill_upgradeable = det.skill_upgradeable;
 
     json skillAdvice = AdviseNextSkill(db, heroId, mergedSkillLevels, buildFocus, mergedSkillReady, lang, skCtx);
     const json* hero = db.FindHero(heroId);
@@ -1577,7 +1666,16 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             bool inTb = unownedTargetSet.count(iid) > 0;
             bool neededForAnyGoal = inWish || inTb || !buildsWish.empty() || !buildsTb.empty();
 
-            if (!neededForAnyGoal) {
+            // Augment-hunting meta: a moderately priced duplicate/off-build component with a clean Legendary or
+            // strong core/Rare/+Level augment is STILL worth buying (upgrade or break 1 cheap item at Переработус!).
+            bool hasAugScrapValue = false;
+            if (cm && cm->has_augment) {
+                auto preAug = rate({cm->augment_target_id, cm->augment_tier, cm->has_curse, cm->observed_price, cm->augment_effect});
+                if (preAug.is_legendary && (estPrice <= 0 || estPrice <= 2400)) hasAugScrapValue = true;
+                else if (!cm->has_curse && preAug.is_high_value && estPrice > 0 && estPrice <= (preAug.is_rare_or_lvl ? 2050 : 1650)) hasAugScrapValue = true;
+            }
+
+            if (!neededForAnyGoal && !hasAugScrapValue) {
                 std::string dupReason;
                 if (alreadyOwnItem) {
                     dupReason = Tr(lang, "Этот предмет уже есть в инвентаре.", "Already owned in your inventory.", "物品栏中已拥有此物品。", "物品欄中已擁有此道具。");
@@ -1809,6 +1907,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 }
             }
 
+            bool boughtForAugment = false;
             if (cm) {
                 if (cm->has_discount && !isCursed) {
                     if (pts >= 40) {
@@ -1845,13 +1944,88 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 if (cm->has_augment) {
                     auto aug = rate({cm->augment_target_id, cm->augment_tier, cm->has_curse, cm->observed_price, cm->augment_effect});
                     int premium = std::max(0, estPrice - (hasAnyDisc ? discounted(baseCost) : baseCost));
-                    // A relevant augment can make a new component worthwhile even
-                    // outside the six planned slots. Charge the real gold premium.
-                    pts += aug.points - std::min(16, premium / 75);
-                    if (aug.focused && !cm->has_curse && !invFull && !parentTargetOwned && compNeededForParent)
-                        pts = std::max(pts, estPrice <= 1800 ? 53 : 39);
+                    const bool onBuild = neededForAnyGoal || heroUseful;
+                    pts += aug.points - std::min(16, premium / 80);
+
                     std::string label = aug.name;
                     if (!aug.reason.empty()) label += " · " + aug.reason;
+
+                    if (!cm->has_curse) {
+                        if (aug.is_legendary) {
+                            if (onBuild) {
+                                pts = std::max(pts, estPrice <= 3400 ? 88 : 74);
+                                boughtForAugment = !neededForAnyGoal;
+                            } else if (estPrice > 0 && estPrice <= 2400) {
+                                // Moderately priced off-build Legendary carrier: buy -> scrap at Переработус -> socket -> reforge at Ковщик!
+                                pts = std::max(pts, estPrice <= 1750 ? 80 : 68);
+                                boughtForAugment = true;
+                                if (aug.reforge_candidate) {
+                                    label = aug.name + Tr(lang,
+                                                          " · 🔥 Легендарка под Ковщика! Купи недорогой слот (разбей у Переработуса) → вставь в кор → перекуй в главный скилл",
+                                                          " · 🔥 Legendary for Smitty reforge! Buy cheap carrier (scrap at Recycleseus) → socket in core → convert to main skill",
+                                                          " · 🔥 老铁转化神料！买便宜载体（破烂王拆出）→ 进毕业装 → 转化为主技能",
+                                                          " · 🔥 小鐵轉化神料！買便宜載體（垃斯拆出）→ 進畢業裝 → 轉化為主技能");
+                                } else {
+                                    label = aug.name + Tr(lang,
+                                                          " · 🔥 Легендарка в твой билд! Бери ради примочки (разбей у Переработуса или перенеси апгрейдом)",
+                                                          " · 🔥 Legendary for your build! Grab for the augment (scrap at Recycleseus or transfer on upgrade)",
+                                                          " · 🔥 毕业级传说强化！冲强化买下（找破烂王拆出或合成继承）",
+                                                          " · 🔥 畢業級傳說強化！衝強化買下（找垃斯拆出或合成繼承）");
+                                }
+                            } else {
+                                // Expensive off-build item: don't force bankruptcy on junk!
+                                pts = std::min(pts, 46);
+                                label = aug.name + Tr(lang,
+                                                      " · Легендарка, но предмет дорогой вне билда — бери только при лишнем золоте под Переработуса/Ковщика",
+                                                      " · Legendary augment, but carrier item is pricey off-build — only grab with spare gold for Recycleseus/Smitty",
+                                                      " · 虽是传说强化但装备本体太贵且不契合出装——仅金钱充裕时买来拆解/转化",
+                                                      " · 雖是傳說強化但道具本體太貴且不契合出裝——僅金錢充裕時買來拆解/轉化");
+                            }
+                        } else if (aug.is_high_value) {
+                            if (onBuild) {
+                                if (estPrice > 0 && estPrice <= 2200)
+                                    pts = std::max(pts, (aug.focused || aug.is_rare_or_lvl) ? 68 : 58);
+                                if (!neededForAnyGoal) {
+                                    boughtForAugment = true;
+                                    label += Tr(lang,
+                                                " · 💎 Бери ради примочки (в апгрейд или разбить у Переработуса)",
+                                                " · 💎 Buy for the augment (upgrade or scrap at Recycleseus)",
+                                                " · 💎 冲强力强化买下（可合成继承或破烂王拆解）",
+                                                " · 💎 衝強力強化買下（可合成繼承或垃斯拆解）");
+                                }
+                            } else {
+                                const int scrapPriceCap = aug.is_rare_or_lvl ? 2050 : 1650;
+                                if (estPrice > 0 && estPrice <= scrapPriceCap) {
+                                    // Cheap/moderate off-build carrier with a strong augment: worth hunting + scrapping 1 item at Переработус!
+                                    int scrapFloor = aug.is_rare_or_lvl ? 64 : 54;
+                                    if (invFull) scrapFloor -= 10;
+                                    pts = std::min(74, std::max(pts, scrapFloor));
+                                    boughtForAugment = true;
+                                    label = aug.name + Tr(lang,
+                                                          " · 💎 Бери ради примочки — недорогую шмотку можно разбить у Переработуса и перенести в кор!",
+                                                          " · 💎 Buy for the augment — break this affordable item at Recycleseus to move it into your core!",
+                                                          " · 💎 冲强力强化买下——便宜载体可找破烂王拆解转移到毕业装！",
+                                                          " · 💎 衝強力強化買下——便宜載體可找垃斯拆解轉移到畢業裝！");
+                                } else {
+                                    // Expensive off-build item -> avoid gold-sink trash
+                                    pts = std::min(pts, 44);
+                                    label = aug.name + Tr(lang,
+                                                          " · Хорошая примочка, но предмет дорогой вне билда — не сливай золото на мусор",
+                                                          " · Strong augment, but the item is too expensive off-build — don't waste gold on junk",
+                                                          " · 强化不错但装备本体太贵且不在出装内——别乱花钱买垃圾",
+                                                          " · 強化不錯但道具本體太貴且不在出裝內——別亂花錢買垃圾");
+                                }
+                            }
+                        } else if (!onBuild) {
+                            // Weak common / off-skill augment on off-build item -> keep SKIP (never buy garbage!)
+                            pts = std::min(pts, 32);
+                        } else if (aug.focused && !invFull && !parentTargetOwned && compNeededForParent) {
+                            pts = std::max(pts, estPrice <= 1800 ? 55 : 40);
+                        }
+                    } else if (aug.is_legendary && estPrice > 0 && estPrice <= 2400) {
+                        // Cursed Legendary on an affordable slot: surface near top of CONSIDER (always inspect curse first!)
+                        pts = std::max(pts, (onBuild || !aug.reforge_candidate) ? 62 : 48);
+                    }
                     reasons.insert(reasons.begin(), label);
                 } else if (cm->has_curse) {
                     pts -= 42;
@@ -1935,8 +2109,9 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                        {"priority_rank", 1},
                                        {"price", unreadAugPrice ? json(nullptr) : json(estPrice)},
                                        {"augment_target_id", cm ? cm->augment_target_id : ""},
-                                       {"augment_id", cm ? cm->augment_effect.value("id", "") : ""},
+                                       {"augment_id", (cm && cm->augment_effect.is_object()) ? cm->augment_effect.value("id", "") : ""},
                                        {"augment_tier", cm ? cm->augment_tier : ""},
+                                       {"bought_for_augment", boughtForAugment},
                                        {"has_curse", cm && cm->has_curse},
                                        {"collection_new", isColNewRelic},
                                        {"reason", reasonStr},
@@ -1986,7 +2161,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 {"display_name", a.name},
                 {"kind", "augment"}, {"source", "shop_augment"},
                 {"augment_target_id", scroll.target_id}, {"augment_tier", scroll.tier},
-                {"augment_id", scroll.effect.value("id", "")},
+                {"augment_id", scroll.effect.is_object() ? scroll.effect.value("id", "") : ""},
                 {"has_curse", scroll.has_curse},
                 {"verdict", scroll.has_curse ? "SKIP" : pts >= 76 ? "MUST_BUY" : pts >= 49 ? "BUY" : "CONSIDER"},
                 {"price", scroll.price > 0 ? json(scroll.price) : json(nullptr)},
@@ -2085,10 +2260,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                      : (isRare
                                             ? Tr(lang, "Редкая случайная примочка", "Rare Random Augment", "稀有随机强化", "稀有隨機強化")
                                             : Tr(lang, "Случайная примочка", "Random Augment", "随机强化", "隨機強化"));
-                int pts = isLeg ? 92 : (isRare ? 76 : 58);
+                int pts = isLeg ? 98 : (isRare ? 78 : 58);
                 std::string rsn = std::string(discountText("🏷️ Скидка {discount}% (ограниченное предложение) — ", "🏷️ {discount}% Off (Limited Offer) — ", "🏷️ {discount}% 限时特惠——", "🏷️ {discount}% 限時優惠——")) +
                                   std::string(isLeg
-                                                  ? Tr(lang, "легендарная случайная примочка, бери если хватает на кор!", "Legendary random augment — grab if your core is covered!", "传奇随机强化，核心装够钱时强烈推荐！", "傳奇隨機強化，核心裝夠錢時強烈推薦！")
+                                                  ? Tr(lang, "легендарная примочка! Даже если выпадет чужой скилл — вставь в постоянный слот и перекуй у Ковщика в главный скилл с сохранением редкости!", "Legendary augment! Even if it rolls off-skill, socket into a permanent item & reforge to your main skill at Smitty keeping Legendary rarity!", "传奇强化！即使随机到副技能，也可先插毕业装再找老铁转化为核心技能（保留传奇品质）！", "傳奇強化！即使隨機到副技能，也可先插畢業裝再找小鐵轉化為核心技能（保留傳奇品質）！")
                                                   : (isRare
                                                          ? discountText("редкая случайная примочка со скидкой {discount}%.", "Rare random augment at {discount}% Off.", "{discount}% 折扣稀有随机强化。", "{discount}% 折扣稀有隨機強化。")
                                                          : discountText("случайная примочка со скидкой {discount}%.", "Random augment at {discount}% Off.", "{discount}% 折扣随机强化。", "{discount}% 折扣隨機強化。")));
@@ -2184,6 +2359,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             int miss_c = 0;
             int min_miss_price = 1 << 30;
             bool has_great_deal = false;
+            bool has_legendary_aug = false;
             std::vector<std::string> missing_comp_ids;
         };
         std::vector<ColMeta> colMetas;
@@ -2225,6 +2401,8 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     if (!c.has_curse && (c.has_discount || (c.has_augment &&
                             (c.augment_tier == "rare" || c.augment_tier == "legendary" ||
                              rate({c.augment_target_id, c.augment_tier}).focused)))) cm.has_great_deal = true;
+                    if (!c.has_curse && c.has_augment && c.augment_tier == "legendary" && (p <= 0 || p <= 2400))
+                        cm.has_legendary_aug = true;
                 }
             }
             cm.owned_c = ownedC;
@@ -2334,7 +2512,41 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 }
             }
             if (obj["verdict"] == "CONSIDER") {
-                if (checkPrice.empty() && obj["price"].is_null() && (gold < 0 || gold >= 300)) checkPrice = obj.value("name", "");
+                if (checkPrice.empty() && obj["price"].is_null()) {
+                    // Never nag "Check price" when the player's gold cannot even afford the maximum-discount floor
+                    // (e.g. 3600g Stormcrafter's Armor at 668g, Ghost Scepter at 344g, or augmented Blade of Alacrity at 710g)!
+                    int minFloor = 300;
+                    std::string kind = obj.value("kind", "");
+                    std::string src = obj.value("source", "");
+                    std::string augTier = obj.value("augment_tier", "");
+                    int basePrice = obj.value("base_price", 0);
+                    if (basePrice <= 0 && (kind == "item" || kind == "component" || kind == "antique") && !id.empty()) {
+                        if (const auto* itDef = db.FindItem(id)) basePrice = itDef->value("total_cost", 0);
+                    } else if (basePrice <= 0 && kind == "souvenir" && !id.empty()) {
+                        if (const auto* svDef = db.FindSouvenir(id)) basePrice = svDef->value("base_cost", 0);
+                    }
+                    if (basePrice > 0) {
+                        int augAdd = 0;
+                        if (!augTier.empty()) {
+                            if (augTier == "legendary") augAdd = 1200;
+                            else if (augTier == "rare") augAdd = 700;
+                            else if (augTier == "uncommon") augAdd = 450;
+                            else augAdd = 200;
+                        }
+                        int baseFloor = (augAdd > 0) ? ((basePrice * 60) / 100 + augAdd) : ((basePrice * 55) / 100);
+                        minFloor = std::max(250, baseFloor);
+                    } else if (src == "shop_augment") {
+                        if (augTier == "legendary") minFloor = 2000;
+                        else if (augTier == "rare") minFloor = 1250;
+                        else if (augTier == "uncommon") minFloor = 850;
+                        else minFloor = 450;
+                    } else if (kind == "augment") {
+                        if (id == "evt_random_augment_legendary") minFloor = 1200;
+                        else if (id == "evt_random_augment_rare") minFloor = 650;
+                        else minFloor = 350;
+                    }
+                    if (gold < 0 || gold >= minFloor) checkPrice = obj.value("name", "");
+                }
                 considerable.push_back(obj);
             }
             obj["priority_rank"] = offers.size() + 1;
@@ -2399,14 +2611,14 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             if (cm.missing_comp_ids.empty() && (boughtInColumn[{cm.col_index, cm.target_id}] > 0 || boughtLto[cm.target_id] > 0)) continue;
 
             bool souvWantsCol = souvWantsPin;
-            bool wantCol = cm.in_wish || cm.in_tb || souvWantsCol || (cm.owned_c >= 1 && cm.in_pool) || isNewRelicCol;
+            bool wantCol = cm.in_wish || cm.in_tb || souvWantsCol || (cm.owned_c >= 1 && cm.in_pool) || isNewRelicCol || cm.has_legendary_aug;
             if (!wantCol) continue;
 
             bool cantAffordLeft = (goldAfterBuys >= 0 && cm.min_miss_price < (1 << 29) && cm.min_miss_price > goldAfterBuys);
-            bool needPin = cm.in_wish || cm.in_tb || souvWantsCol || cm.is_antique || cm.has_great_deal || cantAffordLeft || invFull || willReroll || cm.owned_c >= 1 || isNewRelicCol;
+            bool needPin = cm.in_wish || cm.in_tb || souvWantsCol || cm.is_antique || cm.has_great_deal || cm.has_legendary_aug || cantAffordLeft || invFull || willReroll || cm.owned_c >= 1 || isNewRelicCol;
             if (!needPin) continue;
 
-            int pScore = (cm.in_wish ? 95 : (cm.in_tb ? 80 : (souvWantsCol ? 74 : (isNewRelicCol ? 78 : 55)))) + (cm.is_antique ? 18 : 0) + (cm.owned_c >= 1 ? 14 : 0) + (cm.has_great_deal ? 12 : 0) + (isNewRelicCol ? 16 : 0);
+            int pScore = (cm.in_wish ? 95 : (cm.in_tb ? 80 : (souvWantsCol ? 74 : (isNewRelicCol ? 78 : (cm.has_legendary_aug ? 76 : 55))))) + (cm.is_antique ? 18 : 0) + (cm.owned_c >= 1 ? 14 : 0) + (cm.has_great_deal ? 12 : 0) + (isNewRelicCol ? 16 : 0);
             std::string act = cm.is_pinned ? "KEEP_PIN" : "PIN";
             std::string rsn;
             if (cm.is_pinned) {
@@ -2414,6 +2626,11 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                           ? Tr(lang, "Реликвия уже закреплена 📌 — держи до полной сборки.", "Antique is already pinned 📌 — keep it until completed.", "该古董已锁定 📌——保持锁定直到合成完毕。", "該古董已鎖定 📌——保持鎖定直到合成完畢。")
                           : Tr(lang, "Уже закреплена 📌 — отлично, доберёшь в следующей лавке.", "Already pinned 📌 — great, finish it in the next shop.", "已锁定 📌——下回合商店继续补齐。", "已鎖定 📌——下回合商店繼續補齊。");
                 pScore -= 25;
+            } else if (cm.has_legendary_aug && !cm.in_wish && !cm.in_tb) {
+                rsn = Tr(lang, "🔥 В колонке Легендарная примочка — закрепи 📌, докупишь на следующем раунде под Ковщика/Переработуса!",
+                         "🔥 Legendary augment in this column — pin 📌 to grab it next round for Smitty/Recycleseus!",
+                         "🔥 本栏有传说强化——先锁定 📌，下回合买下配合老铁/破烂王！",
+                         "🔥 本欄有傳說強化——先鎖定 📌，下回合買下配合小鐵/垃斯！");
             } else if (cm.is_antique) {
                 rsn = cantAffordLeft
                           ? Tr(lang, "Редкая целевая реликвия — закрепи 📌, пока копишь золото!", "Rare target Antique — pin 📌 while saving gold!", "稀有目标古董——先锁定 📌 攒钱！", "稀有目標古董——先鎖定 📌 存錢！")
@@ -2557,24 +2774,35 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                           : (isRare ? Tr(lang, "Редкая", "Rare", "稀有", "稀有") : Tr(lang, "Случайная", "Random", "随机", "隨機"));
                 std::string icoUrl = isLeg ? "/icons/events/evt_random_augment_legendary.png"
                                            : (isRare ? "/icons/events/evt_random_augment_rare.png" : "/icons/events/evt_random_augment.png");
-                int tBonus = isLeg ? 20 : (isRare ? 8 : -4);
+                int tBonus = isLeg ? 28 : (isRare ? 10 : -4);
                 int pts = 56 + tBonus;
                 std::string rsn;
                 if (ownedSouvs.size() == 1 && totAugs >= 1) {
-                    pts = (ownedHasDef ? 90 : 70) + tBonus;
+                    pts = (ownedHasDef ? 92 : 74) + tBonus;
                     rsn = std::string(Tr(lang, "Возможное усиление сувенира — ", "Possible souvenir upgrade — ",
                                              "可能的纪念品强化 — ", "可能的紀念品強化 — ")) + augLines[0];
                 } else if (ownedSouvs.size() >= 2 && ownedSouvs.size() <= 3 && totAugs >= 1) {
-                    pts = 90 + tBonus;
+                    pts = 92 + tBonus;
                     rsn = std::string(Tr(lang, "Роллит строго на твои ", "Rolls strictly for your ", "定向强化你的 ", "定向強化你的 ")) +
                           std::to_string(ownedSouvs.size()) + Tr(lang, " сувенира (", " souvenirs (", " 个纪念品（", " 個紀念品（") +
                           JoinComma(augLines, 2) + Tr(lang, ").", ").", "）。", "）。");
                 } else if (ownedSouvs.empty()) {
-                    pts = -50;
-                    rsn = Tr(lang, "У тебя ещё нет сувениров — сначала возьми сувенир.", "You don't own any souvenirs yet — pick a souvenir first.", "你还没有纪念品——先拿一个纪念品。", "你還沒有紀念品——先拿一個紀念品。");
+                    pts = isLeg ? 65 : -50;
+                    rsn = isLeg ? Tr(lang, "🔥 Легендарная примочка — даже если выпадет неидеально, вставь в постоянный слот и перекуй у Ковщика в главный скилл с сохранением редкости!",
+                                     "🔥 Legendary augment — even if off-plan, socket into a permanent item & reforge to your main skill at Smitty keeping Legendary tier!",
+                                     "🔥 传说强化——即便词条一般，也可先插毕业装再找老铁转化为核心技能（保留传说品质）！",
+                                     "🔥 傳說強化——即便詞條一般，也可先插畢業裝再找小鐵轉化為核心技能（保留傳說品質）！")
+                                : Tr(lang, "У тебя ещё нет сувениров — сначала возьми сувенир.", "You don't own any souvenirs yet — pick a souvenir first.", "你还没有纪念品——先拿一个纪念品。", "你還沒有紀念品——先拿一個紀念品。");
                 } else {
                     rsn = std::string(Tr(lang, "Усилит один из твоих ", "Upgrades one of your ", "强化你已拥有的 ", "強化你已擁有的 ")) +
                           std::to_string(ownedSouvs.size()) + Tr(lang, " сувениров.", " souvenirs.", " 个纪念品之一。", " 個紀念品之一。");
+                }
+                if (isLeg && !ownedSouvs.empty()) {
+                    rsn += Tr(lang,
+                              " 🔥 Легендарка: если прокнет слабо — вставь в кор-слот и перекуй у Ковщика в главный скилл с сохранением редкости!",
+                              " 🔥 Legendary: if the roll is off, socket in a core item & reforge to your main skill at Smitty keeping Legendary rarity!",
+                              " 🔥 传说强化：若词条不理想，插进毕业装找老铁转化为核心技能（保留传说品质）！",
+                              " 🔥 傳說強化：若詞條不理想，插進畢業裝找小鐵轉化為核心技能（保留傳說品質）！");
                 }
                 if (card.has_curse) {
                     pts -= 8;
@@ -2675,8 +2903,9 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         }
     } else if (det.screen_type == "augment_choice") {
         std::vector<std::pair<int, json>> scored;
-        const bool isBooster = (det.augment_pending_id == "evt_support_all" || det.augment_pending_id == "evt_support_adjacent");
-        auto scoreAugmentCandidate = [&](const std::string& iid, int filledSocks, int emptySocks, bool hasSocketInfo, int slotIndex) {
+        const bool isModifyMode = det.augment_modify_mode;
+        const bool isBooster = !isModifyMode && (det.augment_pending_id == "evt_support_all" || det.augment_pending_id == "evt_support_adjacent");
+        auto scoreAugmentCandidate = [&](const std::string& iid, int filledSocks, int emptySocks, bool hasSocketInfo, int slotIndex, int canonY) {
             if (!db.FindItem(iid)) return;
             const auto& it = *db.FindItem(iid);
             std::string itName = PickLoc(it, "name", lang, iid);
@@ -2692,20 +2921,35 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             std::string rsn;
             std::string ben;
             json ch = BuildUpgradeChain(db, iid, targetIds, 4, lang);
-            if (hasSocketInfo && totalSocks > 0 && emptySocks <= 0) {
+            if (!isModifyMode && hasSocketInfo && (totalSocks <= 0 || emptySocks <= 0)) {
                 pts = -100;
                 verdict = "SKIP";
-                rsn = std::string(Tr(lang, "Все ячейки уже заняты", "All sockets are already filled", "所有镶孔已满", "所有鑲孔已滿")) +
-                      sockTag + Tr(lang, " — вставить примочку сюда нельзя.", " — cannot socket here.", "——无法再镶嵌。", "——無法再鑲嵌。");
-                ben = std::string(Tr(lang, "Ячейки заняты", "Sockets full", "镶孔已满", "鑲孔已滿")) + sockTag;
+                rsn = (totalSocks <= 0)
+                          ? Tr(lang, "Нет свободных ячеек для вставки в этом слоте.", "No available sockets on this slot.", "该槽位没有可用镶孔。", "該槽位沒有可用鑲孔。")
+                          : (std::string(Tr(lang, "Все ячейки уже заняты", "All sockets are already filled", "所有镶孔已满", "所有鑲孔已滿")) +
+                             sockTag + Tr(lang, " — вставить примочку сюда нельзя.", " — cannot socket here.", "——无法再镶嵌。", "——無法再鑲嵌。"));
+                ben = (totalSocks <= 0)
+                          ? std::string(Tr(lang, "Нет ячеек", "No sockets", "无镶孔", "無鑲孔"))
+                          : (std::string(Tr(lang, "Ячейки заняты", "Sockets full", "镶孔已满", "鑲孔已滿")) + sockTag);
+            } else if (isModifyMode && hasSocketInfo && filledSocks <= 0) {
+                pts = -100;
+                verdict = "SKIP";
+                rsn = Tr(lang, "В этом предмете нет примочек для улучшения.", "No augments in this item to modify.", "此装备没有可强化的词条。", "此裝備沒有可強化的詞條。");
+                ben = Tr(lang, "Нет примочек", "No augments", "无强化", "無強化");
             } else {
                 if (it.value("is_antique", false) || targetSet.count(iid)) {
                     pts = 110; verdict = "MUST_BUY";
-                    rsn = Tr(lang,
-                             "Постоянный финальный слот — примочка останется с тобой до конца забега.",
-                             "Permanent endgame slot — the Augment stays with you all run.",
-                             "常驻毕业格——强化将伴随你直到通关。",
-                             "常駐畢業格——強化將伴隨你直到通關。");
+                    rsn = isModifyMode
+                              ? Tr(lang,
+                                   "Постоянный финальный слот — улучши ключевую примочку здесь (она останется до конца забега).",
+                                   "Permanent endgame slot — upgrade a key augment here (stays all run).",
+                                   "常驻毕业格——优先升级此装备上的核心强化。",
+                                   "常駐畢業格——優先升級此裝備上的核心強化。")
+                              : Tr(lang,
+                                   "Постоянный финальный слот — примочка останется с тобой до конца забега.",
+                                   "Permanent endgame slot — the Augment stays with you all run.",
+                                   "常驻毕业格——强化将伴随你直到通关。",
+                                   "常駐畢業格——強化將伴隨你直到通關。");
                 } else if (!upgs.empty()) {
                     pts = 95; verdict = "MUST_BUY";
                     rsn = std::string(Tr(lang, "При улучшении в ", "Augment transfers when upgrading into ", "合成升级为 ", "合成升級為 ")) +
@@ -2724,10 +2968,19 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                              "不错的装备位，注意确认后期不会卖掉它。",
                              "不錯的裝備位，注意確認後期不會賣掉它。");
                 }
-                if (hasSocketInfo && isBooster && filledSocks > 0 && pts > 0) {
+                if (hasSocketInfo && canonY >= 610 && pts > 0) {
+                    // Strongly prefer active 6-slot inventory items over dimmed backpack items (row 2, y=624),
+                    // while keeping backpack positive (>0) as fallback when all active sockets are full!
+                    pts -= 60;
+                }
+                if (isModifyMode && hasSocketInfo && filledSocks > 0 && pts > 0) {
+                    pts += std::min(filledSocks, 5) * 6;
+                } else if (hasSocketInfo && isBooster && filledSocks > 0 && pts > 0) {
                     pts += 28 * filledSocks;
                     rsn = std::string(Tr(lang, "🔥 Усилитель примочек (+25%): в этом слоте уже ", "🔥 Augment Booster (+25%): already holds ", "🔥 强化增幅器（+25%）：该装备已镶嵌 ", "🔥 強化增幅器（+25%）：該裝備已鑲嵌 ")) +
                           std::to_string(filledSocks) + Tr(lang, " прим. — усилит их разом! ", " augment(s) — amplifies them all! ", " 颗强化——一次性全部增幅！", " 顆強化——一次性全部增幅！") + rsn;
+                } else if (hasSocketInfo && isBooster && filledSocks <= 0 && pts > 0) {
+                    pts -= 55;
                 } else if (hasSocketInfo && emptySocks > 0 && pts > 0) {
                     pts += std::min(emptySocks, 4) * 3;
                 }
@@ -2752,17 +3005,31 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         if (!det.augment_slots.empty()) {
             for (int si = 0; si < (int)det.augment_slots.size(); si++) {
                 const auto& sl = det.augment_slots[si];
-                scoreAugmentCandidate(sl.item_id, sl.filled_sockets, sl.empty_sockets, true, si);
+                scoreAugmentCandidate(sl.item_id, sl.filled_sockets, sl.empty_sockets, true, si, sl.canon_y);
             }
         } else {
             std::unordered_set<std::string> seen;
             for (const auto& iid : inventory) {
                 if (seen.count(iid)) continue;
                 seen.insert(iid);
-                scoreAugmentCandidate(iid, 0, 0, false, -1);
+                scoreAugmentCandidate(iid, 0, 0, false, -1, 0);
             }
         }
         std::sort(scored.begin(), scored.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+        // Round-1 / early-game fallback: if ALL items with open sockets are temporary fillers (e.g. sole Boots of Speed
+        // on Round 1), promote the best open-socket temp item to BUY (tagged temp_fallback) so the player still gets a
+        // clear socket recommendation instead of an empty overlay!
+        if (!isModifyMode && !scored.empty() && scored[0].second.value("verdict", "") == "SKIP" &&
+            scored[0].first > -50 &&
+            (!scored[0].second["empty_sockets"].is_number_integer() || scored[0].second["empty_sockets"].get<int>() > 0)) {
+            scored[0].second["verdict"] = "BUY";
+            scored[0].second["temp_fallback"] = true;
+            scored[0].second["reason"] = Tr(lang,
+                "Единственный доступный слот со свободной ячейкой — вставь временно сюда, пока не соберёшь постоянный предмет.",
+                "Only item with an open socket right now — socket here temporarily until you build a permanent slot.",
+                "目前唯一有空镶孔的装备——先临时镶在这里，等合成毕业装后再更换。",
+                "目前唯一有空鑲孔的裝備——先臨時鑲在這裡，等合成畢業裝後再更換。");
+        }
         for (size_t i = 0; i < scored.size() && i < 6; i++) {
             auto obj = scored[i].second;
             obj["priority_rank"] = (int)(i + 1);
@@ -2771,13 +3038,20 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         actionMode = "SOCKET_AUGMENT";
         if (!offers.empty() && offers[0].value("verdict", "") != "SKIP") {
             topPick = offers[0]["name"];
-            headline = (isBooster
-                            ? std::string(Tr(lang, "Вставь Усилитель в ", "Socket Booster into ", "将增幅器镶嵌到 ", "將增幅器鑲嵌到 "))
-                            : std::string(Tr(lang, "Вставь примочку в ", "Socket Augment into ", "将强化镶嵌到 ", "將強化鑲嵌到 "))) +
+            const bool isTempFallback = offers[0].value("temp_fallback", false);
+            headline = (isModifyMode
+                            ? std::string(Tr(lang, "Улучши примочку в ", "Upgrade Augment in ", "升级此装备上的强化：", "升級此裝備上的強化："))
+                            : (isTempFallback
+                                   ? std::string(Tr(lang, "Вставь временно в ", "Socket temporarily into ", "临时镶嵌到 ", "臨時鑲嵌到 "))
+                                   : (isBooster
+                                          ? std::string(Tr(lang, "Вставь Усилитель в ", "Socket Booster into ", "将增幅器镶嵌到 ", "將增幅器鑲嵌到 "))
+                                          : std::string(Tr(lang, "Вставь примочку в ", "Socket Augment into ", "将强化镶嵌到 ", "將強化鑲嵌到 "))))) +
                        offers[0].value("name", "");
             summary = offers[0].value("reason", "");
-            nextSteps.push_back(std::string(Tr(lang, "Нажми на пустую ячейку в ", "Click an empty socket on ", "点击 ", "點擊 ")) +
-                                offers[0].value("name", "") + Tr(lang, ".", ".", " 的空镶孔。", " 的空鑲孔。"));
+            nextSteps.push_back(std::string(isModifyMode
+                                                ? Tr(lang, "Нажми на примочку внутри ", "Click an augment inside ", "点击 ", "點擊 ")
+                                                : Tr(lang, "Нажми на пустую ячейку в ", "Click an empty socket on ", "点击 ", "點擊 ")) +
+                                offers[0].value("name", "") + Tr(lang, ".", ".", "。", "。"));
         } else if (!offers.empty()) {
             headline = Tr(lang, "Нет свободных постоянных слотов под примочку", "No open permanent sockets available", "暂无可用的毕业装空镶孔", "暫無可用的畢業裝空鑲孔");
             summary = offers[0].value("reason", "");
@@ -3068,14 +3342,14 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 rsn = Tr(lang, "Отдай второстепенный слот — через 2 зала вернёт со всеми примочками (поздно в забеге может не окупиться).", "Hand over a secondary slot — returns in 2 rooms with every socket filled (risky late in the run).", "交出一件副装备——2 关后全部镶满强化返还（后期慎用）。", "交出一件副裝備——2 關後全部鑲滿強化返還（後期慎用）。");
                 ben = Tr(lang, "Все ячейки за 2 зала", "Full sockets in 2 rooms", "2 关后满孔返还", "2 關後滿孔返還");
             } else if (eid == "evt_convert_augments") {
-                pts = 80;
+                pts = 102;
                 nm = Tr(lang, "Наладить примочки (Ковщик)", "Tune Augments (Smitty)", "调整强化（老铁）", "轉化強化（小鐵）");
-                rsn = Tr(lang, "Сфокусирует примочки предмета в 1 способность с сохранением редкости.", "Focuses an item's augments onto one ability while keeping their rarities.", "将装备上所有强化集中转化为同一技能且保留稀有度。", "將裝備上所有強化集中轉化為同一技能且保留稀有度。");
-                ben = Tr(lang, "Фокус примочек", "Focus Augments", "定向聚焦强化", "定向聚焦強化");
+                rsn = Tr(lang, "🔥 Перекуёт ВСЕ примочки выбранного слота в твой главный скилл с сохранением редкости — идеально для чужих Легендарок и Редких!", "🔥 Reforges ALL augments on a chosen item onto your main skill while keeping their rarities — ideal for off-skill Legendaries & Rares!", "🔥 将指定装备上所有强化集中转化为你的核心技能且保留稀有度——完美消化副技能传说/稀有强化！", "🔥 將指定裝備上所有強化集中轉化為你的核心技能且保留稀有度——完美消化副技能傳說/稀有強化！");
+                ben = Tr(lang, "Перековка в главный скилл", "Reforge to Main Skill", "定向转化为主技能", "定向轉化為主技能");
             } else if (eid == "evt_scrap") {
-                pts = 85;
+                pts = 96;
                 nm = Tr(lang, "Разбить предмет (Переработус)", "Scrap Item (Recycleseus)", "拆解物品（破烂王）", "拆解道具（垃斯）");
-                rsn = Tr(lang, "Извлечёт все примочки побочного предмета в твой главный слот!", "Extracts all Augments from a spare item to socket into your main carry slot!", "拆出过渡装上的所有强化，转移到你的毕业装上！", "拆出過渡裝上的所有強化，轉移到你的畢業裝上！");
+                rsn = Tr(lang, "🔥 Разбирает побочную/недорогую шмотку и извлекает ВСЕ её примочки, чтобы вставить в твой главный слот (а затем перековать у Ковщика)!", "🔥 Breaks a spare/off-build item and extracts ALL its Augments to socket into your core slot (then reforge at Smitty)!", "🔥 拆解过渡/副装并抽出全部强化插进毕业装（再配合老铁定向转化）！", "🔥 拆解過渡/副裝並抽出全部強化插進畢業裝（再配合小鐵定向轉化）！");
                 ben = Tr(lang, "Перенос примочек", "Transfer Augments", "转移强化", "轉移強化");
             } else if (eid == "evt_upgrade_duplicate") {
                 pts = 115;
@@ -3085,8 +3359,8 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             } else if (eid == "evt_random_augment_legendary") {
                 pts = 128;
                 nm = Tr(lang, "Легендарная случайная примочка", "Legendary Random Augment", "传奇随机强化", "傳奇隨機強化");
-                rsn = Tr(lang, "Легендарная примочка даёт максимальный скейлинг на всю игру — почти всегда топ-1 выбор!", "Legendary Augment gives peak scaling for the entire run — almost always #1 pick!", "传奇强化提供全游戏最高成长收益——几乎永远是第一选择！", "傳奇強化提供全遊戲最高成長收益——幾乎永遠是第一選擇！");
-                ben = Tr(lang, "Легендарная примочка", "Legendary Augment", "传奇强化", "傳奇強化");
+                rsn = Tr(lang, "🔥 Легендарка — почти всегда топ-1! Вставь в постоянный слот: даже если выпадет не тот скилл, Ковщик перекуёт её в главный с сохранением Легендарной редкости!", "🔥 Legendary Augment — almost always #1! Socket into a permanent item: even if it rolls off-skill, Smitty converts it to your main skill keeping Legendary rarity!", "🔥 传奇强化几乎永远第一！插进毕业装：即使随机到副技能，老铁也能保留传奇品质转化为核心技能！", "🔥 傳奇強化幾乎永遠第一！插進畢業裝：即使隨機到副技能，小鐵也能保留傳奇品質轉化為核心技能！");
+                ben = Tr(lang, "Легендарка (+Ковщик)", "Legendary (+Smitty)", "传奇强化（+老铁）", "傳奇強化（+小鐵）");
             } else if (eid == "evt_random_augment_rare") {
                 pts = 104;
                 nm = Tr(lang, "Редкая случайная примочка", "Rare Random Augment", "稀有随机强化", "稀有隨機強化");
@@ -3435,7 +3709,7 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
                 if (kind == "other" && mid.empty() && (isMust || isBuy)) {
                     OverlayHintBadge b;
                     b.canon_x = 915.0f + sdx;
-                    b.canon_y = 546.0f;
+                    b.canon_y = 542.0f;
                     b.box_cx = 915.0f + sdx;
                     b.box_cy = 582.0f;
                     b.box_w = 194.0f;
@@ -3447,24 +3721,27 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
                     continue;
                 }
 
-                // 2. Shop Augment scroll (top-right)
+                // 2. Shop Augment scroll (top-right): place pill cleanly above "ПРИМОЧКИ" header aligned with column pin row
                 if (source == "shop_augment" && (isMust || isBuy) && !det.shop_augment.tier.empty()) {
+                    const bool isLegScroll = (det.shop_augment.tier == "legendary");
                     OverlayHintBadge b;
                     b.canon_x = (float)det.shop_augment.x;
-                    b.canon_y = (float)det.shop_augment.y - 38.0f;
+                    b.canon_y = 78.0f;
                     b.box_cx = (float)det.shop_augment.x;
-                    b.box_cy = (float)det.shop_augment.y + 8.0f;
+                    b.box_cy = (float)det.shop_augment.y + 12.0f;
                     b.box_w = 192.0f;
-                    b.box_h = 94.0f;
-                    b.label = isMust ? Tr(lang, "★ СКРОЛЛ!", "★ SCROLL!", "★ 必买卷轴", "★ 必買卷軸")
-                                     : Tr(lang, "✓ СКРОЛЛ", "✓ SCROLL", "✓ 买卷轴", "✓ 買卷軸");
-                    b.tone = OverlayTone::Cyan;
-                    b.glow = isMust;
+                    b.box_h = 102.0f;
+                    b.label = isLegScroll
+                                  ? Tr(lang, "★ ЛЕГ. СКРОЛЛ!", "★ LEG. SCROLL!", "★ 传说卷轴!", "★ 傳說卷軸!")
+                                  : (isMust ? Tr(lang, "★ СКРОЛЛ!", "★ SCROLL!", "★ 必买卷轴", "★ 必買卷軸")
+                                            : Tr(lang, "✓ СКРОЛЛ", "✓ SCROLL", "✓ 买卷轴", "✓ 買卷軸"));
+                    b.tone = isLegScroll ? OverlayTone::Gold : OverlayTone::Cyan;
+                    b.glow = isMust || isLegScroll;
                     ov.badges.push_back(std::move(b));
                     continue;
                 }
 
-                // 3. Limited Time Offers (right column)
+                // 3. Limited Time Offers (right column): compact pill seated neatly inside top-right card bezel
                 if (source == "limited_offer" && (isMust || isBuy || colNew)) {
                     for (int li = 0; li < (int)det.limited_offers.size(); li++) {
                         if (usedLtos.count(li)) continue;
@@ -3474,12 +3751,12 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
                         if (!match) continue;
                         usedLtos.insert(li);
                         OverlayHintBadge b;
-                        b.canon_x = (float)lto.x + 14.0f;
-                        b.canon_y = (float)lto.y + 2.0f;
+                        b.canon_x = (float)lto.x + 28.0f;
+                        b.canon_y = (float)lto.y - 4.0f;
                         b.box_cx = (float)lto.x + 8.0f;
-                        b.box_cy = (float)lto.y + 22.0f;
+                        b.box_cy = (float)lto.y + 20.0f;
                         b.box_w = 192.0f;
-                        b.box_h = 62.0f;
+                        b.box_h = 64.0f;
                         if (colNew) {
                             b.label = Tr(lang, "🏆 НОВОЕ!", "🏆 NEW!", "🏆 新收藏!", "🏆 新收藏!");
                             b.tone = OverlayTone::Pink;
@@ -3496,7 +3773,8 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
                     continue;
                 }
 
-                // 4. Shop Column Components
+                // 4. Shop Column Components: keep pill cleanly inside the component card's right-bottom corner
+                // (never sticking into the adjacent column, never covering "ВСЕГО:", never overlapping stacked components!)
                 int colIdx = off.value("col_index", -1);
                 if (colIdx >= 0 && !mid.empty() && (isMust || isBuy || (colNew && verdict != "SKIP"))) {
                     for (const auto& col : det.shop_columns) {
@@ -3508,10 +3786,12 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
                             if (comp.owned_dimmed || comp.item_id != mid) continue;
                             usedComps.insert({colIdx, ci});
                             OverlayHintBadge b;
-                            b.canon_x = (float)comp.x + 136.0f;
-                            b.canon_y = (float)comp.y - 4.0f;
-                            if (isMust || colNew) {
-                                b.box_cx = (float)comp.x + 88.0f;
+                            b.canon_x = (float)comp.x + 148.0f;
+                            b.canon_y = (float)comp.y + 24.0f;
+                            const bool isLegComp = (off.value("augment_tier", "") == "legendary");
+                            const bool isAugBuy = off.value("bought_for_augment", false);
+                            if (isMust || colNew || isLegComp || isAugBuy) {
+                                b.box_cx = (float)comp.x + 90.0f;
                                 b.box_cy = comp.has_augment ? ((float)comp.y + 44.0f) : ((float)comp.y + 20.0f);
                                 b.box_w = 190.0f;
                                 b.box_h = comp.has_augment ? 102.0f : 52.0f;
@@ -3520,6 +3800,14 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
                                 b.label = Tr(lang, "🏆 НОВОЕ!", "🏆 NEW!", "🏆 新古物", "🏆 新古物");
                                 b.tone = OverlayTone::Pink;
                                 b.glow = true;
+                            } else if (isLegComp) {
+                                b.label = Tr(lang, "★ ЛЕГЕНДАРКА!", "★ LEGENDARY!", "★ 传说强化!", "★ 傳說強化!");
+                                b.tone = OverlayTone::Gold;
+                                b.glow = true;
+                            } else if (isAugBuy) {
+                                b.label = Tr(lang, "💎 ПРИМОЧКА!", "💎 AUGMENT!", "💎 冲强化买!", "💎 衝強化買!");
+                                b.tone = OverlayTone::Cyan;
+                                b.glow = isMust;
                             } else if (isMust) {
                                 b.label = colNew ? Tr(lang, "★ 🏆 КУПИТЬ", "★ 🏆 BUY!", "★ 🏆 必买", "★ 🏆 必買")
                                                  : Tr(lang, "★ КУПИТЬ", "★ BUY!", "★ 必买", "★ 必買");
@@ -3564,7 +3852,7 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
             }
         }
 
-        // 5. Column Pin / Unpin badges + Hunt Mode New Relic column tag
+        // 5. Column Pin / Unpin badges (cleanly above item title plaque at y=78 so item name & pushpin stay 100% visible!)
         if (advice.contains("pin_advice") && advice["pin_advice"].is_array()) {
             for (const auto& p : advice["pin_advice"]) {
                 const std::string act = p.value("action", "");
@@ -3574,7 +3862,7 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
                     if (col.col_index != colIdx) continue;
                     OverlayHintBadge b;
                     b.canon_x = (float)col.header_x + 28.0f;
-                    b.canon_y = 92.0f;
+                    b.canon_y = 78.0f;
                     if (act == "PIN") {
                         b.label = Tr(lang, "📌 ЗАКРЕПИТЬ", "📌 PIN", "📌 锁定", "📌 鎖定");
                         b.tone = OverlayTone::Purple;
@@ -3618,14 +3906,57 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
             ov.badges.push_back(std::move(b));
         }
 
-        ov.active = !ov.badges.empty();
+        // 7. Explicit status banner when saving gold / skipping shop so overlay never looks dead/unrecognized
+        const std::string actionMode = advice.value("action_mode", "");
+        if (actionMode == "SKIP_AND_SAVE" || ov.badges.empty()) {
+            std::string hl = advice.value("headline", "");
+            if (hl.empty()) {
+                hl = Tr(lang, "💰 КОПИМ ЗОЛОТО · лавка слабая, пропускаем",
+                        "💰 SAVE GOLD · weak shop, skip",
+                        "💰 存钱跳过 · 商店无高性价比装备",
+                        "💰 存錢跳過 · 商店無高性價比裝備");
+            } else {
+                hl = std::string("💰 ") + hl;
+            }
+            ov.banner = hl;
+        }
+
+        ov.active = !ov.badges.empty() || !ov.banner.empty();
     } else if (det.screen_type == "souvenir_choice") {
-        int topSlot = -1;
+        auto truncUtf8 = [](const std::string& s, size_t maxCp) -> std::string {
+            size_t cp = 0, i = 0;
+            while (i < s.size() && cp < maxCp) {
+                uint8_t c = (uint8_t)s[i];
+                size_t step = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0 ? 2 : ((c & 0xF0) == 0xE0 ? 3 : 4));
+                if (i + step > s.size()) break;
+                i += step;
+                cp++;
+            }
+            if (i < s.size()) return s.substr(0, i) + "…";
+            return s;
+        };
+
+        int topSlot = -1, altSlot = -1;
+        int topScore = 0;
+        std::string topName, topReason;
         if (advice.contains("offers") && advice["offers"].is_array() && !advice["offers"].empty()) {
-            topSlot = advice["offers"][0].value("slot_index", -1);
+            const auto& o0 = advice["offers"][0];
+            topSlot = o0.value("slot_index", -1);
+            topScore = o0.value("score", 50);
+            topName = o0.value("name", "");
+            topReason = o0.value("reason", "");
+            if (advice["offers"].size() >= 2) {
+                const auto& o1 = advice["offers"][1];
+                int sc1 = o1.value("score", 0);
+                std::string v1 = o1.value("verdict", "");
+                if (v1 != "SKIP" && (sc1 >= topScore - 16 || sc1 >= 62)) {
+                    altSlot = o1.value("slot_index", -1);
+                }
+            }
         }
         for (const auto& card : det.souvenir_cards) {
             bool isTop = (card.slot_index == topSlot);
+            bool isAlt = (card.slot_index == altSlot && !isTop);
             bool isNew = huntMode && collection && card.kind == "souvenir" && collection->IsNewSouvenir(card.souvenir_id, db);
             if (isTop) {
                 OverlayHintBadge b;
@@ -3648,15 +3979,55 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
                 b.box_cy = 374.0f;
                 b.box_w = 212.0f;
                 b.box_h = 318.0f;
-                b.label = Tr(lang, "🏆 НОВОЕ В КОЛЛЕКЦИЮ", "🏆 NEW FOR COLLECTION", "🏆 收藏新解锁", "🏆 收藏新解鎖");
+                b.label = isAlt ? Tr(lang, "#2 🏆 НОВОЕ!", "#2 🏆 NEW!", "#2 🏆 新收藏!", "#2 🏆 新收藏!")
+                                : Tr(lang, "🏆 НОВОЕ В КОЛЛЕКЦИЮ", "🏆 NEW FOR COLLECTION", "🏆 收藏新解锁", "🏆 收藏新解鎖");
                 b.tone = OverlayTone::Pink;
                 b.glow = true;
                 ov.badges.push_back(std::move(b));
+            } else if (isAlt) {
+                OverlayHintBadge b;
+                b.canon_x = (float)card.canon_x;
+                b.canon_y = 208.0f;
+                b.box_cx = (float)card.canon_x;
+                b.box_cy = 374.0f;
+                b.box_w = 212.0f;
+                b.box_h = 318.0f;
+                b.label = Tr(lang, "#2 ЗАПАС", "#2 ALT", "#2 备选", "#2 備選");
+                b.tone = OverlayTone::Green;
+                b.glow = false;
+                ov.badges.push_back(std::move(b));
             }
         }
-        ov.active = !ov.badges.empty();
+        if (!topName.empty()) {
+            std::string ban = "★ #1 " + topName;
+            if (!topReason.empty()) ban += " · " + topReason;
+            ov.banner = truncUtf8(ban, 88);
+        }
+        ov.active = !ov.badges.empty() || !ov.banner.empty();
     } else if (det.screen_type == "event_choice") {
+        auto truncUtf8 = [](const std::string& s, size_t maxCp) -> std::string {
+            size_t cp = 0, i = 0;
+            while (i < s.size() && cp < maxCp) {
+                uint8_t c = (uint8_t)s[i];
+                size_t step = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0 ? 2 : ((c & 0xF0) == 0xE0 ? 3 : 4));
+                if (i + step > s.size()) break;
+                i += step;
+                cp++;
+            }
+            if (i < s.size()) return s.substr(0, i) + "…";
+            return s;
+        };
+        int topScore = 0;
+        std::string topName, topReason;
         if (advice.contains("offers") && advice["offers"].is_array()) {
+            for (const auto& off : advice["offers"]) {
+                if (off.value("priority_rank", 99) == 1) {
+                    topScore = off.value("score", 50);
+                    topName = off.value("name", "");
+                    topReason = off.value("reason", "");
+                    break;
+                }
+            }
             for (const auto& off : advice["offers"]) {
                 int slotIdx = off.value("slot_index", -1);
                 int rank = off.value("priority_rank", 99);
@@ -3667,19 +4038,31 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
                     if (rank == 1 && verdict != "SKIP") {
                         OverlayHintBadge b;
                         b.canon_x = (float)ec.canon_x;
-                        b.canon_y = 208.0f;
+                        b.canon_y = 228.0f;
                         b.box_cx = (float)ec.canon_x;
                         b.box_cy = 374.0f;
-                        b.box_w = 212.0f;
-                        b.box_h = 318.0f;
+                        b.box_w = 186.0f;
+                        b.box_h = 276.0f;
                         b.label = Tr(lang, "★ #1 БРАТЬ!", "★ #1 PICK!", "★ #1 推荐!", "★ #1 推薦!");
                         b.tone = OverlayTone::Gold;
                         b.glow = true;
                         ov.badges.push_back(std::move(b));
+                    } else if (rank == 2 && verdict != "SKIP" && sc >= 52 && sc >= topScore - 15) {
+                        OverlayHintBadge b;
+                        b.canon_x = (float)ec.canon_x;
+                        b.canon_y = 228.0f;
+                        b.box_cx = (float)ec.canon_x;
+                        b.box_cy = 374.0f;
+                        b.box_w = 186.0f;
+                        b.box_h = 276.0f;
+                        b.label = Tr(lang, "#2 ЗАПАС", "#2 ALT", "#2 备选", "#2 備選");
+                        b.tone = OverlayTone::Green;
+                        b.glow = false;
+                        ov.badges.push_back(std::move(b));
                     } else if (verdict == "SKIP" && sc < 30) {
                         OverlayHintBadge b;
                         b.canon_x = (float)ec.canon_x;
-                        b.canon_y = 208.0f;
+                        b.canon_y = 228.0f;
                         b.label = Tr(lang, "✕ ОПАСНО / ПРОПУСК", "✕ SKIP / TRAP", "✕ 避坑", "✕ 避坑");
                         b.tone = OverlayTone::Red;
                         b.glow = false;
@@ -3689,7 +4072,57 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
                 }
             }
         }
-        ov.active = !ov.badges.empty();
+        if (!topName.empty()) {
+            std::string ban = "★ #1 " + topName;
+            if (!topReason.empty()) ban += " · " + topReason;
+            ov.banner = truncUtf8(ban, 88);
+        }
+        ov.active = !ov.badges.empty() || !ov.banner.empty();
+    } else if (det.screen_type == "hero_select") {
+        // Pre-game Strategy screen (after hero lock): show role/focus + 6-slot core plan + top 3 souvenirs!
+        std::string focus = (advice.contains("draft_analysis") && advice["draft_analysis"].is_object())
+                                ? advice["draft_analysis"].value("focus_badge", "")
+                                : "";
+        std::string itemsStr;
+        int iCnt = 0;
+        if (advice.contains("target_build") && advice["target_build"].is_array()) {
+            for (const auto& tb : advice["target_build"]) {
+                std::string nm = tb.is_string() ? tb.get<std::string>()
+                               : (tb.is_object() ? tb.value("name", "") : std::string{});
+                if (nm.empty()) continue;
+                if (!itemsStr.empty()) itemsStr += " → ";
+                itemsStr += nm;
+                if (++iCnt >= 6) break;
+            }
+        }
+        if (!itemsStr.empty()) {
+            std::string head = Tr(lang, "🎯 ПЛАН", "🎯 BUILD", "🎯 出装", "🎯 出裝");
+            if (!focus.empty()) head += " [" + focus + "]";
+            ov.banner = head + ": " + itemsStr;
+        }
+        std::string souvStr;
+        int sCnt = 0;
+        if (advice.contains("target_souvenirs") && advice["target_souvenirs"].is_array()) {
+            for (const auto& ts : advice["target_souvenirs"]) {
+                std::string nm = ts.is_string() ? ts.get<std::string>()
+                               : (ts.is_object() ? ts.value("name", "") : std::string{});
+                if (nm.empty()) continue;
+                if (!souvStr.empty()) souvStr += " · ";
+                souvStr += nm;
+                if (++sCnt >= 3) break;
+            }
+        }
+        if (!souvStr.empty()) {
+            OverlayHintBadge sb;
+            sb.norm_coords = true;
+            sb.canon_x = 0.50f;
+            sb.canon_y = 0.946f;
+            sb.label = std::string(Tr(lang, "💎 Топ сувениры: ", "💎 Top souvenirs: ", "💎 核心纪念品: ", "💎 核心紀念品: ")) + souvStr;
+            sb.tone = OverlayTone::Cyan;
+            sb.glow = false;
+            ov.badges.push_back(std::move(sb));
+        }
+        ov.active = !ov.badges.empty() || !ov.banner.empty();
     } else if (det.screen_type == "augment_choice") {
         if (advice.contains("offers") && advice["offers"].is_array() && !advice["offers"].empty()) {
             const auto& top = advice["offers"][0];
@@ -3697,44 +4130,355 @@ AdvisorOverlayState BuildAdvisorOverlay(const LocalDetection& det, const json& a
                 int slotIdx = top.value("slot_index", -1);
                 if (slotIdx >= 0 && slotIdx < (int)det.augment_slots.size()) {
                     const auto& sl = det.augment_slots[slotIdx];
+                    const bool isTemp = top.value("temp_fallback", false);
+                    const int totSocks = sl.filled_sockets + sl.empty_sockets;
                     OverlayHintBadge b;
-                    b.canon_x = (float)sl.canon_x + 122.0f;
-                    b.canon_y = (float)sl.canon_y - 14.0f;
-                    b.box_cx = (float)sl.canon_x + 74.0f;
+                    b.canon_x = (float)sl.canon_x + 150.0f;
+                    b.canon_y = (totSocks >= 5) ? ((float)sl.canon_y - 18.0f) : (float)sl.canon_y;
+                    b.box_cx = (float)sl.canon_x + 84.0f;
                     b.box_cy = (float)sl.canon_y;
-                    b.box_w = 198.0f;
-                    b.box_h = 44.0f;
-                    b.label = Tr(lang, "★ СЮДА!", "★ SOCKET HERE!", "★ 镶这里!", "★ 鑲這裡!");
-                    b.tone = OverlayTone::Gold;
+                    b.box_w = 212.0f;
+                    b.box_h = 42.0f;
+                    b.label = det.augment_modify_mode
+                                  ? Tr(lang, "★ УЛУЧШИТЬ!", "★ UPGRADE!", "★ 升级这里!", "★ 升級這裡!")
+                                  : (isTemp
+                                         ? Tr(lang, "✓ СЮДА (ВРЕМ.)", "✓ HERE (TEMP)", "✓ 临时镶这", "✓ 臨時鑲這")
+                                         : Tr(lang, "★ СЮДА!", "★ SOCKET HERE!", "★ 镶这里!", "★ 鑲這裡!"));
+                    b.tone = isTemp ? OverlayTone::Cyan : OverlayTone::Gold;
                     b.glow = true;
                     ov.badges.push_back(std::move(b));
                 }
             }
         }
         ov.active = !ov.badges.empty();
-    } else if (det.screen_type == "gameplay" && det.skill_point_ready) {
-        if (advice.contains("skill_advice") && advice["skill_advice"].is_object() &&
-            !advice["skill_advice"].value("all_maxed", false)) {
-            std::string key = advice["skill_advice"].value("next_key", "");
-            static constexpr float kSkillCx[4] = {480.0f, 530.0f, 580.0f, 630.0f};
-            int idx = (key == "Q") ? 0 : (key == "W") ? 1 : (key == "E") ? 2 : (key == "R") ? 3 : -1;
-            if (idx >= 0) {
-                OverlayHintBadge b;
-                b.canon_x = kSkillCx[idx];
-                b.canon_y = 666.0f;
-                b.box_cx = kSkillCx[idx];
-                b.box_cy = 704.0f;
-                b.box_w = 48.0f;
-                b.box_h = 48.0f;
-                b.label = "▲ " + key;
-                b.tone = OverlayTone::Green;
-                b.glow = true;
-                ov.badges.push_back(std::move(b));
-                ov.active = true;
-            }
+    }
+    // Note: in-combat skill-up overlay badges (▲ Q/W/E/R) are intentionally disabled to avoid distracting
+    // HUD popups during gameplay; skill recommendations remain available in the main companion UI.
+
+    return ov;
+}
+
+AdvisorOverlayState BuildStrangeExchangeOverlay(const LocalDetection& det, const json& metaTree,
+                                                const GameDatabase& db, Lang lang) {
+    AdvisorOverlayState ov;
+    ov.screen_type = "strange_exchange";
+    if (!det.strange_exchange_detected || !det.strange_exchange_has_grid) return ov;
+
+    const auto& blessings = db.Blessings();
+    if (!blessings.is_object() || !blessings.contains("branches") || !blessings["branches"].is_array()) return ov;
+
+    std::unordered_map<std::string, std::pair<int, int>> nodePos;
+    const auto& branches = blessings["branches"];
+    for (int r = 0; r < 8 && r < (int)branches.size(); r++) {
+        const auto& nids = branches[r].value("node_ids", json::array());
+        for (int c = 0; c < 8 && c < (int)nids.size(); c++) {
+            if (nids[c].is_string()) nodePos[nids[c].get<std::string>()] = {r, c};
         }
     }
 
+    const float aspect = std::max(1.0f, det.strange_exchange_aspect);
+    const float radN = det.strange_exchange_rad_n > 0.0f ? det.strange_exchange_rad_n : (20.5f / 1080.0f);
+    const float radB = det.strange_exchange_rad_b > 0.0f ? det.strange_exchange_rad_b : (25.5f / 1080.0f);
+    const float gridCenterX = 0.5f * (det.strange_exchange_nx[0] + det.strange_exchange_nx[7]);
+
+    const json nextRecs = (metaTree.is_object() && metaTree.contains("next_recommendations") && metaTree["next_recommendations"].is_array())
+                              ? metaTree["next_recommendations"]
+                              : json::array();
+
+    std::string topSummary;
+    int placed = 0;
+    for (size_t i = 0; i < nextRecs.size() && placed < 3; i++) {
+        const auto& rec = nextRecs[i];
+        if (!rec.is_object()) continue;
+        const std::string nid = rec.value("node_id", "");
+        auto it = nodePos.find(nid);
+        if (it == nodePos.end()) continue;
+        const int r = it->second.first;
+        const int c = it->second.second;
+        const float nx = det.strange_exchange_nx[c];
+        const float ny = det.strange_exchange_ny[r];
+        const float rad = (c == 3 || c == 7) ? radB : radN;
+        const float ringRadY = rad * 1.13f;
+        const bool isPurp = det.strange_exchange_purple[r][c];
+
+        OverlayHintBadge b;
+        b.norm_coords = true;
+        b.circle_frame = true;
+        b.box_cx = nx;
+        b.box_cy = ny;
+        b.box_h = ringRadY * 2.0f;
+        b.box_w = b.box_h / aspect;
+        b.canon_x = nx;
+        b.canon_y = std::max(0.115f, ny - ringRadY - 0.009f);
+
+        if (placed == 0) {
+            if (det.strange_exchange_has_unspent && isPurp) {
+                b.label = Tr(lang, "★ #1 КАЧАТЬ!", "★ #1 PICK!", "★ #1 必点!", "★ #1 必點!");
+            } else if (det.strange_exchange_has_unspent) {
+                b.label = Tr(lang, "★ #1 КОПИТЬ!", "★ #1 SAVE!", "★ #1 存点!", "★ #1 存點!");
+            } else {
+                b.label = Tr(lang, "★ #1 ДАЛЕЕ", "★ #1 NEXT", "★ #1 下个点", "★ #1 下個點");
+            }
+            b.tone = OverlayTone::Gold;
+            b.glow = true;
+
+            std::string nName = rec.value("name", nid);
+            std::string bName = rec.value("branch_name", "");
+            int tier = rec.value("tier", c + 1);
+            int cost = rec.value("cost", 1);
+            topSummary = nName;
+            if (!bName.empty()) {
+                topSummary += " (" + bName + " T" + std::to_string(tier) + " · " + std::to_string(cost) +
+                              Tr(lang, " очк.)", " pt)", " 点)", " 點)");
+            }
+        } else if (placed == 1) {
+            b.label = "#2";
+            b.tone = OverlayTone::Green;
+            b.glow = false;
+        } else {
+            b.label = "#3";
+            b.tone = OverlayTone::Cyan;
+            b.glow = false;
+        }
+        ov.badges.push_back(std::move(b));
+        placed++;
+    }
+
+    const int unlCnt = metaTree.is_object() ? metaTree.value("unlocked_count", (int)det.detected_unlocked_nodes.size())
+                                            : (int)det.detected_unlocked_nodes.size();
+    const std::string heroName = metaTree.is_object() ? metaTree.value("effective_hero_name", "") : "";
+    const std::string buildLbl = metaTree.is_object() ? metaTree.value("build_label", "") : "";
+    std::string ctxTag = heroName;
+    if (!buildLbl.empty()) {
+        if (!ctxTag.empty()) ctxTag += " · ";
+        ctxTag += buildLbl;
+    }
+
+    // Highlight best visible locked hero in left "HEROES" panel once hero unlock breakeven (40 pts) is reached!
+    std::string heroUnlockNote;
+    const bool breakeven = metaTree.is_object() && metaTree.value("hero_breakeven_reached", false);
+    if (breakeven && !det.strange_exchange_locked_heroes.empty() &&
+        metaTree.contains("hero_unlock_guide") && metaTree["hero_unlock_guide"].is_array()) {
+        std::unordered_map<std::string, const DetectedHeroSlot*> lockedById;
+        for (const auto& hs : det.strange_exchange_locked_heroes) {
+            if (!hs.hero_id.empty()) lockedById[hs.hero_id] = &hs;
+        }
+        for (const auto& guide : metaTree["hero_unlock_guide"]) {
+            std::string hid = guide.value("hero_id", "");
+            auto it = lockedById.find(hid);
+            if (it == lockedById.end()) continue;
+            const auto* slot = it->second;
+            OverlayHintBadge hb;
+            hb.norm_coords = true;
+            hb.circle_frame = false;
+            hb.box_cx = slot->norm_x;
+            hb.box_cy = slot->norm_y;
+            hb.box_w = slot->norm_w * 1.12f;
+            hb.box_h = slot->norm_h * 1.16f;
+            hb.canon_x = slot->norm_x;
+            hb.canon_y = std::max(0.18f, slot->norm_y - slot->norm_h * 0.50f - 0.008f);
+            hb.label = Tr(lang, "🔓 100⚙️", "🔓 100⚙️", "🔓 100⚙️", "🔓 100⚙️");
+            hb.tone = OverlayTone::Cyan;
+            hb.glow = true;
+            ov.badges.push_back(std::move(hb));
+            heroUnlockNote = guide.value("name", db.HeroName(hid, lang));
+            break;
+        }
+    }
+
+    if (placed == 0 && unlCnt >= 64) {
+        ov.banner = Tr(lang, "🏆 СТРАННЫЙ ОБМЕН · Все 64 узла открыты!",
+                       "🏆 STRANGE EXCHANGE · All 64 nodes unlocked!",
+                       "🏆 奇特交换 · 全部 64 个节点已点满！",
+                       "🏆 奇異交換 · 全部 64 個節點已點滿！");
+    } else if (!topSummary.empty()) {
+        std::string prefix = Tr(lang, "⚙️ СТРАННЫЙ ОБМЕН", "⚙️ STRANGE EXCHANGE", "⚙️ 奇特交换", "⚙️ 奇異交換");
+        if (!ctxTag.empty()) prefix += " [" + ctxTag + "]";
+        ov.banner = prefix + " · ★ #1: " + topSummary;
+        if (!heroUnlockNote.empty()) {
+            ov.banner += std::string(Tr(lang, " · 🔓 100⚙️: ", " · 🔓 100⚙️: ", " · 🔓 100⚙️: ", " · 🔓 100⚙️: ")) + heroUnlockNote;
+        }
+    }
+
+    const std::string respecTip = metaTree.is_object() ? metaTree.value("respec_tip", "") : "";
+    if (!respecTip.empty()) {
+        OverlayHintBadge rb;
+        rb.norm_coords = true;
+        rb.canon_x = gridCenterX;
+        rb.canon_y = 0.940f;
+        rb.label = Tr(lang, "♻️ Совет по бесплатному СБРОСУ (см. «Шестерёнки»)",
+                      "♻️ Free RESET tip available (see Cogs tab)",
+                      "♻️ 建议免费洗点（查看「齿轮」页）",
+                      "♻️ 建議免費洗點（查看「齒輪」頁）");
+        rb.tone = OverlayTone::Purple;
+        rb.glow = true;
+        ov.badges.push_back(std::move(rb));
+    }
+
+    ov.active = !ov.badges.empty() || !ov.banner.empty();
+    return ov;
+}
+
+AdvisorOverlayState BuildHeroPickOverlay(const LocalDetection& det, const GameDatabase& db,
+                                         const CollectionStore* collection, Lang lang) {
+    AdvisorOverlayState ov;
+    ov.screen_type = "hero_pick";
+    if (!det.hero_pick_detected || det.hero_pick_cards.empty()) return ov;
+
+    const bool huntMode = (collection != nullptr && collection->HuntMode());
+    const json metaTiers = db.rules.value("hero_meta_tier", json::object());
+    const json treeBuilds = db.rules.value("meta_hero_tree_builds", json::object());
+
+    auto heroRoleFlags = [&](const std::string& hid, bool& isTank, bool& isMagic, bool& isPhys, bool& isSupport) {
+        isTank = isMagic = isPhys = isSupport = false;
+        static const std::set<std::string> kFrontline = {
+            "axe", "dawnbreaker", "kunkka", "largo", "legion_commander", "mars", "shredder", "spirit_breaker", "marci", "ursa"
+        };
+        static const std::set<std::string> kSupport = {
+            "oracle", "dazzle", "crystal_maiden", "keeper_of_the_light", "largo", "dark_seer", "bex"
+        };
+        if (kFrontline.count(hid)) isTank = true;
+        if (kSupport.count(hid)) isSupport = true;
+        std::string defBuild = "magic";
+        if (treeBuilds.contains(hid) && treeBuilds[hid].is_object()) {
+            defBuild = treeBuilds[hid].value("default_build", "magic");
+        }
+        if (defBuild == "tank") isTank = true;
+        else if (defBuild == "physical") isPhys = true;
+        else if (defBuild == "support") { isSupport = true; isMagic = true; }
+        else if (defBuild == "hybrid") { isMagic = true; isPhys = true; }
+        else isMagic = true;
+    };
+
+    int allyTank = 0, allyMagic = 0, allyPhys = 0, allySupp = 0;
+    std::set<std::string> allySet(det.ally_ids.begin(), det.ally_ids.end());
+    for (const auto& aid : det.ally_ids) {
+        bool t, m, p, s;
+        heroRoleFlags(aid, t, m, p, s);
+        if (t) allyTank++;
+        if (m) allyMagic++;
+        if (p) allyPhys++;
+        if (s) allySupp++;
+    }
+    const bool hasAllies = !det.ally_ids.empty();
+    const bool needTank = hasAllies && allyTank == 0;
+    const bool needMagic = hasAllies && allyMagic == 0;
+    const bool needPhys = hasAllies && allyPhys == 0;
+    const bool needSupp = det.ally_ids.size() >= 2 && allySupp == 0;
+
+    struct PickCand {
+        const DetectedHeroSlot* card = nullptr;
+        double score = 0.0;
+        int metaScore = 10;
+        bool unwon = false;
+        std::string roleNote;
+    };
+    std::vector<PickCand> cands;
+    int availCount = 0;
+    for (const auto& c : det.hero_pick_cards) if (c.available && !allySet.count(c.hero_id)) availCount++;
+
+    for (const auto& c : det.hero_pick_cards) {
+        if (c.hero_id.empty() || allySet.count(c.hero_id)) continue;
+        if (availCount > 0 && !c.available) continue;
+        int ms = 10;
+        if (metaTiers.contains(c.hero_id) && metaTiers[c.hero_id].is_object()) {
+            ms = metaTiers[c.hero_id].value("score", 10);
+        }
+        bool isTank, isMagic, isPhys, isSupp;
+        heroRoleFlags(c.hero_id, isTank, isMagic, isPhys, isSupp);
+        double sc = (double)ms;
+        std::string rNote;
+        if (needTank && isTank) {
+            sc += 5.0;
+            rNote = Tr(lang, "нужен фронтлайн", "needs frontline", "缺前排", "缺前排");
+        } else if (needMagic && isMagic) {
+            sc += 4.0;
+            rNote = Tr(lang, "нужен AoE-урон", "needs AoE magic", "缺法系清怪", "缺法系清怪");
+        } else if (needPhys && isPhys) {
+            sc += 4.0;
+            rNote = Tr(lang, "нужен физ-ДПС", "needs phys DPS", "缺物理输出", "缺物理輸出");
+        } else if (needSupp && isSupp) {
+            sc += 3.0;
+            rNote = Tr(lang, "подхил/сейв команде", "team sustain", "团队续航", "團隊續航");
+        }
+        if (hasAllies && isTank && allyTank >= 2) sc -= 3.0;
+        if (hasAllies && isSupp && allySupp >= 2) sc -= 3.0;
+
+        bool unwon = (collection != nullptr && !collection->IsHeroWon(c.hero_id));
+        if (huntMode && unwon) sc += 20.0;
+
+        cands.push_back({&c, sc, ms, unwon, std::move(rNote)});
+    }
+    if (cands.empty()) return ov;
+
+    std::sort(cands.begin(), cands.end(), [](const PickCand& a, const PickCand& b) {
+        if (std::fabs(a.score - b.score) > 1e-6) return a.score > b.score;
+        return a.metaScore > b.metaScore;
+    });
+
+    const int maxBadges = std::min<int>(3, (int)cands.size());
+    std::string bannerList;
+    for (int i = 0; i < maxBadges; i++) {
+        const auto& pc = cands[i];
+        OverlayHintBadge b;
+        b.norm_coords = true;
+        b.circle_frame = false;
+        b.box_cx = pc.card->norm_x;
+        b.box_cy = pc.card->norm_y;
+        b.box_w = pc.card->norm_w * 1.06f;
+        b.box_h = pc.card->norm_h * 1.05f;
+        b.canon_x = pc.card->norm_x;
+        b.canon_y = std::min(0.905f, pc.card->norm_y + pc.card->norm_h * 0.50f + 0.015f);
+
+        if (huntMode && pc.unwon) {
+            if (i == 0) {
+                b.label = "🏆 #1";
+                b.tone = OverlayTone::Pink;
+                b.glow = true;
+            } else if (i == 1) {
+                b.label = "🏆 #2";
+                b.tone = OverlayTone::Pink;
+                b.glow = false;
+            } else {
+                b.label = "🏆 #3";
+                b.tone = OverlayTone::Cyan;
+                b.glow = false;
+            }
+        } else {
+            if (i == 0) {
+                b.label = "★ #1";
+                b.tone = OverlayTone::Gold;
+                b.glow = true;
+            } else if (i == 1) {
+                b.label = "#2";
+                b.tone = OverlayTone::Green;
+                b.glow = false;
+            } else {
+                b.label = "#3";
+                b.tone = OverlayTone::Cyan;
+                b.glow = false;
+            }
+        }
+        ov.badges.push_back(std::move(b));
+
+        std::string hName = db.HeroName(pc.card->hero_id, lang);
+        if (i == 0) {
+            std::string tierStr = (pc.metaScore >= 20) ? "S" : (pc.metaScore >= 17 ? "A" : (pc.metaScore >= 11 ? "B" : "C"));
+            bannerList = "#1 " + hName + " (" + Tr(lang, "Тир ", "Tier ", "", "") + tierStr;
+            if (!pc.roleNote.empty()) bannerList += " · " + pc.roleNote;
+            if (huntMode && pc.unwon) bannerList += Tr(lang, " · без победы", " · unwon", " · 未通关", " · 未通關");
+            bannerList += ")";
+        } else {
+            bannerList += " · #" + std::to_string(i + 1) + " " + hName;
+        }
+    }
+
+    if (huntMode) {
+        ov.banner = std::string(Tr(lang, "🏆 ОХОТА НА ГЕРОЕВ: ", "🏆 HERO HUNT: ", "🏆 英雄狩猎：", "🏆 英雄狩獵：")) + bannerList;
+    } else {
+        ov.banner = std::string(Tr(lang, "🎯 ЛУЧШИЙ ПИК: ", "🎯 BEST PICK: ", "🎯 推荐选人：", "🎯 推薦選角：")) + bannerList;
+    }
+    ov.active = !ov.badges.empty() || !ov.banner.empty();
     return ov;
 }
 

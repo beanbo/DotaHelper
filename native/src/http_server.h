@@ -126,11 +126,25 @@ private:
     RunHistoryStore history_store_;
     mutable std::mutex advisorOvlMu_;
     AdvisorOverlayState advisor_overlay_;
+    AdvisorOverlayState last_stable_shop_ovl_;
+    int last_stable_shop_gold_ = -1;
+    int last_stable_shop_cols_ = 0;
+    int last_stable_shop_comps_ = 0;
+    int last_stable_shop_priced_ = 0;
+    std::set<std::string> last_stable_shop_targets_;
+    int shop_hold_ticks_ = 0;
+    AdvisorOverlayState last_stable_modal_ovl_;
+    std::string last_stable_modal_type_;
+    int last_stable_modal_count_ = 0;
+    int modal_hold_ticks_ = 0;
+    int ovl_hold_ticks_ = 0;
     std::atomic<bool> db_ready_{false};
 
     mutable std::mutex liveMu_;
     std::string dota_status_ = "waiting_dota";  // waiting_dota | in_menu | in_exchange | in_game
     bool exchange_has_unspent_ = false;
+    LocalDetection last_exchange_det_;
+    LocalDetection last_pick_det_;
     std::vector<std::string> pending_exchange_shrink_;
     int pending_exchange_shrink_ticks_ = 0;
     RgbaImage last_live_img_;
@@ -140,6 +154,8 @@ private:
     std::set<std::string> prev_live_souvs_;
     int live_tick_count_ = 0;
     int non_sideshow_ticks_ = 0;
+    std::string pending_sideshow_switch_;
+    int pending_sideshow_switch_ticks_ = 0;
 
     std::atomic<bool> live_paused_{false};
     std::atomic<bool> scanning_{false};

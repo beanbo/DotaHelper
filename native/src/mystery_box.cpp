@@ -66,6 +66,9 @@ constexpr float kRowLidYn[4]  = {0.1213f, 0.2313f, 0.3694f, 0.5485f};
 constexpr float kRowDxN[4]    = {0.1552f, 0.1746f, 0.1970f, 0.2265f};
 constexpr float kRowScale[4]  = {0.78f,   0.88f,   1.00f,   1.15f};
 constexpr float kTileDyN[4]   = {0.0597f, 0.0709f, 0.0840f, 0.0970f};
+// Floating 3D reward centers during the 6s reveal (float above wooden floor tiles — avoids clipping row 3!)
+constexpr float kRewYn[4]     = {0.1570f, 0.2640f, 0.3980f, 0.5630f};
+constexpr float kRewDxN[4]    = {0.1490f, 0.1650f, 0.1850f, 0.2100f};
 
 // Exact O(N^3) Hungarian algorithm for square NxN minimum-cost assignment (N <= 24 -> <0.05 ms!)
 std::vector<int> SolveHungarian(const std::vector<double>& cost, int n) {
@@ -169,26 +172,32 @@ void MysteryBoxEngine::Reset() {
     geomSnappedBoxes_ = false;
     startSec_ = 0.0;
     phaseEnterSec_ = 0.0;
+    lastFrameSec_ = -1.0;
     lastMotionSec_ = 0.0;
     lastOpenCheckSec_ = 0.0;
+    lastRevealSampleSec_ = -100.0;
+    lastBgUpdateSec_ = -100.0;
+    lastLidSampleSec_ = -100.0;
+    quietSinceSec_ = -1.0;
     frameCount_ = 0;
-    prevSmallLuma_.clear();
-    std::fill(std::begin(motRing_), std::end(motRing_), 0.0f);
-    motRingPos_ = motRingFill_ = 0;
-    for (auto& tp : revealPatches_) { tp.w = tp.h = 0; tp.rgbSamples.clear(); }
-    revealSampleCount_ = 0;
-    revealFramesSinceSample_ = 0;
+    smallLumaHist_.clear();
+    motWindow_.clear();
+    revealSamples_.clear();
     bgLumaHalf_.clear();
     bgInit_ = false;
     inStepMotion_ = false;
-    activeMotionFrames_ = 0;
-    quietMotionFrames_ = 0;
+    baselineLids_ = 24;
+    stepStartSec_ = 0.0;
+    stepQuietSinceSec_ = -1.0;
+    stepQuietCount_ = 0;
     settledSinceSec_ = -1.0;
+    preRoll_.clear();
+    stepTimes_.clear();
+    stepSlotPres_.clear();
     stepSlotDiffFromStart_.clear();
-    stepSlotPatches_.clear();
     stepLidMaps_.clear();
-    stepFrameCounter_ = 0;
     openMissStreak_.fill(0);
+    openSeenStreak_.fill(0);
 }
 
 void MysteryBoxEngine::InitGeometry(int workW, int workH, float shiftX, float shiftY) {
@@ -200,6 +209,8 @@ void MysteryBoxEngine::InitGeometry(int workW, int workH, float shiftX, float sh
         float yl = kRowLidYn[r] * H + shiftY;
         float dx = kRowDxN[r] * H;
         float ty = (kRowLidYn[r] + kTileDyN[r]) * H + shiftY;
+        float ry = kRewYn[r] * H + shiftY;
+        float rdx = kRewDxN[r] * H;
         for (int c = 0; c < 6; c++) {
             int idx = r * 6 + c;
             geom_.lidX[idx] = cx + (c - 2.5f) * dx;
@@ -207,6 +218,8 @@ void MysteryBoxEngine::InitGeometry(int workW, int workH, float shiftX, float sh
             geom_.scale[idx] = kRowScale[r] * (H / 536.0f);
             geom_.tileX[idx] = geom_.lidX[idx];
             geom_.tileY[idx] = ty;
+            geom_.rewX[idx] = cx + (c - 2.5f) * rdx;
+            geom_.rewY[idx] = ry;
         }
     }
     const double src[4][2] = {{0.0, 0.0}, {5.0, 0.0}, {5.0, 3.0}, {0.0, 3.0}};
@@ -299,50 +312,108 @@ void MysteryBoxEngine::SnapGeometryShift(const RgbaImage& work, bool forTiles) {
                 if (s > bestHits) { bestHits = s; bestDx = rx0 + dx; bestDy = ry0 + dy; }
             }
         }
+        int oldRoiX0 = geom_.roiX0, oldRoiY0 = geom_.roiY0;
+        int oldMapW = geom_.mapW, oldMapH = geom_.mapH;
         InitGeometry(work.w, work.h, bestDx, bestDy);
+        // Translate the dark-floor background learned during reveal into the shifted ROI
+        // (clearing it after boxes have landed would replace the dark floor with bright golden box lids!).
+        if (bgInit_ && bgLumaHalf_.size() == (size_t)oldMapW * oldMapH && geom_.mapW > 0 && geom_.mapH > 0) {
+            std::vector<float> shifted((size_t)geom_.mapW * geom_.mapH, 55.0f);
+            int offX = (geom_.roiX0 - oldRoiX0) / 2;
+            int offY = (geom_.roiY0 - oldRoiY0) / 2;
+            for (int y = 0; y < geom_.mapH; y++) {
+                int sy = std::clamp(y + offY, 0, oldMapH - 1);
+                for (int x = 0; x < geom_.mapW; x++) {
+                    int sx = std::clamp(x + offX, 0, oldMapW - 1);
+                    shifted[(size_t)y * geom_.mapW + x] = bgLumaHalf_[(size_t)sy * oldMapW + sx];
+                }
+            }
+            bgLumaHalf_ = std::move(shifted);
+        } else {
+            bgInit_ = false;
+            bgLumaHalf_.clear();
+        }
+        smallLumaHist_.clear();
+        motWindow_.clear();
+        preRoll_.clear();
+    }
+}
+
+int MysteryBoxEngine::CountPresentLids(const RgbaImage& work) const {
+    int lids = 0;
+    for (int i = 0; i < 24; i++) {
+        int cx = (int)std::lround(geom_.lidX[i]);
+        int cy = (int)std::lround(geom_.lidY[i]);
+        int rx = std::max(5, (int)std::lround(12.0f * geom_.scale[i]));
+        int ry = std::max(4, (int)std::lround(9.0f * geom_.scale[i]));
+        int warm = 0, tot = 0;
+        for (int y = std::max(0, cy - ry); y <= std::min(work.h - 1, cy + ry); y += 2) {
+            const uint8_t* rp = work.bgra.data() + (size_t)y * work.w * 4;
+            for (int x = std::max(0, cx - rx); x <= std::min(work.w - 1, cx + rx); x += 2) {
+                uint8_t b = rp[x * 4 + 0], g = rp[x * 4 + 1], r = rp[x * 4 + 2];
+                if (r > 95 && g > 80 && (int)r - (int)b > 16 && (int)g - (int)b > 8 && (int)r - (int)g < 48) warm++;
+                tot++;
+            }
+        }
+        if (tot > 0 && (float)warm / (float)tot >= 0.22f) lids++;
+    }
+    return lids;
+}
+
+void MysteryBoxEngine::CountRevealRewards(const RgbaImage& work, int& outGold, int& outHeart) const {
+    outGold = 0;
+    outHeart = 0;
+    for (int i = 0; i < 24; i++) {
+        int cx = (int)std::lround(geom_.rewX[i]);
+        int cy = (int)std::lround(geom_.rewY[i]);
+        int rx = std::max(10, (int)std::lround(24.0f * geom_.scale[i]));
+        int ry = std::max(10, (int)std::lround(26.0f * geom_.scale[i]));
+        int gp = 0, hp = 0;
+        for (int y = std::max(0, cy - ry); y < std::min(work.h, cy + ry); y += 2) {
+            const uint8_t* rp = work.bgra.data() + (size_t)y * work.w * 4;
+            for (int x = std::max(0, cx - rx); x < std::min(work.w, cx + rx); x += 2) {
+                int b = rp[x * 4 + 0], g = rp[x * 4 + 1], r = rp[x * 4 + 2];
+                if (r > 170 && g > 145 && r - b > 75 && g - b > 55) gp++;
+                if (r > 150 && r - g > 70 && g < 110) hp++;
+            }
+        }
+        if (gp >= 14) outGold++;
+        if (hp >= 10) outHeart++;
     }
 }
 
 void MysteryBoxEngine::ClassifyInitialRewards() {
-    if (revealSampleCount_ == 0) return;
+    const int n = (int)revealSamples_.size();
+    if (n == 0) return;
 
-    float heartS[24]{}, tomeS[24]{}, goldS[24]{}, warmS[24]{};
-    std::vector<uint8_t> vals;
-    vals.reserve(64);
+    // Skip the very newest 2 samples if we have plenty (box-drop can start on the last sample).
+    int endIdx = (n > 10) ? (n - 2) : n;
+    if (endIdx <= 0) return;
 
+    // Use the last 55% of clean reveal samples for 500g vs 150g gold sizing so neither an early camera-pan
+    // trigger nor the 1.5-2.0s "MEMORIZE" banner across row 0 ever depresses row-0 500g coin bags.
+    int lateStart = (endIdx > 10) ? (endIdx * 45 / 100) : 0;
+
+    std::vector<float> vals;
+    vals.reserve((size_t)endIdx);
+    auto pctOf = [&](int lo, int hi, float q, auto getter) -> float {
+        vals.clear();
+        for (int k = lo; k < hi; k++) vals.push_back(getter(revealSamples_[k]));
+        if (vals.empty()) return 0.0f;
+        size_t idx = std::min(vals.size() - 1, (size_t)std::floor(q * (float)(vals.size() - 1) + 0.5f));
+        std::nth_element(vals.begin(), vals.begin() + idx, vals.end());
+        return vals[idx];
+    };
+
+    float heartP75[24]{}, heartNetP75[24]{}, tomeNetP75[24]{}, goldLateMed[24]{};
     for (int i = 0; i < 24; i++) {
-        const auto& tp = revealPatches_[i];
-        int n = (int)tp.rgbSamples.size();
-        if (n == 0 || tp.w <= 0 || tp.h <= 0) continue;
-
-        // Per-pixel temporal median over the full clean reveal window (~3.5-4.0s) removes
-        // BOTH the early "MEMORIZE" banner AND walking/standing heroes!
-        // Skip the very newest 2 samples if we have plenty, in case box-drop began on the last sample.
-        int endIdx = (n > 10) ? (n - 2) : n;
-        int startIdx = (endIdx > 48) ? (endIdx - 48) : 0;
-        int useN = endIdx - startIdx;
-        int npix = tp.w * tp.h;
-        float sc2 = std::max(0.25f, geom_.scale[i] * geom_.scale[i]);
-        int hCnt = 0, gCnt = 0, wCnt = 0, b1Cnt = 0, b2Cnt = 0;
-        for (int p = 0; p < npix; p++) {
-            uint8_t med[3]{};
-            for (int ch = 0; ch < 3; ch++) {
-                vals.clear();
-                for (int k = startIdx; k < endIdx; k++) vals.push_back(tp.rgbSamples[k][(size_t)p * 3 + ch]);
-                std::nth_element(vals.begin(), vals.begin() + useN / 2, vals.end());
-                med[ch] = vals[useN / 2];
-            }
-            int R = med[0], G = med[1], B = med[2];
-            if (R > 150 && R - G > 70 && G < 110) hCnt++;
-            if (R > 170 && G > 145 && R - B > 75 && G - B > 55) gCnt++;
-            if (R > 130 && G > 100 && R - B > 45) wCnt++;
-            if (B > 85 && B > R - 8 && B > G - 18 && R + G + B > 240) b1Cnt++;
-            if (B > 110 && B - R > 15) b2Cnt++;
-        }
-        heartS[i] = (float)hCnt / sc2;
-        goldS[i] = (float)gCnt / sc2;
-        warmS[i] = (float)wCnt / sc2;
-        tomeS[i] = ((float)b1Cnt + 2.5f * (float)b2Cnt) / sc2;
+        // Per-frame contrast + 75th percentile across the full 6s reveal:
+        // survives BOTH late hero occlusion (e.g. golden Dawnbreaker walking onto the Heart!)
+        // AND early "MEMORIZE" banner occlusion on row 0 AND 3D Tome edge-on rotation!
+        heartP75[i]    = pctOf(0, endIdx, 0.75f, [i](const RevealSample& s) { return s.heart[i]; });
+        heartNetP75[i] = pctOf(0, endIdx, 0.75f, [i](const RevealSample& s) { return s.heart[i] - 0.50f * s.gold[i]; });
+        tomeNetP75[i]  = pctOf(0, endIdx, 0.75f, [i](const RevealSample& s) { return s.tome[i] - 0.50f * s.gold[i]; });
+        goldLateMed[i] = pctOf(lateStart, endIdx, 0.50f, [i](const RevealSample& s) { return s.gold[i]; });
     }
 
     // Exact fixed-quota assignment: 1 Life + 4 Tomes + 12 Big Coins (500) + 7 Small Coins (150) = 24!
@@ -354,29 +425,27 @@ void MysteryBoxEngine::ClassifyInitialRewards() {
         state_.cells[idx].opened = false;
     };
 
-    // 1. Top 1 Heart (Life): penalize bright gold so a red hero standing on a coin bag never beats the true Heart!
+    // 1. Top 1 Heart (Life): require genuine red heart pixels (heartP75 >= 12) so an empty/tome cell
+    // with 0 red pixels can NEVER beat a real Heart that a golden hero later walked onto!
     int bestH = 0;
     float bestHScore = -1e9f;
     for (int i = 0; i < 24; i++) {
-        float sc = heartS[i] - 1.5f * goldS[i];
+        float sc = (heartP75[i] >= 12.0f) ? heartNetP75[i] : (heartP75[i] - 1000.0f);
         if (sc > bestHScore) { bestHScore = sc; bestH = i; }
     }
     assignCell(bestH, MysteryReward::Life);
 
-    // 2. Top 4 Attribute Tomes: dark blue/slate books have ZERO bright gold/warm coin pixels!
+    // 2. Top 4 Attribute Tomes: per-frame (blue - 0.5*gold) at 75th percentile cleanly picks all 4 spinning Tomes
+    // even behind the early row-0 banner or with heroes walking across the grid.
     std::vector<int> rem;
     for (int i = 0; i < 24; i++) if (!used[i]) rem.push_back(i);
-    std::sort(rem.begin(), rem.end(), [&](int a, int b) {
-        float sa = tomeS[a] - 2.0f * goldS[a] - 0.5f * warmS[a];
-        float sb = tomeS[b] - 2.0f * goldS[b] - 0.5f * warmS[b];
-        return sa > sb;
-    });
+    std::sort(rem.begin(), rem.end(), [&](int a, int b) { return tomeNetP75[a] > tomeNetP75[b]; });
     for (int k = 0; k < 4 && k < (int)rem.size(); k++) assignCell(rem[k], MysteryReward::Tome);
 
-    // 3. Top 12 Big Coin Bags (500g)
+    // 3. Top 12 Big Coin Bags (500g) using post-banner median gold
     rem.clear();
     for (int i = 0; i < 24; i++) if (!used[i]) rem.push_back(i);
-    std::sort(rem.begin(), rem.end(), [&](int a, int b) { return goldS[a] > goldS[b]; });
+    std::sort(rem.begin(), rem.end(), [&](int a, int b) { return goldLateMed[a] > goldLateMed[b]; });
     for (int k = 0; k < 12 && k < (int)rem.size(); k++) assignCell(rem[k], MysteryReward::Big500);
 
     // 4. Remaining 7 Small Coins (150g)
@@ -455,83 +524,203 @@ void MysteryBoxEngine::ComputeLidMapHalf(const RgbaImage& work, std::vector<uint
     }
 }
 
-void MysteryBoxEngine::SolveCompletedShuffleStep() {
+bool MysteryBoxEngine::SolveCompletedShuffleStep() {
     const int T = (int)stepLidMaps_.size();
-    if (T < 6 || stepSlotDiffFromStart_.size() < 6) return;
+    if (T < 6 || stepTimes_.size() != (size_t)T || stepSlotPres_.size() != (size_t)T) return false;
 
-    // 1. Identify which slots moved during this step + their exact leave & arrive timestamps!
-    std::vector<int> movingIds;
+    // 1. Identify which slots ACTUALLY vacated their position (lid presence dropped < 0.20),
+    // and track patch diff for every slot so we can recover hero-occluded moving boxes (e.g. golden Dawnbreaker standing on a slot!).
+    std::vector<int> vacatedIds;
     int slotLeaveT[24]{}, slotArriveT[24]{};
+    float slotMaxDiff[24]{};
+    int presentSlotsAny = 0;
     for (int i = 0; i < 24; i++) {
+        float minP = 1.0f;
+        float maxP = 0.0f;
         float maxD = 0.0f;
-        int lt = 0;
-        bool foundLeave = false;
         for (int t = 0; t < T; t++) {
-            float d = stepSlotDiffFromStart_[t][i];
-            if (d > maxD) maxD = d;
-            if (!foundLeave && d > 12.0f) { lt = t; foundLeave = true; }
-        }
-        if (maxD > 14.0f) {
-            movingIds.push_back(i);
-            slotLeaveT[i] = lt;
-            // Arrival: last frame where patch differed from end patch > 12.0
-            int at = T - 1;
-            if (stepEndPatches_[i].valid && stepSlotPatches_.size() == (size_t)T) {
-                for (int t = T - 1; t >= 0; t--) {
-                    if (!stepSlotPatches_[t][i].valid) continue;
-                    int sumD = 0;
-                    for (size_t k = 0; k < stepEndPatches_[i].data.size(); k++) {
-                        sumD += std::abs((int)stepSlotPatches_[t][i].data[k] - (int)stepEndPatches_[i].data[k]);
-                    }
-                    if ((float)sumD / (float)stepEndPatches_[i].data.size() > 12.0f) {
-                        at = std::min(T - 1, t + 1);
-                        break;
-                    }
-                }
+            float p = stepSlotPres_[t][i];
+            if (p < minP) minP = p;
+            if (p > maxP) maxP = p;
+            if (stepSlotDiffFromStart_.size() == (size_t)T) {
+                float d = stepSlotDiffFromStart_[t][i];
+                if (d > maxD) maxD = d;
             }
-            slotArriveT[i] = at;
+        }
+        slotMaxDiff[i] = maxD;
+        if (maxP >= 0.26f) presentSlotsAny++;
+        // A truly vacated box lid starts/ends present (maxP >= 0.26) and empties to near-zero (minP < 0.20)
+        if (maxP >= 0.26f && minP < 0.20f) {
+            vacatedIds.push_back(i);
+            float thr = std::max(0.18f, 0.55f * std::max(stepSlotPres_[0][i], stepSlotPres_[T - 1][i]));
+            int lt = 0;
+            for (int t = 0; t < T; t++) {
+                if (stepSlotPres_[t][i] < thr) { lt = t; break; }
+            }
+            int at = T - 1;
+            for (int t = T - 1; t >= 0; t--) {
+                if (stepSlotPres_[t][i] < thr) { at = t; break; }
+            }
+            slotLeaveT[i] = std::max(0, lt - 1);
+            slotArriveT[i] = std::min(T - 1, at + 1);
         }
     }
 
-    const int m = (int)movingIds.size();
-    if (m < 2) return;
+    // Fallback to luma-diff detection ONLY if golden lids weren't present at all (e.g. flat synthetic test):
+    // on a real arena where >= 12 golden lids ARE visible, < 2 vacated lids means a hero ran across static boxes -> ignore!
+    bool usedFallbackDiff = false;
+    if (vacatedIds.size() < 2 && presentSlotsAny < 12 && stepSlotDiffFromStart_.size() == (size_t)T) {
+        vacatedIds.clear();
+        usedFallbackDiff = true;
+        for (int i = 0; i < 24; i++) {
+            int lt = 0;
+            bool foundLeave = false;
+            for (int t = 0; t < T; t++) {
+                if (!foundLeave && stepSlotDiffFromStart_[t][i] > 12.0f) { lt = t; foundLeave = true; }
+            }
+            if (slotMaxDiff[i] > 14.0f) {
+                vacatedIds.push_back(i);
+                slotLeaveT[i] = std::max(0, lt - 1);
+                slotArriveT[i] = T - 1;
+            }
+        }
+    }
 
-    // 2. Spacetime trajectory scoring over all directed pairs (A -> B) among moving slots!
-    std::vector<double> scoreMat((size_t)m * m, -1e6);
+    if (vacatedIds.size() < 2) return false;
+    // On a real arena with golden lids visible, every real Valve shuffle moves many boxes (typically 16..20, never 2..4).
+    // Reject tiny 2-4 box glitches (e.g. a hero walking over 2 boxes or stray landing frames) so shuffle_step stays exact!
+    if (!usedFallbackDiff && vacatedIds.size() < 6) return false;
+
+    // Collect candidate hero-occluded moving slots (non-vacated slots with significant patch change).
+    // First, reject any "vacated" slot that stayed present well past step launch (> 0.25s after median launch):
+    // all real moving boxes launch synchronously, so a slot disappearing 0.5s late is a hero walking onto a stationary box!
+    if (!usedFallbackDiff && vacatedIds.size() >= 6) {
+        std::vector<int> ltsAll;
+        ltsAll.reserve(vacatedIds.size());
+        for (int id : vacatedIds) ltsAll.push_back(slotLeaveT[id]);
+        std::nth_element(ltsAll.begin(), ltsAll.begin() + ltsAll.size() / 2, ltsAll.end());
+        double medLeaveSec = stepTimes_[ltsAll[ltsAll.size() / 2]];
+        vacatedIds.erase(
+            std::remove_if(vacatedIds.begin(), vacatedIds.end(), [&](int id) {
+                return (stepTimes_[slotLeaveT[id]] - medLeaveSec) > 0.25;
+            }),
+            vacatedIds.end());
+    }
+    if (!usedFallbackDiff && vacatedIds.size() < 6) return false;
+
+    // All moving boxes launch & land simultaneously, so the median leaveT/arriveT of cleanly vacated slots
+    // gives exact sub-frame timing even when a hero is standing directly on top of an occluded slot!
+    std::vector<int> occludedCands;
+    std::array<bool, 24> isVac{};
+    if (!usedFallbackDiff) {
+        std::vector<int> lts, ats;
+        lts.reserve(vacatedIds.size());
+        ats.reserve(vacatedIds.size());
+        for (int id : vacatedIds) {
+            isVac[id] = true;
+            lts.push_back(slotLeaveT[id]);
+            ats.push_back(slotArriveT[id]);
+        }
+        std::nth_element(lts.begin(), lts.begin() + lts.size() / 2, lts.end());
+        std::nth_element(ats.begin(), ats.begin() + ats.size() / 2, ats.end());
+        int medLeaveT = lts[lts.size() / 2];
+        int medArriveT = ats[ats.size() / 2];
+
+        std::vector<int> nonVac;
+        for (int i = 0; i < 24; i++) if (!isVac[i]) nonVac.push_back(i);
+        std::sort(nonVac.begin(), nonVac.end(), [&](int a, int b) { return slotMaxDiff[a] > slotMaxDiff[b]; });
+        for (int id : nonVac) {
+            if (slotMaxDiff[id] >= 10.0f && occludedCands.size() < 4) {
+                occludedCands.push_back(id);
+                slotLeaveT[id] = medLeaveT;
+                slotArriveT[id] = medArriveT;
+            }
+        }
+        // If vacated count is ODD and no slot crossed maxDiff >= 10, still test top 3 non-vacated slots by trajectory!
+        if ((vacatedIds.size() & 1) == 1 && occludedCands.empty()) {
+            for (int k = 0; k < 3 && k < (int)nonVac.size(); k++) {
+                int id = nonVac[k];
+                occludedCands.push_back(id);
+                slotLeaveT[id] = medLeaveT;
+                slotArriveT[id] = medArriveT;
+            }
+        }
+    }
+
+    // 2. Spacetime trajectory scoring over all directed pairs (A -> B) in unionSet = vacated U occludedCands
+    std::vector<int> unionIds = vacatedIds;
+    for (int id : occludedCands) unionIds.push_back(id);
+    std::array<std::array<double, 24>, 24> S24{};
+    for (int i = 0; i < 24; i++) S24[i].fill(-1e6);
+
     std::vector<float> vals;
-    vals.reserve(T);
+    vals.reserve((size_t)T);
     const int mw = geom_.mapW, mh = geom_.mapH;
+    // Scale start/end timing jitter to ~20ms regardless of 30/60/120/158/240 FPS capture rate!
+    const double totalStepDt = std::max(0.20, stepTimes_.back() - stepTimes_.front());
+    const int timeJitter = std::clamp((int)std::lround(0.020 * (double)T / totalStepDt), 1, 4);
 
-    for (int ia = 0; ia < m; ia++) {
-        int a = movingIds[ia];
+    for (int a : unionIds) {
         int rA = a / 6, cA = a % 6;
-        for (int ib = 0; ib < m; ib++) {
-            if (ia == ib) continue;
-            int b = movingIds[ib];
+        for (int b : unionIds) {
+            if (a == b) continue;
             int rB = b / 6, cB = b % 6;
             double dc = (double)(cB - cA), dr = (double)(rB - rA);
             double gdist = std::hypot(dc, dr);
             double pc = -dr / gdist, pr = dc / gdist;
 
-            int t0 = std::max(0, slotLeaveT[a] - 1);
-            int t1 = std::min(T - 1, std::max(t0 + 4, slotArriveT[b]));
-            int minDur = std::max(4, (int)std::lround(gdist * (T < 25 ? 4.0 : 10.0)));
-            int maxDur = std::min(T - 1 - t0, std::max(minDur + 2, (int)std::lround(gdist * (T < 25 ? 12.0 : 28.0))));
-            int durStep = std::max(1, (maxDur - minDur) / 6 + 1);
-
-            std::vector<int> durs;
-            for (int d = minDur; d <= maxDur; d += durStep) durs.push_back(d);
-            if (t1 - t0 >= 4 && t1 - t0 <= T - 1 - t0) durs.push_back(t1 - t0);
-            if (durs.empty()) durs.push_back(std::max(3, T - 1 - t0));
+            // In a true pair swap A <-> B, both boxes launch and land simultaneously!
+            // If either endpoint's own leaveT/arriveT was corrupted by a hero standing on the slot
+            // (e.g. Dawnbreaker clipping slot 17 -> 35..38 instead of 9..36, or Techies stretching arriveT),
+            // also test the other endpoint's clean flight window (leaveB..arriveB and leaveA..arriveA)!
+            std::vector<std::pair<int, int>> winCands;
+            winCands.reserve(27);
+            auto addWindow = [&](int lIdx, int aIdx) {
+                int sArr[3] = {
+                    std::max(0, lIdx - timeJitter),
+                    lIdx,
+                    std::min(T - 3, lIdx + timeJitter),
+                };
+                int eArr[3] = {
+                    std::max(3, aIdx - timeJitter),
+                    aIdx,
+                    std::min(T - 1, aIdx + timeJitter),
+                };
+                for (int si = 0; si < 3; si++) {
+                    if (si > 0 && sArr[si] == sArr[si - 1]) continue;
+                    for (int ei = 0; ei < 3; ei++) {
+                        if (ei > 0 && eArr[ei] == eArr[ei - 1]) continue;
+                        if (eArr[ei] - sArr[si] < 3) continue;
+                        std::pair<int, int> prWin{sArr[si], eArr[ei]};
+                        if (std::find(winCands.begin(), winCands.end(), prWin) == winCands.end()) {
+                            winCands.push_back(prWin);
+                        }
+                    }
+                }
+            };
+            int leaveIdx = (!usedFallbackDiff && !isVac[a] && isVac[b]) ? slotLeaveT[b] : slotLeaveT[a];
+            int arriveIdx = (!usedFallbackDiff && !isVac[b] && isVac[a]) ? slotArriveT[a] : slotArriveT[b];
+            addWindow(leaveIdx, arriveIdx);
+            if (!usedFallbackDiff &&
+                (std::abs(slotLeaveT[a] - slotLeaveT[b]) > 2 * timeJitter ||
+                 std::abs(slotArriveT[a] - slotArriveT[b]) > 2 * timeJitter)) {
+                if (isVac[b]) addWindow(slotLeaveT[b], slotArriveT[b]);
+                if (isVac[a]) addWindow(slotLeaveT[a], slotArriveT[a]);
+            }
 
             double bestSc = -1e6;
-            static constexpr double kArcs[3] = {-0.22, 0.0, 0.22};
+            static constexpr double kArcs[5] = {-0.24, -0.12, 0.0, 0.12, 0.24};
             for (double arc : kArcs) {
-                for (int dur : durs) {
-                    if (dur < 3) continue;
+                for (const auto& [sT, eT] : winCands) {
+                    double dtTot = stepTimes_[eT] - stepTimes_[sT];
+                    if (dtTot <= 0.05) continue;
+
                     vals.clear();
-                    for (int t = t0 + 1; t < t0 + dur && t < T; t++) {
-                        double u = (double)(t - t0) / (double)dur;
+                    // Sample up to ~48 evenly spaced frames along [sT+1..eT-1] for blazing <2ms even at 120-240 FPS!
+                    int span = eT - sT - 1;
+                    int stride = std::max(1, span / 48);
+                    for (int t = sT + 1; t < eT; t += stride) {
+                        double u = (stepTimes_[t] - stepTimes_[sT]) / dtTot;
                         double bump = arc * 4.0 * u * (1.0 - u);
                         double cf = cA + dc * u + pc * bump;
                         double rf = rA + dr * u + pr * bump;
@@ -545,44 +734,186 @@ void MysteryBoxEngine::SolveCompletedShuffleStep() {
                     double meanV = 0.0;
                     for (float v : vals) meanV += v;
                     meanV /= (double)vals.size();
-                    size_t q25 = vals.size() / 4;
-                    std::nth_element(vals.begin(), vals.begin() + q25, vals.end());
-                    double sc = 0.45 * meanV + 0.55 * (double)vals[q25];
+                    size_t q20 = vals.size() / 5;
+                    std::nth_element(vals.begin(), vals.begin() + q20, vals.end());
+                    double sc = 0.40 * meanV + 0.60 * (double)vals[q20];
                     if (sc > bestSc) bestSc = sc;
                 }
             }
-            scoreMat[(size_t)ia * m + ib] = bestSc;
+            S24[a][b] = bestSc;
         }
     }
 
-    // 3. Solve minimum-cost Hungarian assignment on -scoreMat
-    std::vector<double> costMat((size_t)m * m);
-    for (size_t k = 0; k < costMat.size(); k++) costMat[k] = -scoreMat[k];
-    auto assign = SolveHungarian(costMat, m);
-
-    // Check cycle structure: Valve shuffles in disjoint pairs (2-cycles); if any non-2-cycle occurs,
-    // also test symmetrized score S + S^T and flag lower confidence on any ambiguous slots!
-    bool allPairs = true;
-    for (int i = 0; i < m; i++) {
-        if (assign[assign[i]] != i || assign[i] == i) { allPairs = false; break; }
-    }
-    if (!allPairs) {
-        std::vector<double> symCost((size_t)m * m, 1e6);
-        for (int i = 0; i < m; i++) {
-            for (int j = 0; j < m; j++) {
-                if (i != j) symCost[(size_t)i * m + j] = -(scoreMat[(size_t)i * m + j] + scoreMat[(size_t)j * m + i]);
+    // 3. Solve minimum-cost Hungarian assignment (preferring disjoint 2-cycles, recovering hero-occluded moving slots!)
+    struct MatchResult {
+        std::vector<int> ids;
+        std::vector<int> assign;
+        bool allPairs = false;
+        double minSym = -1e6;
+        double sumSc = -1e6;
+    };
+    auto solveForSet = [&](const std::vector<int>& ids) -> MatchResult {
+        MatchResult res;
+        res.ids = ids;
+        const int n = (int)ids.size();
+        std::vector<double> costMat((size_t)n * n, 1e6);
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                if (i != j) costMat[(size_t)i * n + j] = -S24[ids[i]][ids[j]];
             }
         }
-        auto symAssign = SolveHungarian(symCost, m);
-        bool symAllPairs = true;
-        for (int i = 0; i < m; i++) {
-            if (symAssign[symAssign[i]] != i || symAssign[i] == i) { symAllPairs = false; break; }
+        res.assign = SolveHungarian(costMat, n);
+        auto checkPairs = [&](const std::vector<int>& asg) {
+            for (int i = 0; i < n; i++) {
+                if (asg[asg[i]] != i || asg[i] == i) return false;
+            }
+            return true;
+        };
+        res.allPairs = checkPairs(res.assign);
+        if (!res.allPairs && (n & 1) == 0) {
+            std::vector<double> symCost((size_t)n * n, 1e6);
+            for (int i = 0; i < n; i++) {
+                for (int j = 0; j < n; j++) {
+                    if (i != j) symCost[(size_t)i * n + j] = -(S24[ids[i]][ids[j]] + S24[ids[j]][ids[i]]);
+                }
+            }
+            auto symAssign = SolveHungarian(symCost, n);
+            if (checkPairs(symAssign)) {
+                res.assign = std::move(symAssign);
+                res.allPairs = true;
+            } else {
+                // Hungarian on a symmetric matrix can return a 4-cycle or two 3-cycles instead of disjoint 2-cycles.
+                // Extract all vertices not already in clean 2-cycles and run exact Maximum-Weight Perfect Matching (bitmask DP)!
+                std::vector<int> bad;
+                for (int i = 0; i < n; i++) {
+                    if (symAssign[symAssign[i]] != i || symAssign[i] == i) bad.push_back(i);
+                }
+                const int k = (int)bad.size();
+                if (k >= 2 && (k & 1) == 0 && k <= 16) {
+                    const int full = (1 << k) - 1;
+                    std::vector<double> dp((size_t)1 << k, -1e18);
+                    std::vector<int> choice((size_t)1 << k, -1);
+                    dp[0] = 0.0;
+                    for (int mask = 1; mask <= full; mask++) {
+                        // Popcount parity: only even masks have perfect matchings
+                        int pc = 0;
+                        for (int b = mask; b; b &= b - 1) pc++;
+                        if (pc & 1) continue;
+                        int first = 0;
+                        while (((mask >> first) & 1) == 0) first++;
+                        int remMask = mask ^ (1 << first);
+                        for (int j = first + 1; j < k; j++) {
+                            if (((remMask >> j) & 1) == 0) continue;
+                            int prev = remMask ^ (1 << j);
+                            double w = S24[ids[bad[first]]][ids[bad[j]]] + S24[ids[bad[j]]][ids[bad[first]]];
+                            double cand = dp[prev] + w;
+                            if (cand > dp[mask]) {
+                                dp[mask] = cand;
+                                choice[mask] = j;
+                            }
+                        }
+                    }
+                    if (dp[full] > -1e17) {
+                        int mask = full;
+                        while (mask > 0) {
+                            int first = 0;
+                            while (((mask >> first) & 1) == 0) first++;
+                            int j = choice[mask];
+                            if (j < 0) break;
+                            symAssign[bad[first]] = bad[j];
+                            symAssign[bad[j]] = bad[first];
+                            mask ^= (1 << first) | (1 << j);
+                        }
+                        if (checkPairs(symAssign)) {
+                            res.assign = std::move(symAssign);
+                            res.allPairs = true;
+                        }
+                    }
+                }
+            }
         }
-        if (symAllPairs) {
-            assign = std::move(symAssign);
-            allPairs = true;
+        res.sumSc = 0.0;
+        res.minSym = 1e6;
+        for (int i = 0; i < n; i++) {
+            int j = res.assign[i];
+            double s1 = S24[ids[i]][ids[j]];
+            double s2 = S24[ids[j]][ids[i]];
+            res.sumSc += s1;
+            res.minSym = std::min(res.minSym, s1 + s2);
+        }
+        return res;
+    };
+
+    MatchResult bestRes;
+    if ((vacatedIds.size() & 1) == 1 && !occludedCands.empty()) {
+        // Odd number of vacated slots -> a hero is standing on a moving box!
+        // Evaluate adding each occluded candidate and pick the one giving the cleanest 2-cycle trajectory match.
+        double bestObj = -1e18;
+        for (int cand : occludedCands) {
+            std::vector<int> trial = vacatedIds;
+            trial.push_back(cand);
+            std::sort(trial.begin(), trial.end());
+            auto r = solveForSet(trial);
+            double obj = (r.allPairs ? 100.0 : 0.0) + r.sumSc + 2.0 * r.minSym;
+            if (obj > bestObj) { bestObj = obj; bestRes = std::move(r); }
+        }
+    } else {
+        bestRes = solveForSet(vacatedIds);
+        // If 1 hero occluded a stationary box (false vacate) while another hero occluded a moving box (occludedCand),
+        // test 1-for-1 replacement of any weak-pair endpoint with an occluded candidate!
+        if ((!bestRes.allPairs || bestRes.minSym < 0.35) && !occludedCands.empty()) {
+            std::vector<int> weakSlots;
+            const int bn = (int)bestRes.ids.size();
+            for (int i = 0; i < bn; i++) {
+                int j = bestRes.assign[i];
+                double sym = S24[bestRes.ids[i]][bestRes.ids[j]] + S24[bestRes.ids[j]][bestRes.ids[i]];
+                if (!bestRes.allPairs || sym < 0.35) weakSlots.push_back(bestRes.ids[i]);
+            }
+            if (weakSlots.size() <= 8) {
+                double bestRepMin = bestRes.minSym;
+                double bestRepSum = bestRes.sumSc;
+                for (int wSlot : weakSlots) {
+                    for (int cand : occludedCands) {
+                        std::vector<int> trial;
+                        trial.reserve(vacatedIds.size());
+                        for (int id : vacatedIds) if (id != wSlot) trial.push_back(id);
+                        trial.push_back(cand);
+                        std::sort(trial.begin(), trial.end());
+                        auto r = solveForSet(trial);
+                        if (r.allPairs && (r.minSym > bestRepMin + 0.15 ||
+                                           (r.minSym > bestRepMin + 0.05 && r.sumSc > bestRepSum + 0.20))) {
+                            bestRepMin = r.minSym;
+                            bestRepSum = r.sumSc;
+                            bestRes = std::move(r);
+                        }
+                    }
+                }
+            }
+        }
+        // If 2 heroes simultaneously occluded 2 moving boxes (leaving an even vacated count with orphaned partners),
+        // test adding pairs of occluded candidates whenever the base matching still has a weak/broken pair.
+        if ((!bestRes.allPairs || bestRes.minSym < 0.30) && occludedCands.size() >= 2) {
+            double bestPairMin = bestRes.minSym;
+            for (size_t a = 0; a < occludedCands.size(); a++) {
+                for (size_t b = a + 1; b < occludedCands.size(); b++) {
+                    std::vector<int> trial = vacatedIds;
+                    trial.push_back(occludedCands[a]);
+                    trial.push_back(occludedCands[b]);
+                    std::sort(trial.begin(), trial.end());
+                    auto r = solveForSet(trial);
+                    if (r.allPairs && r.minSym > bestPairMin + 0.15) {
+                        bestPairMin = r.minSym;
+                        bestRes = std::move(r);
+                    }
+                }
+            }
         }
     }
+
+    const auto& movingIds = bestRes.ids;
+    const auto& assign = bestRes.assign;
+    const bool allPairs = bestRes.allPairs;
+    const int m = (int)movingIds.size();
 
     int perm[24];
     for (int i = 0; i < 24; i++) perm[i] = i;
@@ -599,13 +930,18 @@ void MysteryBoxEngine::SolveCompletedShuffleStep() {
     }
     state_.cells = nextCells;
     state_.shuffle_step++;
+    state_.last_step_dur = stepTimes_.back() - stepTimes_.front();
+    state_.last_step_maps = T;
+    state_.last_step_moving = m;
+    state_.last_step_all_pairs = allPairs;
     RefreshCounts();
+    return true;
 }
 
 void MysteryBoxEngine::UpdateOpenedBoxes(const RgbaImage& work) {
-    // Check if each box lid is still standing at its grid center (opened boxes shatter & vanish!)
+    // Check if each box lid is still standing at its grid center (opened boxes shatter & vanish!).
+    // Self-heals if a box was temporarily covered by the "GO!"/"НАЧАЛИ!" banner or a walking hero!
     for (int i = 0; i < 24; i++) {
-        if (state_.cells[i].opened) continue;
         int cx = (int)std::lround(geom_.lidX[i]);
         int cy = (int)std::lround(geom_.lidY[i]);
         int rx = std::max(5, (int)std::lround(12.0f * geom_.scale[i]));
@@ -620,22 +956,38 @@ void MysteryBoxEngine::UpdateOpenedBoxes(const RgbaImage& work) {
             }
         }
         float frac = tot > 0 ? (float)warm / (float)tot : 1.0f;
-        if (frac < 0.14f) {
-            openMissStreak_[i]++;
-            if (openMissStreak_[i] >= 4) {
-                state_.cells[i].opened = true;
+        if (!state_.cells[i].opened) {
+            if (frac < 0.14f) {
+                openMissStreak_[i]++;
+                openSeenStreak_[i] = 0;
+                if (openMissStreak_[i] >= 6) {
+                    state_.cells[i].opened = true;
+                }
+            } else {
+                openMissStreak_[i] = 0;
             }
         } else {
-            openMissStreak_[i] = 0;
+            if (frac >= 0.25f) {
+                openSeenStreak_[i]++;
+                if (openSeenStreak_[i] >= 3) {
+                    state_.cells[i].opened = false;
+                    openMissStreak_[i] = 0;
+                    openSeenStreak_[i] = 0;
+                }
+            } else {
+                openSeenStreak_[i] = 0;
+            }
         }
     }
     RefreshCounts();
 }
 
 bool MysteryBoxEngine::IsFinished() const {
+    // Before the first frame is processed, the engine has not started yet and must not abort MysteryBoxRunner!
+    if (frameCount_ == 0) return false;
     if (!state_.active) return true;
-    // Safety cap: Mystery Shuffle round from reveal to end_reveal is ~35s; stop after 65s max
-    if (startSec_ > 0.0 && state_.updated_sec - startSec_ > 65.0) return true;
+    // Safety cap: full Mystery Shuffle round (intro wait + 6s reveal + 7 shuffles + opening) -> stop after 90s max
+    if (startSec_ > 0.0 && state_.updated_sec - startSec_ > 90.0) return true;
     return false;
 }
 
@@ -656,65 +1008,94 @@ bool MysteryBoxEngine::ProcessFrame(const RgbaImage& bgra, double timestampSec) 
         if (geomInit_) {
             // Window dimensions changed mid-session: drop mismatched-size tracking buffers to prevent OOB indexing.
             stepLidMaps_.clear();
+            stepTimes_.clear();
+            stepSlotPres_.clear();
             stepSlotDiffFromStart_.clear();
-            stepSlotPatches_.clear();
+            preRoll_.clear();
             inStepMotion_ = false;
-            prevSmallLuma_.clear();
+            smallLumaHist_.clear();
+            motWindow_.clear();
             bgLumaHalf_.clear();
             bgInit_ = false;
             geomSnappedReveal_ = false;
             geomSnappedBoxes_ = false;
-            for (auto& tp : revealPatches_) {
-                tp.w = 0;
-                tp.h = 0;
-                tp.rgbSamples.clear();
-            }
+            revealSamples_.clear();
         }
         InitGeometry(work.w, work.h);
     }
 
+    bool changed = false;
     if (!state_.active) {
         state_.active = true;
         state_.phase = MysteryPhase::WaitingReveal;
         startSec_ = timestampSec;
         phaseEnterSec_ = timestampSec;
+        changed = true;
     }
+    double dtPrev = (lastFrameSec_ > 0.0) ? (timestampSec - lastFrameSec_) : (1.0 / 60.0);
     state_.updated_sec = timestampSec;
     frameCount_++;
 
-    // Compute fast arena motion energy at 0.25x stride inside ROI (<0.05 ms!)
+    // Compute FPS-independent arena motion energy at 0.25x stride using a fixed ~50ms lookback!
+    // Comparing frames ~50ms apart produces the EXACT same energy at 30, 60, 120, 158, and 240 FPS
+    // (never dividing 6ms TAA/particle noise by 0.378 and falsely triggering reveal-end or fake shuffle steps!).
     const int sw = std::max(1, (geom_.roiX1 - geom_.roiX0) / 4);
     const int sh = std::max(1, (geom_.roiY1 - geom_.roiY0) / 4);
-    float rawMot = 0.0f;
-    if (prevSmallLuma_.size() != (size_t)sw * sh) {
-        prevSmallLuma_.resize((size_t)sw * sh);
-        for (int y = 0; y < sh; y++) {
-            const uint8_t* rp = work.bgra.data() + (size_t)(geom_.roiY0 + y * 4) * work.w * 4;
-            for (int x = 0; x < sw; x++) {
-                prevSmallLuma_[(size_t)y * sw + x] = BgraLuma(rp + (size_t)(geom_.roiX0 + x * 4) * 4);
-            }
+    const size_t smallSz = (size_t)sw * sh;
+    std::vector<uint8_t> curSmall(smallSz);
+    for (int y = 0; y < sh; y++) {
+        const uint8_t* rp = work.bgra.data() + (size_t)(geom_.roiY0 + y * 4) * work.w * 4;
+        uint8_t* drow = curSmall.data() + (size_t)y * sw;
+        for (int x = 0; x < sw; x++) {
+            drow[x] = BgraLuma(rp + (size_t)(geom_.roiX0 + x * 4) * 4);
         }
-    } else {
-        int sumDiff = 0;
-        for (int y = 0; y < sh; y++) {
-            const uint8_t* rp = work.bgra.data() + (size_t)(geom_.roiY0 + y * 4) * work.w * 4;
-            uint8_t* prow = prevSmallLuma_.data() + (size_t)y * sw;
-            for (int x = 0; x < sw; x++) {
-                uint8_t cur = BgraLuma(rp + (size_t)(geom_.roiX0 + x * 4) * 4);
-                sumDiff += std::abs((int)cur - (int)prow[x]);
-                prow[x] = cur;
-            }
-        }
-        rawMot = (float)sumDiff / (float)(sw * sh);
     }
-    motRing_[motRingPos_] = rawMot;
-    motRingPos_ = (motRingPos_ + 1) % 5;
-    if (motRingFill_ < 5) motRingFill_++;
-    float smoothMot = 0.0f;
-    for (int i = 0; i < motRingFill_; i++) smoothMot += motRing_[i];
-    smoothMot /= (float)std::max(1, motRingFill_);
 
-    bool changed = false;
+    bool isDuplicateFrame = false;
+    if (!smallLumaHist_.empty() && smallLumaHist_.back().data.size() == smallSz) {
+        int sumImmediate = 0;
+        const auto& prev = smallLumaHist_.back().data;
+        for (size_t k = 0; k < smallSz; k++) sumImmediate += std::abs((int)curSmall[k] - (int)prev[k]);
+        float immDiff = (float)sumImmediate / (float)smallSz;
+        isDuplicateFrame = (immDiff < 0.08f) && (dtPrev < 0.040);
+    }
+
+    if (!isDuplicateFrame) {
+        float mot50 = 0.0f;
+        bool haveRef50 = false;
+        for (int i = (int)smallLumaHist_.size() - 1; i >= 0; i--) {
+            if (smallLumaHist_[i].data.size() != smallSz) continue;
+            double dt50 = timestampSec - smallLumaHist_[i].ts;
+            if (dt50 >= 0.042) {
+                int sumD = 0;
+                const auto& ref = smallLumaHist_[i].data;
+                // Noise-gate small per-pixel jitter (<= 8 luma) so ±2..4 TAA/codec/dither noise
+                // contributes ZERO floor at 158-240 FPS while moving boxes (delta 30..140) register full strength!
+                for (size_t k = 0; k < smallSz; k++) {
+                    int d = std::abs((int)curSmall[k] - (int)ref[k]);
+                    if (d > 8) sumD += d;
+                }
+                double normDt = std::clamp(dt50, 0.035, 0.120);
+                mot50 = ((float)sumD / (float)smallSz) * (float)(0.050 / normDt);
+                haveRef50 = true;
+                break;
+            }
+        }
+        if (haveRef50) {
+            motWindow_.push_back({timestampSec, mot50});
+            while (motWindow_.size() > 1 && (timestampSec - motWindow_.front().ts) > 0.045) {
+                motWindow_.erase(motWindow_.begin());
+            }
+        }
+        smallLumaHist_.push_back({timestampSec, std::move(curSmall)});
+        while (smallLumaHist_.size() > 2 && (timestampSec - smallLumaHist_.front().ts) > 0.140) {
+            smallLumaHist_.erase(smallLumaHist_.begin());
+        }
+        lastFrameSec_ = timestampSec;
+    }
+    float smoothMot50 = 0.0f;
+    for (const auto& ms : motWindow_) smoothMot50 += ms.mot50;
+    if (!motWindow_.empty()) smoothMot50 /= (float)motWindow_.size();
 
     auto extractSlotPatch = [&](int idx, SlotLumaPatch& dst) {
         int cx = (int)std::lround(geom_.lidX[idx]);
@@ -731,99 +1112,95 @@ bool MysteryBoxEngine::ProcessFrame(const RgbaImage& bgra, double timestampSec) 
         }
     };
 
+    const int presentLids = CountPresentLids(work);
+
     // --- Phase 1: WaitingReveal -> detect when the 24 rewards appear on the 6x4 tiles ---
     if (state_.phase == MysteryPhase::WaitingReveal) {
         int brightGoldCells = 0, heartCells = 0;
-        for (int i = 0; i < 24; i++) {
-            int cx = (int)std::lround(geom_.tileX[i]);
-            int cy = (int)std::lround(geom_.tileY[i]);
-            int rx = std::max(8, (int)std::lround(22.0f * geom_.scale[i]));
-            int ryu = std::max(10, (int)std::lround(32.0f * geom_.scale[i]));
-            int ryd = std::max(6, (int)std::lround(12.0f * geom_.scale[i]));
-            int gp = 0, hp = 0;
-            for (int y = std::max(0, cy - ryu); y < std::min(work.h, cy + ryd); y += 2) {
-                const uint8_t* rp = work.bgra.data() + (size_t)y * work.w * 4;
-                for (int x = std::max(0, cx - rx); x < std::min(work.w, cx + rx); x += 2) {
-                    int b = rp[x * 4 + 0], g = rp[x * 4 + 1], r = rp[x * 4 + 2];
-                    if (r > 170 && g > 145 && r - b > 75 && g - b > 55) gp++;
-                    if (r > 150 && r - g > 70 && g < 110) hp++;
-                }
-            }
-            if (gp >= 14) brightGoldCells++;
-            if (hp >= 10) heartCells++;
-        }
-        if (brightGoldCells >= 8 && heartCells >= 1) {
-            // Do NOT shift geometry on colored reveal tiles — Hor+ grid is already aligned and will snap
-            // cleanly onto the 24 uniform golden box lids once boxes drop!
+        CountRevealRewards(work, brightGoldCells, heartCells);
+        // Require settled camera (smoothMot50 < 5.5) so we don't enter Revealing mid-camera-pan!
+        if (brightGoldCells >= 8 && heartCells >= 1 && presentLids <= 10 && smoothMot50 < 5.5f) {
             geomSnappedReveal_ = true;
             state_.phase = MysteryPhase::Revealing;
             phaseEnterSec_ = timestampSec;
-            revealSampleCount_ = 0;
-            revealFramesSinceSample_ = 99;
+            revealSamples_.clear();
+            lastRevealSampleSec_ = -100.0;
+            lastBgUpdateSec_ = -100.0;
             changed = true;
         }
     }
 
-    // --- Phase 2: Revealing (6s) -> sample 24 tile patches for median classification, watch for box-drop spike ---
+    // --- Phase 2: Revealing (6s) -> sample per-frame 24 reward scores, watch for physical box drop ---
     if (state_.phase == MysteryPhase::Revealing) {
         double revElapsed = timestampSec - phaseEnterSec_;
-        // Box drop triggers a sharp motion spike (smoothMot > 4.2 after >= 2.5s of reveal, or timeout > 7.5s)
-        bool dropStarted = (revElapsed >= 2.2 && smoothMot > 4.2f) || (revElapsed >= 7.5);
+        int rewGold = 0, rewHeart = 0;
+        CountRevealRewards(work, rewGold, rewHeart);
+        // Never exit Revealing prematurely from 158-FPS particle/hero noise while rewards are still floating:
+        // require physical lid appearance (presentLids >= 14) OR rewards vanishing under falling boxes (rewGold <= 3 && mot50 > 5.0)!
+        bool dropStarted = (revElapsed >= 3.0 && (presentLids >= 14 || (rewGold <= 3 && smoothMot50 > 5.0f))) ||
+                           (revElapsed >= 8.5);
         if (!dropStarted) {
-            // Build clean dark arena-floor background BEFORE boxes even drop!
-            if ((frameCount_ % 4) == 0) UpdateShuffleBackground(work);
-            revealFramesSinceSample_++;
-            // Keep a sliding window across the clean ~4s reveal phase (up to 56 samples @ 12 Hz),
-            // starting at revElapsed >= 1.5s after the "MEMORIZE" banner fades out.
-            if ((revElapsed >= 1.5 || revealSampleCount_ < 3) && revealFramesSinceSample_ >= 5) {
-                revealFramesSinceSample_ = 0;
-                for (int i = 0; i < 24; i++) {
-                    int cx = (int)std::lround(geom_.tileX[i]);
-                    int cy = (int)std::lround(geom_.tileY[i]);
-                    int rx = std::max(8, (int)std::lround(26.0f * geom_.scale[i]));
-                    int ryu = std::max(10, (int)std::lround(36.0f * geom_.scale[i]));
-                    int ryd = std::max(6, (int)std::lround(14.0f * geom_.scale[i]));
-                    int x0 = std::clamp(cx - rx, 0, work.w), x1 = std::clamp(cx + rx, 0, work.w);
-                    int y0 = std::clamp(cy - ryu, 0, work.h), y1 = std::clamp(cy + ryd, 0, work.h);
-                    if (x1 - x0 < 2 || y1 - y0 < 2) continue;
-                    int pw = (x1 - x0 + 1) / 2;
-                    int ph = (y1 - y0 + 1) / 2;
-                    auto& tp = revealPatches_[i];
-                    if (tp.w == 0) { tp.w = pw; tp.h = ph; }
-                    if (tp.w == pw && tp.h == ph) {
-                        std::vector<uint8_t> buf((size_t)pw * ph * 3);
-                        int k = 0;
-                        for (int y = 0; y < ph; y++) {
-                            const uint8_t* rp = work.bgra.data() + (size_t)(y0 + y * 2) * work.w * 4;
-                            for (int x = 0; x < pw; x++) {
-                                const uint8_t* p = rp + (size_t)(x0 + x * 2) * 4;
-                                buf[k++] = p[2]; buf[k++] = p[1]; buf[k++] = p[0];
+            // Build clean dark arena-floor background BEFORE boxes even drop (~15 Hz)!
+            if (timestampSec - lastBgUpdateSec_ >= 0.065 && smoothMot50 < 6.0f) {
+                lastBgUpdateSec_ = timestampSec;
+                UpdateShuffleBackground(work);
+            }
+            // Sample per-frame reward color features at ~12 Hz only while rewards are cleanly visible & camera still
+            if ((rewGold >= 7 && smoothMot50 < 5.5f) || revealSamples_.size() < 3) {
+                if (timestampSec - lastRevealSampleSec_ >= 0.080 || revealSamples_.size() < 3) {
+                    lastRevealSampleSec_ = timestampSec;
+                    RevealSample smp;
+                    smp.ts = timestampSec;
+                    for (int i = 0; i < 24; i++) {
+                        int cx = (int)std::lround(geom_.rewX[i]);
+                        int cy = (int)std::lround(geom_.rewY[i]);
+                        int rx = std::max(10, (int)std::lround(22.0f * geom_.scale[i]));
+                        int ry = std::max(10, (int)std::lround(24.0f * geom_.scale[i]));
+                        int x0 = std::clamp(cx - rx, 0, work.w), x1 = std::clamp(cx + rx, 0, work.w);
+                        int y0 = std::clamp(cy - ry, 0, work.h), y1 = std::clamp(cy + ry, 0, work.h);
+                        float sc2 = std::max(0.25f, geom_.scale[i] * geom_.scale[i]);
+                        int hCnt = 0, gCnt = 0, tCnt = 0;
+                        for (int y = y0; y < y1; y++) {
+                            const uint8_t* rp = work.bgra.data() + (size_t)y * work.w * 4;
+                            for (int x = x0; x < x1; x++) {
+                                int b = rp[x * 4 + 0], g = rp[x * 4 + 1], r = rp[x * 4 + 2];
+                                if (r > 150 && r - g > 70 && g < 110) hCnt++;
+                                if (r > 180 && g > 150 && r - b > 80 && g - b > 60) gCnt++;
+                                if (b > 85 && b - r > 22 && g >= r + 4 && b >= g) tCnt++;
                             }
                         }
-                        if (tp.rgbSamples.size() >= 56) tp.rgbSamples.erase(tp.rgbSamples.begin());
-                        tp.rgbSamples.push_back(std::move(buf));
+                        smp.heart[i] = (float)hCnt / sc2;
+                        smp.gold[i] = (float)gCnt / sc2;
+                        smp.tome[i] = (float)tCnt / sc2;
                     }
-                }
-                revealSampleCount_++;
-                if (revealSampleCount_ == 12 || revealSampleCount_ == 24) {
-                    ClassifyInitialRewards();
-                    changed = true;
+                    if (revealSamples_.size() >= 64) revealSamples_.erase(revealSamples_.begin());
+                    revealSamples_.push_back(smp);
+                    if (revealSamples_.size() == 16 || revealSamples_.size() == 32) {
+                        ClassifyInitialRewards();
+                        changed = true;
+                    }
                 }
             }
         } else {
             ClassifyInitialRewards();
             state_.phase = MysteryPhase::WaitingBoxes;
             phaseEnterSec_ = timestampSec;
-            quietMotionFrames_ = 0;
+            quietSinceSec_ = -1.0;
             changed = true;
         }
     }
 
-    // --- Phase 3: WaitingBoxes (~1.0s box drop animation) -> wait until boxes settle still ---
+    // --- Phase 3: WaitingBoxes (~0.95s box drop animation) -> wait until all 24 boxes land and settle still ---
     else if (state_.phase == MysteryPhase::WaitingBoxes) {
-        if (smoothMot < 1.6f) quietMotionFrames_++;
-        else quietMotionFrames_ = 0;
-        if ((quietMotionFrames_ >= 6 && timestampSec - phaseEnterSec_ >= 0.6) || (timestampSec - phaseEnterSec_ >= 2.2)) {
+        if (presentLids >= 18 && smoothMot50 < 2.4f) {
+            if (quietSinceSec_ < 0.0) quietSinceSec_ = timestampSec;
+        } else {
+            quietSinceSec_ = -1.0;
+        }
+        double quietDur = (quietSinceSec_ >= 0.0) ? (timestampSec - quietSinceSec_) : 0.0;
+        double waitElapsed = timestampSec - phaseEnterSec_;
+        if ((presentLids >= 18 && ((quietDur >= 0.10 && waitElapsed >= 0.35) || waitElapsed >= 1.80)) ||
+            waitElapsed >= 3.50) {
             if (!geomSnappedBoxes_) {
                 SnapGeometryShift(work, false);
                 geomSnappedBoxes_ = true;
@@ -832,42 +1209,93 @@ bool MysteryBoxEngine::ProcessFrame(const RgbaImage& bgra, double timestampSec) 
             state_.phase = MysteryPhase::Shuffling;
             phaseEnterSec_ = timestampSec;
             inStepMotion_ = false;
-            activeMotionFrames_ = 0;
-            quietMotionFrames_ = 0;
+            baselineLids_ = std::clamp(presentLids, 20, 24);
+            stepQuietSinceSec_ = -1.0;
+            stepQuietCount_ = 0;
             settledSinceSec_ = timestampSec;
+            preRoll_.clear();
+            lastLidSampleSec_ = -100.0;
             for (int i = 0; i < 24; i++) extractSlotPatch(i, stepStartPatches_[i]);
             changed = true;
         }
     }
 
-    // --- Phase 4: Shuffling (7 steps: 3 slow + 4 fast) ---
+    // --- Phase 4: Shuffling (7 steps: 3 slow ~1.1-1.3s + 4 fast ~0.35s) ---
     else if (state_.phase == MysteryPhase::Shuffling) {
-        UpdateShuffleBackground(work);
-        const bool isMoving = (smoothMot > 1.35f);
+        if (!isDuplicateFrame && timestampSec - lastBgUpdateSec_ >= 0.016) {
+            lastBgUpdateSec_ = timestampSec;
+            UpdateShuffleBackground(work);
+        }
+
+        auto sampleLidSnapshot = [&](std::vector<uint8_t>& lm, std::array<float, 24>& pres, std::array<float, 24>& diffs) {
+            ComputeLidMapHalf(work, lm);
+            const int mw = geom_.mapW, mh = geom_.mapH;
+            for (int i = 0; i < 24; i++) {
+                int hx = std::clamp((int)std::lround((geom_.lidX[i] - geom_.roiX0) * 0.5), 0, mw - 1);
+                int hy = std::clamp((int)std::lround((geom_.lidY[i] - geom_.roiY0) * 0.5), 0, mh - 1);
+                pres[i] = (float)lm[(size_t)hy * mw + hx] / 255.0f;
+
+                SlotLumaPatch curP;
+                extractSlotPatch(i, curP);
+                int sumD = 0;
+                for (size_t k = 0; k < curP.data.size(); k++) {
+                    sumD += std::abs((int)curP.data[k] - (int)stepStartPatches_[i].data[k]);
+                }
+                diffs[i] = (float)sumD / (float)curP.data.size();
+            }
+        };
+
+        // Trigger step start on EITHER physical lid departure (<= baseline - 4) OR strong noise-gated 50ms motion (> 3.0)!
+        // Step can ONLY end once boxes physically land back on their slots (>= baseline - 2, e.g. >= 22/24!)
+        // AND noise-gated 50ms motion settles (< 2.4), preventing early split while long-distance pairs are still flying!
+        const int startLidThr = std::max(16, baselineLids_ - 4);
+        const int settledLidThr = std::max(19, baselineLids_ - 2);
+        const bool stepStartSignal = (presentLids <= startLidThr) || (smoothMot50 > 3.0f);
+        const bool stepSettledNow = (presentLids >= settledLidThr) && (smoothMot50 < 2.4f);
 
         if (!inStepMotion_) {
-            if (isMoving) {
-                activeMotionFrames_++;
-                if (activeMotionFrames_ >= 1) {
-                    inStepMotion_ = true;
-                    quietMotionFrames_ = 0;
-                    stepSlotDiffFromStart_.clear();
-                    stepSlotPatches_.clear();
-                    stepLidMaps_.clear();
-                    stepFrameCounter_ = 0;
+            if (stepStartSignal) {
+                inStepMotion_ = true;
+                stepStartSec_ = timestampSec;
+                stepQuietSinceSec_ = -1.0;
+                stepQuietCount_ = 0;
+                stepTimes_.clear();
+                stepSlotPres_.clear();
+                stepSlotDiffFromStart_.clear();
+                stepLidMaps_.clear();
+                // Prepend recent ~80ms pre-roll frames so the very first launch frames (t=0ms) are never missed!
+                for (auto& pr : preRoll_) {
+                    if (timestampSec - pr.ts <= 0.090) {
+                        if (stepTimes_.empty()) stepStartSec_ = pr.ts;
+                        stepTimes_.push_back(pr.ts);
+                        stepLidMaps_.push_back(std::move(pr.lidMap));
+                        stepSlotPres_.push_back(pr.pres);
+                        stepSlotDiffFromStart_.push_back(pr.diff);
+                    }
                 }
+                preRoll_.clear();
             } else {
-                activeMotionFrames_ = 0;
-                // Refresh clean settled baseline patches right before next shuffle step starts!
+                if (presentLids > baselineLids_ && presentLids <= 24) baselineLids_ = presentLids;
+                // Keep fresh settled baseline patches and a ~100ms pre-roll ring (at <= 60 Hz) ready for launch!
                 for (int i = 0; i < 24; i++) extractSlotPatch(i, stepStartPatches_[i]);
+                if (!isDuplicateFrame && (timestampSec - lastLidSampleSec_) >= 0.015) {
+                    lastLidSampleSec_ = timestampSec;
+                    PreRollEntry pe;
+                    pe.ts = timestampSec;
+                    sampleLidSnapshot(pe.lidMap, pe.pres, pe.diff);
+                    preRoll_.push_back(std::move(pe));
+                    while (preRoll_.size() > 8 || (!preRoll_.empty() && (timestampSec - preRoll_.front().ts) > 0.110)) {
+                        preRoll_.erase(preRoll_.begin());
+                    }
+                }
                 if (state_.shuffle_step >= state_.total_shuffles &&
-                    settledSinceSec_ > 0.0 && (timestampSec - settledSinceSec_) >= 0.45) {
+                    settledSinceSec_ > 0.0 && (timestampSec - settledSinceSec_) >= 0.40) {
                     state_.phase = MysteryPhase::Ready;
                     state_.shuffle_done = true;
                     phaseEnterSec_ = timestampSec;
                     changed = true;
                 } else if (state_.shuffle_step >= 1 &&
-                           settledSinceSec_ > 0.0 && (timestampSec - settledSinceSec_) >= 2.4) {
+                           settledSinceSec_ > 0.0 && (timestampSec - settledSinceSec_) >= 2.8) {
                     // Fallback completion if total_shuffles ever changes in a future Valve patch!
                     state_.phase = MysteryPhase::Ready;
                     state_.shuffle_done = true;
@@ -878,46 +1306,49 @@ bool MysteryBoxEngine::ProcessFrame(const RgbaImage& bgra, double timestampSec) 
         }
 
         if (inStepMotion_) {
-            if ((stepFrameCounter_ % 2) == 0 && stepLidMaps_.size() < 90) {
+            // Capture unique frames capped at <= 120 Hz, up to 360 maps (= 3.0s @ 120 FPS, never overflows on 165-240Hz!)
+            if (!isDuplicateFrame && stepLidMaps_.size() < 360 &&
+                (stepTimes_.empty() || (timestampSec - stepTimes_.back()) >= 0.0075)) {
                 std::vector<uint8_t> lm;
-                ComputeLidMapHalf(work, lm);
-                stepLidMaps_.push_back(std::move(lm));
-
+                std::array<float, 24> pres{};
                 std::array<float, 24> diffs{};
-                std::array<SlotLumaPatch, 24> curPatches{};
-                for (int i = 0; i < 24; i++) {
-                    extractSlotPatch(i, curPatches[i]);
-                    int sumD = 0;
-                    for (size_t k = 0; k < curPatches[i].data.size(); k++) {
-                        sumD += std::abs((int)curPatches[i].data[k] - (int)stepStartPatches_[i].data[k]);
-                    }
-                    diffs[i] = (float)sumD / (float)curPatches[i].data.size();
-                }
+                sampleLidSnapshot(lm, pres, diffs);
+                stepLidMaps_.push_back(std::move(lm));
+                stepTimes_.push_back(timestampSec);
+                stepSlotPres_.push_back(pres);
                 stepSlotDiffFromStart_.push_back(diffs);
-                stepSlotPatches_.push_back(curPatches);
             }
-            stepFrameCounter_++;
 
-            if (!isMoving) quietMotionFrames_++;
-            else quietMotionFrames_ = 0;
+            if (stepSettledNow) {
+                if (stepQuietSinceSec_ < 0.0) stepQuietSinceSec_ = timestampSec;
+                if (!isDuplicateFrame) stepQuietCount_++;
+            } else {
+                stepQuietSinceSec_ = -1.0;
+                stepQuietCount_ = 0;
+            }
 
-            // Step finishes once motion stays quiet for 4 consecutive frames (~67 ms) or safety cap 2.5s
-            if (quietMotionFrames_ >= 4 || stepFrameCounter_ >= 150) {
-                if (stepFrameCounter_ >= 15) {
+            double stepDur = timestampSec - stepStartSec_;
+            double stepQuietDur = (stepQuietSinceSec_ >= 0.0) ? (timestampSec - stepQuietSinceSec_) : 0.0;
+
+            // Step finishes once boxes land (>= 21/24 lids) AND stay settled for >= 70 ms (or safety cap 2.6s)
+            if ((stepQuietDur >= 0.070 && stepQuietCount_ >= 3) || stepDur >= 2.60) {
+                if (stepDur >= 0.22 && stepLidMaps_.size() >= 6) {
                     for (int i = 0; i < 24; i++) extractSlotPatch(i, stepEndPatches_[i]);
-                    SolveCompletedShuffleStep();
-                    settledSinceSec_ = timestampSec;
-                    for (int i = 0; i < 24; i++) stepStartPatches_[i] = stepEndPatches_[i];
-                    if (state_.shuffle_step >= state_.total_shuffles) {
-                        state_.phase = MysteryPhase::Ready;
-                        state_.shuffle_done = true;
-                        phaseEnterSec_ = timestampSec;
+                    if (SolveCompletedShuffleStep()) {
+                        settledSinceSec_ = timestampSec;
+                        for (int i = 0; i < 24; i++) stepStartPatches_[i] = stepEndPatches_[i];
+                        if (state_.shuffle_step >= state_.total_shuffles) {
+                            state_.phase = MysteryPhase::Ready;
+                            state_.shuffle_done = true;
+                            phaseEnterSec_ = timestampSec;
+                        }
+                        changed = true;
                     }
-                    changed = true;
                 }
                 inStepMotion_ = false;
-                activeMotionFrames_ = 0;
-                quietMotionFrames_ = 0;
+                stepQuietSinceSec_ = -1.0;
+                stepQuietCount_ = 0;
+                preRoll_.clear();
             }
         }
     }
@@ -1034,23 +1465,28 @@ void MysteryBoxRunner::WorkerLoop() {
             continue;
         }
 
-        LogInfo("MysteryBoxRunner: entering 60 FPS tracking burst");
+        LogInfo("MysteryBoxRunner: entering 120 FPS tracking burst");
         MysteryBoxEngine engine;
         BurstBgraCapturer cap;
         RgbaImage frame;
         int capSrcW = 0, capSrcH = 0;
         bool capReady = false;
+        bool backendLogged = false;
         double nextTick = MonotonicSec();
+        double shuffleStartSec = 0.0;
+        int shuffleFrames = 0;
+        int loggedStep = 0;
+        MysteryPhase loggedPhase = MysteryPhase::Idle;
 
         while (running_.load(std::memory_order_acquire) &&
                enabled_.load(std::memory_order_acquire) &&
                active_burst_.load(std::memory_order_acquire)) {
             double now = MonotonicSec();
-            // Exit burst once LiveWatchLoop stops seeing Mystery Box for > 6 seconds (after Ready) or > 12s while waiting
+            // Exit burst once LiveWatchLoop stops seeing Mystery Box for > 6s (after Ready) or > 14s while active
             double sinceTrigger = now - last_trigger_sec_.load(std::memory_order_acquire);
             auto stCur = engine.GetState();
-            double staleLimit = (stCur.phase == MysteryPhase::Ready) ? 6.0 : 12.0;
-            if (engine.IsFinished() || sinceTrigger > staleLimit) {
+            double staleLimit = (stCur.phase == MysteryPhase::Ready) ? 6.0 : 14.0;
+            if ((stCur.active && engine.IsFinished()) || sinceTrigger > staleLimit) {
                 break;
             }
 
@@ -1065,31 +1501,74 @@ void MysteryBoxRunner::WorkerLoop() {
                 sleepSec(0.05);
                 continue;
             }
+            const bool needHighRate = (stCur.phase != MysteryPhase::Ready);
             if (!capReady || sw != capSrcW || sh != capSrcH) {
                 int dh = std::min(sh, 536);
                 int dw = std::max(320, ((int)std::lround((double)sw * dh / sh)) & ~1);
-                capReady = cap.Init(win.client_rect, dw, dh);
+                capReady = cap.Init(win.client_rect, dw, dh, needHighRate);
                 capSrcW = sw;
                 capSrcH = sh;
+                backendLogged = false;
                 if (!capReady) {
                     sleepSec(0.10);
                     continue;
                 }
+            } else {
+                cap.SetHighRate(needHighRate);
+            }
+            if (!backendLogged) {
+                backendLogged = true;
+                LogInfo(std::string("MysteryBoxRunner: capture backend=") + cap.BackendName() +
+                        " (" + std::to_string(sw) + "x" + std::to_string(sh) + ")");
             }
 
-            double waitS = nextTick - MonotonicSec();
-            if (waitS > 0.0005) sleepSec(std::min(waitS, 0.025));
+            double fts = 0.0;
+            bool gotFrame = false;
+            if (needHighRate) {
+                // Event-driven capture up to 120 FPS (wakes instantly on every newly presented Dota 2 frame!)
+                gotFrame = cap.GrabNew(win.client_rect, frame, fts, 10);
+            } else {
+                double waitS = nextTick - MonotonicSec();
+                if (waitS > 0.0005) sleepSec(std::min(waitS, 0.05));
+                fts = MonotonicSec();
+                gotFrame = cap.Grab(win.client_rect, frame);
+                nextTick = fts + (1.0 / 15.0);
+            }
 
-            double fnow = MonotonicSec();
-            if (cap.Grab(win.client_rect, frame)) {
-                if (engine.ProcessFrame(frame, fnow)) {
-                    PublishState(engine.GetState());
+            if (gotFrame) {
+                if (stCur.phase == MysteryPhase::Shuffling) shuffleFrames++;
+                if (engine.ProcessFrame(frame, fts)) {
+                    auto nextSt = engine.GetState();
+                    if (nextSt.shuffle_step > loggedStep) {
+                        loggedStep = nextSt.shuffle_step;
+                        char buf[160];
+                        snprintf(buf, sizeof(buf),
+                                 "MysteryBoxRunner: step %d/%d solved (dur=%.2fs, maps=%d, moving=%d, all_pairs=%d)",
+                                 nextSt.shuffle_step, nextSt.total_shuffles,
+                                 nextSt.last_step_dur, nextSt.last_step_maps,
+                                 nextSt.last_step_moving, nextSt.last_step_all_pairs ? 1 : 0);
+                        LogInfo(buf);
+                    }
+                    if (nextSt.phase != loggedPhase) {
+                        if (nextSt.phase == MysteryPhase::Shuffling) {
+                            shuffleStartSec = fts;
+                            shuffleFrames = 0;
+                        }
+                        std::string extra;
+                        if (nextSt.phase == MysteryPhase::Ready && shuffleStartSec > 0.0 && fts > shuffleStartSec) {
+                            int avgFps = (int)std::lround((double)shuffleFrames / (fts - shuffleStartSec));
+                            extra = ", avg_shuffle_fps=" + std::to_string(avgFps);
+                        }
+                        loggedPhase = nextSt.phase;
+                        LogInfo(std::string("MysteryBoxRunner: phase -> ") + MysteryPhaseCode(nextSt.phase) +
+                                " (step=" + std::to_string(nextSt.shuffle_step) +
+                                ", map=" + (nextSt.map_ready ? "1" : "0") + extra + ")");
+                    }
+                    PublishState(nextSt);
                 }
+            } else if (!needHighRate) {
+                sleepSec(0.02);
             }
-            // Pace at 60 FPS during active reveal/shuffle, drop to 15 FPS once Ready (just watching opened boxes!)
-            double interval = (engine.GetState().phase == MysteryPhase::Ready) ? (1.0 / 15.0) : (1.0 / 60.0);
-            nextTick += interval;
-            if (fnow - nextTick > 0.10) nextTick = fnow + interval;
         }
 
         cap.Reset();

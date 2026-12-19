@@ -46,6 +46,26 @@ inline uint32_t CompositeOverPremul(uint32_t dst, uint32_t src) {
     return (oa << 24) | (or_ << 16) | (og << 8) | ob;
 }
 
+// Measures exact pixel width of a single-line Segoe UI Bold label so pills never clip or bloat.
+int MeasurePillTextWidth(const std::wstring& label, float fontPx) {
+    if (label.empty()) return 0;
+    HDC dc = CreateCompatibleDC(nullptr);
+    if (!dc) return (int)std::lround((float)label.size() * fontPx * 0.62f);
+    LOGFONTW lf{};
+    lf.lfHeight = -std::max(10, (int)std::lround(fontPx));
+    lf.lfWeight = FW_BOLD;
+    lf.lfQuality = ANTIALIASED_QUALITY;
+    wcsncpy_s(lf.lfFaceName, L"Segoe UI", _TRUNCATE);
+    HFONT hf = CreateFontIndirectW(&lf);
+    HGDIOBJ oldF = hf ? SelectObject(dc, hf) : nullptr;
+    RECT rc{0, 0, 0, 0};
+    DrawTextW(dc, label.c_str(), (int)label.size(), &rc, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+    if (oldF) SelectObject(dc, oldF);
+    if (hf) DeleteObject(hf);
+    DeleteDC(dc);
+    return std::max(0, (int)(rc.right - rc.left));
+}
+
 // Draws an anti-aliased rounded pill badge with crisp GDI-antialiased text into a 32bpp premultiplied BGRA canvas.
 void DrawPillBadge(uint32_t* canvas, int cw, int ch,
                    float cx, float cy, int bw, int bh, float radius,
@@ -53,7 +73,11 @@ void DrawPillBadge(uint32_t* canvas, int cw, int ch,
                    uint32_t borderRgb, float borderW,
                    const std::wstring& label, uint32_t textRgb, float fontPx,
                    bool strongGlow = false) {
-    if (!canvas || bw <= 4 || bh <= 4) return;
+    if (!canvas || bw <= 4 || bh <= 4 || cw <= 16 || ch <= 16) return;
+    bw = std::min(bw, cw - 8);
+    bh = std::min(bh, ch - 8);
+    cx = std::clamp(cx, bw * 0.5f + 4.0f, (float)cw - bw * 0.5f - 4.0f);
+    cy = std::clamp(cy, bh * 0.5f + 4.0f, (float)ch - bh * 0.5f - 4.0f);
     int x0 = (int)std::lround(cx - bw * 0.5f);
     int y0 = (int)std::lround(cy - bh * 0.5f);
 
@@ -320,11 +344,28 @@ void BoxOverlayWindow::Init(HINSTANCE hInst) {
 }
 
 void BoxOverlayWindow::Destroy() {
+    testUntilSec_ = -1.0;
     HideAndReleaseBuffers();
+}
+
+void BoxOverlayWindow::DestroyOverlayWindow() {
     if (hwnd_) {
+        KillTimer(hwnd_, kOverlayCheckTimer);
         SetIgnoredOverlayWindow(nullptr);
         DestroyWindow(hwnd_);
         hwnd_ = nullptr;
+    }
+    visible_ = false;
+    captureExcluded_ = false;
+    affinityRetryDone_ = false;
+    ulwErrorLogged_ = false;
+    lastRect_ = RECT{};
+}
+
+void BoxOverlayWindow::HideTemporarily() {
+    if (hwnd_ && visible_) {
+        ShowWindow(hwnd_, SW_HIDE);
+        visible_ = false;
     }
 }
 
@@ -344,25 +385,21 @@ bool BoxOverlayWindow::EnsureWindow() {
     DWORD exStyle = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
     hwnd_ = CreateWindowExW(exStyle, L"DotaHelper.BoxOverlay", L"DotaHelper Overlay",
                             WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, hInst_, this);
-    if (!hwnd_) return false;
+    if (!hwnd_) {
+        LogError("BoxOverlay: CreateWindowExW failed (err=" + std::to_string(GetLastError()) + ")");
+        return false;
+    }
 
     // Exclude overlay from DXGI / GDI capture so our own 60 FPS tracker and video recorder NEVER see our badges!
     captureExcluded_ = SetWindowDisplayAffinity(hwnd_, kWdaExcludeFromCapture) != FALSE;
-    if (!captureExcluded_) {
-        LogInfo("BoxOverlay: WDA_EXCLUDEFROMCAPTURE unavailable on this OS build; overlay deferred until shuffle completes");
-    }
+    affinityRetryDone_ = captureExcluded_;
     SetIgnoredOverlayWindow(hwnd_);
     return true;
 }
 
 void BoxOverlayWindow::HideAndReleaseBuffers() {
-    if (hwnd_) {
-        KillTimer(hwnd_, kOverlayCheckTimer);
-        if (visible_) {
-            ShowWindow(hwnd_, SW_HIDE);
-            visible_ = false;
-        }
-    }
+    // Fully destroy the overlay HWND when inactive so zero WDA_EXCLUDEFROMCAPTURE layered surfaces linger in DWM!
+    DestroyOverlayWindow();
     if (memDc_) {
         if (oldBmp_) SelectObject(memDc_, oldBmp_);
         if (dib_) DeleteObject(dib_);
@@ -374,7 +411,14 @@ void BoxOverlayWindow::HideAndReleaseBuffers() {
         dibW_ = 0;
         dibH_ = 0;
     }
-    lastRect_ = RECT{};
+}
+
+bool BoxOverlayWindow::IsAboveWindow(HWND target) const {
+    if (!hwnd_ || !target) return true;
+    for (HWND w = GetWindow(target, GW_HWNDPREV); w; w = GetWindow(w, GW_HWNDPREV)) {
+        if (w == hwnd_) return true;
+    }
+    return false;
 }
 
 void BoxOverlayWindow::EnsureDib(int w, int h) {
@@ -415,6 +459,14 @@ void BoxOverlayWindow::EnsureDib(int w, int h) {
     dibH_ = h;
 }
 
+void BoxOverlayWindow::TriggerTestOverlay(Lang lang, double durationSec) {
+    lang_ = lang;
+    testUntilSec_ = MonotonicSec() + std::clamp(durationSec, 1.0, 10.0);
+    if (!EnsureWindow()) return;
+    SetTimer(hwnd_, kOverlayCheckTimer, 250, nullptr);
+    SyncVisibilityAndRender(true);
+}
+
 void BoxOverlayWindow::Update(const MysteryBoxState& state, const SideshowAssistState& assist,
                               const AdvisorOverlayState& advisor,
                               bool sideshowEnabled, bool advisorEnabled, Lang lang) {
@@ -425,10 +477,12 @@ void BoxOverlayWindow::Update(const MysteryBoxState& state, const SideshowAssist
     advisorEnabled_ = advisorEnabled;
     lang_ = lang;
 
+    const bool wantTest = (testUntilSec_ > 0.0 && MonotonicSec() < testUntilSec_);
+    if (!wantTest && testUntilSec_ > 0.0) testUntilSec_ = -1.0;
     const bool wantMystery = enabled_ && state_.active && state_.phase != MysteryPhase::Idle;
     const bool wantAssist = enabled_ && assist_.active && assist_.kind != SideshowKind::None;
-    const bool wantAdvisor = advisorEnabled_ && advisor_.active && !advisor_.badges.empty();
-    const bool wantActive = wantMystery || wantAssist || wantAdvisor;
+    const bool wantAdvisor = advisorEnabled_ && advisor_.active && (!advisor_.badges.empty() || !advisor_.banner.empty());
+    const bool wantActive = wantTest || wantMystery || wantAssist || wantAdvisor;
     if (!wantActive) {
         HideAndReleaseBuffers();
         return;
@@ -440,64 +494,66 @@ void BoxOverlayWindow::Update(const MysteryBoxState& state, const SideshowAssist
 
 void BoxOverlayWindow::SyncVisibilityAndRender(bool forceRedraw) {
     if (!hwnd_) return;
+    const bool wantTest = (testUntilSec_ > 0.0 && MonotonicSec() < testUntilSec_);
+    if (!wantTest && testUntilSec_ > 0.0) testUntilSec_ = -1.0;
     const bool wantMystery = enabled_ && state_.active && state_.phase != MysteryPhase::Idle;
     const bool wantAssist = enabled_ && assist_.active && assist_.kind != SideshowKind::None;
-    const bool wantAdvisor = advisorEnabled_ && advisor_.active && !advisor_.badges.empty();
-    const bool wantActive = wantMystery || wantAssist || wantAdvisor;
+    const bool wantAdvisor = advisorEnabled_ && advisor_.active && (!advisor_.badges.empty() || !advisor_.banner.empty());
+    const bool wantActive = wantTest || wantMystery || wantAssist || wantAdvisor;
     if (!wantActive) {
         HideAndReleaseBuffers();
         return;
     }
 
     // Safety on legacy Windows 10 (<2004): never render over the game while CV tracking needs unobstructed frames.
-    // Match RenderIntoDib priority (Mystery > Assist > Advisor) so stale advisor_ cannot hide finished Mystery Shuffle.
-    const bool blocksCapture = wantMystery ? !state_.shuffle_done : (wantAssist || wantAdvisor);
-    if (!captureExcluded_ && blocksCapture) {
-        if (visible_) {
-            ShowWindow(hwnd_, SW_HIDE);
-            visible_ = false;
-        }
+    // Match RenderIntoDib priority (Test > Mystery > Assist > Advisor) so stale advisor_ cannot hide finished Mystery Shuffle.
+    const bool blocksCapture = wantTest ? false : (wantMystery ? !state_.shuffle_done : (wantAssist || wantAdvisor));
+    if (affinityRetryDone_ && !captureExcluded_ && blocksCapture) {
+        HideTemporarily();
         return;
     }
 
     DotaWindowInfo win{};
-    if (!InspectDotaWindow(win) || !win.hwnd || win.iconic || !win.foreground) {
-        if (visible_) {
-            ShowWindow(hwnd_, SW_HIDE);
-            visible_ = false;
-        }
+    RECT targetRect{};
+    HWND targetHwnd = nullptr;
+    bool onDotaWindow = false;
+    if (InspectDotaWindow(win) && win.hwnd && !win.iconic && win.foreground) {
+        targetRect = win.client_rect;
+        targetHwnd = win.hwnd;
+        onDotaWindow = true;
+    } else if (wantTest) {
+        targetRect = RECT{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    } else {
+        HideTemporarily();
         return;
     }
 
-    int w = win.client_rect.right - win.client_rect.left;
-    int h = win.client_rect.bottom - win.client_rect.top;
+    int w = targetRect.right - targetRect.left;
+    int h = targetRect.bottom - targetRect.top;
     if (w < 320 || h < 200) {
-        if (visible_) {
-            ShowWindow(hwnd_, SW_HIDE);
-            visible_ = false;
-        }
+        HideTemporarily();
         return;
     }
 
-    bool rectChanged = (win.client_rect.left != lastRect_.left || win.client_rect.top != lastRect_.top ||
-                        win.client_rect.right != lastRect_.right || win.client_rect.bottom != lastRect_.bottom);
+    bool rectChanged = (targetRect.left != lastRect_.left || targetRect.top != lastRect_.top ||
+                        targetRect.right != lastRect_.right || targetRect.bottom != lastRect_.bottom);
 
-    if (!forceRedraw && !rectChanged && visible_) return;
+    if (!forceRedraw && !rectChanged && visible_) {
+        // Re-assert topmost if borderless fullscreen Dota 2 rose above our overlay after a click/focus event.
+        if (targetHwnd && !IsAboveWindow(targetHwnd)) {
+            SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        }
+        return;
+    }
 
     EnsureDib(w, h);
     if (!memDc_ || !bits_) return;
-    lastRect_ = win.client_rect;
+    lastRect_ = targetRect;
 
-    RenderIntoDib(w, h);
+    RenderIntoDib(w, h, wantTest, onDotaWindow);
 
-    if (!visible_) {
-        ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
-        SetWindowPos(hwnd_, HWND_TOPMOST, win.client_rect.left, win.client_rect.top, w, h,
-                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        visible_ = true;
-    }
-
-    POINT ptDst{win.client_rect.left, win.client_rect.top};
+    POINT ptDst{targetRect.left, targetRect.top};
     POINT ptSrc{0, 0};
     SIZE sz{w, h};
     BLENDFUNCTION bf{};
@@ -506,16 +562,47 @@ void BoxOverlayWindow::SyncVisibilityAndRender(bool forceRedraw) {
     bf.SourceConstantAlpha = 255;
     bf.AlphaFormat = AC_SRC_ALPHA;
 
+    // Populate the layered surface atomically BEFORE showing the window so DWM never flashes a blank 1x1 frame.
     HDC screenDc = GetDC(nullptr);
-    UpdateLayeredWindow(hwnd_, screenDc, &ptDst, &sz, memDc_, &ptSrc, 0, &bf, ULW_ALPHA);
+    BOOL ulwOk = UpdateLayeredWindow(hwnd_, screenDc, &ptDst, &sz, memDc_, &ptSrc, 0, &bf, ULW_ALPHA);
     if (screenDc) ReleaseDC(nullptr, screenDc);
+    if (!ulwOk) {
+        if (!ulwErrorLogged_) {
+            ulwErrorLogged_ = true;
+            LogError("BoxOverlay: UpdateLayeredWindow failed (err=" + std::to_string(GetLastError()) + ")");
+        }
+        return;
+    }
+    ulwErrorLogged_ = false;
+
+    // If SetWindowDisplayAffinity failed on the initial unpopulated 1x1 window, retry once now that the surface exists.
+    if (!affinityRetryDone_) {
+        affinityRetryDone_ = true;
+        captureExcluded_ = SetWindowDisplayAffinity(hwnd_, kWdaExcludeFromCapture) != FALSE;
+        if (!captureExcluded_) {
+            LogInfo("BoxOverlay: WDA_EXCLUDEFROMCAPTURE unavailable on this OS build; overlay deferred until shuffle completes");
+            if (blocksCapture) {
+                HideTemporarily();
+                return;
+            }
+        }
+    }
+
+    if (!visible_ || (targetHwnd && !IsAboveWindow(targetHwnd))) {
+        if (!visible_) ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
+        SetWindowPos(hwnd_, HWND_TOPMOST, targetRect.left, targetRect.top, w, h,
+                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        visible_ = true;
+    }
 }
 
-void BoxOverlayWindow::RenderIntoDib(int w, int h) {
+void BoxOverlayWindow::RenderIntoDib(int w, int h, bool testMode, bool onDotaWindow) {
     // 100% transparent background
     std::memset(bits_, 0, (size_t)w * h * 4);
 
-    if (enabled_ && state_.active && state_.phase != MysteryPhase::Idle) {
+    if (testMode) {
+        RenderTestOverlay(w, h, onDotaWindow);
+    } else if (enabled_ && state_.active && state_.phase != MysteryPhase::Idle) {
         RenderMysteryBox(w, h);
     } else if (enabled_ && assist_.active && assist_.kind == SideshowKind::HeroCannonball) {
         RenderHeroCannonball(w, h);
@@ -527,9 +614,44 @@ void BoxOverlayWindow::RenderIntoDib(int w, int h) {
         RenderBalanceAct(w, h);
     } else if (enabled_ && assist_.active && assist_.kind == SideshowKind::BigTopBrawl) {
         RenderBigTopBrawl(w, h);
-    } else if (advisorEnabled_ && advisor_.active && !advisor_.badges.empty()) {
+    } else if (advisorEnabled_ && advisor_.active && (!advisor_.badges.empty() || !advisor_.banner.empty())) {
         RenderAdvisorOverlay(w, h);
     }
+}
+
+void BoxOverlayWindow::RenderTestOverlay(int w, int h, bool onDotaWindow) {
+    const float s = std::clamp((float)h / 720.0f, 0.75f, 2.2f);
+    std::string mainTxt = onDotaWindow
+        ? Tr(lang_, "✨ ОВЕРЛЕЙ DOTAHELPER РАБОТАЕТ ПОВЕРХ DOTA 2!",
+             "✨ DOTAHELPER OVERLAY ACTIVE OVER DOTA 2!",
+             "✨ DOTAHELPER 悬浮层已在 DOTA 2 上方生效！",
+             "✨ DOTAHELPER 懸浮層已在 DOTA 2 上方生效！")
+        : Tr(lang_, "✨ ОВЕРЛЕЙ DOTAHELPER РАБОТАЕТ (ТЕСТ 3.5с)",
+             "✨ DOTAHELPER OVERLAY WORKS (3.5s TEST)",
+             "✨ DOTAHELPER 悬浮层工作正常（3.5秒测试）",
+             "✨ DOTAHELPER 懸浮層運作正常（3.5秒測試）");
+    std::string subTxt = captureExcluded_
+        ? Tr(lang_, "Клик-сквозь активен · скрыт от захвата · для Dota 2 нужен режим «Окно без рамки»",
+             "Click-through active · capture-excluded · use Borderless Window in Dota 2",
+             "鼠标穿透已启用 · 已排除截图捕获 · Dota 2 请使用无边框窗口",
+             "滑鼠穿透已啟用 · 已排除截圖擷取 · Dota 2 請使用無邊框視窗")
+        : Tr(lang_, "Клик-сквозь активен · WDA_EXCLUDEFROMCAPTURE недоступен",
+             "Click-through active · WDA_EXCLUDEFROMCAPTURE unavailable",
+             "鼠标穿透已启用 · WDA_EXCLUDEFROMCAPTURE 不可用",
+             "滑鼠穿透已啟用 · WDA_EXCLUDEFROMCAPTURE 不可用");
+
+    auto drawCentered = [&](const std::string& txt, float yFrac, uint32_t fill, uint32_t border, uint32_t col, float fontPx, int bhBase, bool glow) {
+        std::wstring wt = Utf8ToWide(txt);
+        float estCh = 0.0f;
+        for (wchar_t ch : wt) estCh += (ch >= 0x2E80) ? 1.55f : 1.0f;
+        int bw = (int)std::lround(std::clamp(estCh * (fontPx * 0.62f) + 38.0f, 260.0f, (float)w * 0.85f / s) * s);
+        int bh = (int)std::lround((float)bhBase * s);
+        DrawPillBadge(bits_, w, h, w * 0.5f, h * yFrac, bw, bh, 11.0f * s,
+                      fill, 0.94f, border, 2.2f * s, wt, col, fontPx * s, glow);
+    };
+
+    drawCentered(mainTxt, 0.095f, 0x0b291e, 0x34d399, 0xd1fae5, 14.0f, 34, true);
+    drawCentered(subTxt, 0.145f, 0x102536, 0x38bdf8, 0xe0f2fe, 11.5f, 26, false);
 }
 
 void BoxOverlayWindow::RenderMysteryBox(int w, int h) {
@@ -582,9 +704,8 @@ void BoxOverlayWindow::RenderMysteryBox(int w, int h) {
 
     if (!bannerTxt.empty()) {
         std::wstring wban = Utf8ToWide(bannerTxt);
-        float estCh = 0.0f;
-        for (wchar_t ch : wban) estCh += (ch >= 0x2E80) ? 1.55f : 1.0f;
-        int bw = (int)std::lround(std::clamp(estCh * 8.6f + 36.0f, 220.0f, 460.0f) * s);
+        int txtW = MeasurePillTextWidth(wban, 13.5f * s);
+        int bw = std::clamp(txtW + (int)std::lround(32.0f * s), (int)std::lround(200.0f * s), std::max(200, w - 24));
         int bh = (int)std::lround(30.0f * s);
         DrawPillBadge(bits_, w, h, w * 0.5f, h * 0.072f, bw, bh, 11.0f * s,
                       bannerFill, 0.90f, bannerBorder, 2.0f * s,
@@ -1177,35 +1298,132 @@ void BoxOverlayWindow::RenderAdvisorOverlay(int w, int h) {
         }
     };
 
-    // Pass 1: Draw highlight rounded-rect frames underneath all pill badges
+    // Pass 1: Draw highlight frames / circular rings underneath all pill badges
     for (const auto& b : advisor_.badges) {
-        if (b.box_w <= 2.0f || b.box_h <= 2.0f) continue;
+        if (b.box_w <= 0.0f || b.box_h <= 0.0f) continue;
+        float bx = b.norm_coords ? (b.box_cx * (float)w) : toScreenX(b.box_cx);
+        float by = b.norm_coords ? (b.box_cy * (float)h) : toScreenY(b.box_cy);
+        float bw = b.norm_coords ? (b.box_w * (float)w) : (b.box_w * pp);
+        float bh = b.norm_coords ? (b.box_h * (float)h) : (b.box_h * pp);
+        if (bw <= 2.0f || bh <= 2.0f) continue;
         uint32_t fill, border, text;
         toneColors(b.tone, fill, border, text);
-        float bx = toScreenX(b.box_cx);
-        float by = toScreenY(b.box_cy);
-        float bw = b.box_w * pp;
-        float bh = b.box_h * pp;
-        DrawRoundRectFrame(bits_, w, h, bx, by, bw, bh, 8.0f * pp,
-                           (b.glow ? 2.6f : 1.8f) * pp, border, b.glow ? 0.90f : 0.72f, b.glow);
+        if (b.circle_frame) {
+            DrawEllipseRing(bits_, w, h, bx, by, bw * 0.5f, bh * 0.5f,
+                            (b.glow ? 3.2f : 2.3f) * pp, border, b.glow ? 0.96f : 0.84f,
+                            true, b.glow ? 0.14f : 0.08f);
+        } else {
+            DrawRoundRectFrame(bits_, w, h, bx, by, bw, bh, 8.0f * pp,
+                               (b.glow ? 2.6f : 1.8f) * pp, border, b.glow ? 0.90f : 0.72f, b.glow);
+        }
     }
 
-    // Pass 2: Draw crisp pill badges on top
+    // Pass 2: Measure exact pill bounds, clamp inside highlight column/viewport, de-overlap stacked pills, then draw!
+    const bool compactCardMode = (advisor_.screen_type == "hero_pick" ||
+                                  advisor_.screen_type == "shop" ||
+                                  advisor_.screen_type == "augment_choice");
+    struct PlacedPill {
+        float sx, sy;
+        int pw, ph;
+        float radius, borderW, fontPx;
+        uint32_t fill, border, text;
+        bool glow, norm;
+        std::wstring wlbl;
+    };
+    std::vector<PlacedPill> pills;
+    pills.reserve(advisor_.badges.size());
+
     for (const auto& b : advisor_.badges) {
         if (b.label.empty()) continue;
         uint32_t fill, border, text;
         toneColors(b.tone, fill, border, text);
-        float sx = toScreenX(b.canon_x);
-        float sy = toScreenY(b.canon_y);
+        float sx = b.norm_coords ? (b.canon_x * (float)w) : toScreenX(b.canon_x);
+        float sy = b.norm_coords ? (b.canon_y * (float)h) : toScreenY(b.canon_y);
         std::wstring wlbl = Utf8ToWide(b.label);
-        // Estimate clean width by UTF-16 code units (CJK chars wider than ASCII/Cyrillic)
-        float estChars = 0.0f;
-        for (wchar_t ch : wlbl) estChars += (ch >= 0x2E80) ? 1.55f : 1.0f;
-        int pw = (int)std::lround(std::clamp(estChars * 8.2f + 22.0f, 44.0f, 220.0f) * pp);
-        int ph = (int)std::lround(22.0f * pp);
-        DrawPillBadge(bits_, w, h, sx, sy, pw, ph, 7.5f * pp,
-                      fill, 0.93f, border, (b.glow ? 2.0f : 1.5f) * pp,
-                      wlbl, text, 11.8f * pp, b.glow);
+        const bool slim = b.circle_frame || compactCardMode || (b.norm_coords && b.box_w > 0.0f && b.box_w < 0.06f);
+        float fontPx = (slim ? 10.6f : 11.8f) * pp;
+        int txtW = MeasurePillTextWidth(wlbl, fontPx);
+        int padX = (int)std::lround((slim ? 14.0f : 20.0f) * pp);
+        int minW = (int)std::lround((slim ? 28.0f : 38.0f) * pp);
+        int maxW = (int)std::lround(((b.norm_coords && b.box_w <= 0.0f) ? 740.0f : 230.0f) * pp);
+        maxW = std::min(maxW, std::max(minW, w - 16));
+        int pw = std::clamp(txtW + padX, minW, maxW);
+        int ph = (int)std::lround((slim ? 19.0f : 22.0f) * pp);
+
+        // Keep Shop/Augment pills strictly inside their own card/column highlight frame horizontally!
+        if (!b.norm_coords && !b.circle_frame && b.box_w > 0.0f &&
+            (advisor_.screen_type == "shop" || advisor_.screen_type == "augment_choice")) {
+            float boxCx = toScreenX(b.box_cx);
+            float boxHalfW = b.box_w * pp * 0.5f;
+            if (boxHalfW * 2.0f >= (float)pw + 4.0f) {
+                sx = std::clamp(sx, boxCx - boxHalfW + pw * 0.5f + 2.0f, boxCx + boxHalfW - pw * 0.5f - 2.0f);
+            }
+        }
+        sx = std::clamp(sx, pw * 0.5f + 4.0f, (float)w - pw * 0.5f - 4.0f);
+        sy = std::clamp(sy, ph * 0.5f + 4.0f, (float)h - ph * 0.5f - 4.0f);
+
+        pills.push_back({sx, sy, pw, ph, (slim ? 6.5f : 7.5f) * pp, (b.glow ? 2.0f : 1.5f) * pp,
+                         fontPx, fill, border, text, b.glow, b.norm_coords, std::move(wlbl)});
+    }
+
+    // Lightweight vertical de-overlap pass so stacked pills (e.g. adjacent shop components/LTOs) never collide
+    const float gapY = 3.0f * pp;
+    for (int pass = 0; pass < 3; pass++) {
+        for (size_t i = 0; i < pills.size(); i++) {
+            if (pills[i].norm) continue;
+            for (size_t j = i + 1; j < pills.size(); j++) {
+                if (pills[j].norm) continue;
+                float dx = std::fabs(pills[i].sx - pills[j].sx);
+                float minDx = 0.5f * (float)(pills[i].pw + pills[j].pw) + 2.0f;
+                if (dx >= minDx) continue;
+                float dy = pills[j].sy - pills[i].sy;
+                float minDy = 0.5f * (float)(pills[i].ph + pills[j].ph) + gapY;
+                if (std::fabs(dy) < minDy) {
+                    float push = (minDy - std::fabs(dy)) * 0.5f + 0.5f;
+                    if (dy >= 0.0f) {
+                        pills[i].sy -= push;
+                        pills[j].sy += push;
+                    } else {
+                        pills[i].sy += push;
+                        pills[j].sy -= push;
+                    }
+                    pills[i].sy = std::clamp(pills[i].sy, pills[i].ph * 0.5f + 4.0f, (float)h - pills[i].ph * 0.5f - 4.0f);
+                    pills[j].sy = std::clamp(pills[j].sy, pills[j].ph * 0.5f + 4.0f, (float)h - pills[j].ph * 0.5f - 4.0f);
+                }
+            }
+        }
+    }
+
+    for (const auto& p : pills) {
+        DrawPillBadge(bits_, w, h, p.sx, p.sy, p.pw, p.ph, p.radius,
+                      p.fill, 0.93f, p.border, p.borderW,
+                      p.wlbl, p.text, p.fontPx, p.glow);
+    }
+
+    // Pass 3: Optional wide banner pill (Strange Exchange, Hero Pick, Strategy, Shop Save, Souvenir/Event reason)
+    if (!advisor_.banner.empty()) {
+        std::wstring wban = Utf8ToWide(advisor_.banner);
+        const bool isShopBan = (advisor_.screen_type == "shop");
+        float fontPx = (isShopBan ? 11.4f : 12.0f) * pp;
+        int txtW = MeasurePillTextWidth(wban, fontPx);
+        int maxW = std::min((int)std::lround(860.0f * pp), std::max(240, (int)std::lround((float)w * 0.88f)));
+        int pw = std::clamp(txtW + (int)std::lround(30.0f * pp), (int)std::lround(210.0f * pp), maxW);
+        int ph = (int)std::lround((isShopBan ? 23.0f : 27.0f) * pp);
+        float by = (float)h * 0.072f;
+        if (advisor_.screen_type == "shop") by = (float)h * 0.038f;
+        else if (advisor_.screen_type == "strange_exchange") by = (float)h * 0.865f;
+        else if (advisor_.screen_type == "hero_pick") by = (float)h * 0.165f;
+        else if (advisor_.screen_type == "hero_select") by = (float)h * 0.895f;
+        else if (advisor_.screen_type == "souvenir_choice" || advisor_.screen_type == "event_choice") by = (float)h * 0.735f;
+        uint32_t banFill = 0x261a06, banBorder = 0xfbbf24, banTxt = 0xfef3c7;
+        if (advisor_.screen_type == "hero_pick" && advisor_.banner.find("🏆") != std::string::npos) {
+            banFill = 0x450d20; banBorder = 0xff4d7d; banTxt = 0xffffff;
+        } else if (isShopBan) {
+            banFill = 0x102536; banBorder = 0x38bdf8; banTxt = 0xe0f2fe;
+        }
+        DrawPillBadge(bits_, w, h, (float)w * 0.5f, by, pw, ph, (isShopBan ? 8.0f : 9.0f) * pp,
+                      banFill, 0.93f, banBorder, 2.0f * pp,
+                      wban, banTxt, fontPx, true);
     }
 }
 

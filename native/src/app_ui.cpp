@@ -1017,11 +1017,49 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
     y += freqH + 14.0f;
 
     // Row 3: System Toggles
-    float togH = 282.0f;
+    double nowDisp = MonotonicSec();
+    if (nowDisp - lastDisplayModeCheck_ > 5.0) {
+        cachedDotaDisplayMode_ = DetectDotaDisplayMode(set.dota_path);
+        lastDisplayModeCheck_ = nowDisp;
+    }
+    const bool showExclusiveFsWarn = (set.advisor_overlay || set.mystery_box_overlay) &&
+                                     cachedDotaDisplayMode_ == DotaDisplayMode::ExclusiveFullscreen;
+    std::string fsWarnTxt = Tr(lang,
+                               "⚠️ В Dota 2 включён «На весь экран» (Exclusive Fullscreen) — Windows скрывает внешний оверлей под игрой. Переключи в Dota 2: Настройки → Видео → «На весь экран в окне без рамки».",
+                               "⚠️ Dota 2 is set to Exclusive Fullscreen — Windows hides external overlays behind it. Switch in Dota 2: Settings → Video → Borderless Window.",
+                               "⚠️ Dota 2 当前为独占全屏，Windows 会将外部悬浮层隐藏在游戏下方。请在 Dota 2 设置 → 视频中切换为「无边框窗口」。",
+                               "⚠️ Dota 2 目前為獨占全螢幕，Windows 會將外部懸浮層隱藏在遊戲下方。請在 Dota 2 設定 → 視訊中切換為「無邊框視窗」。");
+    float fsWarnBoxH = 0.0f;
+    float fsWarnTextH = 0.0f;
+    if (showExclusiveFsWarn) {
+        fsWarnTextH = canvas_.MeasureTextHeightUtf8(fsWarnTxt, w - 56.0f, 11.5f);
+        fsWarnBoxH = fsWarnTextH + 18.0f;
+    }
+
+    float togH = 282.0f + (showExclusiveFsWarn ? (fsWarnBoxH + 12.0f) : 0.0f);
     canvas_.FillRoundRect(x, y, x + w, y + togH, 12.0f, kSurface);
     canvas_.StrokeRoundRect(x, y, x + w, y + togH, 12.0f, 1.0f, kBorder);
     canvas_.DrawTextUtf8(Tr(lang, "⚙️ Поведение приложения", "⚙️ App Behavior", "⚙️ 应用行为设置", "⚙️ 應用程式行為設定"),
-                         x + 16.0f, y + 13.0f, w - 32.0f, 20.0f, 14.0f, kText, true);
+                         x + 16.0f, y + 13.0f, w - 180.0f, 20.0f, 14.0f, kText, true);
+
+    float testBtnW = 142.0f;
+    float testBtnX = x + w - 16.0f - testBtnW;
+    bool testHov = (hoveredId_ == "btn_test_ovl");
+    canvas_.FillRoundRect(testBtnX, y + 10.0f, testBtnX + testBtnW, y + 34.0f, 7.0f, testHov ? kSurfaceHov : kSurface2);
+    canvas_.StrokeRoundRect(testBtnX, y + 10.0f, testBtnX + testBtnW, y + 34.0f, 7.0f, 1.0f, kGold, 0.75f);
+    canvas_.DrawTextUtf8(Tr(lang, "🧪 Тест оверлея", "🧪 Test Overlay", "🧪 测试悬浮层", "🧪 測試懸浮層"),
+                         testBtnX, y + 14.5f, testBtnW, 16.0f, 11.5f, kGoldBright, true, UiCanvas::Align::Center);
+    AddHit(testBtnX, y + 10.0f, testBtnX + testBtnW, y + 34.0f, "btn_test_ovl", [this]() {
+        Lang l = core_.GetLang();
+        lastDisplayModeCheck_ = -10.0;
+        box_overlay_.TriggerTestOverlay(l, 3.5);
+        ShowToast(Tr(l,
+                     "🧪 Показан тест оверлея на 3.5 сек (клик-сквозь)",
+                     "🧪 Showing 3.5s click-through overlay test",
+                     "🧪 已显示 3.5 秒悬浮层测试（鼠标穿透）",
+                     "🧪 已顯示 3.5 秒懸浮層測試（滑鼠穿透）"),
+                  3.5);
+    });
 
     bool autoStart = GetAutostart();
     bool huntMode = core_.GetHuntMode();
@@ -1093,6 +1131,13 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
         canvas_.FillCircle(rows[i].val ? (sx + 30.0f) : (sx + 10.0f), sy + 10.0f, 7.5f, 0xffffff);
         AddHit(x + 10.0f, ty - 2.0f, x + w - 10.0f, ty + 26.0f, rows[i].id, rows[i].click);
         ty += 29.0f;
+    }
+
+    if (showExclusiveFsWarn) {
+        float wy = ty + 4.0f;
+        canvas_.FillRoundRect(x + 16.0f, wy, x + w - 16.0f, wy + fsWarnBoxH, 9.0f, kGoldDark);
+        canvas_.StrokeRoundRect(x + 16.0f, wy, x + w - 16.0f, wy + fsWarnBoxH, 9.0f, 1.1f, kGold);
+        canvas_.DrawTextUtf8(fsWarnTxt, x + 28.0f, wy + 8.0f, w - 56.0f, fsWarnTextH + 4.0f, 11.5f, kGoldBright, false, UiCanvas::Align::Left, true);
     }
 
     contentHeight_[TAB_PHONE] = (y + togH) - startY + 20.0f;

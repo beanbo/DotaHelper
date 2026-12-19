@@ -636,6 +636,38 @@ def extract_event_icons(dota_path: str = DEFAULT_DOTA_PATH, icons_dir: Path | No
     return count
 
 
+SIDESHOW_MINIMAP_MAP: dict[str, str] = {
+    "mystery_box": "mystery_box_arena_tga_",
+    "hero_cannonball": "hero_cannonball_arena_tga_",
+    "rolling_globe": "rolling_globe_arena_tga_",
+    "unicycle_derby": "unicycle_track_tga_",
+    "balance_act": "tight_rope_arena_tga_",
+    "big_top_brawl": "player_battle_arena_tga_",
+}
+
+
+def extract_sideshow_minimaps(dota_path: str = DEFAULT_DOTA_PATH, icons_dir: Path | None = None) -> int:
+    """Extract the 6 official Dark Carnival sideshow minimap overviews (48x48 RGB PNG) for exact arena identification."""
+    overviews = Path(dota_path) / "game" / "dota_addons" / "dark_carnival" / "materials" / "overviews"
+    if not overviews.is_dir():
+        return 0
+    out_dir = (icons_dir or (USER_DATA_DIR / "icons")) / "sideshows"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for sid, prefix in SIDESHOW_MINIMAP_MAP.items():
+        matches = sorted(overviews.glob(f"{prefix}*.vtex_c"))
+        if not matches:
+            continue
+        try:
+            im = decode_vtex_c(matches[0].read_bytes()).convert("RGB")
+            im = im.resize((48, 48), Image.Resampling.BILINEAR)
+            im.save(out_dir / f"{sid}.png", format="PNG", optimize=True)
+            count += 1
+        except Exception:
+            pass
+    return count
+
+
 def build_splashy_stats_atlas(dota_path: str = DEFAULT_DOTA_PATH, out_path: Path | None = None) -> bool:
     """Build 24-template float32 atlas (156x16 each: 12 RU + 12 EN) using Dota 2's reaver-regular.otf for Splashy."""
     from PIL import ImageFont
@@ -702,7 +734,7 @@ def extract_all_icons(
         from .prepare_bundle import prepare
         bundle = prepare(dota_path, export=True)
         counts = {category: len(list((bundle / "icons" / category).glob("*.png")))
-                  for category in ("heroes", "items", "souvenirs", "abilities", "events")}
+                  for category in ("heroes", "items", "souvenirs", "abilities", "events", "sideshows")}
         return {"counts": counts, "missing_count": 0, "missing_sample": [], "decode_errors": []}
     dota_root = Path(dota_path)
     vpk_path = dota_root / "game" / "dota" / "pak01_dir.vpk"
@@ -800,6 +832,7 @@ def extract_all_icons(
     db_path.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
     ev_count = extract_event_icons(dota_path, icons_dir=out_icons)
     counts["events"] = ev_count
+    counts["sideshows"] = extract_sideshow_minimaps(dota_path, icons_dir=out_icons)
     return {
         "counts": counts,
         "missing_count": len(missing),

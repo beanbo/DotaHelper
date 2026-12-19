@@ -440,4 +440,99 @@ bool ParseHotkey(const std::string& spec, UINT& outMods, UINT& outVk) {
     return true;
 }
 
+DotaDisplayMode ParseDotaVideoCfg(const std::string& content) {
+    int fs = -1, coop = -1, noborder = -1;
+    size_t pos = 0;
+    while (pos < content.size()) {
+        size_t nl = content.find('\n', pos);
+        std::string line = content.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+        pos = (nl == std::string::npos) ? content.size() : nl + 1;
+
+        size_t q1 = line.find('"');
+        if (q1 == std::string::npos) continue;
+        size_t q2 = line.find('"', q1 + 1);
+        if (q2 == std::string::npos) continue;
+        size_t q3 = line.find('"', q2 + 1);
+        if (q3 == std::string::npos) continue;
+        size_t q4 = line.find('"', q3 + 1);
+        if (q4 == std::string::npos) continue;
+
+        std::string key = ToLowerAscii(Trim(line.substr(q1 + 1, q2 - q1 - 1)));
+        std::string val = Trim(line.substr(q3 + 1, q4 - q3 - 1));
+        int iv = (val == "1" || ToLowerAscii(val) == "true") ? 1
+               : ((val == "0" || ToLowerAscii(val) == "false") ? 0 : -1);
+        if (iv < 0) continue;
+
+        if (key == "setting.fullscreen") fs = iv;
+        else if (key == "setting.coop_fullscreen") coop = iv;
+        else if (key == "setting.nowindowborder") noborder = iv;
+    }
+    if (fs == 1 && coop != 1) return DotaDisplayMode::ExclusiveFullscreen;
+    if (coop == 1 || (fs == 0 && noborder == 1)) return DotaDisplayMode::Borderless;
+    if (fs == 0) return DotaDisplayMode::Windowed;
+    return DotaDisplayMode::Unknown;
+}
+
+DotaDisplayMode DetectDotaDisplayMode(const std::string& dotaPath) {
+    std::vector<std::filesystem::path> steamRoots;
+    auto addRoot = [&](const std::filesystem::path& p) {
+        std::error_code ec;
+        if (!p.empty() && std::filesystem::exists(p, ec) && !ec) {
+            for (const auto& ex : steamRoots) if (ex == p) return;
+            steamRoots.push_back(p);
+        }
+    };
+
+    if (!dotaPath.empty()) {
+        std::filesystem::path dp(Utf8ToWide(dotaPath));
+        // e.g. C:\Program Files (x86)\Steam\steamapps\common\dota 2 beta -> walk up to Steam root
+        if (dp.has_parent_path() && dp.parent_path().has_parent_path() && dp.parent_path().parent_path().has_parent_path()) {
+            addRoot(dp.parent_path().parent_path().parent_path());
+        }
+    }
+    HKEY k = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        wchar_t buf[1024]{};
+        DWORD cb = sizeof(buf);
+        if (RegQueryValueExW(k, L"SteamPath", nullptr, nullptr, (LPBYTE)buf, &cb) == ERROR_SUCCESS && buf[0]) {
+            addRoot(std::filesystem::path(buf));
+        }
+        RegCloseKey(k);
+    }
+    addRoot(L"C:\\Program Files (x86)\\Steam");
+
+    std::filesystem::path newestFile;
+    std::filesystem::file_time_type newestTime{};
+    bool hasFile = false;
+    auto consider = [&](const std::filesystem::path& f) {
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(f, ec) || ec) return;
+        auto t = std::filesystem::last_write_time(f, ec);
+        if (ec) return;
+        if (!hasFile || t > newestTime) {
+            newestFile = f;
+            newestTime = t;
+            hasFile = true;
+        }
+    };
+
+    for (const auto& root : steamRoots) {
+        std::error_code ec;
+        auto ud = root / L"userdata";
+        if (!std::filesystem::is_directory(ud, ec) || ec) continue;
+        for (const auto& de : std::filesystem::directory_iterator(ud, ec)) {
+            if (ec || !de.is_directory(ec)) continue;
+            consider(de.path() / L"570" / L"local" / L"cfg" / L"video.txt");
+        }
+    }
+    if (!dotaPath.empty()) {
+        consider(std::filesystem::path(Utf8ToWide(dotaPath)) / L"game" / L"dota" / L"cfg" / L"video.txt");
+    }
+    if (!hasFile) return DotaDisplayMode::Unknown;
+
+    std::string content;
+    if (!ReadFileString(newestFile, content)) return DotaDisplayMode::Unknown;
+    return ParseDotaVideoCfg(content);
+}
+
 }  // namespace dh

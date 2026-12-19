@@ -57,4 +57,8 @@ std::string GenerateQrSvg(const std::string& text);
 // Parse hotkey string like "F8", "Ctrl+Shift+S" into Win32 modifiers + virtual key
 bool ParseHotkey(const std::string& spec, UINT& outMods, UINT& outVk);
 
+enum class DotaDisplayMode { Unknown, Borderless, Windowed, ExclusiveFullscreen };
+DotaDisplayMode ParseDotaVideoCfg(const std::string& content);
+DotaDisplayMode DetectDotaDisplayMode(const std::string& dotaPath = "");
+
 }  // namespace dh
