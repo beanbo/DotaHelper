@@ -53,7 +53,12 @@ def validate(folder):
         raise ValueError("Incomplete OCR atlas")
     atlas = json.loads((folder / "shop_affixes.json").read_text(encoding="utf-8"))
     rules = json.loads((folder / "meta_rules.json").read_text(encoding="utf-8"))
+    for req_state in ("item_treads_of_ermacor__int.png", "item_power_treads__int.png", "item_dc_vambrace__int.png"):
+        if not (folder / "icons" / "item_states" / req_state).is_file():
+            raise ValueError(f"Missing toggleable item state icon {req_state}")
     for hid, hero in db["heroes"].items():
+        if not (folder / "icons" / "hero_mini" / f"{hid}.png").is_file():
+            raise ValueError(f"Missing hero mini-icon for {hid}")
         if not any(a["id"] in atlas for a in hero["abilities"] + hero["augment_abilities"]):
             raise ValueError(f"No shop effect labels for {hid}")
         core = rules["curated_pve_cores"][hid]
@@ -122,6 +127,7 @@ def prepare(dota=DEFAULT_DOTA_PATH, ensure=False, export=False):
             or result["decode_errors"]
             or result["counts"]["events"] < 35
             or result["counts"].get("sideshows", 0) < 6
+            or result["counts"].get("hero_mini", 0) < len(json.loads(db_path.read_text(encoding="utf-8")).get("heroes", {}))
         ):
             raise ValueError(f"Incomplete icon extraction: {result}")
         if not build_splashy_stats_atlas(str(base), stage / "splashy_stats.bin"):

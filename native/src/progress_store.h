@@ -55,9 +55,14 @@ public:
     // Marks a hero victory (and updates related achievements).
     bool MarkHeroWon(const std::string& heroId, const GameDatabase& db);
 
+    // Atomically replaces heroes_won_ with the ground-truth set read from Dota 2's Hero Challenge tooltip.
+    bool SyncHeroesWon(const std::vector<std::string>& heroIds, const GameDatabase& db);
+
     bool IsNewRelic(const std::string& itemId, const GameDatabase& db) const;
     bool IsNewSouvenir(const std::string& souvId, const GameDatabase& db) const;
     bool IsHeroWon(const std::string& heroId) const;
+    int HeroesWonCount() const;
+    std::set<std::string> GetHeroesWon() const;
 
     json SummaryJson(const GameDatabase& db) const;
     json ToJson(const GameDatabase& db, Lang lang = Lang::En) const;

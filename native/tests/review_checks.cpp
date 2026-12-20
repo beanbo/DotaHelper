@@ -1849,11 +1849,138 @@ struct AppCoreTest {
                 pickCol.MarkHeroWon("legion_commander", db);
                 pickCol.SetHuntMode(true);
                 auto ovHunt = BuildHeroPickOverlay(pickDet, db, &pickCol, Lang::Ru);
+                int wonCards = 0, unwonAvailCards = 0, dimmedCards = 0;
+                for (const auto& hc : ovHunt.hero_challenge_cards) {
+                    if (hc.won) wonCards++;
+                    if (hc.available && !hc.won) unwonAvailCards++;
+                    if (hc.dim_completed) dimmedCards++;
+                }
                 check(ovHunt.active && !ovHunt.badges.empty() &&
                           ovHunt.badges[0].tone == OverlayTone::Pink &&
                           std::fabs(ovHunt.badges[0].box_cx - 0.20f) > 0.01f &&
-                          ovHunt.banner.find("ОХОТА") != std::string::npos,
-                      "Hero Pick Hunt Mode prioritizes best unwon available hero with Pink trophy badge");
+                          ovHunt.banner.find("ОХОТА") != std::string::npos &&
+                          ovHunt.banner.find("1/31") != std::string::npos &&
+                          wonCards == 1 && unwonAvailCards == 2 && dimmedCards == 1,
+                      "Hero Pick Hunt Mode prioritizes best unwon available hero and emits per-card Hero Challenge overlays");
+
+                // Hunt Mode OFF + LC won -> still marks completed (won=1) and uncompleted available (2) without dimming completed cards!
+                pickCol.SetHuntMode(false);
+                auto ovNonHunt = BuildHeroPickOverlay(pickDet, db, &pickCol, Lang::Ru);
+                int nhWon = 0, nhUnwon = 0, nhDim = 0;
+                for (const auto& hc : ovNonHunt.hero_challenge_cards) {
+                    if (hc.won) nhWon++;
+                    if (hc.available && !hc.won) nhUnwon++;
+                    if (hc.dim_completed) nhDim++;
+                }
+                check(ovNonHunt.active && ovNonHunt.badges.size() == 3 &&
+                          ovNonHunt.banner.find("1/31") != std::string::npos &&
+                          nhWon == 1 && nhUnwon == 2 && nhDim == 0,
+                      "Hero Pick non-Hunt mode still marks Hero Challenge progress on cards without dimming completed heroes");
+
+                // CollectionStore::SyncHeroesWon + Strange Exchange tooltip sync banner + synthetic 31-hero tooltip CV check
+                {
+                    CollectionStore syncCol;
+                    auto syncPath = UserDataDir() / "test_hero_challenge_sync.json";
+                    fs::remove(syncPath);
+                    syncCol.SetStoragePath(syncPath);
+                    syncCol.Load();
+                    check(syncCol.SyncHeroesWon({"axe", "lina", "invalid_hero"}, db) &&
+                              syncCol.HeroesWonCount() == 2 && syncCol.IsHeroWon("axe") && syncCol.IsHeroWon("lina"),
+                          "CollectionStore::SyncHeroesWon syncs valid heroes and ignores unknown IDs");
+                    check(!syncCol.SyncHeroesWon({"lina", "axe"}, db),
+                          "CollectionStore::SyncHeroesWon is idempotent for identical set");
+                    check(syncCol.SyncHeroesWon({"kunkka"}, db) &&
+                              syncCol.HeroesWonCount() == 1 && !syncCol.IsHeroWon("axe") && syncCol.IsHeroWon("kunkka"),
+                          "CollectionStore::SyncHeroesWon atomically replaces stale heroes_won set");
+
+                    std::vector<std::string> all31;
+                    for (const auto& kv : db.Heroes().items()) all31.push_back(kv.key());
+                    check(syncCol.SyncHeroesWon(all31, db) && syncCol.HeroesWonCount() == (int)all31.size(),
+                          "CollectionStore::SyncHeroesWon supports full 31/31 completion");
+                    auto colJ = syncCol.ToJson(db, Lang::Ru);
+                    bool masterDone = false;
+                    for (const auto& a : colJ["achievements"]) {
+                        if (a["id"] == "beat_ascension_3_all_heroes") masterDone = a["done"].get<bool>();
+                    }
+                    check(masterDone, "CollectionStore::SyncHeroesWon auto-completes beat_ascension_3_all_heroes at 31/31");
+                    fs::remove(syncPath);
+
+                    // Strange Exchange overlay when Hero Challenge tooltip is detected
+                    LocalDetection hcDet;
+                    hcDet.strange_exchange_detected = true;
+                    hcDet.hero_challenge_detected = true;
+                    hcDet.hero_challenge_won = {"axe", "crystal_maiden", "gyrocopter", "kunkka",
+                                                "legion_commander", "lina", "shredder", "windrunner"};
+                    auto hcOvl = BuildStrangeExchangeOverlay(hcDet, json::object(), db, Lang::Ru);
+                    check(hcOvl.active && hcOvl.badges.empty() &&
+                              hcOvl.banner.find("8/31") != std::string::npos,
+                          "BuildStrangeExchangeOverlay shows Hero Challenge synced banner without obscuring tooltip");
+
+                    // Synthetic 1920x1080 frame with Valve's exact 700x148 #181d20 31-hero Achievement tooltip (8 colored + 23 gray)
+                    RgbaImage tipImg;
+                    tipImg.w = 1920;
+                    tipImg.h = 1080;
+                    tipImg.bgra.assign((size_t)1920 * 1080 * 4, 0);
+                    const int tx0 = 510, ty0 = 420, tw = 696, th = 148;
+                    for (int y = ty0; y < ty0 + th; y++) {
+                        for (int x = tx0; x < tx0 + tw; x++) {
+                            uint8_t* p = tipImg.bgra.data() + ((size_t)y * tipImg.w + x) * 4;
+                            p[0] = 32; p[1] = 29; p[2] = 24; p[3] = 255;
+                        }
+                    }
+                    std::vector<std::string> earned8 = {"axe", "crystal_maiden", "gyrocopter", "kunkka",
+                                                        "legion_commander", "lina", "shredder", "windrunner"};
+                    std::set<std::string> earnedSet(earned8.begin(), earned8.end());
+                    std::vector<std::string> ordered = earned8;
+                    std::vector<std::string> rest;
+                    for (const auto& h : all31) if (!earnedSet.count(h)) rest.push_back(h);
+                    std::sort(rest.begin(), rest.end());
+                    ordered.insert(ordered.end(), rest.begin(), rest.end());
+                    for (size_t idx = 0; idx < ordered.size() && idx < 31; idx++) {
+                        int row = (int)idx / 15, col = (int)idx % 15;
+                        RgbaImage mini;
+                        check(DecodeImageFile(icons / "hero_mini" / (ordered[idx] + ".png"), mini, false),
+                              "Decode hero_mini fixture icon");
+                        bool isCol = (idx < earned8.size());
+                        for (size_t k = 0; k < (size_t)mini.w * mini.h; k++) {
+                            uint8_t* px = mini.bgra.data() + k * 4;
+                            float a = px[3] / 255.0f;
+                            float b = px[0], g = px[1], r = px[2];
+                            if (!isCol) {
+                                float lum = (0.114f * b + 0.587f * g + 0.299f * r) * 0.55f;
+                                b = g = r = lum;
+                            }
+                            px[0] = (uint8_t)std::lround(b * a + 32.0f * (1.0f - a));
+                            px[1] = (uint8_t)std::lround(g * a + 29.0f * (1.0f - a));
+                            px[2] = (uint8_t)std::lround(r * a + 24.0f * (1.0f - a));
+                            px[3] = 255;
+                        }
+                        mini = ResizeBgra(mini, 40, 40);
+                        int dx0 = tx0 + 14 + col * 44;
+                        int dy0 = ty0 + 10 + row * 44;
+                        for (int y = 0; y < 40; y++) {
+                            memcpy(tipImg.bgra.data() + ((size_t)(dy0 + y) * tipImg.w + dx0) * 4,
+                                   mini.bgra.data() + (size_t)y * 40 * 4, 40 * 4);
+                        }
+                    }
+                    auto tipDet = core.vision_.Analyze(tipImg, db, false);
+                    std::sort(earned8.begin(), earned8.end());
+                    check(tipDet.hero_challenge_detected && tipDet.screen_type == "strange_exchange" &&
+                              tipDet.hero_challenge_won == earned8,
+                          "LocalBitmapVision reads exact 8/31 earned heroes from 31-hero Achievement tooltip");
+                }
+
+                // Optional real Hero Challenge tooltip verification when DH_HERO_CHALLENGE_IMG env var is provided
+                wchar_t hcImgPath[1024]{};
+                if (GetEnvironmentVariableW(L"DH_HERO_CHALLENGE_IMG", hcImgPath, 1024) > 0) {
+                    RgbaImage realHc;
+                    check(DecodeImageFile(fs::path(hcImgPath), realHc, false), "Decode DH_HERO_CHALLENGE_IMG");
+                    auto hd = core.vision_.Analyze(realHc, db, false);
+                    std::cout << "Real HeroChallenge detect: detected=" << hd.hero_challenge_detected
+                              << " won=" << hd.hero_challenge_won.size() << " -> " << json(hd.hero_challenge_won) << "\n";
+                    check(hd.hero_challenge_detected && hd.hero_challenge_won.size() >= 7,
+                          "LocalBitmapVision reads real Hero Challenge tooltip screenshot accurately");
+                }
 
                 // Optional real screenshot verification when DH_HERO_PICK_PNG / DH_STRANGE_EXCHANGE_PNG env vars are provided
                 wchar_t pickPng[1024]{};
@@ -2572,6 +2699,883 @@ struct AppCoreTest {
                     }
                 auto fireDet = core.vision_.Analyze(fireLives, db, false);
                 check(fireDet.lives == 2, "Match 4: warm fire bleed over empty hearts does not inflate 2 lives to 3");
+            }
+
+            // 15. Axe match audit (2026-12-19): 8 regression checks
+            {
+                // (1) Solid crimson Dota 2 loading splash never matches phantom Lina / 6x Havoc Hammer / 4 lives
+                RgbaImage splash = blank();
+                for (size_t i = 0; i < splash.bgra.size(); i += 4) {
+                    splash.bgra[i + 0] = 23;
+                    splash.bgra[i + 1] = 32;
+                    splash.bgra[i + 2] = 99;
+                    splash.bgra[i + 3] = 255;
+                }
+                auto spDet = core.vision_.Analyze(splash, db, false);
+                check(spDet.hero_id.empty() && spDet.inventory_ids.empty() && spDet.lives == -1 && spDet.screen_type == "other",
+                      "Axe audit: solid crimson loading splash rejects phantom hero, inventory, and lives");
+
+                // (2) NPC-click HUD (0 ability icons + green HP bar) marks inspecting_ally and clears inventory
+                RgbaImage npc = blank();
+                paste(npc, icons / "heroes/axe.png", 116, 5, 76, 43);
+                paste(npc, icons / "items/item_power_treads.png", 692, 689, 44, 32);
+                for (int y = 740; y < 758; ++y)
+                    for (int x = 455; x < 650; ++x) {
+                        auto* p = &npc.bgra[4 * (y * npc.w + x)];
+                        p[0] = 45; p[1] = 170; p[2] = 40; p[3] = 255;
+                    }
+                auto npcDet = core.vision_.Analyze(npc, db, false);
+                check(npcDet.inspecting_ally && npcDet.inventory_ids.empty(),
+                      "Axe audit: 0-ability NPC HUD with green HP bar sets inspecting_ally and protects inventory");
+
+                // (3) RunStateStore::NewMatch blocks high-gold same-hero false splits, allows genuine Round 1
+                json prevRun = RunStateStore::DefaultState();
+                prevRun["hero_id"] = "axe";
+                prevRun["skill_levels"] = {4, 5, 5, 2};
+                prevRun["gold"] = 6989;
+                check(!RunStateStore::NewMatch(prevRun, "axe", {0, 0, 0, 0}, 0, 6989),
+                      "Axe audit: NewMatch rejects same-hero reset at 6989g");
+                check(!RunStateStore::NewMatch(prevRun, "axe", {0, 1, 1, 0}, 0, 2274),
+                      "Axe audit: NewMatch rejects same-hero reset at 2274g");
+                check(RunStateStore::NewMatch(prevRun, "axe", {0, 1, 0, 0}, 1, 100),
+                      "Axe audit: NewMatch still triggers for genuine Round 1 at 100g");
+
+                // (4) Shop footer gold gap truncation: wide 36px gap before trailing icon stops phantom '7'
+                RgbaImage gapShop = blank();
+                paste(gapShop, icons / "heroes/axe.png", 116, 5, 76, 43);
+                // Re-use real 971-like footer glyphs from a tiny rendered atlas? Verify via synthetic 4-column shop fixture
+                // with gold digits painted directly in footer box (x=412..540, y=628..664) using gold_digits.bin!
+                {
+                    std::vector<uint8_t> gbytes;
+                    if (ReadFileBytes(icons.parent_path() / "gold_digits.bin", gbytes) && gbytes.size() >= 10 * 192 * sizeof(float)) {
+                        const float* atlas = reinterpret_cast<const float*>(gbytes.data());
+                        auto drawDigit = [&](int digit, int dx, int dy) {
+                            for (int r = 0; r < 14; ++r)
+                                for (int c = 0; c < 12; ++c) {
+                                    float v = atlas[digit * 192 + (1 + r) * 12 + c];
+                                    if (v > 0.0f) {
+                                        int px = dx + c, py = dy + r;
+                                        auto* p = &gapShop.bgra[4 * (py * gapShop.w + px)];
+                                        p[0] = 60; p[1] = 195; p[2] = 240; p[3] = 255;
+                                    }
+                                }
+                        };
+                        // Proven 4-column shop_slot_1 layout with dark footer pill and gold reroll banner
+                        for (int y = 66; y < 647; ++y)
+                            for (int x = 17; x < 1144; ++x) {
+                                auto* p = &gapShop.bgra[4 * (y * gapShop.w + x)];
+                                p[0] = 51; p[1] = 34; p[2] = 44; p[3] = 255;
+                            }
+                        for (int y = 628; y < 664; ++y)
+                            for (int x = 412; x < 540; ++x) {
+                                auto* p = &gapShop.bgra[4 * (y * gapShop.w + x)];
+                                p[0] = 28; p[1] = 20; p[2] = 24; p[3] = 255;
+                            }
+                        for (int y = 636; y < 658; ++y)
+                            for (int x = 550; x < 640; ++x) {
+                                auto* p = &gapShop.bgra[4 * (y * gapShop.w + x)];
+                                p[0] = 25; p[1] = 195; p[2] = 240; p[3] = 255;
+                            }
+                        paste(gapShop, icons / "items/item_moon_shard.png", 113, 134, 56, 41);
+                        paste(gapShop, icons / "items/item_power_treads.png", 334, 134, 56, 41);
+                        paste(gapShop, icons / "items/item_yasha.png", 554, 134, 56, 41);
+                        paste(gapShop, icons / "items/item_sange.png", 774, 134, 56, 41);
+                        paste(gapShop, icons / "items/item_hyperstone.png", 51, 220, 44, 32);
+                        paste(gapShop, icons / "items/item_robe.png", 271, 238, 44, 32);
+                        // "971" at x=445, 459, 473 (tight gaps), then fake trailing "7" >35px away at x=520
+                        drawDigit(9, 445, 639);
+                        drawDigit(7, 459, 639);
+                        drawDigit(1, 473, 639);
+                        drawDigit(7, 520, 639);
+                        auto gDet = core.vision_.Analyze(gapShop, db, false);
+                        check(gDet.screen_type == "shop" && gDet.gold == 971,
+                              "Axe audit: shop footer gold truncates trailing icon across 36px gap (971 not 9717)");
+                    }
+                }
+
+                // (5) Owned souvenir at even canonical (1042, 740) with dark bezel is detected via 1px refinement
+                RgbaImage souvEven = blank();
+                paste(souvEven, icons / "heroes/axe.png", 116, 5, 76, 43);
+                for (int y = 735; y < 775; ++y)
+                    for (int x = 1037; x < 1077; ++x) {
+                        auto* p = &souvEven.bgra[4 * (y * souvEven.w + x)];
+                        p[0] = 16; p[1] = 16; p[2] = 16; p[3] = 255;
+                    }
+                paste(souvEven, icons / "souvenirs/item_dark_carnival_relic_healing_ward.png", 1042, 740, 30, 30);
+                auto svDet = core.vision_.Analyze(souvEven, db, false);
+                bool foundHw = std::find(svDet.owned_souvenir_ids.begin(), svDet.owned_souvenir_ids.end(),
+                                         "item_dark_carnival_relic_healing_ward") != svDet.owned_souvenir_ids.end();
+                check(foundHw, "Axe audit: Calming Mask souvenir at even (1042,740) detected with 1px refinement");
+
+                // (6) 3x3 Augment Modal matches 42x31 real-sized Power Treads & Arcanist's Armor cleanly
+                RgbaImage aug44 = blank();
+                paste(aug44, icons / "heroes/axe.png", 116, 5, 76, 43);
+                for (int y = 494; y < 522; ++y)
+                    for (int x = 550; x < 1190; ++x) {
+                        auto* p = &aug44.bgra[4 * (y * aug44.w + x)];
+                        p[0] = 68; p[1] = 46; p[2] = 36; p[3] = 255;
+                    }
+                for (int y = 528; y < 658; ++y)
+                    for (int x = 540; x < 1190; ++x) {
+                        auto* p = &aug44.bgra[4 * (y * aug44.w + x)];
+                        p[0] = 18; p[1] = 16; p[2] = 16; p[3] = 255;
+                    }
+                paste(aug44, icons / "items/item_power_treads.png", 547, 530, 42, 31);
+                paste(aug44, icons / "items/item_dc_arcanists_armor.png", 770, 530, 42, 31);
+                // 1 empty socket right of each icon
+                for (int bx0 : {610, 833}) {
+                    for (int y = 535; y < 556; ++y)
+                        for (int x = bx0; x < bx0 + 18; ++x) {
+                            auto* p = &aug44.bgra[4 * (y * aug44.w + x)];
+                            bool rim = (y < 538 || y >= 553);
+                            uint8_t v = rim ? 65 : 10;
+                            p[0] = v; p[1] = v; p[2] = v; p[3] = 255;
+                        }
+                }
+                auto a44Det = core.vision_.Analyze(aug44, db, false);
+                bool hasTreads = false, hasArcanist = false;
+                for (const auto& sl : a44Det.augment_slots) {
+                    if (sl.item_id == "item_power_treads") hasTreads = true;
+                    if (sl.item_id == "item_dc_arcanists_armor") hasArcanist = true;
+                }
+                check(a44Det.screen_type == "augment_choice" && hasTreads && hasArcanist,
+                      "Axe audit: 3x3 augment modal matches 42x31 Power Treads and Arcanist's Armor");
+
+                // (7) Dead-hero grayscale portrait with 2 desaturated crimson hearts (H~2, S~75, V~140) reads lives == 2
+                RgbaImage deadLives = blank();
+                paste(deadLives, icons / "heroes/axe.png", 116, 5, 76, 43);
+                for (int y = 5; y < 48; ++y)
+                    for (int x = 116; x < 192; ++x) {
+                        auto* p = &deadLives.bgra[4 * (y * deadLives.w + x)];
+                        uint8_t g = (uint8_t)((p[0] + p[1] + p[2]) / 3);
+                        p[0] = g; p[1] = g; p[2] = g;
+                    }
+                for (int y = 48; y < 57; ++y)
+                    for (int x = 124; x < 145; ++x) {
+                        auto* p = &deadLives.bgra[4 * (y * deadLives.w + x)];
+                        p[0] = 99; p[1] = 102; p[2] = 140; p[3] = 255;
+                    }
+                auto dlDet = core.vision_.Analyze(deadLives, db, false);
+                check(dlDet.hero_id == "axe" && dlDet.lives == 2,
+                      "Axe audit: dead hero with desaturated crimson hearts reads lives == 2");
+
+                // (8) ReadSkillPips ignores dim hollow preview pip when golden '+' upgrade button is active
+                RgbaImage prevPip = blank();
+                paste(prevPip, icons / "heroes/axe.png", 116, 5, 76, 43);
+                // Golden '+' button above Q (x=458..503) and W (x=505..551)
+                for (int y = 664; y < 676; ++y) {
+                    for (int x = 472; x < 488; ++x) {
+                        auto* p = &prevPip.bgra[4 * (y * prevPip.w + x)];
+                        p[0] = 40; p[1] = 180; p[2] = 220; p[3] = 255;
+                    }
+                    for (int x = 519; x < 535; ++x) {
+                        auto* p = &prevPip.bgra[4 * (y * prevPip.w + x)];
+                        p[0] = 40; p[1] = 180; p[2] = 220; p[3] = 255;
+                    }
+                }
+                // Q: 1 dim hollow preview pip (R=116, G=110, B=90) -> should read 0
+                for (int y = 732; y < 737; ++y)
+                    for (int x = 461; x < 467; ++x) {
+                        auto* p = &prevPip.bgra[4 * (y * prevPip.w + x)];
+                        p[0] = 90; p[1] = 110; p[2] = 116; p[3] = 255;
+                    }
+                // W: 2 bright learned pips (R=170, G=160, B=110) + 1 dim hollow preview pip (R=120, G=112, B=95) -> should read 2
+                for (int y = 732; y < 737; ++y) {
+                    for (int x = 510; x < 516; ++x) {
+                        auto* p = &prevPip.bgra[4 * (y * prevPip.w + x)];
+                        p[0] = 110; p[1] = 160; p[2] = 170; p[3] = 255;
+                    }
+                    for (int x = 519; x < 525; ++x) {
+                        auto* p = &prevPip.bgra[4 * (y * prevPip.w + x)];
+                        p[0] = 110; p[1] = 160; p[2] = 170; p[3] = 255;
+                    }
+                    for (int x = 528; x < 535; ++x) {
+                        auto* p = &prevPip.bgra[4 * (y * prevPip.w + x)];
+                        p[0] = 95; p[1] = 112; p[2] = 120; p[3] = 255;
+                    }
+                }
+                auto ppDet = core.vision_.Analyze(prevPip, db, false);
+                check(ppDet.skill_levels.size() == 4 && ppDet.skill_levels[0] == 0 && ppDet.skill_levels[1] == 2,
+                      "Axe audit: ReadSkillPips ignores hollow preview pip when '+' upgrade button is active");
+            }
+
+            // 18. Dark Seer N5 match audit regressions:
+            {
+                // (1) Non-square 88x64 souvenir icon (Frostburn Skull) center-cropped inside circular HUD bezel
+                RgbaImage fsHud = blank();
+                paste(fsHud, icons / "heroes/dark_seer.png", 116, 5, 76, 43);
+                // Dark medallion bezel ring around (994, 739) 30x30
+                for (int y = 735; y < 773; ++y)
+                    for (int x = 990; x < 1028; ++x) {
+                        auto* p = &fsHud.bgra[4 * (y * fsHud.w + x)];
+                        p[0] = 20; p[1] = 20; p[2] = 20; p[3] = 255;
+                    }
+                RgbaImage rawSkull;
+                check(DecodeImageFile(icons / "souvenirs/item_dark_carnival_relic_frostbite_skull.png", rawSkull, false),
+                      "Dark Seer audit: decode 88x64 frostbite_skull.png");
+                // Center-crop 88x64 -> 64x64 (exact Valve stretch-to-cover-preserve-aspect) and paste into 30x30 circle
+                int side = std::min(rawSkull.w, rawSkull.h);
+                int sx0 = (rawSkull.w - side) / 2, sy0 = (rawSkull.h - side) / 2;
+                RgbaImage sqSkull; sqSkull.w = side; sqSkull.h = side; sqSkull.bgra.resize((size_t)side * side * 4);
+                for (int y = 0; y < side; ++y)
+                    memcpy(sqSkull.bgra.data() + (size_t)y * side * 4,
+                           rawSkull.bgra.data() + ((size_t)(sy0 + y) * rawSkull.w + sx0) * 4, (size_t)side * 4);
+                RgbaImage sk30 = ResizeBgra(sqSkull, 30, 30);
+                for (int y = 0; y < 30; ++y)
+                    for (int x = 0; x < 30; ++x) {
+                        float dx = (float)x - 14.5f, dy = (float)y - 14.5f;
+                        if (dx * dx + dy * dy <= 13.5f * 13.5f) {
+                            memcpy(&fsHud.bgra[4 * ((739 + y) * fsHud.w + (994 + x))], &sk30.bgra[4 * (y * 30 + x)], 4);
+                        }
+                    }
+                auto fsDet = core.vision_.Analyze(fsHud, db, false);
+                bool gotSkull = std::find(fsDet.owned_souvenir_ids.begin(), fsDet.owned_souvenir_ids.end(),
+                                          "item_dark_carnival_relic_frostbite_skull") != fsDet.owned_souvenir_ids.end();
+                check(gotSkull, "Dark Seer audit: center-cropped 88x64 Frostburn Skull detected in HUD souvenirs");
+
+                // (2) Toggleable INT item states (Treads of Ermacor INT & Vambrace INT) detected in HUD & 3x3 Augment modal
+                RgbaImage stHud = blank();
+                paste(stHud, icons / "heroes/dark_seer.png", 116, 5, 76, 43);
+                paste(stHud, icons / "item_states/item_treads_of_ermacor__int.png", 692, 689, 44, 32);
+                paste(stHud, icons / "item_states/item_dc_vambrace__int.png", 740, 689, 44, 32);
+                auto stDet = core.vision_.Analyze(stHud, db, false);
+                std::set<std::string> stInv(stDet.inventory_ids.begin(), stDet.inventory_ids.end());
+                check(stInv.contains("item_treads_of_ermacor") && stInv.contains("item_dc_vambrace"),
+                      "Dark Seer audit: toggled INT Treads of Ermacor and Vambrace detected in HUD inventory");
+
+                // (3) Dead hero does not read 1-pip respawn-relocate Q over real skill levels
+                RgbaImage deadQ = blank();
+                paste(deadQ, icons / "heroes/dark_seer.png", 116, 5, 76, 43);
+                for (int y = 5; y < 48; ++y)
+                    for (int x = 116; x < 192; ++x) {
+                        auto* p = &deadQ.bgra[4 * (y * deadQ.w + x)];
+                        uint8_t g = (uint8_t)((p[0] + p[1] + p[2]) / 3);
+                        p[0] = g; p[1] = g; p[2] = g;
+                    }
+                for (int y = 732; y < 737; ++y)
+                    for (int x = 461; x < 467; ++x) {
+                        auto* p = &deadQ.bgra[4 * (y * deadQ.w + x)];
+                        p[0] = 60; p[1] = 200; p[2] = 240; p[3] = 255;
+                    }
+                auto dqDet = core.vision_.Analyze(deadQ, db, false);
+                check(dqDet.hero_id == "dark_seer" && dqDet.skill_levels.empty(),
+                      "Dark Seer audit: dead hero skips ReadSkillPips so Q respawn-relocate never corrupts skill levels");
+
+                // (4) Cursed component augment with top-left red Eldritch eye still identifies Ion Shell
+                RgbaImage curShop = scrollShop;
+                paste(curShop, icons / "heroes/dark_seer.png", 116, 5, 76, 43);
+                paste(curShop, icons / "items/item_soul_booster.png", 223, 134, 56, 41);
+                paste(curShop, icons / "items/item_energy_booster.png", 162, 215, 44, 32);
+                // Common green augment band (y=260..295) + red curse band (y=298..322) under Energy Booster
+                for (int y = 260; y < 296; ++y)
+                    for (int x = 162; x < 345; ++x) {
+                        auto* p = &curShop.bgra[4 * (y * curShop.w + x)];
+                        p[0] = 35; p[1] = 115; p[2] = 42; p[3] = 255;
+                    }
+                for (int y = 298; y < 322; ++y)
+                    for (int x = 162; x < 345; ++x) {
+                        auto* p = &curShop.bgra[4 * (y * curShop.w + x)];
+                        p[0] = 35; p[1] = 28; p[2] = 165; p[3] = 255;
+                    }
+                paste(curShop, icons / "abilities/dark_seer_ion_shell.png", 162 + 156 - 12, 215 + 57 - 12, 24, 24);
+                // Paint Valve's top-left red/black Eldritch curse eye over the top-left quadrant of the 24x24 icon
+                for (int y = 0; y < 12; ++y)
+                    for (int x = 0; x < 12; ++x) {
+                        float dx = (float)x - 3.5f, dy = (float)y - 3.5f;
+                        if (dx * dx + dy * dy <= 8.5f * 8.5f) {
+                            auto* p = &curShop.bgra[4 * ((215 + 57 - 12 + y) * curShop.w + (162 + 156 - 12 + x))];
+                            bool pupil = (dx * dx + dy * dy <= 4.0f * 4.0f);
+                            p[0] = 18; p[1] = 16; p[2] = pupil ? 225 : 24; p[3] = 255;
+                        }
+                    }
+                auto csDet = core.vision_.Analyze(curShop, db, false);
+                std::string gotAugTgt;
+                bool gotCurse = false;
+                for (const auto& col : csDet.shop_columns)
+                    for (const auto& cp : col.components)
+                        if (cp.item_id == "item_energy_booster") { gotAugTgt = cp.augment_target_id; gotCurse = cp.has_curse; }
+                check(csDet.screen_type == "shop" && gotCurse && gotAugTgt == "dark_seer_ion_shell",
+                      "Dark Seer audit: cursed augment with top-left red Eldritch eye still identifies dark_seer_ion_shell");
+
+                // (5) Shop pin advisor never emits UNPIN for ready-to-combine pinned columns, boot upgrades, or needed target components
+                {
+                    LocalDetection pinDet;
+                    pinDet.screen_type = "shop";
+                    pinDet.hero_id = "dark_seer";
+                    pinDet.gold = 403;
+                    pinDet.inventory_ids = {"item_travel_boots", "item_fluffy_hat", "item_mantle"};
+
+                    auto mkComp = [](std::string iid, int x, int y, bool dim, int price) {
+                        DetectedShopComponent c;
+                        c.item_id = std::move(iid);
+                        c.score = 0.95f;
+                        c.x = x;
+                        c.y = y;
+                        c.owned_dimmed = dim;
+                        c.observed_price = price;
+                        return c;
+                    };
+                    DetectedShopColumn cFairy;
+                    cFairy.col_index = 0;
+                    cFairy.target_id = "item_dc_fairy_trinket";
+                    cFairy.is_pinned = true;
+                    cFairy.components = {
+                        mkComp("item_fluffy_hat", 100, 215, true, -1),
+                        mkComp("item_mantle", 100, 265, true, -1),
+                    };
+                    DetectedShopColumn cBootUp;
+                    cBootUp.col_index = 1;
+                    cBootUp.target_id = "item_travel_boots_2";
+                    cBootUp.is_pinned = true;
+                    cBootUp.components = {
+                        mkComp("item_travel_boots", 320, 215, true, -1),
+                    };
+                    DetectedShopColumn cAether;
+                    cAether.col_index = 2;
+                    cAether.target_id = "item_aether_lens";
+                    cAether.is_pinned = true;
+                    cAether.components = {
+                        mkComp("item_energy_booster", 540, 215, false, 1050),
+                    };
+                    pinDet.shop_columns = {cFairy, cBootUp, cAether};
+
+                    json pAdv = BuildLocalAdvice(pinDet, db, RunStateStore::DefaultState(), "pin_ds", "test", 1280, 788, false, Lang::Ru);
+                    bool anyUnpin = false;
+                    for (const auto& pa : pAdv.value("pin_advice", json::array()))
+                        if (pa.value("action", "") == "UNPIN") anyUnpin = true;
+                    check(!anyUnpin, "Dark Seer audit: pinned ready-to-combine, boot upgrade, and needed-component columns never emit UNPIN");
+                }
+
+                // 18. Troll Warlord match audit regressions (2026-12-20):
+                // (1) Valve Panorama .DualAbility 50/50 split icon (Whirling Axes Ranged|Melee) + tall cursed Rare scroll (y=208..266)
+                {
+                    RgbaImage dualShop = scrollShop;
+                    paste(dualShop, icons / "heroes/troll_warlord.png", 116, 5, 76, 43);
+                    paste(dualShop, icons / "items/item_satanic.png", 223, 134, 56, 41);
+                    paste(dualShop, icons / "items/item_reaver.png", 162, 215, 44, 32);
+                    // Common green augment band under Reaver
+                    for (int y = 260; y < 310; ++y)
+                        for (int x = 162; x < 345; ++x) {
+                            auto* p = &dualShop.bgra[4 * (y * dualShop.w + x)];
+                            p[0] = 35; p[1] = 115; p[2] = 42; p[3] = 255;
+                        }
+                    // Paint Valve's exact .DualAbility 50/50 split (left=ranged[24..58], right=melee[9..42] of 69x69 -> 24x24)
+                    RgbaImage rRaw, mRaw;
+                    check(DecodeImageFile(icons / "abilities/troll_warlord_whirling_axes_ranged.png", rRaw, false) &&
+                          DecodeImageFile(icons / "abilities/troll_warlord_whirling_axes_melee.png", mRaw, false),
+                          "Troll audit: decode Whirling Axes ranged/melee icons");
+                    RgbaImage r69 = ResizeBgra(rRaw, 69, 69), m69 = ResizeBgra(mRaw, 69, 69);
+                    RgbaImage dual69; dual69.w = 69; dual69.h = 69; dual69.bgra.resize(69 * 69 * 4, 255);
+                    for (int r = 0; r < 69; ++r) {
+                        memcpy(&dual69.bgra[4 * (r * 69)], &r69.bgra[4 * (r * 69 + 24)], 35 * 4);
+                        memcpy(&dual69.bgra[4 * (r * 69 + 35)], &m69.bgra[4 * (r * 69 + 9)], 34 * 4);
+                    }
+                    RgbaImage dual24 = ResizeBgra(dual69, 24, 24);
+                    for (int r = 0; r < 24; ++r)
+                        for (int c = 0; c < 24; ++c)
+                            memcpy(&dualShop.bgra[4 * ((215 + 57 - 12 + r) * dualShop.w + (162 + 156 - 12 + c))],
+                                   &dual24.bgra[4 * (r * 24 + c)], 4);
+
+                    // Clear scroll area and draw a tall 7-line cursed Rare Whirling Axes scroll (rare band y=210..226, curse y=230..252)
+                    for (int y = 116; y < 272; ++y)
+                        for (int x = 823; x < 980; ++x) {
+                            auto* p = &dualShop.bgra[4 * (y * dualShop.w + x)];
+                            p[0] = 44; p[1] = 30; p[2] = 38; p[3] = 255;
+                        }
+                    for (int y = 210; y < 227; ++y)
+                        for (int x = 828; x < 962; ++x) {
+                            auto* p = &dualShop.bgra[4 * (y * dualShop.w + x)];
+                            p[0] = 150; p[1] = 34; p[2] = 135; p[3] = 255;
+                        }
+                    for (int y = 232; y < 252; ++y)
+                        for (int x = 828; x < 962; ++x) {
+                            auto* p = &dualShop.bgra[4 * (y * dualShop.w + x)];
+                            p[0] = 32; p[1] = 26; p[2] = 160; p[3] = 255;
+                        }
+                    for (int r = 0; r < 24; ++r)
+                        for (int c = 0; c < 24; ++c)
+                            memcpy(&dualShop.bgra[4 * ((135 - 12 + r) * dualShop.w + (984 - 12 + c))],
+                                   &dual24.bgra[4 * (r * 24 + c)], 4);
+                    // Paint top-left red Eldritch curse eye over the scroll's dual icon
+                    for (int y = 0; y < 12; ++y)
+                        for (int x = 0; x < 12; ++x) {
+                            float dx = (float)x - 3.5f, dy = (float)y - 3.5f;
+                            if (dx * dx + dy * dy <= 8.5f * 8.5f) {
+                                auto* p = &dualShop.bgra[4 * ((135 - 12 + y) * dualShop.w + (984 - 12 + x))];
+                                p[0] = 18; p[1] = 16; p[2] = (dx * dx + dy * dy <= 4.0f * 4.0f) ? 225 : 24; p[3] = 255;
+                            }
+                        }
+
+                    auto dDet = core.vision_.Analyze(dualShop, db, false);
+                    std::string compTgt;
+                    for (const auto& col : dDet.shop_columns)
+                        for (const auto& cp : col.components)
+                            if (cp.item_id == "item_reaver") compTgt = cp.augment_target_id;
+                    check(dDet.screen_type == "shop" &&
+                          compTgt == "troll_warlord_whirling_axes_ranged" &&
+                          dDet.shop_augment.tier == "rare" && dDet.shop_augment.has_curse &&
+                          dDet.shop_augment.target_id == "troll_warlord_whirling_axes_ranged",
+                          "Troll audit: .DualAbility split icon and tall cursed Rare scroll identify Whirling Axes");
+                }
+
+                // (2) Unaffordable red price OCR via Luma Y + ShopPriceMeta distinguishes plain red price vs green ▼ / red ▲
+                {
+                    RgbaImage pImg;
+                    pImg.w = 120; pImg.h = 30;
+                    pImg.bgra.assign(120 * 30 * 4, 255);
+                    for (int i = 0; i < 120 * 30; ++i) {
+                        pImg.bgra[4 * i + 0] = 42; pImg.bgra[4 * i + 1] = 34; pImg.bgra[4 * i + 2] = 44;
+                    }
+                    // Render canonical 19x11 gold coin at (68, 8) and blurred-red 4-digit "2 800" left of it
+                    static constexpr char kCoin[19 * 11 + 1] =
+                        "1111111001111111111"
+                        "0111111112344320111"
+                        "0245665336888873101"
+                        "1588888667899885101"
+                        "1588888777777663101"
+                        "0246888877644441111"
+                        "0014788888521210111"
+                        "1003677766310001111"
+                        "1012334333200001111"
+                        "0001333232110111111"
+                        "0000111111000111111";
+                    static constexpr char kDigs[3][64] = {
+                        "000100002686202697961497379359405955840585474057327647620466630", // 0
+                        "011221114787411467972022389300027820114861113772103786421477663", // 2
+                        "012320014887313884972388387226989412576841374157237636620366520", // 8
+                    };
+                    for (int r = 0; r < 11; ++r)
+                        for (int c = 0; c < 19; ++c) {
+                            int v = kCoin[r * 19 + c] - '0';
+                            if (v <= 1) continue;
+                            auto* p = &pImg.bgra[4 * ((8 + r) * pImg.w + (68 + c))];
+                            p[0] = (uint8_t)(28 + v * 4); p[1] = (uint8_t)(30 + v * 21); p[2] = (uint8_t)(36 + v * 23);
+                        }
+                    auto drawRedGlyph = [&](int gx, int gy, const char* pat) {
+                        for (int r = 0; r < 9; ++r)
+                            for (int c = 0; c < 7; ++c) {
+                                int v = pat[r * 7 + c] - '0';
+                                auto* p = &pImg.bgra[4 * ((gy + r) * pImg.w + (gx + c))];
+                                // Simulate 4:2:0 Cr smear in R while preserving crisp Luma in G/B
+                                p[0] = (uint8_t)(34 + v * 6);
+                                p[1] = (uint8_t)(28 + v * 6);
+                                p[2] = (uint8_t)std::min(220, 44 + v * 17 + (r >= 2 && r <= 6 && c >= 2 && c <= 5 ? 38 : 0));
+                            }
+                    };
+                    drawRedGlyph(36, 9, kDigs[1]); // 2
+                    drawRedGlyph(45, 9, kDigs[2]); // 8
+                    drawRedGlyph(52, 9, kDigs[0]); // 0
+                    drawRedGlyph(59, 9, kDigs[0]); // 0
+                    ShopPriceMeta pmPlain;
+                    int pPlain = ReadShopPrice(pImg, 0, 0, 120, 30, &pmPlain);
+                    check(pPlain == 2800 && !pmPlain.has_markup_arrow && !pmPlain.has_discount_arrow,
+                          "Troll audit: plain unaffordable red '2 800' reads 2800 without false price_markup");
+                    // Add a green ▼ arrow immediately left of '2' -> has_discount_arrow=true, has_markup_arrow=false
+                    for (int r = 0; r < 5; ++r)
+                        for (int c = r; c < 7 - r; ++c) {
+                            auto* p = &pImg.bgra[4 * ((10 + r) * pImg.w + (26 + c))];
+                            p[0] = 55; p[1] = 195; p[2] = 65;
+                        }
+                    ShopPriceMeta pmDisc;
+                    int pDisc = ReadShopPrice(pImg, 0, 0, 120, 30, &pmDisc);
+                    check(pDisc == 2800 && pmDisc.has_discount_arrow && !pmDisc.has_markup_arrow,
+                          "Troll audit: unaffordable discounted '▼ 2 800' sets has_discount_arrow and not markup");
+                }
+
+                // (3) Dead hero with heavily desaturated hearts (S~45, V~125) reads exact lives == 2
+                {
+                    RgbaImage dl2 = blank();
+                    paste(dl2, icons / "heroes/troll_warlord.png", 116, 5, 76, 43);
+                    for (int y = 5; y < 48; ++y)
+                        for (int x = 116; x < 192; ++x) {
+                            auto* p = &dl2.bgra[4 * (y * dl2.w + x)];
+                            uint8_t g = (uint8_t)((p[0] + p[1] + p[2]) / 3);
+                            p[0] = g; p[1] = g; p[2] = g;
+                        }
+                    for (int hx : {124, 138})
+                        for (int y = 49; y < 56; ++y)
+                            for (int x = hx; x < hx + 11; ++x) {
+                                auto* p = &dl2.bgra[4 * (y * dl2.w + x)];
+                                p[0] = 102; p[1] = 103; p[2] = 128; p[3] = 255; // H~1, S~51, V=128
+                            }
+                    auto dl2Det = core.vision_.Analyze(dl2, db, false);
+                    check(dl2Det.hero_id == "troll_warlord" && dl2Det.lives == 2,
+                          "Troll audit: dead hero with heavily desaturated hearts (S~51) still reads lives == 2");
+                }
+
+                // (4) Single-card evt_leave (Smuggler item-picker modal covering Card 1) stays gameplay
+                {
+                    RgbaImage smug = blank();
+                    paste(smug, icons / "heroes/troll_warlord.png", 116, 5, 76, 43);
+                    // Only 1 green card on the right (x=700..884, y=240..512) with evt_leave door icon
+                    for (int y = 240; y < 512; ++y)
+                        for (int x = 700; x < 884; ++x) {
+                            auto* p = &smug.bgra[4 * (y * smug.w + x)];
+                            p[0] = 42; p[1] = 74; p[2] = 24; p[3] = 255;
+                        }
+                    paste(smug, icons / "events/evt_leave.png", 792 - 20, 265, 40, 40);
+                    auto smDet = core.vision_.Analyze(smug, db, false);
+                    check(smDet.screen_type == "gameplay" && smDet.event_cards.empty(),
+                          "Troll audit: single-card evt_leave (Smuggler item picker) does not trigger event_choice");
+                }
+
+                // (5) Pinned intermediate items building into hero's pool_antiques/pool_items never emit UNPIN
+                {
+                    LocalDetection twPin;
+                    twPin.screen_type = "shop";
+                    twPin.hero_id = "troll_warlord";
+                    twPin.gold = 3385;
+                    twPin.inventory_ids = {"item_sange", "item_wraith_band", "item_ristuls_devotion", "item_power_treads", "item_broadsword"};
+
+                    DetectedShopColumn cQuiv;
+                    cQuiv.col_index = 0;
+                    cQuiv.target_id = "item_dc_enchanted_quiver"; // builds_into -> item_dc_ballista (in pool_antiques!)
+                    cQuiv.is_pinned = true;
+                    // Intentionally empty components (simulating hover-tooltip occlusion like m2_seg2_0175!)
+                    DetectedShopColumn cEcho;
+                    cEcho.col_index = 1;
+                    cEcho.target_id = "item_echo_sabre"; // builds_into -> item_harpoon (in pool_items!)
+                    cEcho.is_pinned = true;
+                    DetectedShopComponent broad;
+                    broad.item_id = "item_broadsword"; broad.owned_dimmed = true; broad.score = 0.95f;
+                    DetectedShopComponent ogre;
+                    ogre.item_id = "item_ogre_axe"; ogre.observed_price = 1030; ogre.score = 0.95f;
+                    cEcho.components = {broad, ogre};
+                    twPin.shop_columns = {cQuiv, cEcho};
+
+                    json twAdv = BuildLocalAdvice(twPin, db, RunStateStore::DefaultState(), "pin_tw", "test", 1280, 788, false, Lang::Ru);
+                    bool anyUnpin = false;
+                    for (const auto& pa : twAdv.value("pin_advice", json::array()))
+                        if (pa.value("action", "") == "UNPIN") anyUnpin = true;
+                    check(!anyUnpin, "Troll audit: pinned pool-upgrade intermediates (Enchanted Quiver, Echo Sabre) never emit UNPIN");
+                }
+                // === Troll Match 3 audit regression checks ===
+                {
+                    // (1) Phantom HUD souvenir without opaque dark bezel rejected; Admiral's Cutlass with white CD digit recovered
+                    auto svImg = blank();
+                    paste(svImg, icons / "heroes/troll_warlord.png", 116, 5, 76, 43);
+                    // Bright green/gray arena floor patch (V=58..75) around (949, 737) with a souvenir icon — no opaque dark bezel
+                    for (int yy = 720; yy < 782; ++yy)
+                        for (int xx = 925; xx < 995; ++xx) {
+                            auto* p = &svImg.bgra[4 * (yy * svImg.w + xx)];
+                            p[0] = 58; p[1] = 66; p[2] = 54; p[3] = 255;
+                        }
+                    paste(svImg, icons / "souvenirs/item_dark_carnival_relic_scattering_prism.png", 949, 737, 30, 30);
+                    // Real Admiral's Cutlass medallion at (1027, 741) on opaque dark bezel (V=14) with white cooldown digit '5' in center
+                    for (int yy = 724; yy < 778; ++yy)
+                        for (int xx = 1010; xx < 1064; ++xx) {
+                            auto* p = &svImg.bgra[4 * (yy * svImg.w + xx)];
+                            p[0] = 14; p[1] = 14; p[2] = 14; p[3] = 255;
+                        }
+                    paste(svImg, icons / "souvenirs/item_dark_carnival_relic_admirals_cutlass.png", 1027, 741, 30, 30);
+                    // Dim interior slightly and stamp bright white center cooldown digit '5' (radius <= 6)
+                    for (int yy = 741; yy < 771; ++yy)
+                        for (int xx = 1027; xx < 1057; ++xx) {
+                            auto* p = &svImg.bgra[4 * (yy * svImg.w + xx)];
+                            p[0] = (uint8_t)(p[0] * 60 / 100);
+                            p[1] = (uint8_t)(p[1] * 60 / 100);
+                            p[2] = (uint8_t)(p[2] * 60 / 100);
+                        }
+                    for (int yy = 751; yy <= 761; ++yy)
+                        for (int xx = 1039; xx <= 1044; ++xx) {
+                            bool stroke = (yy == 751 || yy == 756 || yy == 761) || (yy < 756 && xx == 1039) || (yy > 756 && xx == 1044);
+                            if (stroke) {
+                                auto* p = &svImg.bgra[4 * (yy * svImg.w + xx)];
+                                p[0] = 235; p[1] = 235; p[2] = 235; p[3] = 255;
+                            }
+                        }
+                    auto svDet = core.vision_.Analyze(svImg, db);
+                    bool hasCutlass = std::find(svDet.owned_souvenir_ids.begin(), svDet.owned_souvenir_ids.end(),
+                                                "item_dark_carnival_relic_admirals_cutlass") != svDet.owned_souvenir_ids.end();
+                    bool hasPhantom = std::find(svDet.owned_souvenir_ids.begin(), svDet.owned_souvenir_ids.end(),
+                                                "item_dark_carnival_relic_scattering_prism") != svDet.owned_souvenir_ids.end();
+                    check(hasCutlass && !hasPhantom, "Troll M3 audit: Admiral's Cutlass on CD recovered & arena-floor phantom souvenir rejected");
+
+                    // (2) Bright owned shop component (Talisman of Evasion) with green OWNED text marked owned_dimmed=true
+                    auto owImg = blank();
+                    for (int yy = 145; yy < 380; ++yy)
+                        for (int xx = 65; xx < 107; ++xx) {
+                            auto* p = &owImg.bgra[4 * (yy * owImg.w + xx)];
+                            p[0] = 10; p[1] = 165; p[2] = 230;
+                        }
+                    paste(owImg, icons / "items/item_slippers_of_the_abyss.png", 223, 134, 56, 41);
+                    paste(owImg, icons / "items/item_power_treads.png", 444, 134, 56, 41);
+                    paste(owImg, icons / "items/item_talisman_of_evasion.png", 161, 220, 44, 32);
+                    paste(owImg, icons / "items/item_robe.png", 382, 238, 44, 32);
+                    // Green "ЕСТЬ У ВАС" / "OWNED" text band right of Talisman of Evasion (no gold coin!)
+                    for (int yy = 237; yy < 247; ++yy)
+                        for (int xx = 212; xx < 285; xx += 2) {
+                            auto* p = &owImg.bgra[4 * (yy * owImg.w + xx)];
+                            p[0] = 85; p[1] = 195; p[2] = 75; p[3] = 255;
+                        }
+                    auto owDet = core.vision_.Analyze(owImg, db);
+                    bool talismanOwned = false;
+                    for (const auto& col : owDet.shop_columns)
+                        for (const auto& comp : col.components)
+                            if (comp.item_id == "item_talisman_of_evasion" && comp.owned_dimmed) talismanOwned = true;
+                    check(talismanOwned, "Troll M3 audit: bright owned Talisman of Evasion with green OWNED label marked owned_dimmed");
+
+                    // (3) Dark-teal hover tooltip (#10171C) covering Specials gutter suppresses phantom LTO
+                    auto ttShop = shop4;
+                    for (int yy = 230; yy < 340; ++yy)
+                        for (int xx = 905; xx < 1125; ++xx) {
+                            auto* p = &ttShop.bgra[4 * (yy * ttShop.w + xx)];
+                            p[0] = 36; p[1] = 29; p[2] = 18; p[3] = 255;  // Dark teal tooltip body (B > G > R+2)
+                        }
+                    paste(ttShop, icons / "souvenirs/item_dark_carnival_relic_frenzied_whistle.png", 942, 265, 30, 30);
+                    auto ttDet = core.vision_.Analyze(ttShop, db);
+                    bool hasPhantomLto = std::any_of(ttDet.limited_offers.begin(), ttDet.limited_offers.end(),
+                        [](const LimitedOffer& o) { return o.id == "item_dark_carnival_relic_frenzied_whistle"; });
+                    check(!hasPhantomLto, "Troll M3 audit: dark-teal hover tooltip over Specials column suppresses phantom LTO");
+
+                    // (4) Inspecting a dead teammate (desaturated Axe skills) triggers inspecting_ally and skips their inventory
+                    auto deadAlly = blank();
+                    paste(deadAlly, icons / "heroes/troll_warlord.png", 116, 5, 76, 43);
+                    paste(deadAlly, icons / "heroes/axe.png", 190, 5, 56, 32);
+                    const char* axeSkills[4] = {"axe_berserkers_call_dc", "axe_battle_hunger_dc", "axe_counter_helix_dc", "axe_culling_blade_dc"};
+                    const int axX[4] = {460, 508, 556, 604};
+                    for (int si = 0; si < 4; ++si) {
+                        paste(deadAlly, icons / "abilities" / (std::string(axeSkills[si]) + ".png"), axX[si], 691, 38, 38);
+                        // Desaturate and dim like a dead hero HUD
+                        for (int yy = 691; yy < 729; ++yy)
+                            for (int xx = axX[si]; xx < axX[si] + 38; ++xx) {
+                                auto* p = &deadAlly.bgra[4 * (yy * deadAlly.w + xx)];
+                                uint8_t g = (uint8_t)((0.11f * p[0] + 0.59f * p[1] + 0.30f * p[2]) * 0.72f);
+                                p[0] = g; p[1] = g; p[2] = g;
+                            }
+                    }
+                    paste(deadAlly, icons / "items/item_shivas_guard.png", 692, 689, 44, 32);
+                    auto daDet = core.vision_.Analyze(deadAlly, db);
+                    check(daDet.inspecting_ally && daDet.inventory_ids.empty(),
+                          "Troll M3 audit: inspecting dead desaturated ally sets inspecting_ally and ignores ally items");
+
+                    // (5) Cooldown-ready diagonal white glare on item_dc_ballista recovers Ballista instead of Quelling Blade
+                    auto glareImg = blank();
+                    paste(glareImg, icons / "heroes/troll_warlord.png", 116, 5, 76, 43);
+                    paste(glareImg, icons / "items/item_ristuls_devotion.png", 692, 689, 44, 32);
+                    paste(glareImg, icons / "items/item_dc_ballista.png", 692 + 48, 689, 44, 32);
+                    paste(glareImg, icons / "items/item_ultimate_scepter.png", 692 + 96, 689, 44, 32);
+                    // Stamp bright white diagonal cooldown-ready glare band across slot 1 (Ballista)
+                    for (int r = 0; r < 32; ++r)
+                        for (int c = 0; c < 44; ++c) {
+                            int diag = c - r;
+                            if (diag >= 4 && diag <= 15) {
+                                auto* p = &glareImg.bgra[4 * ((689 + r) * glareImg.w + (692 + 48 + c))];
+                                p[0] = 248; p[1] = 248; p[2] = 248; p[3] = 255;
+                            }
+                        }
+                    auto glDet = core.vision_.Analyze(glareImg, db);
+                    bool hasBallista = std::find(glDet.inventory_ids.begin(), glDet.inventory_ids.end(), "item_dc_ballista") != glDet.inventory_ids.end();
+                    check(hasBallista, "Troll M3 audit: diagonal white cooldown-ready glare on Ballista still resolves item_dc_ballista");
+
+                    // (6) Combat forest + tooltip dark bands with far-right noise at x=1013 stays gameplay (not event_choice)
+                    auto fpEv = blank();
+                    paste(fpEv, icons / "heroes/troll_warlord.png", 116, 5, 76, 43);
+                    for (int yy = 350; yy < 512; ++yy)
+                        for (int xx = 620; xx < 765; ++xx) {
+                            auto* p = &fpEv.bgra[4 * (yy * fpEv.w + xx)];
+                            p[0] = 52; p[1] = 95; p[2] = 48; p[3] = 255;
+                        }
+                    // Faint out-of-bounds green patch at x=980..1095 (outside [410..990])
+                    for (int yy = 330; yy < 512; ++yy)
+                        for (int xx = 995; xx < 1105; ++xx) {
+                            auto* p = &fpEv.bgra[4 * (yy * fpEv.w + xx)];
+                            p[0] = 52; p[1] = 95; p[2] = 48; p[3] = 255;
+                        }
+                    auto fpDet = core.vision_.Analyze(fpEv, db);
+                    check(fpDet.screen_type == "gameplay" && fpDet.event_cards.empty(),
+                          "Troll M3 audit: combat forest + tooltip dark bands never trigger false event_choice");
+                }
+                // === Troll Match 4 audit regression checks ===
+                {
+                    // (1) Tall 8-line cursed scroll (y=160..292) captures curse + pushes LTO scan down to y=442 (Assault Cuirass)
+                    auto tallShop = shop4;
+                    paste(tallShop, icons / "heroes/troll_warlord.png", 116, 5, 76, 43);
+                    // Clear original LTOs in shop4
+                    for (int yy = 230; yy < 480; ++yy)
+                        for (int xx = 925; xx < 1140; ++xx) {
+                            auto* p = &tallShop.bgra[4 * (yy * tallShop.w + xx)];
+                            p[0] = 51; p[1] = 34; p[2] = 44; p[3] = 255;
+                        }
+                    // 8-line uncommon scroll body (y=160..270) + curse band (y=274..292) in Specials (sdx=110 -> x=933..1072)
+                    for (int yy = 160; yy <= 270; ++yy)
+                        for (int xx = 938; xx < 1070; ++xx) {
+                            auto* p = &tallShop.bgra[4 * (yy * tallShop.w + xx)];
+                            p[0] = 155; p[1] = 105; p[2] = 35; p[3] = 255;  // Uncommon blue
+                        }
+                    for (int yy = 274; yy <= 292; ++yy)
+                        for (int xx = 938; xx < 1070; ++xx) {
+                            auto* p = &tallShop.bgra[4 * (yy * tallShop.w + xx)];
+                            p[0] = 32; p[1] = 26; p[2] = 155; p[3] = 255;  // Eldritch red curse
+                        }
+                    paste(tallShop, icons / "abilities/troll_warlord_battle_trance.png", 1094 - 12, 135 - 12, 24, 24);
+                    // Push LTO #1 to y=368 and LTO #2 to y=442 (past old y=412 cutoff!)
+                    paste(tallShop, icons / "items/item_cyclone.png", 940, 368, 35, 25);
+                    paste(tallShop, icons / "items/item_assault.png", 940, 442, 35, 25);
+                    auto tallDet = core.vision_.Analyze(tallShop, db);
+                    bool hasLto2 = std::any_of(tallDet.limited_offers.begin(), tallDet.limited_offers.end(),
+                        [](const LimitedOffer& o) { return o.id == "item_assault"; });
+                    check(tallDet.shop_augment.tier == "uncommon" && tallDet.shop_augment.has_curse && hasLto2,
+                          "Troll M4 audit: tall 8-line cursed scroll detects curse and dynamically captures pushed-down LTO #2 (y=442)");
+
+                    // (2) Darker emerald discount arrow ▼ (g=96, r=65, b=62) left of 4-digit price with struck-through old price left of it
+                    RgbaImage dImg;
+                    dImg.w = 130; dImg.h = 30;
+                    dImg.bgra.assign(130 * 30 * 4, 255);
+                    for (int i = 0; i < 130 * 30; ++i) {
+                        dImg.bgra[4 * i + 0] = 42; dImg.bgra[4 * i + 1] = 34; dImg.bgra[4 * i + 2] = 44;
+                    }
+                    static constexpr char kCoin4[19 * 11 + 1] =
+                        "1111111001111111111"
+                        "0111111112344320111"
+                        "0245665336888873101"
+                        "1588888667899885101"
+                        "1588888777777663101"
+                        "0246888877644441111"
+                        "0014788888521210111"
+                        "1003677766310001111"
+                        "1012334333200001111"
+                        "0001333232110111111"
+                        "0000111111000111111";
+                    static constexpr char kDig1386[4][64] = {
+                        "000111001256300158940013794000038400003740000363000037300002530", // 1
+                        "001221002687410256983011279400258620137851001157301226730246751", // 3
+                        "012320014887313884972388387226989412576841374157237636620366520", // 8
+                        "000132000157301158400149842026987522674473265017414644730245531", // 6
+                    };
+                    for (int r = 0; r < 11; ++r)
+                        for (int c = 0; c < 19; ++c) {
+                            int v = kCoin4[r * 19 + c] - '0';
+                            if (v <= 1) continue;
+                            auto* p = &dImg.bgra[4 * ((8 + r) * dImg.w + (78 + c))];
+                            p[0] = (uint8_t)(28 + v * 4); p[1] = (uint8_t)(30 + v * 21); p[2] = (uint8_t)(36 + v * 23);
+                        }
+                    auto drawGoldGlyph = [&](int gx, int gy, const char* pat) {
+                        for (int r = 0; r < 9; ++r)
+                            for (int c = 0; c < 7; ++c) {
+                                int v = pat[r * 7 + c] - '0';
+                                auto* p = &dImg.bgra[4 * ((gy + r) * dImg.w + (gx + c))];
+                                p[0] = (uint8_t)(32 + v * 5);
+                                p[1] = (uint8_t)(34 + v * 19);
+                                p[2] = (uint8_t)(42 + v * 21);
+                            }
+                    };
+                    drawGoldGlyph(46, 9, kDig1386[0]); // 1
+                    drawGoldGlyph(55, 9, kDig1386[1]); // 3
+                    drawGoldGlyph(62, 9, kDig1386[2]); // 8
+                    drawGoldGlyph(69, 9, kDig1386[3]); // 6
+                    // Struck-through old price ink immediately left of ▼ (triggers 5-digit guard if ▼ is missed!)
+                    for (int r = 10; r <= 14; ++r)
+                        for (int c = 36; c <= 39; ++c) {
+                            auto* p = &dImg.bgra[4 * (r * dImg.w + c)];
+                            p[0] = 135; p[1] = 135; p[2] = 140;
+                        }
+                    // Darker emerald green ▼ discount arrow at x=39..45, y=10..15 (g=96, r=65, b=62 -> missed old g>110!)
+                    for (int r = 0; r < 5; ++r)
+                        for (int c = r; c < 7 - r; ++c) {
+                            auto* p = &dImg.bgra[4 * ((10 + r) * dImg.w + (39 + c))];
+                            p[0] = 62; p[1] = 96; p[2] = 65;
+                        }
+                    ShopPriceMeta emMeta;
+                    int emPrice = ReadShopPrice(dImg, 0, 0, 130, 30, &emMeta);
+                    check(emPrice == 1386 && emMeta.has_discount_arrow,
+                          "Troll M4 audit: darker emerald ▼ arrow left of 1 386 prevents 5-digit truncation");
+
+                    // (3) Narrow 65px yellow chat text below plain component does not trigger phantom legendary augment
+                    auto chatShop = shop4;
+                    // Draw 6 rows x 65px gold chat text below column 0 item_blade_of_alacrity (x=52, y=220 -> below at y=280..285)
+                    for (int yy = 280; yy < 286; ++yy)
+                        for (int xx = 60; xx < 125; ++xx) {
+                            auto* p = &chatShop.bgra[4 * (yy * chatShop.w + xx)];
+                            p[0] = 25; p[1] = 190; p[2] = 235; p[3] = 255;
+                        }
+                    auto chatDet = core.vision_.Analyze(chatShop, db);
+                    bool anyPhantomLeg = false;
+                    for (const auto& col : chatDet.shop_columns)
+                        for (const auto& comp : col.components)
+                            if (comp.augment_tier == "legendary") anyPhantomLeg = true;
+                    check(!anyPhantomLeg, "Troll M4 audit: narrow gold chat text below plain shop card never triggers phantom legendary augment");
+
+                    // (4) Thin anti-aliased cooldown digit '7' (V=165) on Phase Boots unlocks dynamic CD match
+                    auto pbImg = blank();
+                    paste(pbImg, icons / "heroes/troll_warlord.png", 116, 5, 76, 43);
+                    paste(pbImg, icons / "items/item_lifesteal.png", 692, 689, 44, 32);
+                    paste(pbImg, icons / "items/item_phase_boots.png", 692, 689 + 35, 44, 32);
+                    // Dim slot 4 like cooldown pie sweep + draw thin anti-aliased '7' at V=165 (below old V>=175!)
+                    for (int r = 0; r < 32; ++r)
+                        for (int c = 0; c < 44; ++c) {
+                            auto* p = &pbImg.bgra[4 * ((689 + 35 + r) * pbImg.w + (692 + c))];
+                            p[0] = (uint8_t)(p[0] * 58 / 100);
+                            p[1] = (uint8_t)(p[1] * 58 / 100);
+                            p[2] = (uint8_t)(p[2] * 58 / 100);
+                        }
+                    for (int r = 12; r <= 20; ++r) {
+                        int c = (r == 12) ? 19 : (24 - (r - 12) / 2);
+                        for (int cc = (r == 12 ? 19 : c); cc <= (r == 12 ? 25 : c); ++cc) {
+                            auto* p = &pbImg.bgra[4 * ((689 + 35 + r) * pbImg.w + (692 + cc))];
+                            p[0] = 165; p[1] = 165; p[2] = 165;
+                        }
+                    }
+                    auto pbDet = core.vision_.Analyze(pbImg, db);
+                    bool hasPb = std::find(pbDet.inventory_ids.begin(), pbDet.inventory_ids.end(), "item_phase_boots") != pbDet.inventory_ids.end();
+                    check(hasPb, "Troll M4 audit: thin anti-aliased cooldown digit '7' (V=165) on Phase Boots recovers item_phase_boots");
+
+                    // (5) 4-line cursed RARE scroll with faint 65px purple header tint + 40px dark text body + solid РЕДКАЯ & curse banners + gold bottom border
+                    auto rareShop = shop4;
+                    paste(rareShop, icons / "heroes/troll_warlord.png", 116, 5, 76, 43);
+                    for (int yy = 116; yy < 320; ++yy)
+                        for (int xx = 933; xx < 1100; ++xx) {
+                            auto* p = &rareShop.bgra[4 * (yy * rareShop.w + xx)];
+                            p[0] = 44; p[1] = 30; p[2] = 42; p[3] = 255;
+                        }
+                    // Faint 65px purple header gradient (y=117..146) followed by 40px dark text body (y=147..185)
+                    for (int yy = 117; yy <= 146; ++yy)
+                        for (int xx = 938; xx < 1003; ++xx) {
+                            auto* p = &rareShop.bgra[4 * (yy * rareShop.w + xx)];
+                            p[0] = 145; p[1] = 45; p[2] = 145; p[3] = 255;
+                        }
+                    // Solid 130px РЕДКАЯ banner (y=186..203) + ЖУТКАЯ curse banner (y=205..223) + 2px gold bottom border (y=248..249)
+                    for (int yy = 186; yy <= 203; ++yy)
+                        for (int xx = 938; xx < 1068; ++xx) {
+                            auto* p = &rareShop.bgra[4 * (yy * rareShop.w + xx)];
+                            p[0] = 165; p[1] = 42; p[2] = 165; p[3] = 255;
+                        }
+                    for (int yy = 205; yy <= 223; ++yy)
+                        for (int xx = 938; xx < 1068; ++xx) {
+                            auto* p = &rareShop.bgra[4 * (yy * rareShop.w + xx)];
+                            p[0] = 32; p[1] = 26; p[2] = 155; p[3] = 255;
+                        }
+                    for (int yy = 248; yy <= 249; ++yy)
+                        for (int xx = 938; xx < 1072; ++xx) {
+                            auto* p = &rareShop.bgra[4 * (yy * rareShop.w + xx)];
+                            p[0] = 38; p[1] = 128; p[2] = 185; p[3] = 255;
+                        }
+                    // Draw price 1386 + coin inside the price strip (y=231, x=976..1079 -> digits at x=1016..1045, coin at x=1048)
+                    for (int r = 0; r < 11; ++r)
+                        for (int c = 0; c < 19; ++c) {
+                            int v = kCoin4[r * 19 + c] - '0';
+                            if (v <= 1) continue;
+                            auto* p = &rareShop.bgra[4 * ((230 + r) * rareShop.w + (1048 + c))];
+                            p[0] = (uint8_t)(28 + v * 4); p[1] = (uint8_t)(30 + v * 21); p[2] = (uint8_t)(36 + v * 23);
+                        }
+                    auto drawShopGoldGlyph = [&](int gx, int gy, const char* pat) {
+                        for (int r = 0; r < 9; ++r)
+                            for (int c = 0; c < 7; ++c) {
+                                int v = pat[r * 7 + c] - '0';
+                                auto* p = &rareShop.bgra[4 * ((gy + r) * rareShop.w + (gx + c))];
+                                p[0] = (uint8_t)(32 + v * 5);
+                                p[1] = (uint8_t)(34 + v * 19);
+                                p[2] = (uint8_t)(42 + v * 21);
+                            }
+                    };
+                    drawShopGoldGlyph(1016, 231, kDig1386[0]);
+                    drawShopGoldGlyph(1025, 231, kDig1386[1]);
+                    drawShopGoldGlyph(1032, 231, kDig1386[2]);
+                    drawShopGoldGlyph(1039, 231, kDig1386[3]);
+                    auto rareDet = core.vision_.Analyze(rareShop, db);
+                    check(rareDet.shop_augment.tier == "rare" && rareDet.shop_augment.has_curse && rareDet.shop_augment.price == 1386,
+                          "Troll M4 audit: multi-line cursed RARE scroll scans past dark text to read curse and price (1386)");
+                }
             }
         }
 

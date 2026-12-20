@@ -1506,7 +1506,7 @@ bool ValidStateField(const std::string& key, const json& value, const json& defa
 }
 }
 
-bool RunStateStore::NewMatch(const json& previous, const std::string& hero, const std::vector<int>& skills, size_t itemCount) {
+bool RunStateStore::NewMatch(const json& previous, const std::string& hero, const std::vector<int>& skills, size_t itemCount, int gold) {
     if (hero.empty()) return false;
     const auto oldHero = previous.value("hero_id", "");
     if (!oldHero.empty() && oldHero != hero) return true;
@@ -1516,6 +1516,12 @@ bool RunStateStore::NewMatch(const json& previous, const std::string& hero, cons
         if (x.is_number_integer()) before += x.get<int>();
     for (auto x : skills)
         now += x;
+    if (gold >= 800) return false;
+    if (now == 0 && itemCount == 0 &&
+        (gold >= 500 || (gold < 0 && previous.contains("gold") && previous["gold"].is_number_integer() &&
+                         previous["gold"].get<int>() >= 800))) {
+        return false;
+    }
     return before >= 6 && now <= 3;
 }
 
@@ -1628,8 +1634,10 @@ json RunStateStore::RecordScan(const json& sr, bool autoSync, bool isLiveTick, b
     std::vector<int> detSkillsVec;
     for (const auto& x : detSkills)
         if (x.is_number_integer()) detSkillsVec.push_back(x.get<int>());
+    int detGold = (sr.contains("detected_gold") && sr["detected_gold"].is_number_integer())
+                      ? sr["detected_gold"].get<int>() : -1;
     auto next = state_;
-    if (autoSync && (forceNewMatch || NewMatch(next, detHero, detSkillsVec, detInv.size()))) {
+    if (autoSync && (forceNewMatch || NewMatch(next, detHero, detSkillsVec, detInv.size(), detGold))) {
         auto fresh = DefaultState();
         fresh["difficulty"] = next["difficulty"];
         fresh["scan_history"] = next["scan_history"];

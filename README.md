@@ -1,6 +1,6 @@
 <div align="center">
   <img src="assets/dota_helper_512.png" alt="DotaHelper" width="128" height="128" />
-  <h1>DotaHelper v2.6 — Midway of Madness</h1>
+  <h1>DotaHelper v2.7 — Midway of Madness</h1>
   <p>
     <strong>English</strong> &nbsp;|&nbsp;
     <a href="README.ru.md">Русский</a> &nbsp;|&nbsp;
@@ -22,12 +22,12 @@
 
 ---
 
-## What's New in v2.6
+## What's New in v2.7
 
-- **120 FPS Shared DXGI Tap & Rebuilt Mystery Shuffle Tracker:** zero-duplicate frame tap from the live capture stream feeds the Mystery Shuffle engine at up to 120 FPS with continuous motion tracking and late hero-aura occlusion recovery — verified **24/24 (100%)** across real 30–240 FPS recordings.
-- **Official Sideshow Minimap Identification:** extracts all 6 official Dark Carnival arena minimap templates for instant arena recognition, eliminating Final Boss arena false positives on Mystery Shuffle.
-- **Smart Augment Hunting, Reforging & 3×3 Socket Modals:** recommends affordable off-build items with Rare/Legendary augments for **Recycler / Reforger**, detects **Augment Upgrader** (`★ UPGRADE!`) and **Augment Booster** (`+25%`) modals, prioritizes active 6-slot items over dimmed backpack slots, adds Round-1 filler fallback, and warns on cursed Legendary components.
-- **5-/6-Ability HUD & Shop OCR Overhaul:** auto-detects shifted 5-/6-ability HUDs (`invDx`), reads 6- & 7-socket Antiques, fixes red `▲` 4-digit markup prices, LTO souvenir prices, narrow `'1'` collisions, shared-icon scroll disambiguation (`Focus Fire` vs `Scattering Prism`), teammate-filtered 4/5/6-slot ally inspection, and fire-/smoke-immune heart counting.
+- **Hero Challenge Tracker (All 31 Heroes, D5+):** auto-reads Valve's 31-hero Achievement tooltip in Strange Exchange (resolution- and language-independent), auto-records new D5+ victories, and highlights uncompleted heroes right on the **Hero Pick** overlay and mobile Live HUD (`★ NEW!` / `✓ DONE` + progress `X/31`).
+- **Tall / Cursed Scroll & Shop OCR Overhaul (4 Full Match Audits):** dynamically scans tall 8-line & multi-line `RARE` scrolls (stopping cleanly at the gold bottom border so `Whirling Axes` scrolls and pushed-down LTO #2 offers are always captured), fixes darker emerald `▼` discount arrows (`Vladmir's Offering`), separates plain unaffordable red prices from `▲` markup, recognizes bright green `OWNED` labels (`Talisman of Evasion`), suppresses dark-teal hover tooltips over LTOs and yellow chat text `legendary` false positives, and matches `.DualAbility` split icons + cursed red-eye augments.
+- **Cooldown & Ally-Inspection Vision Hardening:** recovers thin anti-aliased cooldown digits (`'7'` on `Phase Boots` / `Slippers of the Abyss`, `Admiral's Cutlass`), diagonal ready-glare (`Ballista`), toggled INT `Treads of Ermacor` / `Vambrace`, and 88×64 `Frostburn Skull` souvenirs; catches dead & Immortal-skinned ally inspections (`Oracle`), eliminates arena-floor phantom souvenirs, preserves desaturated hearts (`S~51`), and protects skill pips while dead.
+- **Smarter Pin & Event Advice:** pinned pool-upgrade intermediates and ready-to-combine columns never emit bogus `UNPIN` badges, and single-card Smuggler / combat forest dark bands never trigger false `event_choice` overlays.
 
 ### Native C++20 Architecture (v2.x vs Python v1.0)
 

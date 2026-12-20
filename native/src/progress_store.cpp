@@ -78,7 +78,10 @@ const std::vector<AchievementDef>& OfficialAchievements() {
          "mastery"},
         {"beat_ascension_3_all_heroes",
          "Master of the Midway", "Повелитель Балагана", "全英雄大师", "全英雄大師",
-         "Win on Ascension 3+ with every hero.", "Победить на сложности 3+ за каждого героя.", "用全部英雄在难度 3+ 获胜。", "用全部英雄在難度 3+ 獲勝。",
+         "Defeat Cogliacci on Difficulty 5 (Puppet King) or higher with every hero.",
+         "Одолейте Кольяччи на сложности 5 «Король кукол» или выше за каждого героя.",
+         "使用全部英雄在难度 5「傀儡之王」或更高难度击败科利亚奇。",
+         "使用全部英雄在難度 5「傀儡之王」或更高難度擊敗科利亞奇。",
          "collection"},
         {"beat_ascension_3_no_lives",
          "Flawless Performance", "Идеальное выступление", "无伤完美演出", "無傷完美演出",
@@ -251,12 +254,14 @@ bool CollectionStore::RecomputeDerivedAchievementsLocked(const GameDatabase& db)
     auto mark = [&](const char* id) {
         if (achievements_done_.insert(id).second) changed = true;
     };
+    const int totalHeroes = db.Heroes().is_object() ? (int)db.Heroes().size() : 0;
     const int totalAntiques = (int)CollectAntiqueIds(db).size();
     const int totalSouvs = db.Souvenirs().is_object() ? (int)db.Souvenirs().size() : 0;
 
     if (!relics_discovered_.empty()) mark("discover_an_antique");
     if (totalAntiques > 0 && (int)relics_discovered_.size() >= totalAntiques) mark("discover_all_antiques");
     if (!heroes_won_.empty()) mark("beat_aghanim");
+    if (totalHeroes > 0 && (int)heroes_won_.size() >= totalHeroes) mark("beat_ascension_3_all_heroes");
     if (totalSouvs > 0 && (int)souvenirs_collected_.size() >= totalSouvs) mark("win_with_all_souvenirs");
 
     int nonMetaDone = 0;
@@ -385,6 +390,30 @@ bool CollectionStore::MarkHeroWon(const std::string& heroId, const GameDatabase&
     return changed;
 }
 
+bool CollectionStore::SyncHeroesWon(const std::vector<std::string>& heroIds, const GameDatabase& db) {
+    std::set<std::string> next;
+    for (const auto& rawId : heroIds) {
+        std::string id = Trim(rawId);
+        if (!id.empty() && db.FindHero(id)) next.insert(std::move(id));
+    }
+    std::lock_guard<std::mutex> lk(mu_);
+    if (next == heroes_won_) return false;
+    heroes_won_ = std::move(next);
+    const int totalHeroes = db.Heroes().is_object() ? (int)db.Heroes().size() : 0;
+    if (totalHeroes > 0 && (int)heroes_won_.size() < totalHeroes) {
+        if (achievements_done_.erase("beat_ascension_3_all_heroes") > 0) {
+            achievements_done_.erase("all_achievements");
+        }
+    }
+    if (!heroes_won_.empty()) {
+        achievements_done_.insert("play_the_mode");
+        achievements_done_.insert("beat_aghanim");
+    }
+    RecomputeDerivedAchievementsLocked(db);
+    SaveLocked();
+    return true;
+}
+
 bool CollectionStore::IsNewRelic(const std::string& itemId, const GameDatabase& db) const {
     const auto* it = db.FindItem(itemId);
     if (!it || !it->value("is_antique", false)) return false;
@@ -401,6 +430,16 @@ bool CollectionStore::IsNewSouvenir(const std::string& souvId, const GameDatabas
 bool CollectionStore::IsHeroWon(const std::string& heroId) const {
     std::lock_guard<std::mutex> lk(mu_);
     return heroes_won_.count(heroId) > 0;
+}
+
+int CollectionStore::HeroesWonCount() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return (int)heroes_won_.size();
+}
+
+std::set<std::string> CollectionStore::GetHeroesWon() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return heroes_won_;
 }
 
 json CollectionStore::SummaryJson(const GameDatabase& db) const {

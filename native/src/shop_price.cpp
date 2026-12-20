@@ -80,57 +80,94 @@ constexpr char priceDigits[][64] = {
     "001221003677412786784397248628735851477884012575100156300135300",
 };
 
+inline int sampleChannel(const uint8_t* p, int channel) {
+    if (channel == 3) return (29 * (int)p[0] + 150 * (int)p[1] + 77 * (int)p[2]) >> 8;
+    return (int)p[channel];
+}
+
 template<int W, int H>
 float glyphMatch(const RgbaImage& img, int x, int y, int channel, const char* pattern) {
     int a = 0, b = 0, aa = 0, bb = 0, ab = 0;
     for (int j = 0; j < H; ++j) {
         const auto* row = pixel(img, x, y + j);
         for (int i = 0; i < W; ++i) {
-            int v = row[4 * i + channel], t = *pattern++ - '0';
+            int v = sampleChannel(row + 4 * i, channel), t = *pattern++ - '0';
             a += v; b += t; aa += v * v; bb += t * t; ab += v * t;
         }
     }
     constexpr float n = W * H;
     float variance = aa - a * (a / n);
-    if (variance < 22 * 22 * n) return 0;
+    const float minSd = (channel == 3) ? 9.5f : 22.0f;
+    if (variance < minSd * minSd * n) return 0;
     return (ab - a * (b / n)) / std::sqrt(variance * (bb - b * (b / n)));
 }
 
-int readJoinedPrice(const RgbaImage& img, int x0, int y0, int w, int h) {
-    int cx = 0, cy = 0;
-    float best = .83f;
-    for (int y = y0; y + 11 <= y0 + h; ++y) {
-        for (int x = x0 + 24; x + 19 <= x0 + w; ++x) {
-            if (!colored(pixel(img, x + 6, y + 5), false)) continue;
-            float match = glyphMatch<19, 11>(img, x, y, 1, priceCoin);
-            if (match > best) { best = match; cx = x; cy = y; }
+// Half-pixel (hx, hy in {0, 1}) template matcher: eliminates +/-0.5px subpixel phase loss
+// on thin 5x8 shop numerals across ultrawide/1440p/4K rescaling and 4:2:0 red text!
+// channel==3 computes full-resolution Luma Y (immune to 4:2:0 Cr chroma blur on unaffordable red digits!).
+template<int W, int H>
+float glyphMatchSub(const RgbaImage& img, int x, int y, int hx, int hy, int channel, const char* pattern) {
+    if (hx == 0 && hy == 0) return glyphMatch<W, H>(img, x, y, channel, pattern);
+    if (x < 0 || y < 0 || x + W + hx > img.w || y + H + hy > img.h) return 0;
+    const int scale = (1 + hx) * (1 + hy);
+    double a = 0, b = 0, aa = 0, bb = 0, ab = 0;
+    for (int j = 0; j < H; ++j) {
+        const auto* r0 = pixel(img, x, y + j);
+        const auto* r1 = hy ? pixel(img, x, y + j + 1) : r0;
+        for (int i = 0; i < W; ++i) {
+            int v;
+            if (hx && hy) {
+                v = sampleChannel(r0 + 4 * i, channel) + sampleChannel(r0 + 4 * (i + 1), channel) +
+                    sampleChannel(r1 + 4 * i, channel) + sampleChannel(r1 + 4 * (i + 1), channel);
+            } else if (hx) {
+                v = sampleChannel(r0 + 4 * i, channel) + sampleChannel(r0 + 4 * (i + 1), channel);
+            } else {
+                v = sampleChannel(r0 + 4 * i, channel) + sampleChannel(r1 + 4 * i, channel);
+            }
+            int t = *pattern++ - '0';
+            a += v; b += t; aa += (double)v * v; bb += t * t; ab += (double)v * t;
         }
     }
-    if (!cx) return -1;
+    constexpr double n = W * H;
+    double variance = aa - a * (a / n);
+    const double minSd = ((channel == 3) ? 9.0 : 20.0) * scale;
+    if (variance < minSd * minSd * n) return 0;
+    return (float)((ab - a * (b / n)) / std::sqrt(variance * (bb - b * (b / n))));
+}
 
+int readJoinedPricePass(const RgbaImage& img, int x0, int y0, int w, int h, int cx, int cy,
+                        bool bodyIsRed, int digitCh, ShopPriceMeta* outMeta) {
     // Adaptive top-ink threshold calibrated to the 3 trailing digits so dim 4:2:0 red digits
     // (peak ~170-185) aren't dropped at 149 while dark purple background (<85) is still rejected.
-    int bodyPeak = 0;
-    for (int y = cy; y < std::min(img.h, cy + 9); ++y)
-        for (int x = std::max(x0, cx - 26); x < std::min(img.w, cx - 2); ++x)
-            bodyPeak = std::max(bodyPeak, (int)pixel(img, x, y)[2]);
-    const int inkThr = std::clamp((int)std::lround(bodyPeak * 0.62), 108, 150);
+    int bodyPeakR = 0, bodyPeakSig = 0;
+    for (int y = cy; y < std::min(img.h, cy + 9); ++y) {
+        for (int x = std::max(x0, cx - 26); x < std::min(img.w, cx - 2); ++x) {
+            const uint8_t* p = pixel(img, x, y);
+            bodyPeakR = std::max(bodyPeakR, (int)p[2]);
+            bodyPeakSig = std::max(bodyPeakSig, sampleChannel(p, digitCh));
+        }
+    }
+    const int inkThr = std::clamp((int)std::lround(bodyPeakR * 0.62), 108, 150);
 
     // Prevent narrow '1' template (whose top-left (1,1..2) and lower-left rows 4..8, cols 1..2 are blank!)
     // from sliding onto '3' or '4' and stealing ~0.82 score (killing margin or winning).
-    const int emptyInkThr = std::max(95, (int)std::lround(bodyPeak * 0.48));
-    auto scoreDigit = [&](int d, int gx, int gy) -> float {
-        float s = glyphMatch<7, 9>(img, gx, gy, 2, priceDigits[d]);
+    const int emptyInkThr = (digitCh == 3)
+                                ? std::max(58, (int)std::lround(bodyPeakSig * 0.68))
+                                : std::max(95, (int)std::lround(bodyPeakR * 0.48));
+    auto scoreDigit = [&](int d, int gx, int gy, int hx, int hy) -> float {
+        float s = glyphMatchSub<7, 9>(img, gx, gy, hx, hy, digitCh, priceDigits[d]);
         if (d == 1 && s > 0.60f) {
             int llInk = 0;
-            if (gy + 1 < img.h) {
-                for (int c = 1; c <= 2 && gx + c < img.w; ++c) {
-                    if ((int)pixel(img, gx + c, gy + 1)[2] >= emptyInkThr) llInk++;
+            const int xOff = gx + hx;
+            const int yOff = gy + hy;
+            if (yOff + 1 < img.h) {
+                for (int c = 1; c <= 2 && xOff + c < img.w; ++c) {
+                    if (sampleChannel(pixel(img, xOff + c, yOff + 1), digitCh) >= emptyInkThr) llInk++;
                 }
             }
-            for (int r = 4; r <= 8 && gy + r < img.h; ++r) {
-                for (int c = 1; c <= 2 && gx + c < img.w; ++c) {
-                    if ((int)pixel(img, gx + c, gy + r)[2] >= emptyInkThr) llInk++;
+            for (int r = 4; r <= 8 && yOff + r < img.h; ++r) {
+                for (int c = 1; c <= 2 && xOff + c < img.w; ++c) {
+                    if (sampleChannel(pixel(img, xOff + c, yOff + r), digitCh) >= emptyInkThr) llInk++;
                 }
             }
             if (llInk >= 2) s -= 0.16f;
@@ -138,28 +175,33 @@ int readJoinedPrice(const RgbaImage& img, int x0, int y0, int w, int h) {
         return s;
     };
 
-    // Match the 3 trailing digits right-to-left FIRST, anchoring each digit to the actual matched
-    // prevGx (6px pitch after narrow '1', 7px after wider digits) so '1' never drifts by 2px!
+    // Match the 3 trailing digits right-to-left FIRST in half-pixel coordinates (gx2 = 2*gx + hx),
+    // anchoring each digit to prevGx2 (6.0px pitch after narrow '1', 7.0px after wider digits).
     int amount = 0;
     int bodyDigits[3]{};
-    int bodyDys[3]{};
-    int prevGx = cx - 9;
+    int bodyDys2[3]{};
+    int prevGx2 = (cx - 9) * 2;
     for (int pos = 0; pos < 3; ++pos) {
-        const int baseGx = (pos == 0) ? (cx - 9) : (prevGx - (bodyDigits[pos - 1] == 1 ? 6 : 7));
-        const int dxMax = (pos == 0) ? 2 : 1;
+        const int baseGx2 = (pos == 0) ? ((cx - 9) * 2) : (prevGx2 - (bodyDigits[pos - 1] == 1 ? 12 : 14));
+        const int dx2Max = (pos == 0) ? 4 : 2;
         std::array<float, 10> scores{};
-        std::array<int, 10> bestDy{};
-        std::array<int, 10> bestGx{};
-        for (int dy = 0; dy <= 2; ++dy) {
-            for (int dx = -1; dx <= dxMax; ++dx) {
-                int gx = baseGx + dx;
-                if (gx < x0 || gx + 7 > img.w || cy + dy + 9 > img.h) continue;
+        std::array<int, 10> bestDy2{};
+        std::array<int, 10> bestGx2{};
+        for (int dy2 = 0; dy2 <= 4; ++dy2) {
+            const int gy = cy + (dy2 >> 1);
+            const int hy = dy2 & 1;
+            if (gy + 9 + hy > img.h) continue;
+            for (int dx2 = -2; dx2 <= dx2Max; ++dx2) {
+                const int gx2 = baseGx2 + dx2;
+                const int gx = gx2 >> 1;
+                const int hx = gx2 & 1;
+                if (gx < x0 || gx + 7 + hx > img.w) continue;
                 for (int d = 0; d < 10; ++d) {
-                    float s = scoreDigit(d, gx, cy + dy);
+                    float s = scoreDigit(d, gx, gy, hx, hy);
                     if (s > scores[d]) {
                         scores[d] = s;
-                        bestDy[d] = dy;
-                        bestGx[d] = gx;
+                        bestDy2[d] = dy2;
+                        bestGx2[d] = gx2;
                     }
                 }
             }
@@ -168,33 +210,40 @@ int readJoinedPrice(const RgbaImage& img, int x0, int y0, int w, int h) {
         int digit = (int)(winner - scores.begin());
         float score = *winner;
         *winner = 0;
-        float second = *std::max_element(scores.begin(), scores.end());
-        float minMargin = (score >= 0.80f) ? 0.022f : ((score >= 0.76f) ? 0.032f : 0.04f);
-        bool strongMatch = (score >= .73f && score - second >= minMargin) ||
-                           (score >= .70f && score - second >= 0.10f);
+        float secondGlobal = *std::max_element(scores.begin(), scores.end());
+        // Evaluate runner-up margin within ±0.5px of the winning glyph's aligned box so a 1.5px-shifted
+        // '4' in empty left margin cannot veto a clean '6' or '8', while still requiring digit to win globally!
+        float secondAligned = 0.0f;
+        for (int dy2 = std::max(0, bestDy2[digit] - 1); dy2 <= std::min(4, bestDy2[digit] + 1); ++dy2) {
+            const int gy = cy + (dy2 >> 1), hy = dy2 & 1;
+            if (gy + 9 + hy > img.h) continue;
+            for (int gx2 = bestGx2[digit] - 1; gx2 <= bestGx2[digit] + 1; ++gx2) {
+                const int gx = gx2 >> 1, hx = gx2 & 1;
+                if (gx < x0 || gx + 7 + hx > img.w) continue;
+                for (int d = 0; d < 10; ++d) {
+                    if (d == digit) continue;
+                    secondAligned = std::max(secondAligned, scoreDigit(d, gx, gy, hx, hy));
+                }
+            }
+        }
+        float minMargin = (score >= 0.80f) ? 0.022f : ((score >= 0.76f) ? 0.030f : 0.04f);
+        float alignedMargin = score - secondAligned;
+        bool globalOk = (score >= secondGlobal + 0.004f) || (score >= secondGlobal && alignedMargin >= 0.045f);
+        bool strongMatch = globalOk &&
+                           ((score >= .73f && alignedMargin >= minMargin) ||
+                            (score >= .70f && alignedMargin >= 0.10f));
         if (!strongMatch) return -1;
         bodyDigits[pos] = digit;
-        bodyDys[pos] = bestDy[digit];
-        prevGx = bestGx[digit];
+        bodyDys2[pos] = bestDy2[digit];
+        prevGx2 = bestGx2[digit];
         static constexpr int pow10[] = {1, 10, 100, 1000};
         amount += digit * pow10[pos];
     }
 
     // Exact top-row anchor of the matched 3 body digits (eliminates ±1px coin alignment drift).
-    std::sort(bodyDys, bodyDys + 3);
-    const int bodyY = cy + bodyDys[1];
-
-    // Check whether the 3 body digits are red (unaffordable) vs gold (affordable): a pure-red ▲ next to
-    // gold digits can NEVER be a thousands digit!
-    int bodyRedPx = 0, bodyGoldPx = 0;
-    for (int y = bodyY; y < std::min(img.h, bodyY + 9); ++y) {
-        for (int x = std::max(x0, prevGx); x < std::min(img.w, cx - 2); ++x) {
-            const uint8_t* p = pixel(img, x, y);
-            if (colored(p, true)) bodyRedPx++;
-            else if (colored(p, false)) bodyGoldPx++;
-        }
-    }
-    const bool bodyIsRed = (bodyRedPx > bodyGoldPx * 2 && bodyRedPx >= 8);
+    std::sort(bodyDys2, bodyDys2 + 3);
+    const int bodyY = cy + ((bodyDys2[1] + 1) >> 1);
+    const int prevGx = prevGx2 >> 1;
 
     auto topInkAt = [&](int gx) {
         int peak = 0;
@@ -205,33 +254,46 @@ int readJoinedPrice(const RgbaImage& img, int x0, int y0, int w, int h) {
     };
 
     // Detect Valve's discount ▼ (green) and markup ▲ (shorter red triangle sitting below cap-height with flat wide base)
-    // so neither gets misread as a thousands '4' (e.g. "▲ 955" -> 4955) nor triggers the 5-digit guard on "▲ 4120"!
-    auto isArrowAt = [&](int gx, int leftPad = 1) {
+    // so neither gets misread as a thousands '4' (e.g. "▲ 675" -> 4675) nor triggers
+    // the 5-digit guard on "▲ 1 063" / "▲ 1 275" / "▲ 4 120"!
+    auto probeArrowAt = [&](int gx, int leftPad, bool& outGreen, bool& outRed) {
+        outGreen = false;
+        outRed = false;
         int grnPx = 0, redBotPx = 0, topRedPeak = 0, maxBaseRowRed = 0;
         for (int y = bodyY; y < std::min(img.h, bodyY + 9); ++y) {
             int rowRed = 0;
             for (int x = std::max(x0, gx - leftPad); x < std::min(img.w, gx + 6); ++x) {
                 const uint8_t* p = pixel(img, x, y);
                 int b = p[0], g = p[1], r = p[2];
-                if (g > 110 && g - r > 22 && g - b > 28) grnPx++;
+                if (g > 85 && g - r > 14 && g - b > 16) grnPx++;
                 if (y <= bodyY + 1) topRedPeak = std::max(topRedPeak, r);
-                if (y >= bodyY + 4 && y <= bodyY + 7 && r > 120 && r - g > 36 && r - b > 40) {
+                const bool isRedPx = (r > 105 && r - g > 34 && r - b > 38);
+                if (y >= bodyY + 3 && y <= bodyY + 6 && isRedPx) {
                     redBotPx++;
-                    if (y >= bodyY + 5) rowRed++;
+                    if (y >= bodyY + 4) rowRed++;
                 }
             }
             maxBaseRowRed = std::max(maxBaseRowRed, rowRed);
         }
-        if (grnPx >= 5) return true;
-        if (!bodyIsRed && redBotPx >= 7 && maxBaseRowRed >= 5) return true;
-        // Red ▲ markup triangle: flat >=5px wide red base at bodyY+5..7, NO bright cap-height ink at bodyY..bodyY+1!
-        return (redBotPx >= 7 && maxBaseRowRed >= 5 && topRedPeak < std::min(inkThr, 115));
+        if (grnPx >= 6) { outGreen = true; return; }
+        if (!bodyIsRed && redBotPx >= 8 && maxBaseRowRed >= 5) { outRed = true; return; }
+        // Red ▲ markup triangle: flat >=5px wide red base at bodyY+4..6, NO bright cap-height ink at bodyY..bodyY+1!
+        if (redBotPx >= 10 && maxBaseRowRed >= 5 && topRedPeak < std::min(inkThr, 108)) outRed = true;
+    };
+    auto isArrowAt = [&](int gx, int leftPad = 1) {
+        bool g = false, r = false;
+        probeArrowAt(gx, leftPad, g, r);
+        return g || r;
     };
 
     const int thouX = prevGx - (bodyDigits[2] == 1 ? 8 : 9);
-    // If an ▲/▼ arrow sits immediately left of thouX (e.g. "▲ 4120 RED" or "▲ 1236"), thouX MUST be a thousands digit!
-    const bool arrowLeftOfThou = (thouX - 8 >= x0) && isArrowAt(thouX - 8, 3);
-    const bool thousands = (thouX >= x0) && (arrowLeftOfThou || !isArrowAt(thouX, 1)) &&
+    // If an ▲/▼ arrow sits immediately left of thouX (e.g. "▲ 4120 RED" or "▲ 1063 RED"), thouX MUST be a thousands digit!
+    bool arrLeftG = false, arrLeftR = false;
+    if (thouX - 8 >= x0) probeArrowAt(thouX - 8, 3, arrLeftG, arrLeftR);
+    const bool arrowLeftOfThou = arrLeftG || arrLeftR;
+    bool arrAtG = false, arrAtR = false;
+    if (thouX >= x0) probeArrowAt(thouX, 1, arrAtG, arrAtR);
+    const bool thousands = (thouX >= x0) && (arrowLeftOfThou || !(arrAtG || arrAtR)) &&
                            (topInkAt(thouX) > inkThr || topInkAt(thouX + 2) > inkThr);
     if (thousands) {
         if (cx < x0 + 30) return -1;
@@ -239,14 +301,18 @@ int readJoinedPrice(const RgbaImage& img, int x0, int y0, int w, int h) {
         // (use thouX - 9 so a dx=-1..-2 shifted thousands '1' never triggers its own 5-digit guard!).
         if (thouX - 9 >= x0 && !arrowLeftOfThou && topInkAt(thouX - 9) > inkThr) return -1;
         std::array<float, 10> scores{};
-        for (int dy = -1; dy <= 1; ++dy) {
-            int gy = bodyY + dy;
-            if (gy < y0 || gy + 9 > img.h) continue;
-            for (int dx = -2; dx <= 2; ++dx) {
-                int gx = thouX + dx;
-                if (gx < x0 || gx + 7 > img.w) continue;
+        for (int dy2 = -2; dy2 <= 2; ++dy2) {
+            int gy2 = bodyY * 2 + dy2;
+            if (gy2 < y0 * 2) continue;
+            int gy = gy2 >> 1, hy = gy2 & 1;
+            if (gy + 9 + hy > img.h) continue;
+            for (int dx2 = -4; dx2 <= 4; ++dx2) {
+                int gx2 = thouX * 2 + dx2;
+                if (gx2 < x0 * 2) continue;
+                int gx = gx2 >> 1, hx = gx2 & 1;
+                if (gx + 7 + hx > img.w) continue;
                 for (int d = 0; d < 10; ++d)
-                    scores[d] = std::max(scores[d], scoreDigit(d, gx, gy));
+                    scores[d] = std::max(scores[d], scoreDigit(d, gx, gy, hx, hy));
             }
         }
         auto winner = std::max_element(scores.begin(), scores.end());
@@ -259,10 +325,47 @@ int readJoinedPrice(const RgbaImage& img, int x0, int y0, int w, int h) {
                            (score >= .70f && score - second >= 0.10f);
         if (digit == 0 || !strongMatch) return -1;
         amount += digit * 1000;
+        if (outMeta) {
+            outMeta->has_discount_arrow = arrLeftG;
+            outMeta->has_markup_arrow = arrLeftR;
+        }
     } else {
         if (bodyDigits[2] == 0) return -1;
+        if (outMeta) {
+            outMeta->has_discount_arrow = arrAtG;
+            outMeta->has_markup_arrow = arrAtR;
+        }
     }
     return amount;
+}
+
+int readJoinedPrice(const RgbaImage& img, int x0, int y0, int w, int h, ShopPriceMeta* outMeta) {
+    int cx = 0, cy = 0;
+    float best = .83f;
+    for (int y = y0; y + 11 <= y0 + h; ++y) {
+        for (int x = x0 + 24; x + 19 <= x0 + w; ++x) {
+            if (!colored(pixel(img, x + 6, y + 5), false)) continue;
+            float match = glyphMatch<19, 11>(img, x, y, 1, priceCoin);
+            if (match > best) { best = match; cx = x; cy = y; }
+        }
+    }
+    if (!cx) return -1;
+
+    // Check whether the 3 body digits are red (unaffordable) vs gold (affordable) BEFORE digit matching:
+    // on red text, full-resolution Luma Y (ch=3) eliminates 4:2:0 Cr chroma blur that fills the holes of '8'!
+    int bodyRedPx = 0, bodyGoldPx = 0;
+    for (int y = cy; y < std::min(img.h, cy + 10); ++y) {
+        for (int x = std::max(x0, cx - 26); x < std::min(img.w, cx - 2); ++x) {
+            const uint8_t* p = pixel(img, x, y);
+            if (colored(p, true)) bodyRedPx++;
+            else if (colored(p, false)) bodyGoldPx++;
+        }
+    }
+    const bool bodyIsRed = (bodyRedPx > bodyGoldPx * 2 && bodyRedPx >= 8);
+    if (bodyIsRed) {
+        if (int p = readJoinedPricePass(img, x0, y0, w, h, cx, cy, true, 3, outMeta); p > 0) return p;
+    }
+    return readJoinedPricePass(img, x0, y0, w, h, cx, cy, bodyIsRed, 2, outMeta);
 }
 std::vector<Span> spans(const RgbaImage& img, int x0, int y0, int x1, int y1, bool red) {
     std::vector<Span> result;
@@ -306,9 +409,10 @@ int digitAt(const RgbaImage& img, Span column, int top, int bottom, bool red) {
     return score >= minScore && score - *std::max_element(scores.begin(), scores.end()) >= 0.045 ? digit : -1;
 }
 }
-int ReadShopPrice(const RgbaImage& img, int x0, int y0, int width, int height) {
+int ReadShopPrice(const RgbaImage& img, int x0, int y0, int width, int height, ShopPriceMeta* outMeta) {
+    if (outMeta) *outMeta = {};
     if (img.empty() || x0 < 0 || y0 < 0 || x0 + width > img.w || y0 + height > img.h) return -1;
-    if (int joined = readJoinedPrice(img, x0, y0, width, height); joined > 0) return joined;
+    if (int joined = readJoinedPrice(img, x0, y0, width, height, outMeta); joined > 0) return joined;
     const auto golden = spans(img, x0, y0, x0 + width, y0 + height, false);
     for (auto coin = golden.rbegin(); coin != golden.rend(); ++coin) {
         int cw = coin->last - coin->first + 1;

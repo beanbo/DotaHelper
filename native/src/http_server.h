@@ -65,6 +65,7 @@ public:
 
     json GetCollectionJson() const;
     json GetCollectionSummaryJson() const;
+    std::set<std::string> GetHeroesWon() const { return collection_store_.GetHeroesWon(); }
     bool GetHuntMode() const { return collection_store_.HuntMode(); }
     json SetHuntMode(bool enabled);
     json ToggleCollectionItem(const std::string& category, const std::string& id, bool& outOk);

@@ -115,7 +115,7 @@ private:
 class RunStateStore {
 public:
   static json DefaultState();
-  static bool NewMatch(const json& previous, const std::string& hero, const std::vector<int>& skills, size_t itemCount);
+  static bool NewMatch(const json& previous, const std::string& hero, const std::vector<int>& skills, size_t itemCount, int gold = -1);
   void Load();
   json Snapshot() const;
   json Update(const json& patch, const std::function<void(json&)>& derive = {});

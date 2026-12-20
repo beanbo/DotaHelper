@@ -734,7 +734,7 @@ def extract_all_icons(
         from .prepare_bundle import prepare
         bundle = prepare(dota_path, export=True)
         counts = {category: len(list((bundle / "icons" / category).glob("*.png")))
-                  for category in ("heroes", "items", "souvenirs", "abilities", "events", "sideshows")}
+                  for category in ("heroes", "hero_mini", "items", "item_states", "souvenirs", "abilities", "events", "sideshows")}
         return {"counts": counts, "missing_count": 0, "missing_sample": [], "decode_errors": []}
     dota_root = Path(dota_path)
     vpk_path = dota_root / "game" / "dota" / "pak01_dir.vpk"
@@ -755,7 +755,7 @@ def extract_all_icons(
     jobs_by_vpk: dict[str, list[tuple[Path, str, str, str]]] = {}
     missing: list[str] = []
 
-    for sub in ("heroes", "items", "souvenirs", "abilities"):
+    for sub in ("heroes", "hero_mini", "items", "item_states", "souvenirs", "abilities"):
         (out_icons / sub).mkdir(parents=True, exist_ok=True)
 
     for hid, hobj in db.get("heroes", {}).items():
@@ -764,6 +764,14 @@ def extract_all_icons(
             jobs_by_vpk.setdefault(vp, []).append((out_icons / "heroes" / f"{hid}.png", f"/icons/heroes/{hid}.png", "heroes", hid))
         else:
             missing.append(f"hero:{hid}")
+        # Extract official 32x32 hero mini-icon used in Strange Exchange achievement tooltips (Hero Challenge auto-sync)
+        mini_key = f"panorama/images/heroes/icons/npc_dota_hero_{hid}_png.vtex_c"
+        if mini_key in vpk_idx:
+            jobs_by_vpk.setdefault(vpk_idx[mini_key], []).append(
+                (out_icons / "hero_mini" / f"{hid}.png", f"/icons/hero_mini/{hid}.png", "hero_mini", hid)
+            )
+        else:
+            missing.append(f"hero_mini:{hid}")
         # Also extract official Arcana, Persona, and Carnival alternate portraits (e.g. Axe Unleashed, CM Wolf, Lina Arcana)
         for suffix in ("alt", "alt1", "alt2", "persona1", "persona2", "carnival"):
             alt_key = f"panorama/images/heroes/npc_dota_hero_{hid}_{suffix}_png.vtex_c"
@@ -797,6 +805,25 @@ def extract_all_icons(
             jobs_by_vpk.setdefault(vp, []).append((out_icons / "items" / f"{iid}.png", f"/icons/items/{iid}.png", "items", iid))
         else:
             missing.append(f"item:{iid}")
+        # Extract official alternate-state icons for toggleable items (Power Treads / Treads of Ermacor / Vambrace STR/AGI/INT, Armlet/Radiance/Basilius/Buckler/Tranquils active/inactive, etc.)
+        base_name = iid[5:] if iid.startswith("item_") else iid
+        cand_bases = [base_name]
+        if base_name.startswith("dc_"):
+            cand_bases.append(base_name[3:])
+        for state_sfx in ("str", "agi", "int", "agi_colorblind", "active", "inactive", "empty"):
+            state_vp = ""
+            for cb in cand_bases:
+                for pref in ("panorama/images/items/dark_carnival_game_mode/", "panorama/images/items/"):
+                    sk = f"{pref}{cb}_{state_sfx}_png.vtex_c"
+                    if sk in vpk_idx and vpk_idx[sk] != vp:
+                        state_vp = vpk_idx[sk]
+                        break
+                if state_vp:
+                    break
+            if state_vp:
+                jobs_by_vpk.setdefault(state_vp, []).append(
+                    (out_icons / "item_states" / f"{iid}__{state_sfx}.png", f"/icons/item_states/{iid}__{state_sfx}.png", "item_states", iid)
+                )
 
     for sid in db.get("souvenirs", {}):
         vp = _resolve_icon_vpk_path(sid, "souvenir", tex_hints.get(sid, ""), vpk_idx, by_basename)
@@ -807,7 +834,7 @@ def extract_all_icons(
 
     # Read all required VTEX files from VPK in a single pass!
     raw_map = read_vpk_files(str(vpk_path), jobs_by_vpk.keys())
-    counts = {"heroes": 0, "heroes_alt": 0, "items": 0, "souvenirs": 0, "abilities": 0}
+    counts = {"heroes": 0, "heroes_alt": 0, "hero_mini": 0, "items": 0, "item_states": 0, "souvenirs": 0, "abilities": 0}
     decode_errors: list[str] = []
 
     for vp, targets in jobs_by_vpk.items():
@@ -825,7 +852,7 @@ def extract_all_icons(
             if cat == "abilities":
                 hid, group, idx_s = eid.split(":")
                 db["heroes"][hid][group][int(idx_s)]["cdn_image"] = web_url
-            elif cat != "heroes_alt":
+            elif cat not in ("heroes_alt", "hero_mini", "item_states"):
                 db[cat][eid]["cdn_image"] = web_url
             counts[cat] += 1
 

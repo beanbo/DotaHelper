@@ -1379,7 +1379,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                       const std::vector<std::string>& metaUnlocked, const std::string& metaBuildType,
                       const CollectionStore* collection) {
     const bool huntMode = (collection != nullptr && collection->HuntMode());
-    const bool newMatch = RunStateStore::NewMatch(previous, det.hero_id, det.skill_levels, det.inventory_ids.size());
+    const bool newMatch = RunStateStore::NewMatch(previous, det.hero_id, det.skill_levels, det.inventory_ids.size(), det.gold);
     json clean = newMatch ? RunStateStore::DefaultState() : json(nullptr);
     if (newMatch) clean["difficulty"] = previous.value("difficulty", 1);
     const json& runState = newMatch ? clean : previous;
@@ -1570,6 +1570,26 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                 if (bi && bi->value("total_cost", 0) >= 2000) hasCompletedBoot = true;
             }
         }
+        auto upgradesOwnedBoot = [&](const std::string& targetId) -> bool {
+            if (targetId.empty() || !db.boot_items.count(targetId)) return false;
+            const json* bt = db.FindItem(targetId);
+            if (!bt || !bt->contains("recipe") || !(*bt)["recipe"].is_object()) return false;
+            const auto& rec = (*bt)["recipe"];
+            auto hasOwnedBootIn = [&](const json& arr) -> bool {
+                if (!arr.is_array()) return false;
+                for (const auto& cv : arr) {
+                    if (!cv.is_string()) continue;
+                    std::string cid = cv.get<std::string>();
+                    if (invSet.count(cid) && db.boot_items.count(cid)) return true;
+                }
+                return false;
+            };
+            if (rec.contains("variants") && rec["variants"].is_array()) {
+                for (const auto& v : rec["variants"])
+                    if (hasOwnedBootIn(v)) return true;
+            }
+            return hasOwnedBootIn(rec.value("components", json::array()));
+        };
         std::unordered_set<std::string> unownedWishSet, unownedTargetSet;
         std::vector<std::string> prefChainTargets;
         for (const auto& w : wishlistItems) {
@@ -1686,8 +1706,8 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     dupReason = std::string(Tr(lang, "Этот компонент для ", "This component for ", "合成 ", "合成 ")) +
                                 db.ItemName(parentTarget, lang) +
                                 Tr(lang, " уже есть в инвентаре.", " is already in your inventory.", " 所需的该配件你已经拥有。", " 所需的該配件你已經擁有。");
-                } else if ((hasAnyBoot && db.boot_items.count(iid)) ||
-                           (hasCompletedBoot && !parentTarget.empty() && db.boot_items.count(parentTarget))) {
+                } else if ((hasAnyBoot && db.boot_items.count(iid) && !upgradesOwnedBoot(iid)) ||
+                           (hasCompletedBoot && !parentTarget.empty() && db.boot_items.count(parentTarget) && !upgradesOwnedBoot(parentTarget))) {
                     dupReason = Tr(lang, "Ботинок уже есть в инвентаре — второй не нужен.", "You already have boots — no need for a second pair.", "你已有鞋子，无需再买第二双。", "你已有鞋子，無需再買第二雙。");
                 }
                 if (!dupReason.empty()) {
@@ -2360,6 +2380,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             int min_miss_price = 1 << 30;
             bool has_great_deal = false;
             bool has_legendary_aug = false;
+            bool ready_to_combine = false;
             std::vector<std::string> missing_comp_ids;
         };
         std::vector<ColMeta> colMetas;
@@ -2380,10 +2401,23 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             cm.col_owned = colOwned;
             cm.is_banned = banned.count(col.target_id) > 0;
             cm.is_antique = ti ? ti->value("is_antique", false) : false;
-            cm.is_boot_dup = hasCompletedBoot && db.boot_items.count(col.target_id) > 0 && !colOwned && !unownedWishSet.count(col.target_id);
+            cm.is_boot_dup = hasCompletedBoot && db.boot_items.count(col.target_id) > 0 &&
+                             !upgradesOwnedBoot(col.target_id) && !colOwned && !unownedWishSet.count(col.target_id);
             cm.in_wish = unownedWishSet.count(col.target_id) > 0 || wishWatch.contains(col.target_id);
             cm.in_tb = unownedTargetSet.count(col.target_id) > 0 || tbWatch.contains(col.target_id);
-            cm.in_pool = heroPoolSet.count(col.target_id) > 0 || db.survival_core_items.count(col.target_id) > 0;
+            bool buildsIntoPool = false;
+            if (ti && ti->contains("builds_into") && (*ti)["builds_into"].is_array()) {
+                for (const auto& up : (*ti)["builds_into"]) {
+                    if (!up.is_string()) continue;
+                    std::string pid = up.get<std::string>();
+                    if (!invSet.count(pid) && !banned.count(pid) &&
+                        (heroPoolSet.count(pid) || db.survival_core_items.count(pid))) {
+                        buildsIntoPool = true;
+                        break;
+                    }
+                }
+            }
+            cm.in_pool = heroPoolSet.count(col.target_id) > 0 || db.survival_core_items.count(col.target_id) > 0 || buildsIntoPool;
 
             int ownedC = 0, missC = 0;
             for (const auto& c : col.components) {
@@ -2405,8 +2439,21 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                         cm.has_legendary_aug = true;
                 }
             }
+            if (col.components.empty() && !colOwned && ti && ti->contains("recipe") && (*ti)["recipe"].is_object() &&
+                (*ti)["recipe"].contains("variants") && (*ti)["recipe"]["variants"].is_array()) {
+                // If a hover tooltip temporarily occluded all component cards in a pinned column, preserve owned component count from inventory.
+                for (const auto& variant : (*ti)["recipe"]["variants"]) {
+                    if (!variant.is_array()) continue;
+                    int vOwned = 0;
+                    for (const auto& cv : variant) {
+                        if (cv.is_string() && invSet.count(cv.get<std::string>())) vOwned++;
+                    }
+                    ownedC = std::max(ownedC, vOwned);
+                }
+            }
             cm.owned_c = ownedC;
             cm.miss_c = missC;
+            cm.ready_to_combine = (ownedC >= 1 && missC == 0 && !colOwned);
             colMetas.push_back(std::move(cm));
 
             bool souvWantsCol = souvCtx.item_to_souv.count(col.target_id) > 0 ||
@@ -2574,6 +2621,7 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
             json tImg = ti->contains("cdn_image") ? (*ti)["cdn_image"] : json(nullptr);
 
             int leftoverMiss = 0;
+            bool hasUnboughtNeededComp = false;
             for (const auto& cid : cm.missing_comp_ids) {
                 auto& bought = boughtInColumn[{cm.col_index, cid}];
                 auto& boughtFromLto = boughtLto[cid];
@@ -2581,8 +2629,10 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                     --bought;
                 else if (boughtFromLto > 0)
                     --boughtFromLto;
-                else
+                else {
                     ++leftoverMiss;
+                    if (wishWatch.contains(cid) || tbWatch.contains(cid)) hasUnboughtNeededComp = true;
+                }
             }
 
             bool souvWantsPin = souvCtx.item_to_souv.count(cm.target_id) > 0 ||
@@ -2591,7 +2641,8 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
                                 (cm.target_id == "item_ultimate_scepter_2" && !permanent(cm.target_id) && invSet.count("item_ultimate_scepter") > 0);
             bool isNewRelicCol = huntMode && collection && cm.is_antique && collection->IsNewRelic(cm.target_id, db);
             if (cm.is_pinned && (cm.col_owned || cm.is_banned || cm.is_boot_dup ||
-                                 (!cm.in_wish && !cm.in_tb && !souvWantsPin && !(cm.owned_c >= 1 && cm.in_pool) && !cm.has_great_deal && !isNewRelicCol))) {
+                                 (!cm.in_wish && !cm.in_tb && !souvWantsPin && !(cm.owned_c >= 1 && cm.in_pool) &&
+                                  !cm.ready_to_combine && !hasUnboughtNeededComp && !cm.has_great_deal && !isNewRelicCol))) {
                 std::string rsn = cm.col_owned
                                       ? Tr(lang, "Уже собран в инвентаре — сними закреп 🔓, освободи колонку!", "Already completed in inventory — unpin 🔓 to free the column!", "物品栏已合成——取消锁定 🔓 腾出栏位！", "物品欄已合成——取消鎖定 🔓 騰出欄位！")
                                       : (cm.is_banned
@@ -3590,13 +3641,26 @@ json BuildLocalAdvice(const LocalDetection& det, const GameDatabase& db, const j
         }
     } else if (det.screen_type == "strange_exchange") {
         actionMode = "META_UPGRADE";
-        int cnt = (int)det.detected_unlocked_nodes.size();
-        headline = std::string(Tr(lang, "⚙️ Странный обмен синхронизирован (", "⚙️ Strange Exchange synced (", "⚙️ 奇特交换已同步 (", "⚙️ 奇異交換已同步 (")) +
-                   std::to_string(cnt) + Tr(lang, "/64 узлов)", "/64 nodes)", "/64 节点)", "/64 節點)");
-        summary = det.strange_exchange_has_unspent
-                      ? Tr(lang, "На экране есть свободные очки — смотри топ-рекомендации ниже и на вкладке «Шестерёнки».", "Unspent points detected — see top recommendations below or in the Cogs tab.", "检测到未使用的点数——查看下方或「齿轮」页的最优推荐。", "偵測到未使用的點數——查看下方或「齒輪」頁的最優推薦。")
-                      : Tr(lang, "Дерево прокачки автоматически прочитано с экрана Dota 2.", "Upgrade tree automatically read from Dota 2.", "已自动从 Dota 2 画面读取天赋树进度。", "已自動從 Dota 2 畫面讀取天賦樹進度。");
-        nextSteps.push_back(Tr(lang, "Открой вкладку «Шестерёнки» или следуй советам на экране Live.", "Open the Cogs tab or follow recommendations on the Live screen.", "打开「齿轮」标签页或按实时界面建议点亮。", "開啟「齒輪」分頁或按即時介面建議點亮。"));
+        if (det.hero_challenge_detected) {
+            const int totalH = db.Heroes().is_object() && !db.Heroes().empty() ? (int)db.Heroes().size() : 31;
+            const int wonH = (int)det.hero_challenge_won.size();
+            const int remH = std::max(0, totalH - wonH);
+            headline = std::string(Tr(lang, "🏆 Испытание героев синхронизировано (", "🏆 Hero Challenge synced (", "🏆 英雄挑战已同步 (", "🏆 英雄挑戰已同步 (")) +
+                       std::to_string(wonH) + "/" + std::to_string(totalH) + ")";
+            summary = remH > 0
+                          ? (std::string(Tr(lang, "Осталось пройти героев на сложности 5+: ", "Heroes remaining on Difficulty 5+: ", "难度 5+ 剩余未通关英雄：", "難度 5+ 剩餘未通關英雄：")) + std::to_string(remH) +
+                             Tr(lang, ". Они автоматически подсветятся на экране пика героев!", ". They will be highlighted automatically on the Hero Pick screen!", "。它们将在选人界面自动高亮显示！", "。它們將在選角介面自動高亮顯示！"))
+                          : std::string(Tr(lang, "Все 31 герой пройдены на сложности 5+!", "All 31 heroes cleared on Difficulty 5+!", "全部 31 名英雄均已通关难度 5+！", "全部 31 名英雄均已通關難度 5+！"));
+            nextSteps.push_back(Tr(lang, "На экране пика доступные непройденные герои отмечены ★, а пройденные — ✓.", "On Hero Pick, available uncleared heroes show ★ and cleared heroes show ✓.", "在选人界面，可选未通关英雄标记 ★，已通关英雄标记 ✓。", "在選角介面，可選未通關英雄標記 ★，已通關英雄標記 ✓。"));
+        } else {
+            int cnt = (int)det.detected_unlocked_nodes.size();
+            headline = std::string(Tr(lang, "⚙️ Странный обмен синхронизирован (", "⚙️ Strange Exchange synced (", "⚙️ 奇特交换已同步 (", "⚙️ 奇異交換已同步 (")) +
+                       std::to_string(cnt) + Tr(lang, "/64 узлов)", "/64 nodes)", "/64 节点)", "/64 節點)");
+            summary = det.strange_exchange_has_unspent
+                          ? Tr(lang, "На экране есть свободные очки — смотри топ-рекомендации ниже и на вкладке «Шестерёнки».", "Unspent points detected — see top recommendations below or in the Cogs tab.", "检测到未使用的点数——查看下方或「齿轮」页的最优推荐。", "偵測到未使用的點數——查看下方或「齒輪」頁的最優推薦。")
+                          : Tr(lang, "Дерево прокачки автоматически прочитано с экрана Dota 2.", "Upgrade tree automatically read from Dota 2.", "已自动从 Dota 2 画面读取天赋树进度。", "已自動從 Dota 2 畫面讀取天賦樹進度。");
+            nextSteps.push_back(Tr(lang, "Открой вкладку «Шестерёнки» или следуй советам на экране Live.", "Open the Cogs tab or follow recommendations on the Live screen.", "打开「齿轮」标签页或按实时界面建议点亮。", "開啟「齒輪」分頁或按即時介面建議點亮。"));
+        }
     } else {
         std::vector<std::string> invNames;
         for (const auto& i : inventory) invNames.push_back(db.ItemName(i, lang));
@@ -4162,6 +4226,25 @@ AdvisorOverlayState BuildStrangeExchangeOverlay(const LocalDetection& det, const
                                                 const GameDatabase& db, Lang lang) {
     AdvisorOverlayState ov;
     ov.screen_type = "strange_exchange";
+    if (det.hero_challenge_detected) {
+        const int totalH = db.Heroes().is_object() && !db.Heroes().empty() ? (int)db.Heroes().size() : 31;
+        const int wonH = (int)det.hero_challenge_won.size();
+        const int remH = std::max(0, totalH - wonH);
+        ov.banner = std::string(Tr(lang, "🏆 ИСПЫТАНИЕ ГЕРОЕВ СИНХРОНИЗИРОВАНО: ",
+                                   "🏆 HERO CHALLENGE SYNCED: ",
+                                   "🏆 英雄挑战已同步：",
+                                   "🏆 英雄挑戰已同步：")) +
+                    std::to_string(wonH) + "/" + std::to_string(totalH);
+        if (remH > 0) {
+            ov.banner += std::string(Tr(lang, " · осталось ", " · ", " · 剩余 ", " · 剩餘 ")) +
+                         std::to_string(remH) +
+                         Tr(lang, " (видны на экране пика)", " left (shown on Hero Pick)", " 名（选人界面可见）", " 名（選角介面可見）");
+        } else {
+            ov.banner += Tr(lang, " · ВСЕ ГЕРОИ ПРОЙДЕНЫ!", " · ALL HEROES CLEARED!", " · 全部英雄已通关！", " · 全部英雄已通關！");
+        }
+        ov.active = true;
+        return ov;
+    }
     if (!det.strange_exchange_detected || !det.strange_exchange_has_grid) return ov;
 
     const auto& blessings = db.Blessings();
@@ -4418,15 +4501,17 @@ AdvisorOverlayState BuildHeroPickOverlay(const LocalDetection& det, const GameDa
 
     const int maxBadges = std::min<int>(3, (int)cands.size());
     std::string bannerList;
+    std::set<std::string> topPickIds;
     for (int i = 0; i < maxBadges; i++) {
         const auto& pc = cands[i];
+        topPickIds.insert(pc.card->hero_id);
         OverlayHintBadge b;
         b.norm_coords = true;
         b.circle_frame = false;
         b.box_cx = pc.card->norm_x;
         b.box_cy = pc.card->norm_y;
-        b.box_w = pc.card->norm_w * 1.06f;
-        b.box_h = pc.card->norm_h * 1.05f;
+        b.box_w = pc.card->norm_w * (i == 0 ? 1.06f : 1.02f);
+        b.box_h = pc.card->norm_h * (i == 0 ? 1.05f : 1.02f);
         b.canon_x = pc.card->norm_x;
         b.canon_y = std::min(0.905f, pc.card->norm_y + pc.card->norm_h * 0.50f + 0.015f);
 
@@ -4473,12 +4558,69 @@ AdvisorOverlayState BuildHeroPickOverlay(const LocalDetection& det, const GameDa
         }
     }
 
-    if (huntMode) {
-        ov.banner = std::string(Tr(lang, "🏆 ОХОТА НА ГЕРОЕВ: ", "🏆 HERO HUNT: ", "🏆 英雄狩猎：", "🏆 英雄狩獵：")) + bannerList;
-    } else {
-        ov.banner = std::string(Tr(lang, "🎯 ЛУЧШИЙ ПИК: ", "🎯 BEST PICK: ", "🎯 推荐选人：", "🎯 推薦選角：")) + bannerList;
+    // Per-card Hero Challenge indicators across all hero cards (emerald ✓ = cleared, ruby ★ + border = available & uncleared)
+    int wonTotal = 0;
+    int availUnwon = 0;
+    const int heroRosterTotal = db.Heroes().is_object() && !db.Heroes().empty() ? (int)db.Heroes().size() : 31;
+    if (collection != nullptr) {
+        wonTotal = collection->HeroesWonCount();
+        for (const auto& c : det.hero_pick_cards) {
+            if (c.hero_id.empty()) continue;
+            bool pickable = c.available && !allySet.count(c.hero_id);
+            if (pickable && !collection->IsHeroWon(c.hero_id)) availUnwon++;
+        }
+        for (const auto& c : det.hero_pick_cards) {
+            if (c.hero_id.empty()) continue;
+            bool pickable = c.available && !allySet.count(c.hero_id);
+            bool isWon = collection->IsHeroWon(c.hero_id);
+            if (!isWon && !pickable) continue;  // Leave locked / ally-picked uncompleted cards clutter-free
+            HeroChallengeCardOverlay hc;
+            hc.norm_x = c.norm_x;
+            hc.norm_y = c.norm_y;
+            hc.norm_w = c.norm_w;
+            hc.norm_h = c.norm_h;
+            hc.available = pickable;
+            hc.won = isWon;
+            hc.dim_completed = isWon && pickable && huntMode && availUnwon > 0;
+            hc.is_top_pick = (topPickIds.count(c.hero_id) > 0);
+            ov.hero_challenge_cards.push_back(hc);
+        }
     }
-    ov.active = !ov.badges.empty() || !ov.banner.empty();
+
+    std::string chalSuffix;
+    if (collection != nullptr) {
+        if (wonTotal >= heroRosterTotal) {
+            chalSuffix = std::string(" · 🏆 ") + std::to_string(wonTotal) + "/" + std::to_string(heroRosterTotal) + " ✓";
+        } else if (availUnwon > 0) {
+            chalSuffix = std::string(Tr(lang, " · 🏆 Испытание 5+: ", " · 🏆 Challenge 5+: ", " · 🏆 挑战 5+: ", " · 🏆 挑戰 5+: ")) +
+                         std::to_string(wonTotal) + "/" + std::to_string(heroRosterTotal) +
+                         Tr(lang, " (не пройдено: ", " (", "（可选未通关 ", "（可選未通關 ") +
+                         std::to_string(availUnwon) +
+                         Tr(lang, ")", " left)", "）", "）");
+        } else {
+            chalSuffix = std::string(Tr(lang, " · 🏆 Испытание 5+: ", " · 🏆 Challenge 5+: ", " · 🏆 挑战 5+: ", " · 🏆 挑戰 5+: ")) +
+                         std::to_string(wonTotal) + "/" + std::to_string(heroRosterTotal) +
+                         Tr(lang, " (все доступные пройдены ✓)", " (all available cleared ✓)", "（当前可选已全通关 ✓）", "（目前可選已全通關 ✓）");
+        }
+    }
+
+    if (huntMode) {
+        if (collection != nullptr) {
+            std::string prog = " (" + std::to_string(wonTotal) + "/" + std::to_string(heroRosterTotal);
+            if (availUnwon > 0) {
+                prog += std::string(Tr(lang, " · не пройдено: ", " · unwon: ", " · 未通关: ", " · 未通關: ")) + std::to_string(availUnwon);
+            } else if (wonTotal < heroRosterTotal) {
+                prog += Tr(lang, " · все доступные ✓", " · all available ✓", " · 可选全通 ✓", " · 可選全通 ✓");
+            }
+            prog += "): ";
+            ov.banner = std::string(Tr(lang, "🏆 ОХОТА НА ГЕРОЕВ", "🏆 HERO HUNT", "🏆 英雄狩猎", "🏆 英雄狩獵")) + prog + bannerList;
+        } else {
+            ov.banner = std::string(Tr(lang, "🏆 ОХОТА НА ГЕРОЕВ: ", "🏆 HERO HUNT: ", "🏆 英雄狩猎：", "🏆 英雄狩獵：")) + bannerList;
+        }
+    } else {
+        ov.banner = std::string(Tr(lang, "🎯 ЛУЧШИЙ ПИК: ", "🎯 BEST PICK: ", "🎯 推荐选人：", "🎯 推薦選角：")) + bannerList + chalSuffix;
+    }
+    ov.active = !ov.badges.empty() || !ov.banner.empty() || !ov.hero_challenge_cards.empty();
     return ov;
 }
 

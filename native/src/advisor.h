@@ -31,11 +31,23 @@ struct OverlayHintBadge {
     bool circle_frame = false; // When true, render a crisp circular ring instead of rounded rect
 };
 
+struct HeroChallengeCardOverlay {
+    float norm_x = 0.0f;        // Card center X in [0..1]
+    float norm_y = 0.0f;        // Card center Y in [0..1]
+    float norm_w = 0.0f;        // Card width in [0..1]
+    float norm_h = 0.0f;        // Card height in [0..1]
+    bool available = false;     // Pickable right now (unlocked & not picked by ally)
+    bool won = false;           // Already cleared in Difficulty 5+ Hero Challenge
+    bool dim_completed = false; // Gently dim completed available cards when hunting unwon heroes
+    bool is_top_pick = false;   // Already framed by a top #1/#2/#3 badge
+};
+
 struct AdvisorOverlayState {
     bool active = false;
     std::string screen_type;
     std::string banner;
     std::vector<OverlayHintBadge> badges;
+    std::vector<HeroChallengeCardOverlay> hero_challenge_cards;
 };
 
 struct SkillContext {

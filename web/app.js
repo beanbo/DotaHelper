@@ -847,6 +847,9 @@ Object.assign(I18N.en, {
   prog_sub_col: "🏆 Collection",
   prog_sub_hist: "📊 Run History",
   prog_heroes: "Heroes",
+  prog_heroes_sync_hint: "Hover the Difficulty 5 Puppet King Hero Challenge achievement in Dota 2's Strange Exchange to auto-sync — uncleared heroes (★) also show on the Hero Pick overlay!",
+  prog_hero_unwon: "★ Uncleared (5+)",
+  prog_hero_won: "✓ Cleared (5+)",
   prog_relics: "Antiques",
   prog_souvs: "Souvenirs",
   prog_achs: "Achievements",
@@ -924,6 +927,9 @@ Object.assign(I18N.ru, {
   prog_sub_col: "🏆 Коллекция",
   prog_sub_hist: "📊 История забегов",
   prog_heroes: "Герои",
+  prog_heroes_sync_hint: "Наведи на достижение «Король кукол 5+ за каждого героя» в Странном обмене Dota 2 для автосинхронизации — непройденные герои (★) видны прямо на экране пика!",
+  prog_hero_unwon: "★ Ещё не пройден (5+)",
+  prog_hero_won: "✓ Пройден (5+)",
   prog_relics: "Реликвии",
   prog_souvs: "Сувениры",
   prog_achs: "Достижения",
@@ -1001,6 +1007,9 @@ Object.assign(I18N["zh-CN"], {
   prog_sub_col: "🏆 收藏与成就",
   prog_sub_hist: "📊 历史战绩",
   prog_heroes: "英雄通关",
+  prog_heroes_sync_hint: "在 Dota 2 奇特交换中将鼠标悬停于「难度 5 傀儡之王全英雄挑战」成就即可自动同步——未通关英雄 (★) 会直接显示在选人界面悬浮层！",
+  prog_hero_unwon: "★ 未通关 (5+)",
+  prog_hero_won: "✓ 已通关 (5+)",
   prog_relics: "古物图鉴",
   prog_souvs: "纪念品",
   prog_achs: "官方成就",
@@ -1078,6 +1087,9 @@ Object.assign(I18N["zh-TW"], {
   prog_sub_col: "🏆 收藏與成就",
   prog_sub_hist: "📊 歷史戰績",
   prog_heroes: "英雄通關",
+  prog_heroes_sync_hint: "在 Dota 2 奇異交換中將滑鼠懸停於「難度 5 傀儡之王全英雄挑戰」成就即可自動同步——未通關英雄 (★) 會直接顯示在選角介面懸浮層！",
+  prog_hero_unwon: "★ 未通關 (5+)",
+  prog_hero_won: "✓ 已通關 (5+)",
   prog_relics: "古物圖鑑",
   prog_souvs: "紀念品",
   prog_achs: "官方成就",
@@ -3053,15 +3065,31 @@ function renderProgressTab() {
       ["souvenirs", t("prog_souvs"), "souvenir"],
     ];
     const activeCatMeta = cats.find((c) => c[0] === cat) || cats[0];
-    const items = col[activeCatMeta[0]] || [];
-    const listHtml = items.map((it) => `
+    let items = [...(col[activeCatMeta[0]] || [])];
+    if (cat === "heroes") {
+      // Show uncleared heroes first so it's effortless to see who is left for the 5+ challenge
+      items.sort((a, b) => Number(!!a.done) - Number(!!b.done) || String(a.name || a.id).localeCompare(String(b.name || b.id)));
+    }
+    const heroHintHtml = cat === "heroes"
+      ? `<p class="helper-tiny" style="margin:0 0 10px;color:var(--text-2)">💡 ${esc(t("prog_heroes_sync_hint"))}</p>`
+      : "";
+    const listHtml = items.map((it) => {
+      const thumb = it.icon
+        ? `<img class="col-thumb ${cat === "heroes" ? "hero" : ""}" src="${esc(it.icon)}" alt="" loading="lazy" />`
+        : "";
+      const subDesc = it.desc
+        ? `<div class="col-row-desc">${esc(it.desc)}</div>`
+        : (cat === "heroes" ? `<div class="col-row-desc" style="color:${it.done ? "#34d399" : "#ff6b93"}">${esc(t(it.done ? "prog_hero_won" : "prog_hero_unwon"))}</div>` : "");
+      return `
       <button type="button" class="col-row ${it.done ? "done" : ""}" data-action="toggleCollectionItemMobile" data-value="${esc(it.id)}" data-extra="${esc(activeCatMeta[2])}">
+        ${thumb}
         <div style="min-width:0;flex:1">
           <div class="col-row-title">${esc(it.name || it.id)}</div>
-          ${it.desc ? `<div class="col-row-desc">${esc(it.desc)}</div>` : ""}
+          ${subDesc}
         </div>
         <span class="col-check">${it.done ? "✓" : ""}</span>
-      </button>`).join("");
+      </button>`;
+    }).join("");
 
     root.innerHTML = `
       ${subTabsHtml}
@@ -3082,6 +3110,7 @@ function renderProgressTab() {
         <div class="sub-tabs" style="margin-bottom:10px;flex-wrap:wrap">
           ${cats.map(([k, lbl]) => `<button type="button" class="sub-tab ${cat === k ? "active" : ""}" data-action="setCollectionCat" data-value="${esc(k)}">${esc(lbl)}</button>`).join("")}
         </div>
+        ${heroHintHtml}
         <div class="col-list">${listHtml}</div>
       </div>`;
     return;

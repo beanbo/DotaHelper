@@ -1081,7 +1081,7 @@ void DesktopAppWindow::PaintTabPhone(float x, float y, float w) {
                           ? Tr(l, "✨ Оверлей советника поверх Dota 2 включён", "✨ Advisor overlay enabled", "✨ 已开启悬浮建议", "✨ 已開啟懸浮建議")
                           : Tr(l, "Оверлей советника выключен", "Advisor overlay disabled", "已关闭悬浮建议", "已關閉懸浮建議"));
         }},
-        {"tog_hunt", Tr(lang, "🏆 Охота за коллекцией (подсветка новых сувениров и реликвий)", "🏆 Collection Hunter mode (highlight uncollected souvenirs & Antiques)", "🏆 收藏猎手模式（高亮未收集纪念品与古物）", "🏆 收藏獵手模式（高亮未收集紀念品與古物）"), huntMode, [this]() {
+        {"tog_hunt", Tr(lang, "🏆 Охота за коллекцией (непройденные герои, новые сувениры и реликвии)", "🏆 Collection Hunter mode (unwon heroes, uncollected souvenirs & Antiques)", "🏆 收藏猎手模式（未通关英雄、未收集纪念品与古物）", "🏆 收藏獵手模式（未通關英雄、未收集紀念品與古物）"), huntMode, [this]() {
             bool next = !core_.GetHuntMode();
             core_.SetHuntMode(next);
             Lang l = core_.GetLang();
@@ -1559,7 +1559,108 @@ void DesktopAppWindow::PaintTabCogs(float x, float y, float w) {
         ty2 += tipHeights[i];
     }
 
-    contentHeight_[TAB_COGS] = (y + bottomCardH) - startY + 24.0f;
+    y += bottomCardH + 14.0f;
+
+    // Hero Challenge Tracker Card (31 heroes on Difficulty 5+ "Puppet King" — auto-syncs from Strange Exchange tooltip!)
+    const auto& dbHeroes = core_.Db().Heroes();
+    std::vector<std::pair<std::string, std::string>> chalHeroes;
+    if (dbHeroes.is_object()) {
+        chalHeroes.reserve(dbHeroes.size());
+        for (auto it = dbHeroes.begin(); it != dbHeroes.end(); ++it) {
+            chalHeroes.emplace_back(it.key(), core_.Db().HeroName(it.key(), lang));
+        }
+        std::sort(chalHeroes.begin(), chalHeroes.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+    }
+    const auto wonSet = core_.GetHeroesWon();
+    const int wonCnt = (int)wonSet.size();
+    const int totCnt = (int)chalHeroes.size();
+    const int remCnt = std::max(0, totCnt - wonCnt);
+
+    constexpr int kHcCols = 8;
+    const float hcPadX = 14.0f;
+    const float hcGap = 6.0f;
+    const float hcCellW = std::max(56.0f, (w - hcPadX * 2.0f - hcGap * (kHcCols - 1)) / (float)kHcCols);
+    const float hcCellH = 44.0f;
+    const int hcRows = std::max(1, ((int)chalHeroes.size() + kHcCols - 1) / kHcCols);
+    std::string syncTip = Tr(lang,
+                             "Открой в Dota 2 «Странный обмен» и наведи на достижение «Король кукол» — список синхронизируется сам! Также можно кликать вручную. Непройденные герои (★) и пройденные (✓) видны прямо на экране пика.",
+                             "Hover the Puppet King Hero Challenge achievement in Dota 2's Strange Exchange to auto-sync, or click any hero below. Uncleared (★) and cleared (✓) heroes show directly on the Hero Pick screen.",
+                             "在 Dota 2 奇特交换中将鼠标悬停于「傀儡之王全英雄挑战」成就即可自动同步，也可手动点击下方英雄。未通关 (★) 与已通关 (✓) 英雄会直接显示在选人界面。",
+                             "在 Dota 2 奇異交換中將滑鼠懸停於「傀儡之王全英雄挑戰」成就即可自動同步，也可手動點擊下方英雄。未通關 (★) 與已通關 (✓) 英雄會直接顯示在選角介面。");
+    float tipH = canvas_.MeasureTextHeightUtf8(syncTip, w - 28.0f, 11.0f) + 6.0f;
+    float chalCardH = 44.0f + tipH + 8.0f + (float)hcRows * (hcCellH + hcGap) + 12.0f;
+
+    canvas_.FillRoundRect(x, y, x + w, y + chalCardH, 12.0f, kSurface);
+    canvas_.StrokeRoundRect(x, y, x + w, y + chalCardH, 12.0f, 1.0f, kBorder);
+
+    std::string chalTitle = Tr(lang,
+                               "🏆 Испытание героев · Сложность 5 «Король кукол»+",
+                               "🏆 Hero Challenge · Difficulty 5 Puppet King+",
+                               "🏆 英雄挑战 · 难度 5「傀儡之王」+",
+                               "🏆 英雄挑戰 · 難度 5「傀儡之王」+");
+    canvas_.DrawTextUtf8(chalTitle, x + 14.0f, y + 12.0f, w - 180.0f, 20.0f, 13.5f, kText, true);
+
+    std::string progTxt = std::to_string(wonCnt) + " / " + std::to_string(totCnt) +
+                          (remCnt > 0
+                               ? (std::string(Tr(lang, " · ост. ", " · left ", " · 剩 ", " · 剩 ")) + std::to_string(remCnt))
+                               : std::string(" ✓"));
+    float progW = 148.0f;
+    float progX = x + w - 14.0f - progW;
+    canvas_.FillRoundRect(progX, y + 10.0f, progX + progW, y + 32.0f, 7.0f, remCnt == 0 ? kGreenDark : kRedDark);
+    canvas_.StrokeRoundRect(progX, y + 10.0f, progX + progW, y + 32.0f, 7.0f, 1.0f, remCnt == 0 ? kGreen : 0xff4d7d, 0.8f);
+    canvas_.DrawTextUtf8(progTxt, progX, y + 13.5f, progW, 16.0f, 11.5f, remCnt == 0 ? kGreen : 0xffb4c6, true, UiCanvas::Align::Center);
+
+    canvas_.DrawTextUtf8(syncTip, x + 14.0f, y + 38.0f, w - 28.0f, tipH, 11.0f, kText2, false, UiCanvas::Align::Left, true);
+
+    float gy0 = y + 44.0f + tipH + 4.0f;
+    for (size_t i = 0; i < chalHeroes.size(); i++) {
+        const auto& [hid, hName] = chalHeroes[i];
+        int r = (int)i / kHcCols;
+        int c = (int)i % kHcCols;
+        float cx0 = x + hcPadX + (float)c * (hcCellW + hcGap);
+        float cy0 = gy0 + (float)r * (hcCellH + hcGap);
+        bool done = wonSet.count(hid) > 0;
+        std::string hitId = "chal_hero_" + hid;
+        bool hov = (hoveredId_ == hitId);
+
+        canvas_.FillRoundRect(cx0, cy0, cx0 + hcCellW, cy0 + hcCellH, 6.0f, done ? kGreenDark : (hov ? kSurfaceHov : kSurface2));
+        if (auto* im = GetHeroThumb(hid)) {
+            canvas_.DrawImage(*im, cx0 + 2.0f, cy0 + 2.0f, cx0 + hcCellW - 2.0f, cy0 + hcCellH - 2.0f);
+            if (done) {
+                canvas_.FillRoundRect(cx0 + 2.0f, cy0 + 2.0f, cx0 + hcCellW - 2.0f, cy0 + hcCellH - 2.0f, 4.0f, 0x061610, 0.36f);
+            }
+        }
+        // Dark bottom scrim for legible hero name
+        canvas_.FillRoundRect(cx0 + 1.0f, cy0 + hcCellH - 15.0f, cx0 + hcCellW - 1.0f, cy0 + hcCellH - 1.0f, 4.0f, 0x090d14, 0.80f);
+        canvas_.DrawTextUtf8(hName, cx0 + 3.0f, cy0 + hcCellH - 14.0f, hcCellW - 6.0f, 13.0f, 9.5f, done ? 0xd1fae5 : kText, false, UiCanvas::Align::Center);
+
+        // Status border & corner tag
+        uint32_t bdCol = done ? kGreen : (hov ? kGoldBright : 0xff4d7d);
+        canvas_.StrokeRoundRect(cx0, cy0, cx0 + hcCellW, cy0 + hcCellH, 6.0f, done ? 1.5f : (hov ? 1.8f : 1.2f), bdCol, done ? 0.90f : 0.72f);
+        float bx0 = cx0 + hcCellW - 16.0f;
+        float by0 = cy0 + 2.0f;
+        canvas_.FillRoundRect(bx0, by0, bx0 + 14.0f, by0 + 14.0f, 4.0f, done ? 0x063526 : 0x6b0f26, 0.92f);
+        canvas_.StrokeRoundRect(bx0, by0, bx0 + 14.0f, by0 + 14.0f, 4.0f, 1.0f, done ? kGreen : 0xff4d7d);
+        canvas_.DrawTextUtf8(done ? "✓" : "★", bx0, by0 + 0.5f, 14.0f, 13.0f, 9.5f, done ? 0xa7f3d0 : 0xfef3c7, true, UiCanvas::Align::Center);
+
+        std::string tip = hName + (done
+            ? Tr(lang, " · ✓ Пройден в испытании 5+ (нажми чтобы снять)", " · ✓ Cleared in 5+ challenge (click to undo)", " · ✓ 已通关 5+ 挑战（点击取消）", " · ✓ 已通關 5+ 挑戰（點擊取消）")
+            : Tr(lang, " · ★ Ещё не пройден в испытании 5+ (нажми чтобы отметить)", " · ★ Not yet cleared in 5+ challenge (click to mark)", " · ★ 尚未通关 5+ 挑战（点击标记）", " · ★ 尚未通關 5+ 挑戰（點擊標記）"));
+        AddHit(cx0, cy0, cx0 + hcCellW, cy0 + hcCellH, hitId, [this, hid, hName]() {
+            bool ok = false;
+            core_.ToggleCollectionItem("hero", hid, ok);
+            if (ok) {
+                bool nowDone = core_.GetHeroesWon().count(hid) > 0;
+                Lang l = core_.GetLang();
+                ShowToast(hName + (nowDone
+                    ? Tr(l, ": ✓ отмечен пройденным", ": ✓ marked cleared", "：✓ 已标记通关", "：✓ 已標記通關")
+                    : Tr(l, ": снята отметка", ": cleared mark removed", "：已取消通关标记", "：已取消通關標記")));
+                InvalidateRect(hwnd_, nullptr, FALSE);
+            }
+        }, tip);
+    }
+
+    contentHeight_[TAB_COGS] = (y + chalCardH) - startY + 24.0f;
 }
 
 void DesktopAppWindow::PaintTabUpdates(float x, float y, float w) {

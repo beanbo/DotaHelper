@@ -130,6 +130,8 @@ struct LocalDetection {
     std::array<std::array<bool, 8>, 8> strange_exchange_purple{};  // Nodes currently glowing purple (affordable now)
     std::vector<std::string> detected_unlocked_nodes;
     std::vector<DetectedHeroSlot> strange_exchange_locked_heroes;  // Visible locked heroes in Strange Exchange left panel
+    bool hero_challenge_detected = false;
+    std::vector<std::string> hero_challenge_won;                   // Earned heroes synced from 31-hero Achievement tooltip
     bool hero_pick_detected = false;
     std::vector<DetectedHeroSlot> hero_pick_cards;                 // Pre-lock Hero Pick 31 cards (available/locked)
     bool sideshow_detected = false;
@@ -186,20 +188,25 @@ private:
     std::vector<uint8_t> item_44_bgr_;  // raw 44x32 BGR bytes per item_inv_.ids entry (dynamic CD digit masking)
     TemplateBank item_35_;
     TemplateBank item_44_;
+    TemplateBank item_44_gray_;
     TemplateBank item_56_;
     TemplateBank hero_76_;
     TemplateBank hero_68_;
     TemplateBank hero_56_;
     TemplateBank hero_dead_76_;
     TemplateBank hero_locked_68_;
+    TemplateBank hero_mini_color_;
+    TemplateBank hero_mini_gray_;
     TemplateBank souv_40_;
     TemplateBank souv_30_;
     TemplateBank souv_30_cd_;
     TemplateBank shop_tools_35_;
     TemplateBank shop_tools_44_;
     std::unordered_map<std::string, TemplateBank> ability_augments_;
+    std::unordered_map<std::string, TemplateBank> ability_augments_cursed_;
     TemplateBank item_augments_;
     TemplateBank souvenir_augments_;
+    TemplateBank souvenir_augments_cursed_;
     std::unordered_map<std::string, std::vector<ShopTextPattern>> shop_text_;
     TemplateBank event_full_;
     TemplateBank event_inner_;

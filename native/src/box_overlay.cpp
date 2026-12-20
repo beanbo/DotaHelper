@@ -333,6 +333,101 @@ void DrawRoundRectFrame(uint32_t* canvas, int cw, int ch,
     }
 }
 
+// Anti-aliased filled rounded rectangle with crisp optional border (for Hero Challenge card veils & corner badges)
+void DrawFilledRoundRect(uint32_t* canvas, int cw, int ch,
+                         float cx, float cy, float rw, float rh, float radius,
+                         uint32_t fillRgb, float fillAlpha,
+                         uint32_t borderRgb, float borderW, float borderAlpha) {
+    if (!canvas || rw < 4.0f || rh < 4.0f) return;
+    const uint8_t fr = (uint8_t)((fillRgb >> 16) & 0xff);
+    const uint8_t fg = (uint8_t)((fillRgb >> 8) & 0xff);
+    const uint8_t fb = (uint8_t)(fillRgb & 0xff);
+    const uint8_t br = (uint8_t)((borderRgb >> 16) & 0xff);
+    const uint8_t bg = (uint8_t)((borderRgb >> 8) & 0xff);
+    const uint8_t bb = (uint8_t)(borderRgb & 0xff);
+    const float hx = rw * 0.5f, hy = rh * 0.5f;
+    const float rad = std::min(radius, std::min(hx, hy));
+
+    int x0 = std::max(0, (int)std::floor(cx - hx - 2.0f));
+    int x1 = std::min(cw, (int)std::ceil(cx + hx + 2.0f));
+    int y0 = std::max(0, (int)std::floor(cy - hy - 2.0f));
+    int y1 = std::min(ch, (int)std::ceil(cy + hy + 2.0f));
+
+    for (int y = y0; y < y1; y++) {
+        uint32_t* row = canvas + (size_t)y * cw;
+        float py = y + 0.5f;
+        for (int x = x0; x < x1; x++) {
+            float d = SdfRoundRect(x + 0.5f, py, cx, cy, hx - 0.5f, hy - 0.5f, rad);
+            float cov = std::clamp(0.5f - d, 0.0f, 1.0f);
+            if (cov <= 0.002f) continue;
+            float bCov = (borderW > 0.0f && borderAlpha > 0.001f) ? std::clamp(d + borderW + 0.5f, 0.0f, 1.0f) : 0.0f;
+            float a = cov * (fillAlpha * (1.0f - bCov) + borderAlpha * bCov);
+            if (a <= 0.002f) continue;
+            uint8_t r = (uint8_t)std::lround(fr * (1.0f - bCov) + br * bCov);
+            uint8_t g = (uint8_t)std::lround(fg * (1.0f - bCov) + bg * bCov);
+            uint8_t b = (uint8_t)std::lround(fb * (1.0f - bCov) + bb * bCov);
+            row[x] = CompositeOverPremul(row[x], PackPremul(r, g, b, a));
+        }
+    }
+}
+
+// Crisp anti-aliased vector checkmark (independent of system font fallback!)
+void DrawVectorCheckmark(uint32_t* canvas, int cw, int ch,
+                         float cx, float cy, float size, float thickness, uint32_t rgb, float alpha) {
+    float x1 = cx - size * 0.30f, y1 = cy + size * 0.02f;
+    float x2 = cx - size * 0.06f, y2 = cy + size * 0.26f;
+    float x3 = cx + size * 0.32f, y3 = cy - size * 0.24f;
+    DrawLineAA(canvas, cw, ch, x1, y1, x2, y2, thickness, rgb, alpha);
+    DrawLineAA(canvas, cw, ch, x2, y2, x3, y3, thickness, rgb, alpha);
+}
+
+// Crisp 4x4 supersampled anti-aliased vector 5-pointed star (zero font glyph dependencies!)
+void DrawVectorStar(uint32_t* canvas, int cw, int ch,
+                    float cx, float cy, float outerR, float innerR, uint32_t rgb, float alpha) {
+    if (!canvas || outerR < 1.5f || alpha <= 0.001f) return;
+    float vx[10], vy[10];
+    constexpr float kPi = 3.14159265358979323846f;
+    for (int i = 0; i < 10; i++) {
+        float ang = (-90.0f + (float)i * 36.0f) * (kPi / 180.0f);
+        float r = (i % 2 == 0) ? outerR : innerR;
+        vx[i] = cx + std::cos(ang) * r;
+        vy[i] = cy + std::sin(ang) * r;
+    }
+    auto insideStar = [&](float px, float py) -> bool {
+        bool in = false;
+        for (int i = 0, j = 9; i < 10; j = i++) {
+            if (((vy[i] > py) != (vy[j] > py)) &&
+                (px < (vx[j] - vx[i]) * (py - vy[i]) / (vy[j] - vy[i]) + vx[i])) {
+                in = !in;
+            }
+        }
+        return in;
+    };
+    const uint8_t r = (uint8_t)((rgb >> 16) & 0xff);
+    const uint8_t g = (uint8_t)((rgb >> 8) & 0xff);
+    const uint8_t b = (uint8_t)(rgb & 0xff);
+    int x0 = std::max(0, (int)std::floor(cx - outerR - 1.5f));
+    int x1 = std::min(cw, (int)std::ceil(cx + outerR + 1.5f));
+    int y0 = std::max(0, (int)std::floor(cy - outerR - 1.5f));
+    int y1 = std::min(ch, (int)std::ceil(cy + outerR + 1.5f));
+    static constexpr float kSub[4] = {0.125f, 0.375f, 0.625f, 0.875f};
+    for (int y = y0; y < y1; y++) {
+        uint32_t* row = canvas + (size_t)y * cw;
+        for (int x = x0; x < x1; x++) {
+            int hits = 0;
+            for (int sy = 0; sy < 4; sy++) {
+                float py = (float)y + kSub[sy];
+                for (int sx = 0; sx < 4; sx++) {
+                    if (insideStar((float)x + kSub[sx], py)) hits++;
+                }
+            }
+            if (hits > 0) {
+                row[x] = CompositeOverPremul(row[x], PackPremul(r, g, b, alpha * ((float)hits / 16.0f)));
+            }
+        }
+    }
+}
+
 }  // namespace
 
 BoxOverlayWindow::~BoxOverlayWindow() {
@@ -481,7 +576,8 @@ void BoxOverlayWindow::Update(const MysteryBoxState& state, const SideshowAssist
     if (!wantTest && testUntilSec_ > 0.0) testUntilSec_ = -1.0;
     const bool wantMystery = enabled_ && state_.active && state_.phase != MysteryPhase::Idle;
     const bool wantAssist = enabled_ && assist_.active && assist_.kind != SideshowKind::None;
-    const bool wantAdvisor = advisorEnabled_ && advisor_.active && (!advisor_.badges.empty() || !advisor_.banner.empty());
+    const bool wantAdvisor = advisorEnabled_ && advisor_.active &&
+                             (!advisor_.badges.empty() || !advisor_.banner.empty() || !advisor_.hero_challenge_cards.empty());
     const bool wantActive = wantTest || wantMystery || wantAssist || wantAdvisor;
     if (!wantActive) {
         HideAndReleaseBuffers();
@@ -498,7 +594,8 @@ void BoxOverlayWindow::SyncVisibilityAndRender(bool forceRedraw) {
     if (!wantTest && testUntilSec_ > 0.0) testUntilSec_ = -1.0;
     const bool wantMystery = enabled_ && state_.active && state_.phase != MysteryPhase::Idle;
     const bool wantAssist = enabled_ && assist_.active && assist_.kind != SideshowKind::None;
-    const bool wantAdvisor = advisorEnabled_ && advisor_.active && (!advisor_.badges.empty() || !advisor_.banner.empty());
+    const bool wantAdvisor = advisorEnabled_ && advisor_.active &&
+                             (!advisor_.badges.empty() || !advisor_.banner.empty() || !advisor_.hero_challenge_cards.empty());
     const bool wantActive = wantTest || wantMystery || wantAssist || wantAdvisor;
     if (!wantActive) {
         HideAndReleaseBuffers();
@@ -614,7 +711,8 @@ void BoxOverlayWindow::RenderIntoDib(int w, int h, bool testMode, bool onDotaWin
         RenderBalanceAct(w, h);
     } else if (enabled_ && assist_.active && assist_.kind == SideshowKind::BigTopBrawl) {
         RenderBigTopBrawl(w, h);
-    } else if (advisorEnabled_ && advisor_.active && (!advisor_.badges.empty() || !advisor_.banner.empty())) {
+    } else if (advisorEnabled_ && advisor_.active &&
+               (!advisor_.badges.empty() || !advisor_.banner.empty() || !advisor_.hero_challenge_cards.empty())) {
         RenderAdvisorOverlay(w, h);
     }
 }
@@ -1298,6 +1396,28 @@ void BoxOverlayWindow::RenderAdvisorOverlay(int w, int h) {
         }
     };
 
+    // Pass 0: Hero Challenge per-card dimming veils & uncompleted highlight borders (underneath top #1/#2/#3 frames)
+    for (const auto& hc : advisor_.hero_challenge_cards) {
+        if (hc.norm_w <= 0.0f || hc.norm_h <= 0.0f) continue;
+        float cx = hc.norm_x * (float)w;
+        float cy = hc.norm_y * (float)h;
+        float cw = hc.norm_w * (float)w;
+        float ch = hc.norm_h * (float)h;
+        if (cw < 8.0f || ch < 8.0f) continue;
+        if (hc.won) {
+            if (hc.dim_completed) {
+                DrawFilledRoundRect(bits_, w, h, cx, cy, cw, ch, 4.0f * pp,
+                                    0x06120e, 0.44f, 0x34d399, 1.1f * pp, 0.48f);
+            } else if (hc.available && !hc.is_top_pick) {
+                DrawRoundRectFrame(bits_, w, h, cx, cy, cw, ch, 4.0f * pp,
+                                   1.2f * pp, 0x34d399, 0.45f, false);
+            }
+        } else if (hc.available && !hc.is_top_pick) {
+            DrawRoundRectFrame(bits_, w, h, cx, cy, cw, ch, 5.0f * pp,
+                               1.8f * pp, 0xff4d7d, 0.88f, false);
+        }
+    }
+
     // Pass 1: Draw highlight frames / circular rings underneath all pill badges
     for (const auto& b : advisor_.badges) {
         if (b.box_w <= 0.0f || b.box_h <= 0.0f) continue;
@@ -1315,6 +1435,29 @@ void BoxOverlayWindow::RenderAdvisorOverlay(int w, int h) {
         } else {
             DrawRoundRectFrame(bits_, w, h, bx, by, bw, bh, 8.0f * pp,
                                (b.glow ? 2.6f : 1.8f) * pp, border, b.glow ? 0.90f : 0.72f, b.glow);
+        }
+    }
+
+    // Pass 1.5: Crisp top-right Hero Challenge corner markers (emerald ✓ = cleared, ruby-pink ★ = uncleared & pickable)
+    for (const auto& hc : advisor_.hero_challenge_cards) {
+        if (hc.norm_w <= 0.0f || hc.norm_h <= 0.0f) continue;
+        float cx = hc.norm_x * (float)w;
+        float cy = hc.norm_y * (float)h;
+        float cw = hc.norm_w * (float)w;
+        float ch = hc.norm_h * (float)h;
+        if (cw < 12.0f || ch < 12.0f) continue;
+        float bsz = std::clamp(14.5f * pp, 11.0f, std::min(cw * 0.44f, 26.0f));
+        float pad = std::max(1.5f, 2.0f * pp);
+        float bcx = cx + cw * 0.5f - bsz * 0.5f - pad;
+        float bcy = cy - ch * 0.5f + bsz * 0.5f + pad;
+        if (hc.won) {
+            DrawFilledRoundRect(bits_, w, h, bcx, bcy, bsz, bsz, bsz * 0.28f,
+                                0x063526, 0.94f, 0x34d399, std::max(1.0f, 1.15f * pp), 0.98f);
+            DrawVectorCheckmark(bits_, w, h, bcx, bcy, bsz * 0.90f, std::max(1.5f, 1.85f * pp), 0xa7f3d0, 0.98f);
+        } else if (hc.available) {
+            DrawFilledRoundRect(bits_, w, h, bcx, bcy, bsz, bsz, bsz * 0.28f,
+                                0x6b0f26, 0.95f, 0xff4d7d, std::max(1.0f, 1.15f * pp), 1.0f);
+            DrawVectorStar(bits_, w, h, bcx, bcy, bsz * 0.34f, bsz * 0.15f, 0xfef3c7, 0.98f);
         }
     }
 
@@ -1416,8 +1559,10 @@ void BoxOverlayWindow::RenderAdvisorOverlay(int w, int h) {
         else if (advisor_.screen_type == "hero_select") by = (float)h * 0.895f;
         else if (advisor_.screen_type == "souvenir_choice" || advisor_.screen_type == "event_choice") by = (float)h * 0.735f;
         uint32_t banFill = 0x261a06, banBorder = 0xfbbf24, banTxt = 0xfef3c7;
-        if (advisor_.screen_type == "hero_pick" && advisor_.banner.find("🏆") != std::string::npos) {
+        if (advisor_.screen_type == "hero_pick" && advisor_.banner.rfind("🏆", 0) == 0) {
             banFill = 0x450d20; banBorder = 0xff4d7d; banTxt = 0xffffff;
+        } else if (advisor_.screen_type == "strange_exchange" && advisor_.banner.rfind("🏆", 0) == 0) {
+            banFill = 0x063526; banBorder = 0x34d399; banTxt = 0xd1fae5;
         } else if (isShopBan) {
             banFill = 0x102536; banBorder = 0x38bdf8; banTxt = 0xe0f2fe;
         }

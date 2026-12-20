@@ -1020,7 +1020,9 @@ std::string AppCore::FullSignature(const std::string& status, const LocalDetecti
         }
     }
     ss << "|" << det.strange_exchange_detected << ":" << det.strange_exchange_has_unspent << ":" << purpMask
-       << "|" << det.hero_pick_detected << ":" << pickAvailMask << ":";
+       << "|" << det.hero_challenge_detected << ":";
+    for (const auto& hid : det.hero_challenge_won) ss << hid << ",";
+    ss << "|" << det.hero_pick_detected << ":" << pickAvailMask << ":";
     for (const auto& nid : det.detected_unlocked_nodes) ss << nid << ",";
     for (const auto& lh : det.strange_exchange_locked_heroes) ss << lh.hero_id << ",";
     ss << "|" << ModalSignature(det);
@@ -1196,9 +1198,10 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
 
     // Auto-sync 64-node Strange Exchange tree from live screen!
     // Instant sync when buying new upgrades; NEVER shrink on a single transition frame (requires 3-4 stable ticks!).
+    // Skip tree sync while the wide 31-hero Achievement tooltip is open over the grid.
     bool syncExchangeNow = false;
     std::vector<std::string> exchangeTarget;
-    if (det.strange_exchange_detected) {
+    if (det.strange_exchange_detected && !det.hero_challenge_detected) {
         std::set<std::string> detSet(det.detected_unlocked_nodes.begin(), det.detected_unlocked_nodes.end());
         auto curVec = meta_store_.GetUnlocked();
         std::set<std::string> curSet(curVec.begin(), curVec.end());
@@ -1252,6 +1255,16 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
         LogInfo("Auto-synced Strange Exchange tree from Dota 2 screen: " + std::to_string(exchangeTarget.size()) + "/64 nodes");
     }
 
+    // Auto-sync Hero Challenge progress (31-hero Difficulty 5+ tooltip) from Strange Exchange!
+    bool syncedHeroChallengeNow = false;
+    if (det.hero_challenge_detected) {
+        if (collection_store_.SyncHeroesWon(det.hero_challenge_won, db_)) {
+            syncedHeroChallengeNow = true;
+            LogInfo("Auto-synced Hero Challenge from Dota 2 tooltip: " +
+                    std::to_string(det.hero_challenge_won.size()) + "/31 heroes");
+        }
+    }
+
     {
         std::lock_guard<std::mutex> lk(liveMu_);
         last_live_img_ = std::move(frame);
@@ -1280,7 +1293,7 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
             std::lock_guard<std::mutex> olk(advisorOvlMu_);
             hasHeldOvl = (ovl_hold_ticks_ > 0 || modal_hold_ticks_ > 0);
         }
-        if (fsig == last_live_sig_ && newStatus == dota_status_ && !syncExchangeNow && !hasHeldOvl) return;
+        if (fsig == last_live_sig_ && newStatus == dota_status_ && !syncExchangeNow && !syncedHeroChallengeNow && !hasHeldOvl) return;
 
         auto bar = last_modal_sig_.find('|');
         prevModalType = (bar != std::string::npos) ? last_modal_sig_.substr(0, bar) : "";
@@ -1295,7 +1308,7 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
 
     // Preserve active match run_state while user peeks at Strange Exchange ("ВЕРНУТЬСЯ В ИГРУ")!
     // Auto-reset stale previous-match souvenirs/build when entering a fresh match from menu/exchange!
-    bool collectionChanged = false;
+    bool collectionChanged = syncedHeroChallengeNow;
     bool historyChanged = false;
     if (det.victory_detected) {
         if (!history_store_.FinalizeCurrentRun("win", db_, true, &collection_store_).empty()) {
@@ -1317,7 +1330,7 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
                               !st.value("owned_souvenirs", json::array()).empty() ||
                               !st.value("skill_levels", json::array()).empty()));
         bool enteringFreshMatch = !det.inspecting_ally &&
-                                  (pregameReset || RunStateStore::NewMatch(st, det.hero_id, det.skill_levels, det.inventory_ids.size()));
+                                  (pregameReset || RunStateStore::NewMatch(st, det.hero_id, det.skill_levels, det.inventory_ids.size(), det.gold));
         if (enteringFreshMatch) {
             if (!history_store_.FinalizeCurrentRun("finished", db_, false, nullptr).empty()) historyChanged = true;
         }
@@ -1488,7 +1501,7 @@ void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
 
 namespace {
 json AiState(const LocalDetection& det, json state, const MetaProgressStore& meta) {
-    if (RunStateStore::NewMatch(state, det.hero_id, det.skill_levels, det.inventory_ids.size())) {
+    if (RunStateStore::NewMatch(state, det.hero_id, det.skill_levels, det.inventory_ids.size(), det.gold)) {
         auto fresh = RunStateStore::DefaultState();
         fresh["difficulty"] = state.value("difficulty", 1);
         state = std::move(fresh);
@@ -1608,7 +1621,15 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
         if (!saved) throw std::runtime_error("Could not save screenshot");
         auto det = vision_.Analyze(visionImg, db_, false);
         json metaPayload = nullptr;
-        if (det.strange_exchange_detected) {
+        bool manualColSynced = false;
+        if (det.hero_challenge_detected) {
+            manualColSynced = collection_store_.SyncHeroesWon(det.hero_challenge_won, db_);
+            if (manualColSynced) {
+                LogInfo("Manual scan synced Hero Challenge from tooltip: " +
+                        std::to_string(det.hero_challenge_won.size()) + "/31 heroes");
+            }
+        }
+        if (det.strange_exchange_detected && !det.hero_challenge_detected) {
             metaPayload = SetMetaUnlocked(det.detected_unlocked_nodes);
             std::lock_guard<std::mutex> lk(liveMu_);
             exchange_has_unspent_ = det.strange_exchange_has_unspent;
@@ -1646,6 +1667,7 @@ json AppCore::RunManualScan(const std::string& trigger, const std::string& userN
         outEnv = StateEnvelope();
         outEnv["scan"] = res;
         if (!metaPayload.is_null()) outEnv["meta_tree"] = metaPayload;
+        if (manualColSynced) BroadcastWs("collection_updated", GetCollectionJson());
         BroadcastWs("scan_result", outEnv);
         NotifyUi();
     } catch (const std::exception& e) {
@@ -1689,7 +1711,11 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
         SaveScanJpeg(aiImg, "", jpegBytes);
         auto det = vision_.Analyze(visionImg, db_, false);
         json metaPayload = nullptr;
-        if (det.strange_exchange_detected) {
+        bool aiColSynced = false;
+        if (det.hero_challenge_detected) {
+            aiColSynced = collection_store_.SyncHeroesWon(det.hero_challenge_won, db_);
+        }
+        if (det.strange_exchange_detected && !det.hero_challenge_detected) {
             metaPayload = SetMetaUnlocked(det.detected_unlocked_nodes);
             std::lock_guard<std::mutex> lk(liveMu_);
             exchange_has_unspent_ = det.strange_exchange_has_unspent;
@@ -1725,6 +1751,7 @@ json AppCore::AskAiWithFullContext(const std::string& userNote, std::string& out
         auto env = StateEnvelope();
         env["scan"] = res;
         if (!metaPayload.is_null()) env["meta_tree"] = metaPayload;
+        if (aiColSynced) BroadcastWs("collection_updated", GetCollectionJson());
         BroadcastWs("scan_result", env);
         NotifyUi();
         return env;
