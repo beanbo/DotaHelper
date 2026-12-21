@@ -3579,6 +3579,149 @@ struct AppCoreTest {
             }
         }
 
+        // 19. Normal Dota 2 (5v5) detector, isolation & Net Worth tracker checks
+        {
+            check(db.DotaItems().size() >= 180 && db.FindDotaItem("item_tango") != nullptr &&
+                      db.FindDotaItem("item_tango")->unit_cost == 30 &&
+                      db.FindDotaItem("item_urn_of_shadows")->cost == 875 &&
+                      db.SnapDotaRecipeCost(368) == 370,
+                  "dota5v5: VPK item catalog loaded with exact live prices and recipe snapping");
+
+            // Build a 1720x720 (21:9) synthetic Normal Dota 5v5 frame with Valve's 10 player top-bar colors,
+            // dark clock center, TP scroll circle, gold "775", and 3 inventory items (Sobi Mask + Boots + Urn).
+            RgbaImage d5;
+            d5.w = 1720;
+            d5.h = 720;
+            d5.bgra.assign((size_t)d5.w * d5.h * 4, 0);
+            for (size_t i = 0; i < d5.bgra.size(); i += 4) { d5.bgra[i + 0] = 24; d5.bgra[i + 1] = 28; d5.bgra[i + 2] = 26; d5.bgra[i + 3] = 255; }
+            const float pp = (float)d5.h / 788.0f;
+            const float cx = d5.w * 0.5f;
+            static constexpr float kSlotDx[10] = {-283.0f, -237.0f, -192.0f, -146.0f, -101.0f, 99.0f, 146.0f, 190.0f, 236.0f, 281.0f};
+            static constexpr uint8_t kSlotBgr[10][3] = {
+                {255, 117, 51}, {191, 255, 102}, {191, 0, 191}, {11, 240, 243}, {0, 107, 255},
+                {194, 134, 254}, {71, 180, 161}, {247, 217, 101}, {33, 131, 0}, {0, 105, 164},
+            };
+            for (int i = 0; i < 10; i++) {
+                int x0 = (int)std::lround(cx + (kSlotDx[i] - 18.0f) * pp);
+                int x1 = (int)std::lround(cx + (kSlotDx[i] + 18.0f) * pp);
+                int y1 = std::max(3, (int)std::lround(4.0f * pp));
+                for (int y = 0; y < y1; y++)
+                    for (int x = x0; x < x1; x++) {
+                        auto* p = &d5.bgra[((size_t)y * d5.w + x) * 4];
+                        p[0] = kSlotBgr[i][0]; p[1] = kSlotBgr[i][1]; p[2] = kSlotBgr[i][2]; p[3] = 255;
+                    }
+            }
+            // Paste 3 items into 4-ability canonical inventory slots (x=692, 740, 788; y=689) + bright TP circle
+            constexpr float kCxCanon = 1280.0f * ((0.50f - 0.19f) / 0.68f);
+            const float canonL = cx - kCxCanon * pp;
+            auto pasteRaw = [&](const fs::path& fp, float cxCan, float cyCan, float cwCan, float chCan) {
+                RgbaImage icon;
+                if (!DecodeImageFile(fp, icon, false)) return;
+                int rx = (int)std::lround(canonL + cxCan * pp);
+                int ry = (int)std::lround(cyCan * pp);
+                int rw = std::max(4, (int)std::lround(cwCan * pp));
+                int rh = std::max(4, (int)std::lround(chCan * pp));
+                RgbaImage rz = ResizeBgra(icon, rw, rh);
+                for (int y = 0; y < rh; y++)
+                    for (int x = 0; x < rw; x++) {
+                        int tx = rx + x, ty = ry + y;
+                        if (tx < 0 || ty < 0 || tx >= d5.w || ty >= d5.h) continue;
+                        memcpy(&d5.bgra[((size_t)ty * d5.w + tx) * 4], &rz.bgra[((size_t)y * rw + x) * 4], 4);
+                    }
+            };
+            pasteRaw(icons / "items/item_sobi_mask.png", 692, 689, 44, 32);
+            pasteRaw(icons / "items/item_boots.png", 740, 689, 44, 32);
+            pasteRaw(icons / "items/item_urn_of_shadows.png", 788, 689, 44, 32);
+            // Warm parchment TP scroll circle at (692+150..182, 746..778)
+            pasteRaw(icons / "dota_items/item_tpscroll.png", 844, 748, 30, 28);
+            // Draw gold "775" at right-anchored normal Dota gold box (canonical x=1068..1120, y=759..773)
+            std::vector<uint8_t> gbytes;
+            if (ReadFileBytes(icons.parent_path() / "gold_digits.bin", gbytes) && gbytes.size() >= 10 * 192 * sizeof(float)) {
+                const float* atlas = reinterpret_cast<const float*>(gbytes.data());
+                const int digs[3] = {7, 7, 5};
+                for (int di = 0; di < 3; di++) {
+                    for (int r = 0; r < 14; r++) {
+                        for (int c = 0; c < 10; c++) {
+                            float v = atlas[digs[di] * 192 + (1 + r) * 12 + (1 + c)];
+                            if (v <= 0.0f) continue;
+                            int rx = (int)std::lround((float)d5.w + (-202.0f + di * 12.0f + c) * pp);
+                            int ry = (int)std::lround((float)d5.h + (-29.0f + r) * pp);
+                            if (rx >= 0 && ry >= 0 && rx < d5.w && ry < d5.h) {
+                                auto* p = &d5.bgra[((size_t)ry * d5.w + rx) * 4];
+                                p[0] = 40; p[1] = 195; p[2] = 240; p[3] = 255;
+                            }
+                        }
+                    }
+                }
+            }
+            auto d5Det = core.vision_.Analyze(d5, db, false);
+            if (!(d5Det.screen_type == "dota5v5" && d5Det.dota5v5.active && d5Det.hero_id.empty() && !d5Det.hero_pick_detected &&
+                  d5Det.dota5v5.visible_inv_value == 1550 && d5Det.dota5v5.gold == 775 && d5Det.dota5v5.visible_net_worth == 2325)) {
+                std::cout << "dota5v5 diag: scr=" << d5Det.screen_type << " active=" << d5Det.dota5v5.active
+                          << " hero=" << d5Det.hero_id << " hpick=" << d5Det.hero_pick_detected
+                          << " gold=" << d5Det.dota5v5.gold << " inv=" << d5Det.dota5v5.visible_inv_value
+                          << " nw=" << d5Det.dota5v5.visible_net_worth << "\n";
+            }
+            check(d5Det.screen_type == "dota5v5" && d5Det.dota5v5.active && d5Det.hero_id.empty() && !d5Det.hero_pick_detected &&
+                      d5Det.dota5v5.visible_inv_value == 1550 && d5Det.dota5v5.gold == 775 && d5Det.dota5v5.visible_net_worth == 2325,
+                  "dota5v5: detects normal 5v5 HUD, blocks Dark Carnival hero/pick, reads 775g + 1550 items = 2325 NW");
+
+            // Stateful tracker: stash->courier transfer, recipe snapping, courier delivery reconciliation, death gold loss
+            Dota5v5NetWorthTracker tr;
+            Dota5v5Detection f1;
+            f1.active = true; f1.gold = 378; f1.visible_inv_value = 505;
+            auto s1 = tr.Update(f1, db, 10.0);
+            check(s1.net_worth == 883, "dota5v5 tracker: baseline gold + inv = 883");
+
+            // Buy Urn recipe (370g) into Stash (gold drops 378 -> 9 with 1g passive tick)
+            Dota5v5Detection f2 = f1;
+            f2.gold = 9; f2.stash_visible = true;
+            f2.stash = {{"item_recipe", 0, 1, 0, 0, 0.9f}};
+            auto s2 = tr.Update(f2, db, 11.0);
+            check(s2.recipe_value == 370 && s2.net_worth == 884,
+                  "dota5v5 tracker: snaps stash recipe purchase to exact 370g (NW=884)");
+
+            // Recipe moves from Stash onto Courier
+            Dota5v5Detection f3 = f1;
+            f3.gold = 38; f3.stash_visible = false; f3.courier_has_items = true;
+            auto s3 = tr.Update(f3, db, 12.0);
+            check(s3.courier_value == 370 && s3.net_worth == 913,
+                  "dota5v5 tracker: carries stash recipe value onto courier in transit (NW=913)");
+
+            // Courier delivers and combines into Urn of Shadows (875g)
+            Dota5v5Detection f4;
+            f4.active = true; f4.gold = 50; f4.visible_inv_value = 875; f4.courier_has_items = false;
+            auto s4 = tr.Update(f4, db, 13.0);
+            check(s4.courier_value == 0 && s4.recipe_value == 0 && s4.net_worth == 925,
+                  "dota5v5 tracker: reconciles courier delivery cleanly with zero drift (NW=925)");
+
+            // Hero dies and loses 52 unreliable gold -> must NOT be counted as purchase!
+            Dota5v5Detection f5 = f4;
+            f5.gold = 0; f5.hero_dead = true;
+            auto s5 = tr.Update(f5, db, 14.0);
+            check(s5.courier_value == 0 && s5.stash_value == 0 && s5.net_worth == 875,
+                  "dota5v5 tracker: ignores death gold loss (NW drops cleanly to 875)");
+
+            // Backpack -> Inventory 6s grayscale CD transfer preserves exact item cost!
+            Dota5v5Detection f6;
+            f6.active = true; f6.gold = 185; f6.visible_inv_value = 500; f6.visible_backpack_value = 875;
+            f6.inventory = {{"item_boots", 1, 1, 500, 500, 0.9f}};
+            f6.backpack = {{"item_urn_of_shadows", 1, 1, 875, 875, 0.77f}};
+            auto s6 = tr.Update(f6, db, 15.0);
+            Dota5v5Detection f7;
+            f7.active = true; f7.gold = 197; f7.visible_inv_value = 500;
+            f7.inventory = {{"item_boots", 1, 1, 500, 500, 0.9f}};
+            f7.inv_slot_occupied_cd[2] = true;  // Urn just returned from Backpack into slot 2 on 6s grayscale CD!
+            auto s7 = tr.Update(f7, db, 16.0);
+            check(s6.net_worth == 1560 && s7.inv_value == 1375 && s7.net_worth == 1572,
+                  "dota5v5 tracker: carries item from Backpack into 6s grayscale CD inventory slot (NW=1572)");
+
+            auto ov5 = BuildDota5v5Overlay(s4, db, Lang::Ru);
+            check(ov5.active && ov5.screen_type == "dota5v5" && !ov5.badges.empty() &&
+                      ov5.badges[0].label.find("925") != std::string::npos,
+                  "dota5v5: BuildDota5v5Overlay renders compact Net Worth badge");
+        }
+
         {
             std::vector<uint8_t> grayBgra(4 * 4 * 4, 128);
             std::vector<uint8_t> nv12(4 * 4 * 3 / 2, 0);

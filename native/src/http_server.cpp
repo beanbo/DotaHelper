@@ -521,6 +521,11 @@ AdvisorOverlayState AppCore::GetAdvisorOverlayState() const {
     return advisor_overlay_;
 }
 
+Dota5v5NetWorthState AppCore::GetDota5v5State() const {
+    std::lock_guard<std::mutex> lk(liveMu_);
+    return dota5v5_tracker_.Snapshot();
+}
+
 void AppCore::ClearAdvisorOverlay() {
     bool wasActive = false;
     {
@@ -947,11 +952,13 @@ json AppCore::StateEnvelope() const {
     bool hasFrame = false;
     bool exUnspent = false;
     std::string dstat;
+    Dota5v5NetWorthState d5Snap;
     {
         std::lock_guard<std::mutex> lk(liveMu_);
         dstat = dota_status_;
         hasFrame = !last_live_img_.empty();
         exUnspent = exchange_has_unspent_;
+        d5Snap = dota5v5_tracker_.Snapshot();
     }
     return {
         {"state", st},
@@ -962,6 +969,7 @@ json AppCore::StateEnvelope() const {
         {"draft_analysis", draftInfo},
         {"skill_advice", skillInfo},
         {"live", {{"status", dstat}, {"enabled", set.live_watch}, {"paused", live_paused_.load()}, {"resource_error", vision_.ResourceError()}, {"interval_sec", set.live_interval_sec}, {"has_frame", hasFrame}, {"has_unspent_points", exUnspent}}},
+        {"dota5v5", d5Snap.ToJson(db_, lang)},
         {"mystery_box", mystery_box_.GetState().ToJson()},
         {"sideshow_assist", sideshow_assist_.GetState().ToJson()},
         {"hunt_mode", collection_store_.HuntMode()},
@@ -1071,6 +1079,7 @@ void AppCore::RunLiveTick() {
             std::lock_guard<std::mutex> lk(liveMu_);
             if (dota_status_ != "waiting_dota") {
                 dota_status_ = "waiting_dota";
+                dota5v5_tracker_.Reset();
                 exchange_has_unspent_ = false;
                 last_exchange_det_ = LocalDetection{};
                 last_pick_det_ = LocalDetection{};
@@ -1100,6 +1109,56 @@ void AppCore::RunLiveTick() {
 void AppCore::ProcessLiveFrame(RgbaImage frame, const Settings& set) {
     auto det = vision_.Analyze(frame, db_, true);
     // Repeated observations still advance temporal confirmation.
+
+    // Normal Dota 2 (5v5 Ranked / Unranked / Turbo) isolated path:
+    // Track live Net Worth & show compact overlay without ever mutating Dark Carnival run_state / history / collection!
+    if (det.dota5v5.active) {
+        mystery_box_.ForceClear();
+        sideshow_assist_.ForceClear();
+        Dota5v5NetWorthState nw;
+        bool sigChanged = false;
+        {
+            std::lock_guard<std::mutex> lk(liveMu_);
+            last_live_img_ = std::move(frame);
+            exchange_has_unspent_ = false;
+            last_exchange_det_ = LocalDetection{};
+            last_pick_det_ = LocalDetection{};
+            nw = dota5v5_tracker_.Update(det.dota5v5, db_, MonotonicSec());
+            std::ostringstream ss;
+            ss << "dota5v5|" << nw.net_worth << "|" << nw.gold << "|" << nw.inv_value << "|" << nw.backpack_value
+               << "|" << nw.stash_value << "|" << nw.courier_value << "|" << nw.recipe_value << "|" << nw.buff_value
+               << "|" << nw.hero_dead << "|" << nw.inventory.size() << "|" << nw.stash.size();
+            std::string fsig = ss.str();
+            if (fsig != last_live_sig_ || dota_status_ != "in_dota5v5") {
+                dota_status_ = "in_dota5v5";
+                last_live_sig_ = std::move(fsig);
+                last_modal_sig_.clear();
+                live_tick_count_++;
+                sigChanged = true;
+            }
+        }
+        auto nextOvl = BuildDota5v5Overlay(nw, db_, set.LangEnum());
+        {
+            std::lock_guard<std::mutex> lk(advisorOvlMu_);
+            last_stable_shop_targets_.clear();
+            shop_hold_ticks_ = 0;
+            last_stable_modal_type_.clear();
+            last_stable_modal_count_ = 0;
+            modal_hold_ticks_ = 0;
+            ovl_hold_ticks_ = 0;
+            advisor_overlay_ = std::move(nextOvl);
+        }
+        if (sigChanged) {
+            auto env = StateEnvelope();
+            env["modal_opened"] = false;
+            BroadcastWs("live_update", env);
+            NotifyUi();
+        }
+        return;
+    } else {
+        std::lock_guard<std::mutex> lk(liveMu_);
+        dota5v5_tracker_.Update(Dota5v5Detection{}, db_, MonotonicSec());
+    }
 
     // Trigger or dismiss 60 FPS Sideshow trackers (all 6/6 Dark Carnival minigames) immediately,
     // with anti-flicker hysteresis so a single noisy frame can never wipe an active tracker mid-round.

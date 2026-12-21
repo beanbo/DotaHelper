@@ -1381,6 +1381,136 @@ def write_database(dota_path: str, output_path: Path, *, shop_atlas: Path | None
     return db
 
 
+def write_dota_items_database(dota_path: str, output_path: Path) -> dict[str, Any]:
+    """Extract standard Dota 2 5v5 item catalog (exact patch prices, stack rules, recipes) from local VPK."""
+    dota_root = Path(dota_path)
+    vpk_path = dota_root / "game" / "dota" / "pak01_dir.vpk"
+    if not vpk_path.is_file():
+        raise FileNotFoundError(f"Dota 2 VPK not found: {vpk_path}")
+
+    wanted = [
+        "scripts/npc/items.txt",
+        "resource/localization/items_english.txt",
+        "resource/localization/items_russian.txt",
+        "resource/localization/abilities_english.txt",
+        "resource/localization/abilities_russian.txt",
+    ]
+    vpk_files = read_vpk_files(str(vpk_path), wanted)
+    raw_items = vpk_files.get("scripts/npc/items.txt", b"").decode("utf-8-sig", errors="replace")
+    abilities = parse_kv1(raw_items).get("DOTAAbilities", {})
+    if not isinstance(abilities, dict) or not abilities:
+        raise ValueError("Failed to parse scripts/npc/items.txt from VPK")
+
+    en_tok = _load_loc_tokens([
+        vpk_files.get("resource/localization/items_english.txt", b""),
+        vpk_files.get("resource/localization/abilities_english.txt", b""),
+    ])
+    ru_tok = _load_loc_tokens([
+        vpk_files.get("resource/localization/items_russian.txt", b""),
+        vpk_files.get("resource/localization/abilities_russian.txt", b""),
+    ])
+
+    items_out: dict[str, Any] = {}
+    recipe_costs: set[int] = set()
+    always_include = {
+        "item_ward_observer",
+        "item_ward_dispenser",
+        "item_tango_single",
+        "item_ultimate_scepter_2",
+        "item_aghanims_shard",
+        "item_aegis",
+        "item_cheese",
+        "item_refresher_shard",
+    }
+
+    for iid, entry in abilities.items():
+        if not isinstance(entry, dict) or not iid.startswith("item_"):
+            continue
+        if entry.get("ItemIsNeutralDrop") == "1" or entry.get("ItemIsNeutralActiveDrop") == "1":
+            continue
+        try:
+            cost = int(entry.get("ItemCost") or 0)
+        except (TypeError, ValueError):
+            cost = 0
+        purch = str(entry.get("ItemPurchasable", "1")) != "0"
+
+        if iid.startswith("item_recipe_"):
+            if purch and cost > 0:
+                recipe_costs.add(cost)
+            continue
+
+        if iid not in always_include:
+            if not purch or cost <= 0:
+                continue
+
+        stackable = str(entry.get("ItemStackable", "0")) == "1"
+        try:
+            init_chg = max(1, int(entry.get("ItemInitialCharges") or 1))
+        except (TypeError, ValueError):
+            init_chg = 1
+        unit_cost = (cost // init_chg) if (stackable and init_chg > 1) else cost
+        if iid == "item_ward_observer":
+            cost = 0
+            unit_cost = 0
+        elif iid == "item_tango_single":
+            cost = 30
+            unit_cost = 30
+            stackable = False
+        elif iid == "item_ward_dispenser":
+            cost = 50
+            unit_cost = 50
+            stackable = True
+
+        tex = str(entry.get("AbilityTextureName") or iid).strip()
+        if tex.startswith("item_"):
+            tex = tex[5:]
+        loc_key = f"dota_tooltip_ability_{iid}"
+        fallback_name = iid[5:].replace("_", " ").title()
+        name_en = _loc_one(en_tok, (), loc_key, fallback_name)
+        name_ru = _loc_one(ru_tok, (en_tok,), loc_key, name_en)
+
+        items_out[iid] = {
+            "id": iid,
+            "name": name_en,
+            "name_ru": name_ru,
+            "cost": cost,
+            "unit_cost": unit_cost,
+            "stackable": stackable,
+            "initial_charges": init_chg,
+            "texture": tex,
+            "cdn_image": f"/icons/dota_items/{iid}.png",
+        }
+
+    # Sentinel for any recipe scroll held in inventory/backpack/stash (exact cost resolved dynamically from gold delta)
+    items_out["item_recipe"] = {
+        "id": "item_recipe",
+        "name": "Recipe",
+        "name_ru": "Рецепт",
+        "cost": 0,
+        "unit_cost": 0,
+        "stackable": False,
+        "initial_charges": 1,
+        "texture": "recipe",
+        "cdn_image": "/icons/dota_items/item_recipe.png",
+    }
+
+    payload = {
+        "meta": {
+            "schema_version": 1,
+            "extracted_at": datetime.now(timezone.utc).isoformat(),
+            "steam_build_id": steam_build_id(dota_root),
+            "item_count": len(items_out),
+            "shard_cost": items_out.get("item_aghanims_shard", {}).get("cost", 1400),
+            "scepter_blessing_cost": items_out.get("item_ultimate_scepter_2", {}).get("cost", 5800),
+        },
+        "recipe_costs": sorted(recipe_costs),
+        "items": dict(sorted(items_out.items())),
+    }
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
+    return payload
+
+
 def extract_database(dota_path: str = DEFAULT_DOTA_PATH, output_path: Path = DB_PATH) -> dict[str, Any]:
     """Publish a validated bundle and return its database to library callers."""
     from .prepare_bundle import prepare, replace_bytes

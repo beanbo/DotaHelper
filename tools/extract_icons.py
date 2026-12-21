@@ -868,6 +868,103 @@ def extract_all_icons(
     }
 
 
+def extract_dota_item_icons(
+    dota_path: str,
+    dota_items_path: Path,
+    icons_dir: Path,
+) -> dict[str, Any]:
+    """Extract standard Dota 2 5v5 item icons + state variants to icons/dota_items/, reusing identical icons/items/ PNGs."""
+    dota_root = Path(dota_path)
+    vpk_path = dota_root / "game" / "dota" / "pak01_dir.vpk"
+    if not vpk_path.is_file() or not dota_items_path.is_file():
+        raise FileNotFoundError(f"Required source missing: {vpk_path} or {dota_items_path}")
+
+    catalog = json.loads(dota_items_path.read_text(encoding="utf-8"))
+    items = catalog.get("items", {})
+    vpk_idx = _index_vpk_images(str(vpk_path))
+
+    out_dir = icons_dir / "dota_items"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dc_items_dir = icons_dir / "items"
+    dc_states_dir = icons_dir / "item_states"
+
+    # Extra state textures for normal Dota 2 items (Bottle runes/charges, Treads, Armlet, Radiance, Wards, Recipe scroll, etc.)
+    state_suffixes = (
+        "str", "agi", "int", "agi_colorblind",
+        "active", "inactive", "empty", "medium", "small",
+        "doubledamage", "haste", "illusion", "invisibility", "regeneration", "arcane", "bounty", "water", "shield",
+        "sentry", "scroll",
+    )
+
+    jobs_by_vpk: dict[str, list[tuple[Path, str, str, bool]]] = {}
+    missing: list[str] = []
+    reused = 0
+
+    for iid, obj in items.items():
+        tex = str(obj.get("texture") or (iid[5:] if iid.startswith("item_") else iid)).strip().lower()
+        short = (iid[5:] if iid.startswith("item_") else iid).lower()
+        vp = ""
+        for cand_name in (tex, short):
+            key = f"panorama/images/items/{cand_name}_png.vtex_c"
+            if key in vpk_idx:
+                vp = vpk_idx[key]
+                break
+        if not vp:
+            missing.append(iid)
+            continue
+
+        # Reuse existing Dark Carnival icon if it exists and is NOT a Dark Carnival custom override
+        dc_override_key = f"panorama/images/items/dark_carnival_game_mode/{short}_png.vtex_c"
+        dc_existing = dc_items_dir / f"{iid}.png"
+        if dc_existing.is_file() and dc_override_key not in vpk_idx:
+            obj["cdn_image"] = f"/icons/items/{iid}.png"
+            reused += 1
+        else:
+            obj["cdn_image"] = f"/icons/dota_items/{iid}.png"
+            jobs_by_vpk.setdefault(vp, []).append((out_dir / f"{iid}.png", iid, "", True))
+
+        # Extract normal Dota state variants (only if not already covered in icons/item_states/)
+        for sfx in state_suffixes:
+            for cand_name in dict.fromkeys((tex, short)):
+                sk = f"panorama/images/items/{cand_name}_{sfx}_png.vtex_c"
+                if sk in vpk_idx and vpk_idx[sk] != vp:
+                    if not (dc_states_dir / f"{iid}__{sfx}.png").is_file():
+                        jobs_by_vpk.setdefault(vpk_idx[sk], []).append((out_dir / f"{iid}__{sfx}.png", iid, sfx, False))
+                    break
+
+    raw_map = read_vpk_files(str(vpk_path), jobs_by_vpk.keys())
+    extracted = 0
+    states = 0
+    decode_errors: list[str] = []
+
+    for vp, targets in jobs_by_vpk.items():
+        raw = raw_map.get(vp)
+        if not raw:
+            missing.append(vp)
+            continue
+        try:
+            im = decode_vtex_c(raw)
+        except Exception as exc:
+            decode_errors.append(f"{vp}: {exc}")
+            continue
+        for out_file, _iid, _sfx, is_primary in targets:
+            im.save(out_file, format="PNG", optimize=True)
+            if is_primary:
+                extracted += 1
+            else:
+                states += 1
+
+    dota_items_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
+    return {
+        "reused": reused,
+        "extracted": extracted,
+        "states": states,
+        "missing_count": len(missing),
+        "missing_sample": missing[:20],
+        "decode_errors": decode_errors[:10],
+    }
+
+
 if __name__ == "__main__":
     from .prepare_bundle import main
     main()

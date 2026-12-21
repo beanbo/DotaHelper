@@ -99,6 +99,46 @@ bool GameDatabase::Load() {
     }
 
     BuildIndexes();
+
+    // Load optional standard Dota 2 5v5 item catalog (exact patch costs + recipe costs for Net Worth)
+    dota_items_.clear();
+    dota_recipe_costs_.clear();
+    dota_shard_cost_ = 1400;
+    dota_scepter_blessing_cost_ = 5800;
+    std::string rawDotaItems;
+    if (ReadFileString(DotaItemsPath(), rawDotaItems)) {
+        try {
+            auto dj = json::parse(rawDotaItems);
+            if (dj.contains("meta") && dj["meta"].is_object()) {
+                dota_shard_cost_ = dj["meta"].value("shard_cost", 1400);
+                dota_scepter_blessing_cost_ = dj["meta"].value("scepter_blessing_cost", 5800);
+            }
+            if (dj.contains("recipe_costs") && dj["recipe_costs"].is_array()) {
+                for (const auto& rc : dj["recipe_costs"]) {
+                    if (rc.is_number_integer() && rc.get<int>() > 0) dota_recipe_costs_.push_back(rc.get<int>());
+                }
+                std::sort(dota_recipe_costs_.begin(), dota_recipe_costs_.end());
+            }
+            if (dj.contains("items") && dj["items"].is_object()) {
+                for (auto it = dj["items"].begin(); it != dj["items"].end(); ++it) {
+                    if (!it.value().is_object()) continue;
+                    DotaItemDef def;
+                    def.id = it.key();
+                    def.name = it.value().value("name", it.key());
+                    def.name_ru = it.value().value("name_ru", def.name);
+                    def.cost = it.value().value("cost", 0);
+                    def.unit_cost = it.value().value("unit_cost", def.cost);
+                    def.stackable = it.value().value("stackable", false);
+                    def.initial_charges = std::max(1, it.value().value("initial_charges", 1));
+                    def.cdn_image = it.value().value("cdn_image", "");
+                    dota_items_[def.id] = std::move(def);
+                }
+            }
+        } catch (const std::exception& e) {
+            LogError(std::string("JSON parse error in dota_items.json: ") + e.what());
+        }
+    }
+
     loaded = true;
     return true;
 }
@@ -163,6 +203,33 @@ const json* GameDatabase::FindItem(const std::string& id) const {
 const json* GameDatabase::FindSouvenir(const std::string& id) const {
     auto it = souvenirs_.find(id);
     return it != souvenirs_.end() ? &(*it) : nullptr;
+}
+
+const DotaItemDef* GameDatabase::FindDotaItem(const std::string& id) const {
+    auto it = dota_items_.find(id);
+    return it != dota_items_.end() ? &it->second : nullptr;
+}
+
+std::string GameDatabase::DotaItemName(const std::string& id, Lang lang) const {
+    if (const auto* d = FindDotaItem(id)) {
+        return (lang == Lang::Ru && !d->name_ru.empty()) ? d->name_ru : d->name;
+    }
+    return ItemName(id, lang);
+}
+
+int GameDatabase::SnapDotaRecipeCost(int observedDrop) const {
+    if (observedDrop <= 0) return 0;
+    int best = observedDrop;
+    int bestDiff = 1000000;
+    for (int rc : dota_recipe_costs_) {
+        int diff = std::abs(rc - observedDrop);
+        if (diff < bestDiff) {
+            bestDiff = diff;
+            best = rc;
+        }
+    }
+    // Snap to exact official recipe cost when within passive-gold / small tick tolerance (+-25g)
+    return (bestDiff <= 25) ? best : observedDrop;
 }
 
 std::string GameDatabase::ItemName(const std::string& id, Lang lang) const {

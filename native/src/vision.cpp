@@ -14,7 +14,12 @@
 
 namespace dh {
 
+void BlitResampleSubrect(const RgbaImage& src, float sx0, float sy0, float sx1, float sy1,
+                         RgbaImage& dst, int dx0, int dy0, int dx1, int dy1);
+
 namespace {
+
+void PatchStats(const RgbaImage& img, int x0, int y0, int x1, int y1, float& meanOut, float& stdOut, uint8_t& maxOut);
 
 bool DetectAvx2Fma() {
     int info[4]{};
@@ -156,6 +161,13 @@ void BuildMaskIndices(int w, int h, const std::string& mode, std::vector<int>& o
                 if (y >= 9 && x < 15) continue;
                 if (y >= 22 && x >= 34) continue;
                 if (x >= 15 && x <= 30 && y >= 10 && y <= 22) continue;
+                outIdx.push_back(y * w + x);
+            }
+    } else if (mode == "bp") {
+        // Normal Dota 2 desaturated 3-slot backpack (38x23): exclude 1px dark vignette border and bottom-right white charge digit!
+        for (int y = 1; y < h - 1; y++)
+            for (int x = 1; x < w - 1; x++) {
+                if (x >= 23 && y >= 11) continue;
                 outIdx.push_back(y * w + x);
             }
     } else if (mode == "hud_hero") {
@@ -595,7 +607,7 @@ int DetectInventoryX0(const RgbaImage& img) {
         }
         return cnt > 0 ? (float)sum / (float)cnt : 0.0f;
     };
-    static constexpr int kBaseAnchors[4] = {692, 702, 712, 722};
+    static constexpr int kBaseAnchors[5] = {692, 702, 712, 722, 724};
     float bestSc = -1e9f;
     int bestX = 692;
     for (int base : kBaseAnchors) {
@@ -619,7 +631,7 @@ int DetectInventoryX0(const RgbaImage& img) {
         }
     }
     if (bestSc < 6.0f) return 692;
-    return std::clamp(bestX, 691, 723);
+    return std::clamp(bestX, 691, 726);
 }
 
 // Dynamic cooldown matcher: masks ONLY actual bright-white countdown digits (dilated 1px) + augment/keybind edges,
@@ -1175,9 +1187,381 @@ int DetectHudLives(const RgbaImage& img, bool heroDead = false) {
     }
     if (fullCols < 6) {
         // Distinguish 0 extra lives (dark brown empty heart outlines present!) from blank/unknown (-1).
-        return (emptyHeartPx >= 60) ? 0 : -1;
+        // Require real local luminance contrast + dark gaps so smooth autumn terrain never fakes 0 lives!
+        if (emptyHeartPx < 60) return -1;
+        double sumV = 0.0, sumV2 = 0.0;
+        int darkGap = 0, tot = 0;
+        for (int y = 47; y < y1; y++) {
+            const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+            for (int x = 122; x < x1; x++) {
+                int v = std::max({(int)rp[x * 4 + 0], (int)rp[x * 4 + 1], (int)rp[x * 4 + 2]});
+                sumV += v;
+                sumV2 += (double)v * v;
+                if (v <= 28) darkGap++;
+                tot++;
+            }
+        }
+        if (tot <= 0) return -1;
+        double mean = sumV / tot;
+        double var = std::max(0.0, sumV2 / tot - mean * mean);
+        return (var >= 64.0 && (float)darkGap / (float)tot >= 0.08f) ? 0 : -1;
     }
     return std::clamp((int)std::lround((double)fullCols / 11.2), 1, 4);
+}
+
+// --- Normal Dota 2 (5v5 Ranked / Unranked / Turbo) Detector & HUD Readers ---
+
+bool IsNormalDota5v5Hud(const RgbaImage& rawImg) {
+    if (rawImg.w < 640 || rawImg.h < 360) return false;
+    const float pp = (float)rawImg.h / 788.0f;
+    constexpr float kCxCanon = 1280.0f * ((0.50f - 0.19f) / 0.68f);
+    const float cx = (float)rawImg.w * (rawImg.compacted_ultrawide ? (kCxCanon / 1280.0f) : 0.5f);
+
+    // Valve's 10 hardcoded player-slot color bars along the very top center (y=0..4 in 788p canonical units):
+    // Radiant (0..4): Blue, Teal, Purple, Yellow, Orange | Dire (5..9): Pink, Olive, LightBlue, DarkGreen, Brown
+    static constexpr float kSlotDx[10] = {-283.0f, -237.0f, -192.0f, -146.0f, -101.0f,
+                                           99.0f,   146.0f,  190.0f,  236.0f,  281.0f};
+    static constexpr int kExpHue[10] = {111, 73, 146, 33, 12, 160, 37, 92, 65, 18};
+
+    const int y0 = std::clamp((int)std::lround(0.5f * pp), 0, rawImg.h - 1);
+    const int y1 = std::clamp(std::max(y0 + 1, (int)std::lround(3.8f * pp)), y0 + 1, rawImg.h);
+    int stdHits = 0, radGreen = 0, direRed = 0;
+
+    for (int i = 0; i < 10; i++) {
+        int x0 = (int)std::lround(cx + (kSlotDx[i] - 15.0f) * pp);
+        int x1 = (int)std::lround(cx + (kSlotDx[i] + 15.0f) * pp);
+        if (x0 < 0 || x1 > rawImg.w || x1 <= x0) continue;
+        int tot = 0, satCnt = 0, stdOk = 0, grnOk = 0, redOk = 0;
+        for (int y = y0; y < y1; y++) {
+            const uint8_t* rp = rawImg.bgra.data() + (size_t)y * rawImg.w * 4;
+            for (int x = x0; x < x1; x++) {
+                int H, S, V;
+                BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+                tot++;
+                if (S >= 65 && V >= 65) {
+                    satCnt++;
+                    int dh = std::abs(H - kExpHue[i]);
+                    dh = std::min(dh, 180 - dh);
+                    if (dh <= 22) stdOk++;
+                    if (i < 5 && H >= 35 && H <= 85) grnOk++;
+                    if (i >= 5 && (H <= 14 || H >= 166)) redOk++;
+                }
+            }
+        }
+        if (tot > 0 && satCnt * 100 >= tot * 40) {
+            if (stdOk * 100 >= satCnt * 50) stdHits++;
+            if (i < 5 && grnOk * 100 >= satCnt * 55) radGreen++;
+            if (i >= 5 && redOk * 100 >= satCnt * 55) direRed++;
+        }
+    }
+    const bool full5v5Top = (stdHits >= 7 || (radGreen >= 4 && direRed >= 4));
+    const bool anyTopPlayer = (stdHits >= 1 || radGreen >= 1 || direRed >= 1);
+    if (!anyTopPlayer) return false;
+
+    // Confirm the dark top-center scoreboard / day-night clock chassis sits right between the two teams
+    int cx0 = std::clamp((int)std::lround(cx - 58.0f * pp), 0, rawImg.w);
+    int cx1 = std::clamp((int)std::lround(cx + 58.0f * pp), cx0, rawImg.w);
+    int cy0 = std::clamp((int)std::lround(5.0f * pp), 0, rawImg.h);
+    int cy1 = std::clamp((int)std::lround(32.0f * pp), cy0, rawImg.h);
+    int dark = 0, tot = 0;
+    for (int y = cy0; y < cy1; y += 2) {
+        const uint8_t* rp = rawImg.bgra.data() + (size_t)y * rawImg.w * 4;
+        for (int x = cx0; x < cx1; x += 3) {
+            int mx = std::max({(int)rp[x * 4 + 0], (int)rp[x * 4 + 1], (int)rp[x * 4 + 2]});
+            if (mx <= 72) dark++;
+            tot++;
+        }
+    }
+    if (tot <= 0 || dark * 100 < tot * 35) return false;
+    if (full5v5Top) return true;
+
+    // Solo / Custom Lobby / 1v1 / Bot match (1..6 players on top bar):
+    // Double-confirm using normal Dota 2's unique bottom-right Gold box + F2/F3 Courier HUD
+    // (0% present in Dark Carnival, Main Menu, or Hero Pick!).
+    if (rawImg.compacted_ultrawide) return false;
+    auto checkBox = [&](float rx0, float ry0, float rx1, float ry1, int stepX, int stepY, auto&& pred) -> float {
+        int x0 = std::clamp((int)std::lround(rx0), 0, rawImg.w);
+        int x1 = std::clamp((int)std::lround(rx1), x0, rawImg.w);
+        int y0 = std::clamp((int)std::lround(ry0), 0, rawImg.h);
+        int y1 = std::clamp((int)std::lround(ry1), y0, rawImg.h);
+        int hit = 0, n = 0;
+        for (int y = y0; y < y1; y += stepY) {
+            const uint8_t* rp = rawImg.bgra.data() + (size_t)y * rawImg.w * 4;
+            for (int x = x0; x < x1; x += stepX) {
+                if (pred(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2])) hit++;
+                n++;
+            }
+        }
+        return n > 0 ? (float)hit / (float)n : 0.0f;
+    };
+    const float W = (float)rawImg.w, H = (float)rawImg.h;
+    const float goldFrac = checkBox(W - 220.0f * pp, H - 32.0f * pp, W - 128.0f * pp, H - 10.0f * pp, 2, 2,
+                                    [](uint8_t b, uint8_t g, uint8_t r) {
+                                        int Hh, S, V;
+                                        BgrToHsv(b, g, r, Hh, S, V);
+                                        return Hh >= 15 && Hh <= 32 && S >= 130 && V >= 150;
+                                    });
+    const float brDark = checkBox(W - 225.0f * pp, H - 38.0f * pp, W - 8.0f * pp, H - 4.0f * pp, 3, 2,
+                                  [](uint8_t b, uint8_t g, uint8_t r) {
+                                      return std::max({(int)b, (int)g, (int)r}) <= 75;
+                                  });
+    const float courSlate = checkBox(W - 114.0f * pp, H - 34.0f * pp, W - 14.0f * pp, H - 6.0f * pp, 2, 2,
+                                     [](uint8_t b, uint8_t g, uint8_t r) {
+                                         int Hh, S, V;
+                                         BgrToHsv(b, g, r, Hh, S, V);
+                                         return Hh >= 90 && Hh <= 125 && S >= 25 && V >= 65;
+                                     });
+    const float courDark = checkBox(W - 114.0f * pp, H - 34.0f * pp, W - 14.0f * pp, H - 6.0f * pp, 2, 2,
+                                    [](uint8_t b, uint8_t g, uint8_t r) {
+                                        return std::max({(int)b, (int)g, (int)r}) <= 55;
+                                    });
+    return goldFrac >= 0.04f && brDark >= 0.50f && courSlate >= 0.10f && courSlate <= 0.50f && courDark >= 0.40f;
+}
+
+bool DetectDota5v5CourierBadge(const RgbaImage& rawImg) {
+    if (rawImg.w < 320 || rawImg.h < 240 || rawImg.compacted_ultrawide) return false;
+    const float pp = (float)rawImg.h / 788.0f;
+    float x0 = (float)rawImg.w - 114.0f * pp;
+    float x1 = (float)rawImg.w - 92.0f * pp;
+    float y0 = (float)rawImg.h - 46.0f * pp;
+    float y1 = (float)rawImg.h - 26.0f * pp;
+    if (x0 < 0 || y0 < 0 || x1 > rawImg.w || y1 > rawImg.h) return false;
+    RgbaImage patch;
+    patch.w = 22;
+    patch.h = 20;
+    patch.bgra.resize((size_t)22 * 20 * 4, 0);
+    BlitResampleSubrect(rawImg, x0, y0, x1, y1, patch, 0, 0, 22, 20);
+    int redPx = 0;
+    for (int i = 0; i < 22 * 20; i++) {
+        int H, S, V;
+        BgrToHsv(patch.bgra[(size_t)i * 4 + 0], patch.bgra[(size_t)i * 4 + 1], patch.bgra[(size_t)i * 4 + 2], H, S, V);
+        if ((H <= 10 || H >= 170) && S >= 120 && V >= 110) redPx++;
+    }
+    return redPx >= 32;
+}
+
+bool DetectDota5v5StashVisible(const RgbaImage& rawImg) {
+    if (rawImg.w < 320 || rawImg.h < 240 || rawImg.compacted_ultrawide) return false;
+    const float pp = (float)rawImg.h / 788.0f;
+    float x0 = (float)rawImg.w - 206.0f * pp;
+    float x1 = (float)rawImg.w - 10.0f * pp;
+    float y0 = (float)rawImg.h - 152.0f * pp;
+    float y1 = (float)rawImg.h - 135.0f * pp;
+    float sy0 = (float)rawImg.h - 130.0f * pp;
+    float sy1 = (float)rawImg.h - 105.0f * pp;
+    if (x0 < 0 || y0 < 0 || x1 > rawImg.w || sy1 > rawImg.h) return false;
+    RgbaImage hdr;
+    hdr.w = 196;
+    hdr.h = 17;
+    hdr.bgra.resize((size_t)196 * 17 * 4, 0);
+    BlitResampleSubrect(rawImg, x0, y0, x1, y1, hdr, 0, 0, 196, 17);
+    int slate = 0, textWhite = 0, tot = 196 * 17;
+    for (int y = 0; y < 17; y++) {
+        const uint8_t* rp = hdr.bgra.data() + (size_t)y * 196 * 4;
+        for (int x = 0; x < 196; x++) {
+            int H, S, V;
+            BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+            if (S <= 85 && V >= 14 && V <= 98) slate++;
+            if (x >= 52 && x <= 144 && S <= 60 && V >= 115) textWhite++;
+        }
+    }
+    if ((float)slate / (float)tot < 0.56f || textWhite < 10 || textWhite > 460) return false;
+    // Confirm the dark opaque 6-slot stash tray sits directly below the header
+    RgbaImage row;
+    row.w = 196;
+    row.h = 24;
+    row.bgra.resize((size_t)196 * 24 * 4, 0);
+    BlitResampleSubrect(rawImg, x0, sy0, x1, sy1, row, 0, 0, 196, 24);
+    int dark = 0;
+    for (int i = 0; i < 196 * 24; i++) {
+        int mx = std::max({(int)row.bgra[(size_t)i * 4 + 0], (int)row.bgra[(size_t)i * 4 + 1], (int)row.bgra[(size_t)i * 4 + 2]});
+        if (mx <= 62) dark++;
+    }
+    return dark * 100 >= (196 * 24) * 45;
+}
+
+int DetectDota5v5InventoryX0(const RgbaImage& img) {
+    if (img.w < 920 || img.h < 785) return 692;
+    static constexpr int kAnchors[4] = {692, 702, 712, 724};
+    int bestX = 692;
+    float bestSc = -1e9f;
+    for (int x0 : kAnchors) {
+        // 1. Penalty if blue Mana bar overlaps left side of the 3-slot Backpack tray
+        int bluePx = 0, blueTot = 0;
+        for (int y = 762; y < 778; y += 2) {
+            const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+            for (int x = x0; x < x0 + 36; x += 2) {
+                int H, S, V;
+                BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+                if (H >= 96 && H <= 128 && S >= 70 && V >= 65) bluePx++;
+                blueTot++;
+            }
+        }
+        float blueFrac = blueTot > 0 ? (float)bluePx / (float)blueTot : 0.0f;
+
+        // 2. TP Scroll circular slot contrast + warm parchment hue right of inventory (x0+150..x0+182, y=746..778)
+        float tpMn = 0, tpSd = 0;
+        uint8_t tpMx = 0;
+        PatchStats(img, x0 + 150, 746, x0 + 182, 778, tpMn, tpSd, tpMx);
+        int warmPx = 0, warmTot = 0;
+        for (int y = 746; y < 778; y += 2) {
+            const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+            for (int x = x0 + 150; x < x0 + 182; x += 2) {
+                int H, S, V;
+                BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+                if (H >= 10 && H <= 34 && S >= 45 && V >= 65) warmPx++;
+                warmTot++;
+            }
+        }
+        float warmFrac = warmTot > 0 ? (float)warmPx / (float)warmTot : 0.0f;
+
+        // 3. Dark 3-slot Backpack tray below inventory (x0+4..x0+140, y=760..782)
+        int darkBp = 0, totBp = 0;
+        for (int y = 760; y < 782; y += 2) {
+            const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+            for (int x = x0 + 4; x < x0 + 140; x += 3) {
+                int mx = std::max({(int)rp[x * 4 + 0], (int)rp[x * 4 + 1], (int)rp[x * 4 + 2]});
+                if (mx < 42) darkBp++;
+                totBp++;
+            }
+        }
+        float darkFrac = totBp > 0 ? (float)darkBp / (float)totBp : 0.0f;
+        float sc = tpSd * 0.8f + warmFrac * 120.0f + darkFrac * 25.0f - blueFrac * 200.0f;
+        if (sc > bestSc) {
+            bestSc = sc;
+            bestX = x0;
+        }
+    }
+    return bestX;
+}
+
+bool DetectDota5v5Dead(const RgbaImage& img, int invDx) {
+    // Centered HUD expands symmetrically: as inventory shifts right by +invDx, HP bar left edge shifts LEFT by -invDx!
+    // Scanning x=400..680 covers the full green HP bar across all 4/5/6-ability heroes (45+ green px even at 15% HP, 0 when dead).
+    int hpGrn = 0, hpTot = 0;
+    int hx0 = std::clamp(std::min(400, 458 - invDx), 0, img.w);
+    int hx1 = std::clamp(648 + invDx, hx0, img.w);
+    for (int y = 742; y < 760 && y < img.h; y += 2) {
+        const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+        for (int x = hx0; x < hx1; x += 3) {
+            int H, S, V;
+            BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+            if (H >= 38 && H <= 82 && S >= 70 && V >= 70) hpGrn++;
+            hpTot++;
+        }
+    }
+    if (hpTot > 0 && hpGrn * 100 >= hpTot * 2) return false;
+
+    // Centered HUD portrait & BUYBACK button sit at x=280..418 across 4/5/6-ability heroes.
+    // Require bright red respawn timer pixels (21..98 when dead vs 0..2 when alive) to avoid warm hero portraits triggering goldBuyback alone!
+    int redTimer = 0, goldBuyback = 0;
+    int px0 = std::clamp(280, 0, img.w);
+    int px1 = std::clamp(418, px0, img.w);
+    for (int y = 696; y < 758 && y < img.h; y += 2) {
+        const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+        for (int x = px0; x < px1; x += 2) {
+            int H, S, V;
+            BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+            if ((H <= 10 || H >= 170) && S >= 120 && V >= 130) redTimer++;
+        }
+    }
+    for (int y = 758; y < 786 && y < img.h; y += 2) {
+        const uint8_t* rp = img.bgra.data() + (size_t)y * img.w * 4;
+        for (int x = px0; x < px1; x += 2) {
+            int H, S, V;
+            BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], H, S, V);
+            if (H >= 15 && H <= 38 && S >= 75 && V >= 95) goldBuyback++;
+        }
+    }
+    return redTimer >= 12 || (redTimer >= 6 && goldBuyback >= 35);
+}
+
+int ReadItemStackCount(const RgbaImage& rawImg, float sx0, float sy0, float sw, float sh,
+                       const std::vector<float>& atlas) {
+    if (atlas.size() < 10 * 192 || sw <= 4.0f || sh <= 4.0f) return 1;
+    float cx0 = sx0 + sw * 0.56f;
+    float cy0 = sy0 + sh * 0.56f;
+    float cx1 = sx0 + sw * 0.99f;
+    float cy1 = sy0 + sh * 0.99f;
+    if (cx0 < 0 || cy0 < 0 || cx1 > rawImg.w || cy1 > rawImg.h) return 1;
+    constexpr int W = 32, H = 24;
+    RgbaImage sub;
+    sub.w = W;
+    sub.h = H;
+    sub.bgra.resize((size_t)W * H * 4, 0);
+    BlitResampleSubrect(rawImg, cx0, cy0, cx1, cy1, sub, 0, 0, W, H);
+
+    uint8_t mask[W * H]{};
+    float lum[W * H]{};
+    int colSum[W]{};
+    for (int y = 0; y < H; y++) {
+        const uint8_t* rp = sub.bgra.data() + (size_t)y * W * 4;
+        for (int x = 0; x < W; x++) {
+            int Hh, S, V;
+            BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], Hh, S, V);
+            if (V >= 175 && S <= 60) {
+                mask[y * W + x] = 1;
+                lum[y * W + x] = (float)V / 255.0f;
+                colSum[x]++;
+            }
+        }
+    }
+    std::vector<std::pair<int, int>> runs;
+    bool inR = false;
+    int r0 = 0;
+    for (int c = 0; c < W; c++) {
+        if (colSum[c] > 0 && !inR) { r0 = c; inR = true; }
+        else if (colSum[c] == 0 && inR) { runs.push_back({r0, c}); inR = false; }
+    }
+    if (inR) runs.push_back({r0, W});
+
+    std::vector<std::pair<int, float>> digits;
+    for (int idx = (int)runs.size() - 1; idx >= 0 && digits.size() < 2; idx--) {
+        int c0 = runs[idx].first, c1 = runs[idx].second;
+        int cw = c1 - c0;
+        if (cw < 2 || cw > 16) continue;
+        if (digits.empty() && c1 < W - 12) break;
+        if (!digits.empty() && runs[idx + 1].first - c1 > 5) break;
+        int yMin = H, yMax = -1;
+        for (int y = 0; y < H; y++) {
+            for (int c = c0; c < c1; c++) {
+                if (mask[y * W + c]) { yMin = std::min(yMin, y); yMax = std::max(yMax, y); }
+            }
+        }
+        int ch = yMax - yMin + 1;
+        if (ch < 8 || ch > 22) continue;
+
+        float scale = 14.0f / (float)ch;
+        int nw = std::clamp((int)std::lround((float)cw * scale), 2, 12);
+        int nh = std::clamp((int)std::lround((float)ch * scale), 4, 16);
+        int ox = (12 - nw) / 2;
+        int oy = (16 - nh) / 2;
+        float vec[192]{};
+        for (int dy = 0; dy < nh; dy++) {
+            float sy = (float)yMin + ((float)dy + 0.5f) * (float)ch / (float)nh;
+            int iy = std::clamp((int)sy, yMin, yMax);
+            for (int dx = 0; dx < nw; dx++) {
+                float sx = (float)c0 + ((float)dx + 0.5f) * (float)cw / (float)nw;
+                int ix = std::clamp((int)sx, c0, c1 - 1);
+                vec[(oy + dy) * 12 + (ox + dx)] = lum[iy * W + ix];
+            }
+        }
+        if (!NormalizeZeroMean(vec, 192)) continue;
+        int bestD = -1;
+        float bestSc = -1.0f;
+        for (int d = 0; d < 10; d++) {
+            float sc = DotProd(atlas.data() + (size_t)d * 192, vec, 192);
+            if (sc > bestSc) { bestSc = sc; bestD = d; }
+        }
+        if (bestD >= 0 && bestSc >= 0.45f) {
+            digits.push_back({bestD, bestSc});
+        }
+    }
+    if (digits.empty()) return 1;
+    std::reverse(digits.begin(), digits.end());
+    int val = 0;
+    for (const auto& [d, _] : digits) val = val * 10 + d;
+    return (val >= 1 && val <= 99) ? val : 1;
 }
 
 void DetectShopLives(const RgbaImage& img, int specialsDx, int shopLifePrice, int& outLives, bool& canBuy) {
@@ -1980,6 +2364,8 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
     static const std::unordered_set<std::string> kEmpty;
 
     TemplateBank itemInv, itemInvCd, item35, item44, item44Gray, item56, hero76, hero68, hero56, heroDead76, heroLocked68, heroMiniColor, heroMiniGray, souv40, souv30, souv30Cd, evFull, evInner;
+    TemplateBank dotaItemInv, dotaItemBp, dotaItemStash;
+    std::vector<uint8_t> dotaItem44Bgr;
     TemplateBank evLeave40, evItem56, shopTools35, shopTools44;
     TemplateBank randAug52, randAug62, randAug38, randAug28;
     TemplateBank itemAugs, souvenirAugs, souvenirAugsCursed;
@@ -1990,6 +2376,10 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
     InitBankMeta(souvenirAugsCursed, 24, 24, "circle_no_curse");
     InitBankMeta(itemInv, 44, 32, "inv");
     InitBankMeta(itemInvCd, 44, 32, "inv_cd");
+    InitBankMeta(dotaItemInv, 44, 32, "inv");
+    InitBankMeta(dotaItemBp, 38, 23, "bp");
+    dotaItemBp.dim = (int)dotaItemBp.mask_indices.size();  // 1-channel luminance for desaturated 3-slot normal Dota backpack
+    InitBankMeta(dotaItemStash, 26, 19, "full");
     InitBankMeta(item35, 35, 25, "full");
     InitBankMeta(item44, 44, 32, "full");
     InitBankMeta(item44Gray, 44, 32, "full");
@@ -2101,24 +2491,56 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
         AppendGrayBankEntry(im, itemId, item44Gray, tmp);
         AppendBankEntry(im, itemId, item56, tmp);
     };
+    auto addDotaItemImage = [&](const RgbaImage& im, const std::string& itemId) {
+        const size_t prevCnt = dotaItemInv.ids.size();
+        AppendBankEntry(im, itemId, dotaItemInv, tmp);
+        if (dotaItemInv.ids.size() > prevCnt) {
+            RgbaImage rz44 = ResizeBgra(im, 44, 32);
+            const size_t base = dotaItem44Bgr.size();
+            dotaItem44Bgr.resize(base + (size_t)44 * 32 * 3);
+            for (int k = 0; k < 44 * 32; k++) {
+                dotaItem44Bgr[base + (size_t)k * 3 + 0] = rz44.bgra[(size_t)k * 4 + 0];
+                dotaItem44Bgr[base + (size_t)k * 3 + 1] = rz44.bgra[(size_t)k * 4 + 1];
+                dotaItem44Bgr[base + (size_t)k * 3 + 2] = rz44.bgra[(size_t)k * 4 + 2];
+            }
+        }
+        AppendGrayBankEntry(im, itemId, dotaItemBp, tmp);
+        AppendBankEntry(im, itemId, dotaItemStash, tmp);
+    };
     for (const auto& p : SortedPngs(dir / "items")) {
         std::string stem = WideToUtf8(p.stem().wstring());
-        if (kIgnoreInv.count(stem)) continue;
-        if (db && !db->FindItem(stem) && stem != "item_precious_egg") continue;
+        const bool inDc = !kIgnoreInv.count(stem) && (!db || db->FindItem(stem) || stem == "item_precious_egg");
+        const DotaItemDef* dotaDef = db ? db->FindDotaItem(stem) : nullptr;
+        const bool reuseDota = dotaDef && dotaDef->cdn_image.rfind("/icons/items/", 0) == 0;
+        if (!inDc && !reuseDota) continue;
         RgbaImage im;
         if (!DecodeImageFile(p, im, false)) continue;
-        addItemImage(im, stem);
+        if (inDc) addItemImage(im, stem);
+        if (reuseDota) addDotaItemImage(im, stem);
     }
     const size_t baseItem44Count = item44.ids.size();
     for (const auto& p : SortedPngs(dir / "item_states")) {
         std::string stem = WideToUtf8(p.stem().wstring());
         auto sep = stem.find("__");
         std::string itemId = (sep == std::string::npos) ? stem : stem.substr(0, sep);
-        if (kIgnoreInv.count(itemId)) continue;
-        if (db && !db->FindItem(itemId)) continue;
+        const bool inDc = !kIgnoreInv.count(itemId) && (!db || db->FindItem(itemId));
+        const bool inDota = db && db->FindDotaItem(itemId) != nullptr;
+        if (!inDc && !inDota) continue;
         RgbaImage im;
         if (!DecodeImageFile(p, im, false)) continue;
-        addItemImage(im, itemId);
+        if (inDc) addItemImage(im, itemId);
+        if (inDota) addDotaItemImage(im, itemId);
+    }
+    if (db && !db->DotaItems().empty()) {
+        for (const auto& p : SortedPngs(dir / "dota_items")) {
+            std::string stem = WideToUtf8(p.stem().wstring());
+            auto sep = stem.find("__");
+            std::string itemId = (sep == std::string::npos) ? stem : stem.substr(0, sep);
+            if (!db->FindDotaItem(itemId)) continue;
+            RgbaImage im;
+            if (!DecodeImageFile(p, im, false)) continue;
+            addDotaItemImage(im, itemId);
+        }
     }
     std::set<std::string> baseHeroFiles;
     for (const auto& p : SortedPngs(dir / "heroes")) {
@@ -2279,6 +2701,10 @@ void LocalBitmapVision::Reload(const GameDatabase* db) {
         item_inv_ = std::move(itemInv);
         item_inv_cd_ = std::move(itemInvCd);
         item_44_bgr_ = std::move(item44Bgr);
+        dota_item_inv_ = std::move(dotaItemInv);
+        dota_item_44_bgr_ = std::move(dotaItem44Bgr);
+        dota_item_bp_ = std::move(dotaItemBp);
+        dota_item_stash_ = std::move(dotaItemStash);
         item_35_ = std::move(item35);
         item_44_ = std::move(item44);
         item_44_gray_ = std::move(item44Gray);
@@ -2386,6 +2812,217 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
     auto remember = [&] { if (allowFrameSkip) { last_frame_hash_ = fhash; has_last_hash_ = true; lastDetection_ = det; } };
 
     RgbaImage img = CanonicalizeTo1280x788(rawImg);
+
+    // 0. Normal Dota 2 (5v5 Ranked / Unranked / Turbo) fast path:
+    //    Immediately isolate standard 5v5 matches from all Dark Carnival detectors, and read live Net Worth!
+    if (IsNormalDota5v5Hud(rawImg)) {
+        det.screen_type = "dota5v5";
+        det.dota5v5.active = true;
+        det.needs_ai_fallback = false;
+
+        // Gold sits left of the Courier/Shop launcher buttons (canonical x=1062..1122, cleanly left of coin at x=1122)
+        float gConf = 0.0f;
+        int gDigs = 0;
+        // Tight Y crop [755..776] stays strictly inside Dota 2's golden Quickbuy-ready border at y=752/779!
+        det.dota5v5.gold = ReadGoldBox(img, 1062, 755, 60, 21, 0, gold_atlas_, gConf, &gDigs);
+        det.gold = det.dota5v5.gold;
+
+        const int invX0 = DetectDota5v5InventoryX0(img);
+        const int invDx = invX0 - 692;
+        det.dota5v5.hero_dead = DetectDota5v5Dead(img, invDx);
+        det.dota5v5.courier_has_items = DetectDota5v5CourierBadge(rawImg);
+        det.dota5v5.stash_visible = DetectDota5v5StashVisible(rawImg);
+
+        // Verify the player's own 6-slot hero inventory is visible (guard against selecting creeps/towers)
+        bool hasHeroInvBar = false;
+        {
+            float tpMn = 0, tpSd = 0;
+            uint8_t tpMx = 0;
+            PatchStats(img, invX0 + 150, 742, std::min(img.w, invX0 + 186), std::min(img.h, 782), tpMn, tpSd, tpMx);
+            hasHeroInvBar = (tpSd >= 14.0f && tpMx >= 55);
+        }
+        det.dota5v5.inspecting_other = !hasHeroInvBar;
+
+        const float pp = (float)rawImg.h / 788.0f;
+        constexpr float kCxCanon = 1280.0f * ((0.50f - 0.19f) / 0.68f);
+        const float centerX = (float)rawImg.w * (rawImg.compacted_ultrawide ? (kCxCanon / 1280.0f) : 0.5f);
+        const float canonLeftRaw = centerX - kCxCanon * pp;
+
+        auto makeDetectedItem = [&](const std::string& id, int slot, float score,
+                                    float rawX0, float rawY0, float rawW, float rawH) {
+            DetectedDotaItem di;
+            di.id = id;
+            di.slot = slot;
+            di.score = score;
+            if (const auto* def = db.FindDotaItem(id)) {
+                di.unit_cost = def->unit_cost;
+                if (def->stackable && id != "item_ward_observer" && id != "item_tpscroll") {
+                    di.charges = ReadItemStackCount(rawImg, rawX0, rawY0, rawW, rawH, gold_atlas_);
+                    di.total_cost = di.unit_cost * di.charges;
+                } else {
+                    di.charges = 1;
+                    di.total_cost = def->cost;
+                }
+            }
+            return di;
+        };
+
+        int bx = 0, by = 0;
+        bool hasInvScepter = false, hasInvShard = false;
+        if (hasHeroInvBar && !dota_item_inv_.ids.empty()) {
+            // 1. 6 Inventory slots (with dynamic CD-digit-resilient matching)
+            for (int row = 0; row < 2; row++) {
+                for (int col = 0; col < 3; col++) {
+                    int x = invX0 + col * 48;
+                    int y = 689 + row * 35;
+                    const int slotIdx = row * 3 + col;
+                    float mn = 0, sd = 0;
+                    uint8_t mx = 0;
+                    PatchStats(img, x + 4, y + 8, x + 40, y + 30, mn, sd, mx);
+                    if (sd < 16.0f && mx < 80) continue;
+
+                    // Measure slot saturation & center white CD digits so stateful tracker can preserve items on CD!
+                    int cdBright1px = 0, cdFlash1px = 0, satSum = 0, satTot = 0;
+                    for (int py = y + 7; py <= y + 26 && py < img.h; py++) {
+                        const uint8_t* rp = img.bgra.data() + (size_t)py * img.w * 4;
+                        for (int px = x + 10; px <= x + 34 && px < img.w; px++) {
+                            int Hh, S, V;
+                            BgrToHsv(rp[px * 4 + 0], rp[px * 4 + 1], rp[px * 4 + 2], Hh, S, V);
+                            satSum += S;
+                            satTot++;
+                            if (py >= y + 10 && py <= y + 23 && px >= x + 13 && px <= x + 31) {
+                                if (V >= 150 && S <= 60) cdBright1px++;
+                                if (V >= 175 && S <= 55) cdFlash1px++;
+                            }
+                        }
+                    }
+                    const float meanSat = satTot > 0 ? (float)satSum / (float)satTot : 0.0f;
+                    const bool pureGrayscaleCd = (sd >= 16.0f && mx >= 55 && meanSat < 20.0f);
+                    const bool looksDimCd = pureGrayscaleCd ||
+                                            ((sd >= 16.0f && mx >= 55) &&
+                                             (cdBright1px >= 4 || (meanSat < 48.0f && mn < 95.0f)));
+                    det.dota5v5.inv_slot_occupied_cd[slotIdx] = looksDimCd;
+                    // Every active Dota 2 item icon has meanSat >= 35; a pure grayscale slot (meanSat < 20) is ALWAYS
+                    // a radial CD / backpack-CD / disabled icon — never run RGB matching on it (prevents Abyssal/Pipe FPs)!
+                    if (pureGrayscaleCd) continue;
+                    if (sd < 22.0f && mx < 120) continue;
+
+                    std::string iid, iid2;
+                    float sc = 0.0f, sc2 = 0.0f;
+                    MatchPatch(img, x, y, dota_item_inv_, 4, 2, iid, sc, bx, by, &sc2, &iid2);
+
+                    const int cdBright = (cdFlash1px + 2) / 4;
+                    bool accepted = (!iid.empty() && sc >= 0.66f);
+                    const bool isBrightFlash = (cdBright >= 24 && mn >= 110.0f);
+                    if (sc < 0.78f && (cdBright1px >= 6 || mn < 84.0f || isBrightFlash) && !dota_item_44_bgr_.empty()) {
+                        std::string bestCdId;
+                        float bestCdSc = -1.0f, secondCdSc = -1.0f;
+                        MatchDynamicCooldownSlot(img, x, y, dota_item_inv_.ids, dota_item_44_bgr_,
+                                                 bestCdId, bestCdSc, secondCdSc, isBrightFlash);
+                        const float cdMargin = bestCdSc - secondCdSc;
+                        if (!bestCdId.empty()) {
+                            const bool hasCdDigits = (cdBright1px >= 6 && !isBrightFlash);
+                            const bool allowOverride = !accepted ||
+                                                       (isBrightFlash && bestCdSc >= std::max(0.78f, sc + 0.03f) && cdMargin >= 0.06f) ||
+                                                       (hasCdDigits && bestCdSc >= sc + 0.05f && cdMargin >= 0.055f) ||
+                                                       (!isBrightFlash && bestCdSc >= sc + 0.08f && cdMargin >= 0.06f);
+                            const float minCdSc = isBrightFlash ? 0.78f : (hasCdDigits ? 0.80f : 0.82f);
+                            const float minCdMargin = 0.060f;
+                            if (bestCdSc >= minCdSc && cdMargin >= minCdMargin && allowOverride) {
+                                iid = bestCdId;
+                                sc = bestCdSc;
+                                accepted = true;
+                            } else if (!accepted && !isBrightFlash && bestCdId == iid && bestCdSc >= 0.66f && sc >= 0.62f && cdMargin >= 0.045f) {
+                                sc = bestCdSc;
+                                accepted = true;
+                            }
+                        }
+                    }
+                    if (accepted) {
+                        auto di = makeDetectedItem(iid, slotIdx, sc,
+                                                   canonLeftRaw + (float)x * pp, (float)y * pp, 44.0f * pp, 32.0f * pp);
+                        if (iid == "item_ultimate_scepter" || iid == "item_ultimate_scepter_2") hasInvScepter = true;
+                        if (iid == "item_aghanims_shard") hasInvShard = true;
+                        det.dota5v5.visible_inv_value += di.total_cost;
+                        det.dota5v5.inventory.push_back(std::move(di));
+                    }
+                }
+            }
+
+            // 2. 3 Backpack slots (desaturated grayscale slots directly underneath inventory row 1)
+            if (!dota_item_bp_.ids.empty()) {
+                for (int col = 0; col < 3; col++) {
+                    int x = invX0 + col * 48 + 3;
+                    int y = 759;
+                    float mn = 0, sd = 0;
+                    uint8_t mx = 0;
+                    PatchStats(img, x + 3, y + 3, x + 35, std::min(img.h, y + 20), mn, sd, mx);
+                    if (sd < 16.0f || mx < 58) continue;
+                    std::string bid;
+                    float bsc = -1.0f;
+                    MatchGrayPatch(img, x, y, dota_item_bp_, 4, 1, bid, bsc);
+                    if (!bid.empty() && bsc >= 0.68f) {
+                        auto di = makeDetectedItem(bid, col, bsc,
+                                                   canonLeftRaw + (float)x * pp, (float)y * pp, 38.0f * pp, 23.0f * pp);
+                        if (bid == "item_ultimate_scepter" || bid == "item_ultimate_scepter_2") hasInvScepter = true;
+                        if (bid == "item_aghanims_shard") hasInvShard = true;
+                        det.dota5v5.visible_backpack_value += di.total_cost;
+                        det.dota5v5.backpack.push_back(std::move(di));
+                    }
+                }
+            }
+
+            // 3. Consumed Aghanim's Shard / Scepter Blessing indicator
+            DetectHudAghs(img, invDx, det.dota5v5.has_scepter, det.dota5v5.has_shard);
+            if (det.dota5v5.has_shard && !hasInvShard) det.dota5v5.visible_buff_value += db.DotaShardCost();
+            if (det.dota5v5.has_scepter && !hasInvScepter) det.dota5v5.visible_buff_value += db.DotaScepterBlessingCost();
+        }
+
+        // 4. 6 Stash slots (ТАЙНИК panel above bottom-right Quickbuy when visible)
+        if (det.dota5v5.stash_visible && !dota_item_stash_.ids.empty() && !rawImg.compacted_ultrawide) {
+            float sx0 = (float)rawImg.w - 206.0f * pp;
+            float sy0 = (float)rawImg.h - 134.0f * pp;
+            float sx1 = (float)rawImg.w - 6.0f * pp;
+            float sy1 = (float)rawImg.h - 104.0f * pp;
+            if (sx0 >= 0 && sy0 >= 0 && sx1 <= rawImg.w && sy1 <= rawImg.h) {
+                RgbaImage strip;
+                strip.w = 200;
+                strip.h = 30;
+                strip.bgra.resize((size_t)200 * 30 * 4, 0);
+                BlitResampleSubrect(rawImg, sx0, sy0, sx1, sy1, strip, 0, 0, 200, 30);
+                for (int col = 0; col < 6; col++) {
+                    int x = 13 + col * 31;
+                    int y = 6;
+                    float mn = 0, sd = 0;
+                    uint8_t mx = 0;
+                    PatchStats(strip, x + 2, y + 2, x + 24, y + 17, mn, sd, mx);
+                    if (sd < 20.0f || mx < 72) continue;
+                    std::string sid;
+                    float ssc = -1.0f;
+                    int sbx = 0, sby = 0;
+                    MatchPatch(strip, x, y, dota_item_stash_, 3, 1, sid, ssc, sbx, sby);
+                    if (!sid.empty() && ssc >= 0.72f) {
+                        auto di = makeDetectedItem(sid, col, ssc,
+                                                   sx0 + (float)sbx * pp, sy0 + (float)sby * pp, 26.0f * pp, 19.0f * pp);
+                        if (sid == "item_ultimate_scepter" || sid == "item_ultimate_scepter_2") hasInvScepter = true;
+                        if (sid == "item_aghanims_shard") hasInvShard = true;
+                        det.dota5v5.visible_stash_value += di.total_cost;
+                        det.dota5v5.stash.push_back(std::move(di));
+                    }
+                }
+            }
+        }
+
+        if (det.dota5v5.gold >= 0) {
+            det.dota5v5.visible_net_worth = det.dota5v5.gold + det.dota5v5.visible_inv_value +
+                                            det.dota5v5.visible_backpack_value + det.dota5v5.visible_stash_value +
+                                            det.dota5v5.visible_buff_value;
+        }
+        det.elapsed_ms = (MonotonicSec() - t0) * 1000.0;
+        remember();
+        return det;
+    }
+
     // 1. Hero (top-left slot 0: Valve LocalPlayer ui-scale 108% -> 76x43 @ (116,5)) + Allies (slots 1..3: 56x32)
     int bx = 0, by = 0;
     MatchPatch(img, 116, 5, hero_76_, 2, 2, det.hero_id, det.hero_score, bx, by);
@@ -2394,8 +3031,8 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
         MatchPatch(img, bx, by, hero_76_, 1, 1, rId, rSc, rx, ry);
         if (rSc > det.hero_score) { det.hero_id = std::move(rId); det.hero_score = rSc; bx = rx; by = ry; }
     }
-    if (det.hero_score >= 0.70f && det.hero_score < 0.76f) {
-        // Marginal portrait match (e.g. 0.707 on HUD-less Big Top Brawl outro trees): require an actual HUD!
+    if (det.hero_score >= 0.70f && det.hero_score < 0.80f) {
+        // Marginal portrait match (e.g. 0.70-0.77 on autumn trees or HUD-less outro): require an actual Dark Carnival HUD!
         float dummyGoldConf = 0.0f;
         if (DetectHudLives(img) < 0 && ReadGold(img, gold_atlas_, dummyGoldConf) < 0) {
             det.hero_id.clear();
@@ -2540,20 +3177,33 @@ LocalDetection LocalBitmapVision::Analyze(const RgbaImage& rawImg, const GameDat
             const float aspect = (float)rawImg.w / (float)rawImg.h;
             const float cx0 = (float)rawImg.w * 0.5f;
 
-            // Confirm no bottom-center in-game HP bar
-            int botHp = 0, botTot = 0;
+            // Confirm no bottom-center in-game HUD (check BOTH green HP bar AND blue Mana bar across full bar span
+            // so low-HP or dead combat frames never leak into hero_pick!).
+            int botHp = 0, botHpTot = 0, botMp = 0, botMpTot = 0;
             int hpy0 = std::clamp((int)(0.90f * rawImg.h), 0, rawImg.h);
-            int hpy1 = std::clamp((int)(0.95f * rawImg.h), hpy0, rawImg.h);
-            int hpx0 = std::clamp((int)(0.45f * rawImg.w), 0, rawImg.w);
-            int hpx1 = std::clamp((int)(0.55f * rawImg.w), hpx0, rawImg.w);
+            int hpy1 = std::clamp((int)(0.955f * rawImg.h), hpy0, rawImg.h);
+            int mpy0 = std::clamp((int)(0.945f * rawImg.h), 0, rawImg.h);
+            int mpy1 = std::clamp((int)(0.990f * rawImg.h), mpy0, rawImg.h);
+            int hpx0 = std::clamp((int)(0.36f * rawImg.w), 0, rawImg.w);
+            int hpx1 = std::clamp((int)(0.60f * rawImg.w), hpx0, rawImg.w);
             for (int y = hpy0; y < hpy1; y += 2) {
                 const uint8_t* rp = rawImg.bgra.data() + (size_t)y * rawImg.w * 4;
                 for (int x = hpx0; x < hpx1; x += 4) {
                     if ((int)rp[x * 4 + 1] > 110 && (int)rp[x * 4 + 1] - (int)rp[x * 4 + 2] > 35) botHp++;
-                    botTot++;
+                    botHpTot++;
                 }
             }
-            const bool noBotHp = (botTot > 0 && (float)botHp / (float)botTot < 0.08f);
+            for (int y = mpy0; y < mpy1; y += 2) {
+                const uint8_t* rp = rawImg.bgra.data() + (size_t)y * rawImg.w * 4;
+                for (int x = hpx0; x < hpx1; x += 4) {
+                    int Hh, S, V;
+                    BgrToHsv(rp[x * 4 + 0], rp[x * 4 + 1], rp[x * 4 + 2], Hh, S, V);
+                    if (Hh >= 96 && Hh <= 128 && S >= 75 && V >= 75) botMp++;
+                    botMpTot++;
+                }
+            }
+            const bool noBotHp = (botHpTot > 0 && (float)botHp / (float)botHpTot < 0.04f) &&
+                                 (botMpTot > 0 && (float)botMp / (float)botMpTot < 0.04f);
 
             std::vector<std::string> groups[4];
             if (noBotHp && db.Heroes().is_object() && !db.Heroes().empty()) {

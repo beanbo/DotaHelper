@@ -10,8 +10,8 @@ import tempfile
 from uuid import uuid4
 
 from ._paths import DATA_DIR, DEFAULT_DOTA_PATH, ROOT_DIR
-from .extract_db import write_database, steam_build_id
-from .extract_icons import extract_all_icons, build_splashy_stats_atlas
+from .extract_db import write_database, write_dota_items_database, steam_build_id
+from .extract_icons import extract_all_icons, extract_dota_item_icons, build_splashy_stats_atlas
 
 BUNDLES = ROOT_DIR / "build" / "game-bundles"
 
@@ -83,6 +83,16 @@ def validate(folder):
             raise ValueError(f"{group} references missing items: {sorted(invalid)}")
     if set(rules["meta_recommended_order"]) != db["blessings"]["nodes"].keys():
         raise ValueError("Meta order differs from in-game node IDs")
+    dota_items_path = folder / "dota_items.json"
+    if not dota_items_path.is_file():
+        raise ValueError("Missing dota_items.json")
+    dota_items = json.loads(dota_items_path.read_text(encoding="utf-8"))
+    if len(dota_items.get("items", {})) < 180 or "item_recipe" not in dota_items.get("items", {}):
+        raise ValueError("Incomplete normal Dota 2 item catalog")
+    for iid, rec in dota_items["items"].items():
+        icon = rec.get("cdn_image", "")
+        if not icon.startswith("/icons/") or not (folder / icon[1:]).is_file():
+            raise ValueError(f"Missing normal Dota icon for {iid}: {icon}")
     return db
 
 
@@ -111,7 +121,7 @@ def prepare(dota=DEFAULT_DOTA_PATH, ensure=False, export=False):
                     for f, h in manifest["files"].items()
                 ):
                     if export:
-                        for file in ("dark_carnival_db.json", "splashy_stats.bin"):
+                        for file in ("dark_carnival_db.json", "dota_items.json", "splashy_stats.bin"):
                             replace_bytes(DATA_DIR / file, (previous / file).read_bytes())
                     return previous
     with tempfile.TemporaryDirectory(dir=BUNDLES, prefix="stage-") as work:
@@ -130,6 +140,11 @@ def prepare(dota=DEFAULT_DOTA_PATH, ensure=False, export=False):
             or result["counts"].get("hero_mini", 0) < len(json.loads(db_path.read_text(encoding="utf-8")).get("heroes", {}))
         ):
             raise ValueError(f"Incomplete icon extraction: {result}")
+        dota_items_path = stage / "dota_items.json"
+        write_dota_items_database(str(base), dota_items_path)
+        dota_ico = extract_dota_item_icons(str(base), dota_items_path, stage / "icons")
+        if dota_ico["missing_count"] or dota_ico["decode_errors"]:
+            raise ValueError(f"Incomplete normal Dota icon extraction: {dota_ico}")
         if not build_splashy_stats_atlas(str(base), stage / "splashy_stats.bin"):
             raise ValueError("Missing game font for Splashy OCR")
         validate(stage)
@@ -152,7 +167,7 @@ def prepare(dota=DEFAULT_DOTA_PATH, ensure=False, export=False):
                 if (target / "manifest.json").read_bytes() != manifest:
                     raise
         if export:
-            for file in ("dark_carnival_db.json", "splashy_stats.bin"):
+            for file in ("dark_carnival_db.json", "dota_items.json", "splashy_stats.bin"):
                 replace_bytes(DATA_DIR / file, (target / file).read_bytes())
         replace_bytes(pointer, (name + "\n").encode())
     return target

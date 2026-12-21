@@ -4624,4 +4624,389 @@ AdvisorOverlayState BuildHeroPickOverlay(const LocalDetection& det, const GameDa
     return ov;
 }
 
+namespace {
+std::string FormatGoldSpaced(int v) {
+    if (v < 0) return "?";
+    std::string s = std::to_string(v);
+    if (s.size() <= 3) return s;
+    std::string out;
+    out.reserve(s.size() + s.size() / 3);
+    size_t rem = s.size() % 3;
+    if (rem > 0) {
+        out.append(s, 0, rem);
+        if (rem < s.size()) out.push_back(' ');
+    }
+    for (size_t i = rem; i < s.size(); i += 3) {
+        if (i > rem) out.push_back(' ');
+        out.append(s, i, 3);
+    }
+    return out;
+}
+
+int CountRecipes(const std::vector<DetectedDotaItem>& items) {
+    int n = 0;
+    for (const auto& it : items) {
+        if (it.id == "item_recipe") n++;
+    }
+    return n;
+}
+
+int SumVec(const std::vector<int>& v) {
+    int s = 0;
+    for (int x : v) s += x;
+    return s;
+}
+}  // namespace
+
+json Dota5v5NetWorthState::ToJson(const GameDatabase& db, Lang lang) const {
+    auto serItems = [&](const std::vector<DetectedDotaItem>& items) {
+        json arr = json::array();
+        for (const auto& it : items) {
+            arr.push_back({
+                {"id", it.id},
+                {"name", db.DotaItemName(it.id, lang)},
+                {"slot", it.slot},
+                {"charges", it.charges},
+                {"unit_cost", it.unit_cost},
+                {"total_cost", it.total_cost},
+            });
+        }
+        return arr;
+    };
+    return {
+        {"active", active},
+        {"net_worth", net_worth},
+        {"gold", gold >= 0 ? json(gold) : json(nullptr)},
+        {"inv_value", inv_value},
+        {"backpack_value", backpack_value},
+        {"stash_value", stash_value},
+        {"courier_value", courier_value},
+        {"recipe_value", recipe_value},
+        {"buff_value", buff_value},
+        {"hero_dead", hero_dead},
+        {"courier_has_items", courier_has_items},
+        {"stash_visible", stash_visible},
+        {"inspecting_other", inspecting_other},
+        {"inventory", serItems(inventory)},
+        {"backpack", serItems(backpack)},
+        {"stash", serItems(stash)},
+    };
+}
+
+void Dota5v5NetWorthTracker::Reset() {
+    cur_ = Dota5v5NetWorthState{};
+    has_prev_ = false;
+    last_active_sec_ = -1000.0;
+    prev_sec_ = 0.0;
+    prev_gold_ = -1;
+    prev_inv_total_ = 0;
+    prev_stash_total_ = 0;
+    prev_stash_visible_ = false;
+    prev_courier_ = false;
+    prev_dead_ = false;
+    prev_inv_recipes_ = 0;
+    prev_stash_recipes_ = 0;
+    courier_off_streak_ = 0;
+    courier_value_ = 0;
+    stash_empty_streak_ = 0;
+    pending_gold_drop_ticks_ = 0;
+    pending_inv_swap_ticks_ = 0;
+    last_inv_slots_ = {};
+    last_inv_has_ = {};
+    prev_backpack_.clear();
+    cached_stash_.clear();
+    cached_stash_total_ = 0;
+    cached_stash_recipes_ = 0;
+    inv_recipe_costs_.clear();
+    stash_recipe_costs_.clear();
+}
+
+Dota5v5NetWorthState Dota5v5NetWorthTracker::Update(const Dota5v5Detection& det, const GameDatabase& db, double nowSec) {
+    if (!det.active) {
+        if (cur_.active && (nowSec - last_active_sec_) > 15.0) {
+            Reset();
+        }
+        cur_.active = false;
+        return cur_;
+    }
+
+    // Auto-reset if returning after a long gap (new match)
+    if (has_prev_ && (nowSec - last_active_sec_) > 60.0) {
+        Reset();
+    }
+    last_active_sec_ = nowSec;
+    cur_.active = true;
+    cur_.hero_dead = det.hero_dead;
+    cur_.courier_has_items = det.courier_has_items;
+    cur_.stash_visible = det.stash_visible;
+    cur_.inspecting_other = det.inspecting_other;
+
+    // 1. Raw gold (preserve previous reading on single occluded tick; 1-tick drop outlier filter applied after inv/stash diff)
+    int curGold = (det.gold >= 0) ? det.gold : cur_.gold;
+
+    // 2. Inventory + Backpack + Consumed Buffs
+    //    - Preserve per-slot items while dimmed/on cooldown (prevents Urn/BKB/Blink CD drops or hallucinations!)
+    //    - Carry items moved from Backpack -> Inventory into their 6-second grayscale backpack-CD slot!
+    //    - Debounce 1-tick sudden non-purchase full-inventory replacements (brief click on ally/enemy hero!)
+    if (!det.inspecting_other) {
+        std::array<DetectedDotaItem, 6> nextSlots{};
+        std::array<bool, 6> nextHas{};
+        for (const auto& it : det.inventory) {
+            if (it.slot >= 0 && it.slot < 6) {
+                nextSlots[it.slot] = it;
+                nextHas[it.slot] = true;
+            }
+        }
+        // 2a. Per-slot cooldown preservation: if a slot is occupied by a dimmed/CD icon and did not cleanly match
+        //     a different item (score < 0.78), keep the previously known item in that exact slot!
+        for (int s = 0; s < 6; s++) {
+            if (last_inv_has_[s] && det.inv_slot_occupied_cd[s]) {
+                if (!nextHas[s] || (nextSlots[s].id != last_inv_slots_[s].id && nextSlots[s].score < 0.78f)) {
+                    nextSlots[s] = last_inv_slots_[s];
+                    nextHas[s] = true;
+                }
+            }
+        }
+        // 2b. Backpack -> Inventory 6-second grayscale cooldown transfer (e.g. stat-toggling Urn into Backpack for Salve and back!)
+        //     If a previously empty inventory slot just became occupied by a grayscale CD icon, and an item just disappeared
+        //     from Backpack (or moved from another inventory slot), assign that item to this CD slot!
+        std::vector<DetectedDotaItem> departedBp;
+        if (!prev_backpack_.empty()) {
+            std::vector<bool> matchedBp(det.backpack.size(), false);
+            for (const auto& oldIt : prev_backpack_) {
+                bool stillInBp = false;
+                for (size_t j = 0; j < det.backpack.size(); j++) {
+                    if (!matchedBp[j] && det.backpack[j].id == oldIt.id) {
+                        matchedBp[j] = true;
+                        stillInBp = true;
+                        break;
+                    }
+                }
+                if (!stillInBp) {
+                    bool alreadyInInv = false;
+                    for (int s = 0; s < 6; s++) {
+                        if (nextHas[s] && !last_inv_has_[s] && nextSlots[s].id == oldIt.id) {
+                            alreadyInInv = true;
+                            break;
+                        }
+                    }
+                    if (!alreadyInInv) departedBp.push_back(oldIt);
+                }
+            }
+        }
+        for (int s = 0; s < 6; s++) {
+            if (!nextHas[s] && det.inv_slot_occupied_cd[s] && !departedBp.empty()) {
+                nextSlots[s] = departedBp.front();
+                nextSlots[s].slot = s;
+                nextHas[s] = true;
+                departedBp.erase(departedBp.begin());
+            }
+        }
+        std::vector<DetectedDotaItem> candInv;
+        int candInvVal = 0;
+        for (int s = 0; s < 6; s++) {
+            if (nextHas[s]) {
+                candInv.push_back(nextSlots[s]);
+                candInvVal += nextSlots[s].total_cost;
+            }
+        }
+        if (candInv.empty() && det.inventory.empty() && det.visible_inv_value > 0) {
+            candInvVal = det.visible_inv_value;
+        }
+        const int candTotal = candInvVal + det.visible_backpack_value + det.visible_buff_value;
+        // Detect 1-second click on another hero: zero item-ID overlap with previous non-empty inventory,
+        // no gold spend/sale and no active courier delivery!
+        bool suspiciousForeignSwap = false;
+        if (has_prev_ && !cur_.inventory.empty() && !candInv.empty() && !prev_courier_ && !det.courier_has_items) {
+            bool anyOverlap = false;
+            for (const auto& a : cur_.inventory) {
+                for (const auto& b : candInv) {
+                    if (a.id == b.id) { anyOverlap = true; break; }
+                }
+                if (anyOverlap) break;
+            }
+            int goldDiff = (prev_gold_ >= 0 && curGold >= 0) ? std::abs(curGold - prev_gold_) : 0;
+            if (!anyOverlap && std::abs(candTotal - prev_inv_total_) >= 120 && goldDiff <= 30) {
+                suspiciousForeignSwap = true;
+            }
+        }
+        if (suspiciousForeignSwap && pending_inv_swap_ticks_ < 1) {
+            pending_inv_swap_ticks_++;
+        } else {
+            pending_inv_swap_ticks_ = 0;
+            cur_.inventory = std::move(candInv);
+            cur_.inv_value = candInvVal;
+            cur_.backpack = det.backpack;
+            cur_.backpack_value = det.visible_backpack_value;
+            cur_.buff_value = det.visible_buff_value;
+            last_inv_slots_ = nextSlots;
+            last_inv_has_ = nextHas;
+            prev_backpack_ = det.backpack;
+        }
+    }
+    const int curInvTotal = cur_.inv_value + cur_.backpack_value + cur_.buff_value;
+    const int curInvRecipes = CountRecipes(cur_.inventory) + CountRecipes(cur_.backpack);
+    const int invGain = has_prev_ ? std::max(0, curInvTotal - prev_inv_total_) : 0;
+
+    // 3. Stash (persist across brief semi-transparent header flickers or 1-tick shop-tooltip occlusions
+    //    until courier picks up, items arrive in inventory, or stash reads visibly empty for 2 consecutive ticks!)
+    int curStashTotal = cached_stash_total_;
+    int curStashRecipes = cached_stash_recipes_;
+    if (det.stash_visible) {
+        const bool emptyFlicker = det.stash.empty() && !cached_stash_.empty() &&
+                                  !det.courier_has_items && invGain == 0 && stash_empty_streak_ < 1;
+        if (emptyFlicker) {
+            stash_empty_streak_++;
+        } else {
+            stash_empty_streak_ = 0;
+            cached_stash_ = det.stash;
+            cached_stash_total_ = det.visible_stash_value;
+            cached_stash_recipes_ = CountRecipes(det.stash);
+            curStashTotal = cached_stash_total_;
+            curStashRecipes = cached_stash_recipes_;
+        }
+    } else if (det.courier_has_items) {
+        // Items left stash onto courier!
+        stash_empty_streak_ = 0;
+        cached_stash_.clear();
+        cached_stash_total_ = 0;
+        cached_stash_recipes_ = 0;
+        curStashTotal = 0;
+        curStashRecipes = 0;
+    } else {
+        stash_empty_streak_ = 0;
+    }
+    cur_.stash = cached_stash_;
+
+    // 1-tick gold drop OCR outlier filter (e.g. '8' -> '0' single-frame misread dropping gold by 80g while
+    // alive with zero inventory/stash/recipe/courier changes!)
+    if (has_prev_ && prev_gold_ >= 0 && curGold >= 0) {
+        const int stashGainPre = std::max(0, curStashTotal - prev_stash_total_);
+        const bool unexplainedDrop = (prev_gold_ - curGold) >= 25 && !det.hero_dead &&
+                                     invGain == 0 && stashGainPre == 0 && !det.courier_has_items &&
+                                     curStashRecipes == prev_stash_recipes_ && curInvRecipes == prev_inv_recipes_;
+        if (unexplainedDrop && pending_gold_drop_ticks_ < 1) {
+            pending_gold_drop_ticks_++;
+            curGold = prev_gold_;
+        } else {
+            pending_gold_drop_ticks_ = 0;
+        }
+    } else {
+        pending_gold_drop_ticks_ = 0;
+    }
+    cur_.gold = curGold;
+
+    if (has_prev_) {
+        const double dt = std::clamp(nowSec - prev_sec_, 0.0, 10.0);
+        const int passiveEst = (dt <= 4.0) ? (int)std::lround(dt * 1.5) : 0;
+
+        // If hero walked into fountain and picked up cached stash directly into inventory while stash bar closed
+        if (!det.stash_visible && !det.courier_has_items && invGain > 0 && cached_stash_total_ > 0) {
+            cached_stash_total_ = std::max(0, cached_stash_total_ - invGain);
+            curStashTotal = cached_stash_total_;
+            if (cached_stash_total_ == 0) cached_stash_.clear();
+        }
+
+        // 3a. Stash -> Courier transfer (works even if stash header briefly flickered off right before courier pickup!)
+        const int stashDrop = std::max(0, prev_stash_total_ - curStashTotal);
+        if (det.courier_has_items && stashDrop > 0 && invGain < stashDrop) {
+            courier_value_ += (stashDrop - invGain);
+        }
+        // Recipe moved from Stash -> Courier (or Stash -> Inventory)
+        if (curStashRecipes < prev_stash_recipes_) {
+            int moved = prev_stash_recipes_ - curStashRecipes;
+            while (moved-- > 0 && !stash_recipe_costs_.empty()) {
+                int rc = stash_recipe_costs_.front();
+                stash_recipe_costs_.erase(stash_recipe_costs_.begin());
+                if (curInvRecipes > prev_inv_recipes_) {
+                    inv_recipe_costs_.push_back(rc);
+                } else if (det.courier_has_items && invGain < rc) {
+                    courier_value_ += rc;
+                }
+            }
+        }
+
+        // 3b. Keep recipe cost queues synced with visible recipe counts
+        while ((int)inv_recipe_costs_.size() > curInvRecipes) {
+            inv_recipe_costs_.erase(inv_recipe_costs_.begin());
+        }
+        while ((int)stash_recipe_costs_.size() > curStashRecipes) {
+            stash_recipe_costs_.erase(stash_recipe_costs_.begin());
+        }
+
+        // 3c. Detect gold spend (shop purchase while alive -> recipe or direct-to-courier item)
+        //     Every official Dota 2 item & recipe cost is an exact multiple of 5g!
+        if (prev_gold_ >= 0 && curGold >= 0 && !det.hero_dead && !prev_dead_) {
+            int rawDrop = prev_gold_ - curGold;
+            if (rawDrop >= 25) {
+                int stashGain = std::max(0, curStashTotal - prev_stash_total_);
+                int unexplained = rawDrop - invGain - stashGain;
+                if (unexplained >= 25) {
+                    int estSpend = unexplained + passiveEst;
+                    if (det.stash_visible && curStashRecipes > prev_stash_recipes_) {
+                        int rc = db.SnapDotaRecipeCost(estSpend);
+                        stash_recipe_costs_.push_back(rc);
+                    } else if (curInvRecipes > prev_inv_recipes_) {
+                        int rc = db.SnapDotaRecipeCost(estSpend);
+                        inv_recipe_costs_.push_back(rc);
+                    } else if (det.courier_has_items) {
+                        int snapped5 = ((estSpend + 2) / 5) * 5;
+                        courier_value_ += std::max(30, snapped5);
+                    }
+                }
+            }
+        }
+
+        // 3d. Courier delivery reconciliation (zero cumulative drift!)
+        if (det.courier_has_items) {
+            courier_off_streak_ = 0;
+            if (invGain > 0 && courier_value_ > 0) {
+                courier_value_ = std::max(0, courier_value_ - invGain);
+                if (courier_value_ < 30) courier_value_ = 0;
+            }
+        } else {
+            courier_off_streak_++;
+            if (invGain > 0 || courier_off_streak_ >= 2 || det.stash_visible || courier_value_ < 30) {
+                courier_value_ = 0;
+            }
+        }
+    }
+
+    cur_.stash_value = curStashTotal;
+    cur_.courier_value = courier_value_;
+    cur_.recipe_value = SumVec(inv_recipe_costs_) + SumVec(stash_recipe_costs_);
+    if (curGold >= 0) {
+        cur_.net_worth = curGold + curInvTotal + cur_.stash_value + cur_.courier_value + cur_.recipe_value;
+    }
+
+    has_prev_ = true;
+    prev_sec_ = nowSec;
+    prev_gold_ = curGold;
+    prev_inv_total_ = curInvTotal;
+    prev_stash_total_ = curStashTotal;
+    prev_stash_visible_ = det.stash_visible;
+    prev_courier_ = det.courier_has_items;
+    prev_dead_ = det.hero_dead;
+    prev_inv_recipes_ = curInvRecipes;
+    prev_stash_recipes_ = curStashRecipes;
+    return cur_;
+}
+
+AdvisorOverlayState BuildDota5v5Overlay(const Dota5v5NetWorthState& nw, const GameDatabase& /*db*/, Lang /*lang*/) {
+    AdvisorOverlayState ov;
+    ov.screen_type = "dota5v5";
+    if (!nw.active || nw.gold < 0) return ov;
+
+    OverlayHintBadge b;
+    b.norm_coords = false;  // Special left-anchored Hor+ borderless HUD placement in BoxOverlayWindow for "dota5v5"
+    b.canon_x = 114.0f;     // Directly right of top-left 3-bar menu icon (≡ ends at x=99 in canonical 788p)
+    b.canon_y = 20.0f;      // Vertically centered with top-left icons (↑ ⚙ ≡ span y=13..27, mid=20)
+    b.label = FormatGoldSpaced(nw.net_worth);
+    b.tone = OverlayTone::Gold;
+    b.glow = false;
+    ov.badges.push_back(std::move(b));
+    ov.active = true;
+    return ov;
+}
+
 }  // namespace dh

@@ -250,6 +250,7 @@ std::filesystem::path GameDataDir() {
 }
 // Rules, database and vision banks ship as one versioned bundle.
 std::filesystem::path DbPath() { return GameDataDir() / "dark_carnival_db.json"; }
+std::filesystem::path DotaItemsPath() { return GameDataDir() / "dota_items.json"; }
 std::filesystem::path MetaRulesPath() { return GameDataDir() / "meta_rules.json"; }
 std::filesystem::path GoldDigitsPath() { return GameDataDir() / "gold_digits.bin"; }
 std::filesystem::path SplashyStatsPath() { return GameDataDir() / "splashy_stats.bin"; }

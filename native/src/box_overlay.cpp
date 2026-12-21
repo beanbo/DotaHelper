@@ -198,6 +198,158 @@ void DrawPillBadge(uint32_t* canvas, int cw, int ch,
     DeleteDC(sdc);
 }
 
+// Draws a minimal, borderless, background-free Dota 2 HUD-style Net Worth readout:
+// a crisp 3D vector gold coin on the left + thin anti-aliased digits with a subtle drop shadow.
+void DrawDota5v5HudNetWorth(uint32_t* canvas, int cw, int ch,
+                            float leftX, float centerY, const std::wstring& digits, float pp) {
+    if (!canvas || digits.empty() || cw <= 16 || ch <= 16) return;
+
+    // 1. Crisp SDF 3D golden coin icon (aligned vertically with top-left Dota 2 menu icons)
+    const float r = std::max(5.0f, 6.1f * pp);
+    const float coinCx = leftX + r;
+    const float coinCy = centerY;
+    const float shOffX = std::max(0.8f, 0.9f * pp);
+    const float shOffY = std::max(1.0f, 1.2f * pp);
+    {
+        int x0 = std::max(0, (int)std::floor(coinCx - r - 3.0f * pp));
+        int x1 = std::min(cw, (int)std::ceil(coinCx + r + 3.0f * pp));
+        int y0 = std::max(0, (int)std::floor(coinCy - r - 3.0f * pp));
+        int y1 = std::min(ch, (int)std::ceil(coinCy + r + 3.0f * pp));
+        for (int y = y0; y < y1; y++) {
+            uint32_t* row = canvas + (size_t)y * cw;
+            float py = y + 0.5f;
+            for (int x = x0; x < x1; x++) {
+                float px = x + 0.5f;
+                // Soft dark drop shadow behind coin
+                float ds = std::hypot(px - (coinCx + shOffX), py - (coinCy + shOffY)) - (r + 0.4f * pp);
+                if (ds < 1.8f * pp) {
+                    float t = std::clamp(1.0f - (ds + 0.5f * pp) / (2.3f * pp), 0.0f, 1.0f);
+                    float sa = t * t * 0.55f;
+                    if (sa > 0.003f) row[x] = CompositeOverPremul(row[x], PackPremul(0, 0, 0, sa));
+                }
+                // Coin body with subtle top-left lighting, rim, and inner embossed ring
+                float dx = px - coinCx, dy = py - coinCy;
+                float dist = std::hypot(dx, dy);
+                float cov = std::clamp(r + 0.5f - dist, 0.0f, 1.0f);
+                if (cov <= 0.003f) continue;
+
+                float nx = dx / r, ny = dy / r;
+                float light = std::clamp(0.55f - 0.38f * nx - 0.42f * ny, 0.0f, 1.0f);
+                float cr = 196.0f + 56.0f * light;
+                float cg = 138.0f + 78.0f * light;
+                float cb = 24.0f + 72.0f * light;
+
+                // Outer rim darkening
+                if (dist > r - 1.15f * pp) {
+                    float rt = std::clamp((dist - (r - 1.15f * pp)) / (1.15f * pp), 0.0f, 1.0f);
+                    cr = cr * (1.0f - 0.34f * rt);
+                    cg = cg * (1.0f - 0.36f * rt);
+                    cb = cb * (1.0f - 0.40f * rt);
+                }
+                // Subtle inner embossed ring (at 64% radius)
+                float ringD = std::fabs(dist - r * 0.64f);
+                if (ringD < 0.75f * pp) {
+                    float rt = (1.0f - ringD / (0.75f * pp)) * 0.22f;
+                    float sign = (nx + ny < 0.0f) ? 1.0f : -1.0f;
+                    cr = std::clamp(cr + sign * 42.0f * rt, 0.0f, 255.0f);
+                    cg = std::clamp(cg + sign * 38.0f * rt, 0.0f, 255.0f);
+                    cb = std::clamp(cb + sign * 28.0f * rt, 0.0f, 255.0f);
+                }
+                // Soft specular glint top-left
+                float specD = std::hypot(nx + 0.28f, ny + 0.30f);
+                if (specD < 0.42f) {
+                    float sp = (1.0f - specD / 0.42f);
+                    sp = sp * sp * 0.42f;
+                    cr = cr + (255.0f - cr) * sp;
+                    cg = cg + (248.0f - cg) * sp;
+                    cb = cb + (214.0f - cb) * sp;
+                }
+                row[x] = CompositeOverPremul(row[x], PackPremul((uint8_t)std::lround(cr),
+                                                                (uint8_t)std::lround(cg),
+                                                                (uint8_t)std::lround(cb), cov * 0.96f));
+            }
+        }
+    }
+
+    // 2. Thin, refined Dota-style anti-aliased digits (Segoe UI Normal 400, zero box, zero border, soft drop shadow)
+    const int fontH = std::max(12, (int)std::lround(15.2f * pp));
+    HDC sdc = CreateCompatibleDC(nullptr);
+    if (!sdc) return;
+    LOGFONTW lf{};
+    lf.lfHeight = -fontH;
+    lf.lfWeight = FW_NORMAL;
+    lf.lfQuality = ANTIALIASED_QUALITY;
+    wcsncpy_s(lf.lfFaceName, L"Segoe UI", _TRUNCATE);
+    HFONT hf = CreateFontIndirectW(&lf);
+    HGDIOBJ oldF = hf ? SelectObject(sdc, hf) : nullptr;
+
+    RECT calcRc{0, 0, 0, 0};
+    DrawTextW(sdc, digits.c_str(), (int)digits.size(), &calcRc, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+    const int bw = std::max(8, (int)(calcRc.right - calcRc.left) + 6);
+    const int bh = std::max(12, (int)(calcRc.bottom - calcRc.top) + 4);
+
+    BITMAPINFO bmi{};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = bw;
+    bmi.bmiHeader.biHeight = -bh;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    uint32_t* scratch = nullptr;
+    HBITMAP sbmp = CreateDIBSection(sdc, &bmi, DIB_RGB_COLORS, (void**)&scratch, nullptr, 0);
+    if (sbmp && scratch) {
+        HGDIOBJ oldB = SelectObject(sdc, sbmp);
+        std::memset(scratch, 0, (size_t)bw * bh * 4);
+        SetBkMode(sdc, TRANSPARENT);
+        SetTextColor(sdc, RGB(255, 255, 255));
+        RECT tr{2, 2, bw, bh};
+        DrawTextW(sdc, digits.c_str(), (int)digits.size(), &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        GdiFlush();
+
+        const int tx0 = (int)std::lround(coinCx + r + 5.0f * pp) - 2;
+        const int ty0 = (int)std::lround(centerY - bh * 0.5f) - 1;
+        const int sdx = std::max(1, (int)std::lround(1.0f * pp));
+        const int sdy = std::max(1, (int)std::lround(1.1f * pp));
+
+        // Pass A: subtle dark drop shadow behind every glyph (keeps thin numbers crisp over bright marble/spells)
+        for (int sy = 0; sy < bh; sy++) {
+            int dy = ty0 + sy + sdy;
+            if (dy < 0 || dy >= ch) continue;
+            uint32_t* dstRow = canvas + (size_t)dy * cw;
+            const uint32_t* srcRow = scratch + (size_t)sy * bw;
+            for (int sx = 0; sx < bw; sx++) {
+                uint8_t g = (uint8_t)(srcRow[sx] & 0xff);
+                if (!g) continue;
+                int dx = tx0 + sx + sdx;
+                if (dx >= 0 && dx < cw) {
+                    dstRow[dx] = CompositeOverPremul(dstRow[dx], PackPremul(0, 0, 0, (g / 255.0f) * 0.78f));
+                }
+            }
+        }
+        // Pass B: clean warm Dota-gold digits (#F3D88B)
+        for (int sy = 0; sy < bh; sy++) {
+            int dy = ty0 + sy;
+            if (dy < 0 || dy >= ch) continue;
+            uint32_t* dstRow = canvas + (size_t)dy * cw;
+            const uint32_t* srcRow = scratch + (size_t)sy * bw;
+            for (int sx = 0; sx < bw; sx++) {
+                uint8_t g = (uint8_t)(srcRow[sx] & 0xff);
+                if (!g) continue;
+                int dx = tx0 + sx;
+                if (dx >= 0 && dx < cw) {
+                    dstRow[dx] = CompositeOverPremul(dstRow[dx], PackPremul(243, 216, 139, (g / 255.0f) * 0.96f));
+                }
+            }
+        }
+        SelectObject(sdc, oldB);
+        DeleteObject(sbmp);
+    }
+    if (oldF) SelectObject(sdc, oldF);
+    if (hf) DeleteObject(hf);
+    DeleteDC(sdc);
+}
+
 // Anti-aliased ellipse ring (for explosion blast radius, safe zone, target rings)
 void DrawEllipseRing(uint32_t* canvas, int cw, int ch,
                      float cx, float cy, float rx, float ry,
@@ -1461,6 +1613,15 @@ void BoxOverlayWindow::RenderAdvisorOverlay(int w, int h) {
         }
     }
 
+    // Dedicated minimal, borderless HUD readout for normal Dota 2 (5v5 / solo lobby) Net Worth
+    if (advisor_.screen_type == "dota5v5") {
+        for (const auto& b : advisor_.badges) {
+            if (b.label.empty()) continue;
+            DrawDota5v5HudNetWorth(bits_, w, h, b.canon_x * pp, b.canon_y * pp, Utf8ToWide(b.label), pp);
+        }
+        return;
+    }
+
     // Pass 2: Measure exact pill bounds, clamp inside highlight column/viewport, de-overlap stacked pills, then draw!
     const bool compactCardMode = (advisor_.screen_type == "hero_pick" ||
                                   advisor_.screen_type == "shop" ||
@@ -1480,18 +1641,23 @@ void BoxOverlayWindow::RenderAdvisorOverlay(int w, int h) {
         if (b.label.empty()) continue;
         uint32_t fill, border, text;
         toneColors(b.tone, fill, border, text);
-        float sx = b.norm_coords ? (b.canon_x * (float)w) : toScreenX(b.canon_x);
-        float sy = b.norm_coords ? (b.canon_y * (float)h) : toScreenY(b.canon_y);
+        const bool isDota5v5 = (advisor_.screen_type == "dota5v5");
+        float sx = isDota5v5 ? (b.canon_x * pp) : (b.norm_coords ? (b.canon_x * (float)w) : toScreenX(b.canon_x));
+        float sy = isDota5v5 ? (b.canon_y * pp) : (b.norm_coords ? (b.canon_y * (float)h) : toScreenY(b.canon_y));
         std::wstring wlbl = Utf8ToWide(b.label);
         const bool slim = b.circle_frame || compactCardMode || (b.norm_coords && b.box_w > 0.0f && b.box_w < 0.06f);
-        float fontPx = (slim ? 10.6f : 11.8f) * pp;
+        float fontPx = (isDota5v5 ? 11.4f : (slim ? 10.6f : 11.8f)) * pp;
         int txtW = MeasurePillTextWidth(wlbl, fontPx);
         int padX = (int)std::lround((slim ? 14.0f : 20.0f) * pp);
         int minW = (int)std::lround((slim ? 28.0f : 38.0f) * pp);
-        int maxW = (int)std::lround(((b.norm_coords && b.box_w <= 0.0f) ? 740.0f : 230.0f) * pp);
+        int maxW = (int)std::lround((isDota5v5 ? 540.0f : ((b.norm_coords && b.box_w <= 0.0f) ? 740.0f : 230.0f)) * pp);
         maxW = std::min(maxW, std::max(minW, w - 16));
         int pw = std::clamp(txtW + padX, minW, maxW);
         int ph = (int)std::lround((slim ? 19.0f : 22.0f) * pp);
+        if (isDota5v5) {
+            // Left-anchored right beside Dota Plus stats panel so Net Worth aligns directly next to "ЦЕН"
+            sx = b.canon_x * pp + pw * 0.5f;
+        }
 
         // Keep Shop/Augment pills strictly inside their own card/column highlight frame horizontally!
         if (!b.norm_coords && !b.circle_frame && b.box_w > 0.0f &&

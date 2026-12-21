@@ -11,6 +11,17 @@
 
 namespace dh {
 
+struct DotaItemDef {
+    std::string id;
+    std::string name;
+    std::string name_ru;
+    int cost = 0;
+    int unit_cost = 0;
+    bool stackable = false;
+    int initial_charges = 1;
+    std::string cdn_image;
+};
+
 class GameDatabase {
 public:
     bool Load();
@@ -40,6 +51,13 @@ public:
     const json* FindHero(const std::string& id) const;
     const json* FindItem(const std::string& id) const;
     const json* FindSouvenir(const std::string& id) const;
+
+    const std::unordered_map<std::string, DotaItemDef>& DotaItems() const { return dota_items_; }
+    const DotaItemDef* FindDotaItem(const std::string& id) const;
+    std::string DotaItemName(const std::string& id, Lang lang = Lang::En) const;
+    int DotaShardCost() const { return dota_shard_cost_; }
+    int DotaScepterBlessingCost() const { return dota_scepter_blessing_cost_; }
+    int SnapDotaRecipeCost(int observedDrop) const;
 
     std::string ItemName(const std::string& id, Lang lang = Lang::En) const;
     std::string SouvenirName(const std::string& id, Lang lang = Lang::En) const;
@@ -73,6 +91,10 @@ private:
     std::unordered_map<std::string, std::string> item_lookup_;
     std::unordered_map<std::string, std::string> souv_lookup_;
     std::unordered_map<std::string, std::string> hero_lookup_;
+    std::unordered_map<std::string, DotaItemDef> dota_items_;
+    std::vector<int> dota_recipe_costs_;
+    int dota_shard_cost_ = 1400;
+    int dota_scepter_blessing_cost_ = 5800;
 
     struct ExpandResult {
         bool owned = false;

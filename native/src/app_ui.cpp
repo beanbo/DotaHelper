@@ -685,6 +685,13 @@ void DesktopAppWindow::PaintHeader(float W) {
     if (core_.IsLivePaused() || !set.live_watch) {
         dotCol = kGold;
         stText = Tr(lang, "Пауза скана", "Scan Paused", "已暂停扫描", "已暫停掃描");
+    } else if (st == "in_dota5v5") {
+        auto nw = core_.GetDota5v5State();
+        dotCol = kGreen;
+        stText = (nw.active && nw.gold >= 0)
+                     ? (std::string(Tr(lang, "Dota 2 · ЦЕН ", "Dota 2 · NW ", "Dota 2 · 财产 ", "Dota 2 · 財產 ")) +
+                        std::to_string(nw.net_worth))
+                     : std::string("Dota 2 · 5v5");
     } else if (st == "in_game") {
         dotCol = kGreen;
         stText = heroNm.empty()

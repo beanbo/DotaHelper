@@ -1446,9 +1446,12 @@ function applyEnvelope(env, preservePreview = false) {
   }
   if (env.live) {
     state.live = env.live;
-    if (!preservePreview && (env.live.status === "in_game" || env.live.status === "in_exchange")) {
+    if (!preservePreview && (env.live.status === "in_game" || env.live.status === "in_exchange" || env.live.status === "in_dota5v5")) {
       state.forceShowLastMatch = false;
     }
+  }
+  if (env.dota5v5 !== undefined) {
+    state.dota5v5 = env.dota5v5;
   }
   if (env.mystery_box !== undefined) {
     state.mysteryBox = env.mystery_box;
@@ -1558,6 +1561,8 @@ function renderHeader() {
 
   if (live.paused || live.enabled === false || state.settings?.live_watch === false) {
     pill.innerHTML = `<span class="live-dot paused"></span><span class="live-status-text">${esc(t("hdr_paused"))}</span>`;
+  } else if (live.status === "in_dota5v5") {
+    pill.innerHTML = `<span class="live-dot in_game"></span><span class="live-status-text">Dota 2 · 5v5</span>`;
   } else if (live.status === "in_game" && hero) {
     const lvlStr = lvl ? t("hdr_lvl", { lvl }) : "";
     pill.innerHTML = `
@@ -1581,7 +1586,10 @@ function renderHeader() {
     livesEl.classList.add("hidden");
   }
 
-  if (showStats && state.run?.gold !== null && state.run?.gold !== undefined) {
+  if (live.status === "in_dota5v5" && state.dota5v5?.active && state.dota5v5.gold !== null && state.dota5v5.gold !== undefined) {
+    goldEl.textContent = `💰 ${Number(state.dota5v5.net_worth || 0).toLocaleString("ru-RU")}`;
+    goldEl.classList.remove("hidden");
+  } else if (showStats && state.run?.gold !== null && state.run?.gold !== undefined) {
     goldEl.textContent = `${state.run.gold_current === false ? "≈ " : ""}${state.run.gold}g`;
     goldEl.classList.remove("hidden");
   } else {
@@ -1648,7 +1656,39 @@ function renderLiveTab() {
     return;
   }
 
-  // 2a. Dota 2 open on Strange Exchange (8x8 Cogs) -> live auto-synced recommendations
+  // 2a. Normal Dota 2 (5v5 Ranked / Unranked / Turbo) -> Live Net Worth tracker
+  if (status === "in_dota5v5" && !state.forceShowLastMatch) {
+    const nw = state.dota5v5 || {};
+    const fmt = (n) => Number(n || 0).toLocaleString("ru-RU");
+    const itemsSum = (nw.inv_value || 0) + (nw.backpack_value || 0) + (nw.buff_value || 0) + (nw.recipe_value || 0);
+    const listHtml = (arr, tag) => (arr || []).map((it) => {
+      const ch = it.charges > 1 ? ` ×${it.charges}` : "";
+      const pr = it.total_cost > 0 ? `${fmt(it.total_cost)}g` : (it.id === "item_recipe" ? "рецепт" : "0g");
+      return `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.06)"><span>${esc(tag)} ${esc(it.name || it.id)}${esc(ch)}</span><span style="color:#fbbf24;font-weight:600">${esc(pr)}</span></div>`;
+    }).join("");
+    root.innerHTML = `
+      <div class="waiting-card" style="text-align:left">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
+          <h2 style="margin:0">Dota 2 (5v5) · Нетворс</h2>
+          <div style="font-size:1.5em;font-weight:800;color:#fbbf24">💰 ${esc(fmt(nw.net_worth))}</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:0.9em;opacity:0.9;margin-bottom:12px">
+          <span>🪙 Золото: <b>${esc(nw.gold !== null && nw.gold !== undefined ? fmt(nw.gold) : "—")}</b></span>
+          <span>🎒 Предметы: <b>${esc(fmt(itemsSum))}</b></span>
+          ${nw.stash_value ? `<span>📦 Тайник: <b>${esc(fmt(nw.stash_value))}</b></span>` : ""}
+          ${nw.courier_value ? `<span>🚚 Курьер: <b>${esc(fmt(nw.courier_value))}</b></span>` : ""}
+          ${nw.buff_value ? `<span>🔮 Шард/Аганим: <b>${esc(fmt(nw.buff_value))}</b></span>` : ""}
+        </div>
+        <div style="font-size:0.88em">
+          ${listHtml(nw.inventory, "🎒")}
+          ${listHtml(nw.backpack, "🧳")}
+          ${listHtml(nw.stash, "📦")}
+        </div>
+      </div>`;
+    return;
+  }
+
+  // 2b. Dota 2 open on Strange Exchange (8x8 Cogs) -> live auto-synced recommendations
   if (status === "in_exchange" && !state.forceShowLastMatch) {
     root.innerHTML = renderLiveExchangeHtml();
     return;

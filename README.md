@@ -1,6 +1,6 @@
 <div align="center">
   <img src="assets/dota_helper_512.png" alt="DotaHelper" width="128" height="128" />
-  <h1>DotaHelper v2.7 — Midway of Madness</h1>
+  <h1>DotaHelper v2.8 — Midway of Madness & Dota 2</h1>
   <p>
     <strong>English</strong> &nbsp;|&nbsp;
     <a href="README.ru.md">Русский</a> &nbsp;|&nbsp;
@@ -22,12 +22,11 @@
 
 ---
 
-## What's New in v2.7
+## What's New in v2.8
 
-- **Hero Challenge Tracker (All 31 Heroes, D5+):** auto-reads Valve's 31-hero Achievement tooltip in Strange Exchange (resolution- and language-independent), auto-records new D5+ victories, and highlights uncompleted heroes right on the **Hero Pick** overlay and mobile Live HUD (`★ NEW!` / `✓ DONE` + progress `X/31`).
-- **Tall / Cursed Scroll & Shop OCR Overhaul (4 Full Match Audits):** dynamically scans tall 8-line & multi-line `RARE` scrolls (stopping cleanly at the gold bottom border so `Whirling Axes` scrolls and pushed-down LTO #2 offers are always captured), fixes darker emerald `▼` discount arrows (`Vladmir's Offering`), separates plain unaffordable red prices from `▲` markup, recognizes bright green `OWNED` labels (`Talisman of Evasion`), suppresses dark-teal hover tooltips over LTOs and yellow chat text `legendary` false positives, and matches `.DualAbility` split icons + cursed red-eye augments.
-- **Cooldown & Ally-Inspection Vision Hardening:** recovers thin anti-aliased cooldown digits (`'7'` on `Phase Boots` / `Slippers of the Abyss`, `Admiral's Cutlass`), diagonal ready-glare (`Ballista`), toggled INT `Treads of Ermacor` / `Vambrace`, and 88×64 `Frostburn Skull` souvenirs; catches dead & Immortal-skinned ally inspections (`Oracle`), eliminates arena-floor phantom souvenirs, preserves desaturated hearts (`S~51`), and protects skill pips while dead.
-- **Smarter Pin & Event Advice:** pinned pool-upgrade intermediates and ready-to-combine columns never emit bogus `UNPIN` badges, and single-card Smuggler / combat forest dark bands never trigger false `event_choice` overlays.
+- **Normal Dota 2 Mode (5v5 Ranked / Unranked / Turbo & Custom Lobbies) — Live Net Worth (Dota Plus Alternative):** automatically detects standard Dota 2 matches with complete isolation from Dark Carnival stats/history, and displays a sleek borderless native-style gold coin + Net Worth counter right beside the top-left menu icons (plus detailed breakdown in the desktop header and phone Live HUD).
+- **100% Computer-Vision Net Worth Engine (Verified ±0g Item Accuracy vs Dota Plus):** extracts all 200 standard Dota 2 items, exact live patch prices, and 42 recipe costs straight from the local VPK; reads Gold (strictly inside the Quickbuy golden border), 6 Inventory slots with stack/charge OCR, 3 Backpack slots (masked for charge badges), 6 Stash slots, Courier in-transit badge (`F2`), consumed Aghanim's Shard / Scepter Blessing, Recipe cost snapping, `Backpack → Inventory` 6-second grayscale cooldown swaps, and hero deaths (ignoring unreliable gold loss).
+- **Dark Carnival Vision Hardening:** tightened `hero_pick`, `hero_76_`, and `DetectHudLives` guards against low-HP / combat-frame / autumn-terrain false positives (0/1,091 Dark Carnival FPs on ranked gameplay and 0/233 normal-mode FPs on Dark Carnival runs).
 
 ### Native C++20 Architecture (v2.x vs Python v1.0)
 

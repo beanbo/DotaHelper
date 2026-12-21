@@ -62,6 +62,7 @@ public:
     void ClearSideshowAssist() { sideshow_assist_.ForceClear(); }
     AdvisorOverlayState GetAdvisorOverlayState() const;
     void ClearAdvisorOverlay();
+    Dota5v5NetWorthState GetDota5v5State() const;
 
     json GetCollectionJson() const;
     json GetCollectionSummaryJson() const;
@@ -142,7 +143,8 @@ private:
     std::atomic<bool> db_ready_{false};
 
     mutable std::mutex liveMu_;
-    std::string dota_status_ = "waiting_dota";  // waiting_dota | in_menu | in_exchange | in_game
+    std::string dota_status_ = "waiting_dota";  // waiting_dota | in_menu | in_exchange | in_pick | in_game | in_dota5v5
+    Dota5v5NetWorthTracker dota5v5_tracker_;
     bool exchange_has_unspent_ = false;
     LocalDetection last_exchange_det_;
     LocalDetection last_pick_det_;

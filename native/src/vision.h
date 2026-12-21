@@ -91,6 +91,35 @@ struct DetectedHeroSlot {
     bool available = false;
 };
 
+struct DetectedDotaItem {
+    std::string id;
+    int slot = 0;         // 0..5 for inventory/stash, 0..2 for backpack
+    int charges = 1;      // >1 for stackable items (Tango, Salve, Blood Grenade, Sentry, etc.)
+    int unit_cost = 0;
+    int total_cost = 0;
+    float score = 0.0f;
+};
+
+struct Dota5v5Detection {
+    bool active = false;
+    bool hero_dead = false;
+    bool stash_visible = false;
+    bool courier_has_items = false;
+    bool inspecting_other = false;
+    int gold = -1;
+    bool has_scepter = false;
+    bool has_shard = false;
+    std::vector<DetectedDotaItem> inventory;
+    std::vector<DetectedDotaItem> backpack;
+    std::vector<DetectedDotaItem> stash;
+    std::array<bool, 6> inv_slot_occupied_cd{};  // True when inventory slot shows dimmed/grayscale cooldown sweep
+    int visible_inv_value = 0;
+    int visible_backpack_value = 0;
+    int visible_stash_value = 0;
+    int visible_buff_value = 0;  // Consumed Aghanim's Shard (+1400) / Scepter Blessing (+5800)
+    int visible_net_worth = -1;  // gold + visible items (before stateful courier/recipe tracking)
+};
+
 struct LocalDetection {
     double elapsed_ms = 0.0;
     bool skipped_unchanged = false;
@@ -144,6 +173,7 @@ struct LocalDetection {
     bool inspecting_ally = false;
     bool victory_detected = false;
     bool needs_ai_fallback = false;
+    Dota5v5Detection dota5v5;
 };
 
 struct TemplateBank {
@@ -186,6 +216,10 @@ private:
     TemplateBank item_inv_;
     TemplateBank item_inv_cd_;
     std::vector<uint8_t> item_44_bgr_;  // raw 44x32 BGR bytes per item_inv_.ids entry (dynamic CD digit masking)
+    TemplateBank dota_item_inv_;
+    std::vector<uint8_t> dota_item_44_bgr_;  // raw 44x32 BGR bytes per dota_item_inv_.ids entry (dynamic CD masking)
+    TemplateBank dota_item_bp_;              // 38x23 grayscale normalized backpack item templates
+    TemplateBank dota_item_stash_;           // 26x19 color normalized stash item templates
     TemplateBank item_35_;
     TemplateBank item_44_;
     TemplateBank item_44_gray_;

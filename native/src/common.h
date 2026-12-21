@@ -64,6 +64,7 @@ std::filesystem::path UserDataDir();   // %LOCALAPPDATA%\DotaHelper (or dev data
 std::filesystem::path WebDir();
 std::filesystem::path AssetsDir();
 std::filesystem::path DbPath();
+std::filesystem::path DotaItemsPath();
 std::filesystem::path MetaRulesPath();
 std::filesystem::path GoldDigitsPath();
 std::filesystem::path SplashyStatsPath();

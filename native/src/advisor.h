@@ -88,4 +88,62 @@ AdvisorOverlayState BuildStrangeExchangeOverlay(const LocalDetection& det, const
 AdvisorOverlayState BuildHeroPickOverlay(const LocalDetection& det, const GameDatabase& db,
                                          const CollectionStore* collection = nullptr, Lang lang = Lang::En);
 
+struct Dota5v5NetWorthState {
+    bool active = false;
+    int net_worth = 0;
+    int gold = -1;
+    int inv_value = 0;
+    int backpack_value = 0;
+    int stash_value = 0;
+    int courier_value = 0;
+    int recipe_value = 0;
+    int buff_value = 0;
+    bool hero_dead = false;
+    bool courier_has_items = false;
+    bool stash_visible = false;
+    bool inspecting_other = false;
+    std::vector<DetectedDotaItem> inventory;
+    std::vector<DetectedDotaItem> backpack;
+    std::vector<DetectedDotaItem> stash;
+
+    json ToJson(const GameDatabase& db, Lang lang = Lang::En) const;
+};
+
+class Dota5v5NetWorthTracker {
+public:
+    void Reset();
+    Dota5v5NetWorthState Update(const Dota5v5Detection& det, const GameDatabase& db, double nowSec);
+    Dota5v5NetWorthState Snapshot() const { return cur_; }
+
+private:
+    Dota5v5NetWorthState cur_;
+    bool has_prev_ = false;
+    double last_active_sec_ = -1000.0;
+    double prev_sec_ = 0.0;
+    int prev_gold_ = -1;
+    int prev_inv_total_ = 0;
+    int prev_stash_total_ = 0;
+    bool prev_stash_visible_ = false;
+    bool prev_courier_ = false;
+    bool prev_dead_ = false;
+    int prev_inv_recipes_ = 0;
+    int prev_stash_recipes_ = 0;
+    int courier_off_streak_ = 0;
+    int courier_value_ = 0;
+    int stash_empty_streak_ = 0;
+    int pending_gold_drop_ticks_ = 0;
+    int pending_inv_swap_ticks_ = 0;
+    std::array<DetectedDotaItem, 6> last_inv_slots_{};
+    std::array<bool, 6> last_inv_has_{};
+    std::vector<DetectedDotaItem> prev_backpack_;
+    std::vector<DetectedDotaItem> cached_stash_;
+    int cached_stash_total_ = 0;
+    int cached_stash_recipes_ = 0;
+    std::vector<int> inv_recipe_costs_;
+    std::vector<int> stash_recipe_costs_;
+};
+
+AdvisorOverlayState BuildDota5v5Overlay(const Dota5v5NetWorthState& nw, const GameDatabase& db,
+                                        Lang lang = Lang::En);
+
 }  // namespace dh
